@@ -91,3 +91,13 @@ _Avoid_: Retreat (ambiguous with leaving the battle entirely)
 **Strategic Heat**:
 A campaign-level measure of how much attention the player has drawn. Defined in the C4 heat and detection design.
 _Avoid_: Alert, notoriety
+
+## Mech Parts
+
+**Leg Unit**:
+The single leg slot of a Mecha. Holds both legs (left and right nodes stay separate in the 3D scene) and owns the Leg Unit's load capacity.
+_Avoid_: Legs (as a slot name), leg_left/leg_right (as slots)
+
+**Body**:
+The torso slot of a Mecha. Includes the head: head effects (spread, lock-on, HUD, pilot light) are driven by Body wear.
+_Avoid_: Torso (in new code), Head (as a separate part)

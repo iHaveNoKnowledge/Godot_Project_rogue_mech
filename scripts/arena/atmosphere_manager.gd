@@ -2,9 +2,49 @@ extends Node
 
 ## Manages WorldEnvironment, Sky, Fog, and Lighting for Desert, Highrise City, Crossroads, and River Bridge themes.
 
+## Field-grade targets (Front Mission 4/5 Online-style: dusty, desaturated, low-key).
+## Saturation < 1 pulls every colour toward grey; brightness < 1 lowers the key.
+const GRADE_ADJ_SATURATION := 0.72
+const GRADE_ADJ_CONTRAST := 1.10
+const GRADE_ADJ_BRIGHTNESS := 0.94
+const GRADE_TONEMAP_EXPOSURE := 0.96
+const GRADE_SKY_DESATURATION := 0.40
+const GRADE_SKY_VALUE_SCALE := 0.88
+const GRADE_SUN_DESATURATION := 0.18
+
+
 func _ready() -> void:
 	await get_tree().process_frame
 	_setup_atmosphere()
+
+
+## Pure helper: pulls a colour toward grey of equal luminance.
+## desaturation 0 = unchanged, 1 = fully grey. value_scale multiplies RGB.
+static func grade_color(c: Color, desaturation: float, value_scale: float) -> Color:
+	var lum := c.get_luminance()
+	var grey := Color(lum, lum, lum, c.a)
+	var out := grey.lerp(c, 1.0 - clampf(desaturation, 0.0, 1.0))
+	return Color(out.r * value_scale, out.g * value_scale, out.b * value_scale, c.a)
+
+
+## Applies the global dusty colour grade to a WorldEnvironment's Environment.
+static func grade_environment(env: Environment) -> void:
+	env.adjustment_enabled = true
+	env.adjustment_saturation = GRADE_ADJ_SATURATION
+	env.adjustment_contrast = GRADE_ADJ_CONTRAST
+	env.adjustment_brightness = GRADE_ADJ_BRIGHTNESS
+	env.tonemap_exposure = GRADE_TONEMAP_EXPOSURE
+
+
+func _grade_palette(sky_mat: ProceduralSkyMaterial, env: Environment, sun: DirectionalLight3D) -> void:
+	sky_mat.sky_top_color = grade_color(sky_mat.sky_top_color, GRADE_SKY_DESATURATION, GRADE_SKY_VALUE_SCALE)
+	sky_mat.sky_horizon_color = grade_color(sky_mat.sky_horizon_color, GRADE_SKY_DESATURATION, GRADE_SKY_VALUE_SCALE)
+	sky_mat.ground_bottom_color = grade_color(sky_mat.ground_bottom_color, GRADE_SKY_DESATURATION, GRADE_SKY_VALUE_SCALE)
+	sky_mat.ground_horizon_color = grade_color(sky_mat.ground_horizon_color, GRADE_SKY_DESATURATION, GRADE_SKY_VALUE_SCALE)
+	env.volumetric_fog_albedo = grade_color(env.volumetric_fog_albedo, GRADE_SKY_DESATURATION, GRADE_SKY_VALUE_SCALE)
+	env.ambient_light_color = grade_color(env.ambient_light_color, GRADE_SKY_DESATURATION, GRADE_SKY_VALUE_SCALE)
+	if sun:
+		sun.light_color = grade_color(sun.light_color, GRADE_SUN_DESATURATION, 1.0)
 
 
 func _setup_atmosphere() -> void:
@@ -28,10 +68,7 @@ func _setup_atmosphere() -> void:
 	env.ssao_power = 1.45
 	env.ssao_detail = 0.68
 	env.ssil_intensity = 0.35
-	env.adjustment_enabled = true
-	env.adjustment_contrast = 1.06
-	env.adjustment_saturation = 1.02
-	env.adjustment_brightness = 1.0
+	grade_environment(env)
 
 	var arena_gen = get_node_or_null("../ArenaGenerator")
 	var theme = arena_gen.current_theme if arena_gen else 0
@@ -156,6 +193,9 @@ func _setup_atmosphere() -> void:
 			sun.light_color = Color(0.50, 0.70, 0.98, 1) # Moonlight
 			sun.light_energy = 0.45
 
+	# Field-grade the whole palette before it reaches the sky, fog and lights.
+	_grade_palette(sky_mat, env, sun)
+
 	var sky = Sky.new()
 	sky.sky_material = sky_mat
 	env.sky = sky
@@ -177,12 +217,8 @@ func _setup_atmosphere() -> void:
 
 	# Matte, grounded ACES Tonemapping — lower saturation/exposure so clay plastic doesn't pop
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.02
 	env.tonemap_white = 0.88
-	env.adjustment_enabled = true
-	env.adjustment_contrast = 1.06
-	env.adjustment_saturation = 1.02
-	env.adjustment_brightness = 1.0
+	grade_environment(env)
 
 	# HDR Bloom / Glow — CUT 60% so only lasers/thrusters glow, not whole ground (fixes plastic bloom)
 	env.glow_enabled = true

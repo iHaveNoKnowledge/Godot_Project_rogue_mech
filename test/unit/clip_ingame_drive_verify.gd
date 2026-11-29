@@ -106,7 +106,7 @@ func _ready() -> void:
 	print("--- TEST 3: Cadence tracks speed ---")
 	mecha.current_speed = 6.0
 	var fast_swings: Array = []
-	for i in range(90):
+	for i in range(240):
 		mecha.set_drive_commands(drive_dir, Vector3.ZERO)
 		await get_tree().physics_frame
 		fast_swings.append(leg.rotation.x)
@@ -114,7 +114,7 @@ func _ready() -> void:
 
 	mecha.current_speed = 2.0
 	var slow_swings: Array = []
-	for i in range(90):
+	for i in range(240):
 		mecha.set_drive_commands(drive_dir, Vector3.ZERO)
 		await get_tree().physics_frame
 		slow_swings.append(leg.rotation.x)

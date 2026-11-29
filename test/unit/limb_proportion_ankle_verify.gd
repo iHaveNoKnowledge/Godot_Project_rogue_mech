@@ -49,6 +49,10 @@ func _ready() -> void:
 		pmm.initialize_slot(slot, part, false)
 	await get_tree().process_frame
 
+	# The idle stance eases the hips from the spawn pose to rest (~1.5 s). Check the
+	# settled pose, not the first frames; steady state is 3.841 - 0.03 (crouch compensation).
+	for i in range(90):
+		await get_tree().physics_frame
 	_test_torso_untouched(mecha, pmm)
 	_test_arms(mecha, pmm)
 	_test_legs(mecha, pmm)
@@ -130,8 +134,7 @@ func _mesh_sizes(container: Node) -> Array:
 
 func _test_torso_untouched(mecha: Node3D, pmm: Node) -> void:
 	var body = mecha.get_node_or_null("Body")
-	# The idle combat stance eases the hips down ~0.03 (crouch compensation),
-	# so allow that envelope while pinning X/Z and the rest height.
+	# Steady idle stance: hips ease down 0.03 (crouch compensation), so allow that envelope.
 	_check(body != null and absf(body.position.x) < 0.001 and absf(body.position.z) < 0.001 and body.position.y <= 3.841 and body.position.y >= 3.79, "Body pivot unchanged (x/z 0, y in idle envelope, got %s)" % str(body.position) if body != null else "Body pivot unchanged")
 	var entry: Dictionary = pmm.slot_meshes.get("body", {})
 	var armor: Node3D = entry.get("armor")

@@ -110,8 +110,7 @@ func _stage_a_victory_handoff() -> void:
 	var fatal_damage := {
 		"arm_left": 1.0,
 		"leg": 0.5,
-		"body": 0.3,
-		"body": 0.25,
+		"body": 0.3,   # head 0.3 and torso 0.25 merged into one body value (max)
 		"body_frame": 1.0,
 	}
 	GlobalData.weapons.part_damage = fatal_damage.duplicate(true)

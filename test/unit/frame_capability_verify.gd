@@ -91,7 +91,7 @@ func _test_module_sockets_and_layouts() -> void:
 	print("\n-- [6-8] Module Sockets & Different Layouts --")
 	# 6. Module socket lookup
 	var body_sockets := FrameSys.get_frame_module_slots("frame_body_01", "body")
-	_check(body_sockets == 3, "[6] Body frame module slots lookup returns 3")
+	_check(body_sockets == 4, "[6] Body frame module slots lookup returns 4 (torso 3 + head 1, ADR 0001)")
 
 	# 7. Different socket layouts (Frame A vs Frame B)
 	var frame_a := {

@@ -119,29 +119,43 @@ static func get_frame_max_armor_weight(frame_data: Variant) -> float:
 
 
 ## Returns the number of module sockets supported by this frame for a slot.
+## A single socket number from frame data: a torso count gets the head socket on top,
+## a per-leg count is doubled to the leg unit.
+static func _single_count_to_slot(n: int, norm_slot: String) -> int:
+	if norm_slot == "body":
+		return n + 1
+	if norm_slot == "leg":
+		return n * 2
+	return n
+
+
 static func get_frame_module_slots(frame_data: Variant, slot: String = "") -> int:
 	var dict := _resolve_frame_dict(frame_data, slot)
 	var norm_slot := String(GlobalData.LEGACY_SLOT_ALIAS.get(slot.to_lower().strip_edges(), slot.to_lower().strip_edges()))
 
+	# ADR 0001: body = torso sockets + head socket (head defaults to 1).
+	# Leg unit = one socket per leg; a single per-leg number is doubled.
+	var count := -1
 	if dict.has("module_slots"):
 		var ms = dict["module_slots"]
 		if ms is int or ms is float:
-			return int(ms)
+			count = _single_count_to_slot(int(ms), norm_slot)
 		elif ms is Dictionary:
 			# Old data may still list head / leg_left / leg_right separately. Missing
 			# entries use the old defaults: torso 3, head 1, each leg 1.
 			if norm_slot == "body" and (ms.has("head") or ms.has("body")):
-				return int(ms.get("body", 3)) + int(ms.get("head", 1))
-			if norm_slot == "leg" and (ms.has("leg_left") or ms.has("leg_right") or ms.has("leg")):
-				return int(ms.get("leg", int(ms.get("leg_left", 1)) + int(ms.get("leg_right", 1))))
-			if norm_slot != "" and ms.has(norm_slot):
-				return int(ms[norm_slot])
+				count = int(ms.get("body", 3)) + int(ms.get("head", 1))
+			elif norm_slot == "leg" and (ms.has("leg_left") or ms.has("leg_right") or ms.has("leg")):
+				count = int(ms.get("leg", int(ms.get("leg_left", 1)) + int(ms.get("leg_right", 1))))
+			elif norm_slot != "" and ms.has(norm_slot):
+				count = int(ms[norm_slot])
 			elif ms.has("body"):
-				return int(ms["body"])
-	if dict.has("sockets"):
-		return int(dict["sockets"])
-
-	return int(DEFAULT_SOCKET_COUNTS.get(norm_slot, 1))
+				count = int(ms["body"])
+	if count < 0 and dict.has("sockets"):
+		count = _single_count_to_slot(int(dict["sockets"]), norm_slot)
+	if count < 0:
+		return int(DEFAULT_SOCKET_COUNTS.get(norm_slot, 1))
+	return count
 
 
 ## Returns generator compatibility list (IDs or ["all"]).

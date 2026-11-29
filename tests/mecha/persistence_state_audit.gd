@@ -119,15 +119,15 @@ func _run() -> void:
 	var hsB: Node = mb.get_node_or_null("HealthSystem")
 	_check(hsB.parts["arm_left"]["destroyed"] == false, "berth B pristine (no leak from A)")
 	# mutate B live; roster A must be unaffected (no aliasing)
-	GlobalData.weapons.part_damage["leg_left"] = 0.5
+	GlobalData.weapons.part_damage["leg"] = 0.5
 	var ra: Dictionary = {}
 	for m in (GlobalData.hangar.hangar_mechs as Array):
 		if m is Dictionary and str(m.get("id", "")) == "audit_A":
 			ra = m
-	_check(float((ra.get("damage", {}) as Dictionary).get("leg_left", 0.0)) == 0.0, "live mutation does not leak into stored berth")
+	_check(float((ra.get("damage", {}) as Dictionary).get("leg", 0.0)) == 0.0, "live mutation does not leak into stored berth")
 	_check(HangarManager.load_mech_state("audit_A") == true, "reload berth A")
 	_check(float(GlobalData.weapons.part_damage.get("arm_left", 0.0)) >= 1.0, "berth A state intact after B cycle")
-	_check(float(GlobalData.weapons.part_damage.get("leg_left", 0.0)) == 0.0, "B mutation did not follow into A load")
+	_check(float(GlobalData.weapons.part_damage.get("leg", 0.0)) == 0.0, "B mutation did not follow into A load")
 	ma.queue_free()
 	mb.queue_free()
 	await get_tree().process_frame
@@ -146,8 +146,8 @@ func _run() -> void:
 
 	# ---- D. semantic drift: save -> load -> save ----
 	GlobalData.weapons.part_damage.clear()
-	GlobalData.weapons.part_damage["leg_right"] = 0.5
-	GlobalData.weapons.part_damage["head"] = 0.25
+	GlobalData.weapons.part_damage["leg"] = 0.5
+	GlobalData.weapons.part_damage["body"] = 0.25
 	GlobalData.fuel.convoy_fuel_reserve = float(_snap["cfr"]) + 3.0
 	SaveGameIO.save_run()
 	var f1 := FileAccess.open(GlobalData.SAVE_PATH, FileAccess.READ)
@@ -159,8 +159,8 @@ func _run() -> void:
 	var j1 = JSON.parse_string(snap_txt)
 	var j2 = JSON.parse_string(snap_txt2)
 	_check(j1 is Dictionary and j2 is Dictionary, "both snapshots parse")
-	_check(float(j1["damage"].get("leg_right", -1.0)) == float(j2["damage"].get("leg_right", -2.0)), "damage drift-free")
-	_check(float(j1["damage"].get("head", -1.0)) == float(j2["damage"].get("head", -2.0)), "head drift-free")
+	_check(float(j1["damage"].get("leg", -1.0)) == float(j2["damage"].get("leg", -2.0)), "damage drift-free")
+	_check(float(j1["damage"].get("body", -1.0)) == float(j2["damage"].get("body", -2.0)), "body (incl. head) drift-free")
 	_check(str(j1.get("active_hangar_mech_id", "a")) == str(j2.get("active_hangar_mech_id", "b")), "active id drift-free")
 
 	# ---- E. load emits no gameplay events ----

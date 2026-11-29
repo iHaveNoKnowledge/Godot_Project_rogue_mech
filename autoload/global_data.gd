@@ -115,6 +115,24 @@ const LEGACY_SLOT_ALIAS: Dictionary = {
 ## The two physical leg nodes that together make up the "leg" slot.
 const LEG_NODES: Array[String] = ["LegLeft", "LegRight"]
 
+## Visual sections the mesh builder renders. Not gameplay slots: "head" is drawn on
+## the body slot, and each leg is drawn from the shared "leg" slot data.
+const VISUAL_SECTIONS: Array[String] = ["body", "head", "arm_left", "arm_right", "leg_left", "leg_right"]
+const SECTION_TO_NODE: Dictionary = {
+	"body": "Body", "head": "Head",
+	"arm_left": "ArmLeft", "arm_right": "ArmRight",
+	"leg_left": "LegLeft", "leg_right": "LegRight",
+}
+
+
+## Gameplay slot that owns a visual section's data (equipped frame/armor, damage).
+static func data_slot_for_section(section: String) -> String:
+	if section == "head":
+		return "body"
+	if section == "leg_left" or section == "leg_right":
+		return "leg"
+	return section
+
 ## Maps slot name -> mecha-root-relative scene node name (primary node per slot).
 const SLOT_TO_NODE: Dictionary = {
 	"body": "Body",
@@ -294,14 +312,34 @@ func _ready() -> void:
 # CATALOG LOADING
 # ===========================================================================
 
+## Returns a copy of a slot-keyed catalog where legacy keys are folded into the
+## current slots. Current-slot entries come first, so their defaults still win.
+static func merge_legacy_catalog_slots(cat: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for k in cat:
+		if not LEGACY_SLOT_ALIAS.has(str(k)):
+			out[k] = (cat[k] as Array).duplicate() if cat[k] is Array else cat[k]
+	for k in cat:
+		var key := str(k)
+		if not LEGACY_SLOT_ALIAS.has(key) or not (cat[k] is Array):
+			continue
+		var target := String(LEGACY_SLOT_ALIAS[key])
+		var merged: Array = out.get(target, [])
+		merged.append_array(cat[k])
+		out[target] = merged
+	return out
+
+
 func _load_catalogs() -> void:
 	var db = load("res://resources/data/mech_catalogs.tres") as CatalogData
 	if db == null:
 		push_error("Failed to load mech_catalogs.tres")
 		return
-	armor_catalog = db.armor_catalog
+	# ADR 0001: catalog .tres files still list head / leg_left / leg_right. Fold those
+	# entries into body / leg at load time so the data files stay untouched.
+	armor_catalog = merge_legacy_catalog_slots(db.armor_catalog)
 	chassis_catalog = db.chassis_catalog
-	frame_catalog = db.frame_catalog
+	frame_catalog = merge_legacy_catalog_slots(db.frame_catalog)
 	attachment_catalog = db.attachment_catalog
 
 	var research_db = load("res://resources/data/research_catalogs.tres") as ResearchCatalogData

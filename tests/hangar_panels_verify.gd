@@ -76,8 +76,8 @@ func _check(cond: bool, label: String) -> void:
 func _equip_walking_chassis(skip_body: bool = false) -> void:
 	if not skip_body:
 		GlobalData.weapons.equipped_frames["body"] = (GlobalData.frame_catalog["body"][0] as Dictionary).duplicate()
-	GlobalData.weapons.equipped_frames["leg_left"] = (GlobalData.frame_catalog["leg_left"][0] as Dictionary).duplicate()
-	GlobalData.weapons.equipped_frames["leg_right"] = (GlobalData.frame_catalog["leg_right"][0] as Dictionary).duplicate()
+	GlobalData.weapons.equipped_frames["leg"] = (GlobalData.frame_catalog["leg"][0] as Dictionary).duplicate()
+	GlobalData.weapons.equipped_frames["leg"] = (GlobalData.frame_catalog["leg"][0] as Dictionary).duplicate()
 
 
 # Reads a pending-banner checklist row's mark (✓/✗) for a required frame slot.
@@ -475,7 +475,7 @@ func _verify_roster_panel() -> void:
 	var banner_text := _collect_label_text(rp.pending_register_banner)
 	_check(banner_text.contains("FREE ASSEMBLY"), "pending banner marks the assembly as free")
 	_check(not banner_text.contains("COST:"), "pending banner shows no assembly cost")
-	_check(banner_text.contains("BODY") and banner_text.contains("LEFT LEG") and banner_text.contains("RIGHT LEG"), "pending banner lists the required frames")
+	_check(banner_text.contains("BODY") and banner_text.contains("LEG UNIT"), "pending banner lists the required frames")
 	var pending_ok: Button = _find_button_by_text(rp.pending_register_banner, "REGISTER FRAME")
 	var pending_cancel: Button = _find_button_by_text(rp.pending_register_banner, "✕")
 	_check(pending_ok != null, "pending banner builds the REGISTER FRAME button")
@@ -500,7 +500,7 @@ func _verify_roster_panel() -> void:
 	GlobalData.weapons.equipped_frames["body"] = (GlobalData.frame_catalog["body"][0] as Dictionary).duplicate()
 	ctrl.persist_panel.commit_and_save()
 	_check(_checklist_mark(rp, "body") == "✓", "equipping BODY ticks its checklist row")
-	_check(_checklist_mark(rp, "leg_left") == "✗", "unequipped LEFT LEG stays unchecked")
+	_check(_checklist_mark(rp, "leg") == "✗", "unequipped LEG UNIT stays unchecked")
 	_check(rp.pending_register_button != null and rp.pending_register_button.disabled, "single frame keeps REGISTER FRAME locked")
 	_equip_walking_chassis(true)
 	ctrl.persist_panel.commit_and_save()
@@ -510,11 +510,11 @@ func _verify_roster_panel() -> void:
 	gp.update_all_slots_preview()
 	await get_tree().process_frame
 	_check(rp.pending_register_button != null and not rp.pending_register_button.disabled, "equipping BODY + both legs unlocks REGISTER FRAME")
-	_check(_checklist_mark(rp, "body") == "✓" and _checklist_mark(rp, "leg_left") == "✓" and _checklist_mark(rp, "leg_right") == "✓", "banner ticks every required frame when the chassis is complete")
+	_check(_checklist_mark(rp, "body") == "✓" and _checklist_mark(rp, "leg") == "✓" and _checklist_mark(rp, "leg") == "✓", "banner ticks every required frame when the chassis is complete")
 	# While the assembly preview is armed the equipped slot keeps its ghost
 	# overlay (it disappears only when the banner closes after registration).
 	_check(pmm.is_ghost_frame_visible("body"), "equipped BODY keeps its ghost overlay during the assembly preview")
-	_check(pmm.is_ghost_frame_visible("head"), "unequipped slots keep ghosting while the assembly is armed")
+	_check(pmm.is_ghost_frame_visible("arm_left"), "unequipped slots keep ghosting while the assembly is armed")
 
 	# Assembly is free (the frame belongs to the player): REGISTER FRAME opens
 	# the name prompt straight away — even with zero resources — and spends
@@ -680,7 +680,7 @@ func _verify_roster_panel() -> void:
 		_check(rp.pending_register_banner != null and is_instance_valid(rp.pending_register_banner), "REGISTER arms the banner without a walking chassis")
 		_check(rp.register_dialog == null, "incomplete chassis opens no name prompt")
 		_check(rp.pending_register_button != null and rp.pending_register_button.disabled, "REGISTER FRAME locked without a walking chassis")
-		_check(_checklist_mark(rp, "body") == "✗" and _checklist_mark(rp, "leg_left") == "✗" and _checklist_mark(rp, "leg_right") == "✗", "banner marks the missing frames")
+		_check(_checklist_mark(rp, "body") == "✗" and _checklist_mark(rp, "leg") == "✗" and _checklist_mark(rp, "leg") == "✗", "banner marks the missing frames")
 		if rp.pending_register_button:
 			rp.pending_register_button.pressed.emit()
 			await get_tree().process_frame
@@ -692,7 +692,7 @@ func _verify_roster_panel() -> void:
 		_equip_walking_chassis()
 		rp.refresh_pending_register()
 		_check(rp.pending_register_button != null and not rp.pending_register_button.disabled, "restored chassis unlocks REGISTER FRAME")
-		_check(_checklist_mark(rp, "body") == "✓" and _checklist_mark(rp, "leg_left") == "✓" and _checklist_mark(rp, "leg_right") == "✓", "banner ticks every frame once restored")
+		_check(_checklist_mark(rp, "body") == "✓" and _checklist_mark(rp, "leg") == "✓" and _checklist_mark(rp, "leg") == "✓", "banner ticks every frame once restored")
 		# Confirm a blank name -> falls back to "Mech 02" and charges the cost.
 		if rp.pending_register_button:
 			rp.pending_register_button.pressed.emit()
@@ -1275,8 +1275,8 @@ func _verify_garage_panel() -> void:
 	var static_scale: float = gp._static_mecha_scale()
 	gp.update_camera_focus("head")
 	_check(gp.cam_target_pos == (MechaScaleSystem.HANGAR_CAM["head"]["pos"] as Vector3) * static_scale, "camera focus targets the head")
-	gp.update_camera_focus("leg_left")
-	_check(gp.cam_target_pos == (MechaScaleSystem.HANGAR_CAM["leg_left"]["pos"] as Vector3) * static_scale, "camera focus targets the legs")
+	gp.update_camera_focus("leg")
+	_check(gp.cam_target_pos == (MechaScaleSystem.HANGAR_CAM["leg"]["pos"] as Vector3) * static_scale, "camera focus targets the legs")
 
 	# --- Turntable drag: press starts the drag, motion rotates, release stops. ---
 	var press := InputEventMouseButton.new()
@@ -1400,7 +1400,7 @@ func _verify_garage_panel() -> void:
 	# from the hangar (every slot empty), not a torso-less ghost on its legs.
 	GlobalData.weapons.part_damage["body_frame"] = 1.0
 	gp.update_all_slots_preview()
-	for slot_name in ["head", "body", "arm_left", "arm_right", "leg_left", "leg_right"]:
+	for slot_name in ["head", "body", "arm_left", "arm_right", "leg", "leg"]:
 		var entry = pmm.slot_meshes.get(slot_name)
 		var hidden: bool = entry == null or (entry["frame"] == null or not entry["frame"].visible)
 		_check(hidden, "destroyed body hides the %s slot too (no mech left)" % slot_name)
@@ -1567,7 +1567,7 @@ func _verify_equip_panel() -> void:
 	# standard chassis' 75kg budget), so arm a reactor upgrade first — each
 	# level widens the capacity budget by +15 kg.
 	ctrl.current_mode = "attachment"
-	ctrl.selected_slot = "head"
+	ctrl.selected_slot = "body"
 	var attach := {"id": "test_opt", "name": "Test Optic", "weight": 1.0, "type": "Sensor"}
 	ctrl.selected_attachment_info = attach
 	var attach_before := GlobalData.weapons.attachments.size()
@@ -1949,13 +1949,13 @@ func _verify_slot_panel() -> void:
 	ctrl.craft_panel.open()
 	await get_tree().process_frame
 	_check(ctrl.craft_panel.craft_window != null, "craftery opened for the close-on-select check")
-	sp.select("head")
+	sp.select("body")
 	await get_tree().process_frame
 	_check(ctrl.craft_panel.craft_window == null, "select closes an open craftery")
 
 	# The header selection label follows the new slot.
 	var label: Label = ctrl.root_control.find_child("SelectionLabel", true, false) as Label
-	_check(label != null and label.text == "EDITING: HEAD", "select updates the header selection label")
+	_check(label != null and label.text == "EDITING: BODY", "select updates the header selection label")
 
 	ctrl.queue_free()
 	await get_tree().process_frame
@@ -1973,8 +1973,9 @@ func _verify_layout_panels() -> void:
 	_check(ctrl.header_panel.controller == ctrl, "header panel holds the controller back-ref")
 	var title_lbl: Label = ctrl.root_control.find_child("SelectionLabel", true, false) as Label
 	_check(title_lbl != null and title_lbl.text.begins_with("EDITING:"), "header builds the selection label (boot lands on the EDITING state)")
-	_check(ctrl.tab_container != null and ctrl.tab_container.get_child_count() == 11, "header builds all 11 slot tabs")
-	_check(ctrl.slot_tab_buttons.size() == 11, "header registers every slot tab button")
+	# ADR 0001: head tab is gone (part of BODY); legs are one LEGS tab -> 9 tabs.
+	_check(ctrl.tab_container != null and ctrl.tab_container.get_child_count() == 9, "header builds all 9 slot tabs")
+	_check(ctrl.slot_tab_buttons.size() == 9, "header registers every slot tab button")
 	_check(ctrl.slot_tab_buttons.has("weapon_carry"), "header registers the BACK CARRY tab")
 	_check(ctrl.back_to_menu_button != null and ctrl.back_to_menu_button.text.contains("BACK TO MENU"), "header builds the back-to-menu button")
 	_check(ctrl.back_to_menu_button.visible == false, "back-to-menu starts hidden")
@@ -2046,8 +2047,8 @@ func _verify_readiness_panel() -> void:
 	_check(rp.controller == ctrl, "readiness panel holds the controller back-ref")
 
 	# Ready mech: the confirm callback fires immediately, no modal.
-	GlobalData.weapons.equipped_parts["leg_left"] = {"uid": "leg"}
-	GlobalData.weapons.equipped_parts["leg_right"] = {"uid": "leg"}
+	GlobalData.weapons.equipped_parts["leg"] = {"uid": "leg"}
+	GlobalData.weapons.equipped_parts["leg"] = {"uid": "leg"}
 	GlobalData.weapons.equipped_parts["body"] = {"uid": "body"}
 	_confirm_calls = 0
 	rp.check(func(): _confirm_calls += 1)

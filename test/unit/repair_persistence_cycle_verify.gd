@@ -41,13 +41,12 @@ func _test_damage_persistence_cycle() -> void:
 	GlobalData.currency.scrap = 50
 	
 	# Apply distinct damage ratios
-	GlobalData.weapons.part_damage["head"] = 0.45
-	GlobalData.weapons.part_damage["head_frame"] = 0.20
+	# ADR 0001: head damage lives on the body slot (one value per slot now).
+	GlobalData.weapons.part_damage["body"] = 0.45
+	GlobalData.weapons.part_damage["body_frame"] = 0.20
 	GlobalData.weapons.part_damage["arm_left"] = 1.0  # armor broken
 	GlobalData.weapons.part_damage["arm_left_frame"] = 0.50
-	GlobalData.weapons.part_damage["leg_left"] = 0.80
-	GlobalData.weapons.part_damage["body"] = 0.30
-	GlobalData.weapons.part_damage["body_frame"] = 0.10
+	GlobalData.weapons.part_damage["leg"] = 0.80
 	
 	var save_ok := SaveGameIO.save_run()
 	_check(save_ok, "SaveGameIO.save_run succeeded")
@@ -60,13 +59,12 @@ func _test_damage_persistence_cycle() -> void:
 	_check(load_ok, "SaveGameIO.load_run succeeded")
 	
 	# Verify exact restored values
-	_check(is_equal_approx(float(GlobalData.weapons.part_damage.get("head", 0.0)), 0.45), "Head armor damage restored to 0.45")
-	_check(is_equal_approx(float(GlobalData.weapons.part_damage.get("head_frame", 0.0)), 0.20), "Head frame damage restored to 0.20")
+	_check(is_equal_approx(float(GlobalData.weapons.part_damage.get("body", 0.0)), 0.45), "Body armor damage restored to 0.45")
+	_check(is_equal_approx(float(GlobalData.weapons.part_damage.get("body_frame", 0.0)), 0.20), "Body frame damage restored to 0.20")
 	_check(is_equal_approx(float(GlobalData.weapons.part_damage.get("arm_left", 0.0)), 1.0), "ArmLeft armor damage restored to 1.0")
 	_check(is_equal_approx(float(GlobalData.weapons.part_damage.get("arm_left_frame", 0.0)), 0.50), "ArmLeft frame damage restored to 0.50")
-	_check(is_equal_approx(float(GlobalData.weapons.part_damage.get("leg_left", 0.0)), 0.80), "LegLeft armor damage restored to 0.80")
-	_check(is_equal_approx(float(GlobalData.weapons.part_damage.get("body", 0.0)), 0.30), "Body armor damage restored to 0.30")
-	_check(is_equal_approx(float(GlobalData.weapons.part_damage.get("body_frame", 0.0)), 0.10), "Body frame damage restored to 0.10")
+	_check(is_equal_approx(float(GlobalData.weapons.part_damage.get("leg", 0.0)), 0.80), "LegLeft armor damage restored to 0.80")
+
 
 
 func _test_emergency_repair_persistence_cycle() -> void:
@@ -107,32 +105,32 @@ func _test_professional_repair_persistence_cycle() -> void:
 	GlobalData.weapons.reset()
 	GlobalData.currency.credits = 5000
 	
-	# Setup damage and a scrap patch on leg_right
-	GlobalData.weapons.part_damage["leg_right"] = 0.90
-	GlobalData.weapons.part_damage["leg_right_frame"] = 0.50
-	GlobalData.weapons.scrap_patches["leg_right"] = {"tier": 1, "stat_scale": 0.5}
-	GlobalData.weapons.frame_bindings["leg_right"] = true
+	# Setup damage and a scrap patch on leg
+	GlobalData.weapons.part_damage["leg"] = 0.90
+	GlobalData.weapons.part_damage["leg_frame"] = 0.50
+	GlobalData.weapons.scrap_patches["leg"] = {"tier": 1, "stat_scale": 0.5}
+	GlobalData.weapons.frame_bindings["leg"] = true
 	
 	var init_credits: int = GlobalData.currency.credits
-	var cost := RepairSystem.get_professional_repair_cost("leg_right")
+	var cost := RepairSystem.get_professional_repair_cost("leg")
 	_check(cost > 0, "Professional repair cost is positive (%d credits)" % cost)
 	
-	var success := RepairSystem.apply_professional_repair("leg_right")
+	var success := RepairSystem.apply_professional_repair("leg")
 	_check(success, "Professional repair succeeded")
 	_check(GlobalData.currency.credits == init_credits - cost, "Credits correctly deducted")
-	_check(not GlobalData.weapons.part_damage.has("leg_right"), "Damage cleared after professional repair")
-	_check(not GlobalData.weapons.part_damage.has("leg_right_frame"), "Frame damage cleared after professional repair")
-	_check(not GlobalData.weapons.scrap_patches.has("leg_right"), "Scrap patch removed after professional repair")
-	_check(not GlobalData.weapons.frame_bindings.has("leg_right"), "Frame bindings removed after professional repair")
+	_check(not GlobalData.weapons.part_damage.has("leg"), "Damage cleared after professional repair")
+	_check(not GlobalData.weapons.part_damage.has("leg_frame"), "Frame damage cleared after professional repair")
+	_check(not GlobalData.weapons.scrap_patches.has("leg"), "Scrap patch removed after professional repair")
+	_check(not GlobalData.weapons.frame_bindings.has("leg"), "Frame bindings removed after professional repair")
 	
 	# Save, reset, load
 	SaveGameIO.save_run()
 	GlobalData.weapons.reset()
 	SaveGameIO.load_run()
 	
-	_check(not GlobalData.weapons.part_damage.has("leg_right"), "leg_right remains pristine after reload")
-	_check(not GlobalData.weapons.scrap_patches.has("leg_right"), "scrap patch remains gone after reload")
-	_check(not GlobalData.weapons.frame_bindings.has("leg_right"), "frame bindings remain gone after reload")
+	_check(not GlobalData.weapons.part_damage.has("leg"), "leg remains pristine after reload")
+	_check(not GlobalData.weapons.scrap_patches.has("leg"), "scrap patch remains gone after reload")
+	_check(not GlobalData.weapons.frame_bindings.has("leg"), "frame bindings remain gone after reload")
 
 
 func _test_destruction_reconstruction_cycle() -> void:

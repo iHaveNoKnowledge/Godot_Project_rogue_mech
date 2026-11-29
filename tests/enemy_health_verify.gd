@@ -53,14 +53,14 @@ func _verify_layouts() -> void:
 	_check(simple.parts["body"]["frame_hp"] == 100.0, "SIMPLE body frame 100")
 	_check(simple.is_player == false, "SIMPLE is_player false")
 
-	# FULL: six mech slots
+	# FULL: four mech slots (ADR 0001: head is part of the body, legs are one leg unit)
 	var full = await _make_health(1)
-	_check(full.parts.size() == 6, "FULL has 6 parts")
-	_check(full.parts.has("head") and full.parts.has("body"), "FULL has head+body")
+	_check(full.parts.size() == 4, "FULL has 4 parts")
+	_check(full.parts.has("body") and not full.parts.has("head"), "FULL has body (head merged)")
 	_check(full.parts.has("arm_left") and full.parts.has("arm_right"), "FULL has arms")
-	_check(full.parts.has("leg_left") and full.parts.has("leg_right"), "FULL has legs")
-	_check(full.parts["body"]["armor_hp"] == 80.0, "FULL body armor 80")
-	_check(full.parts["body"]["frame_hp"] == 60.0, "FULL body frame 60")
+	_check(full.parts.has("leg") and not full.parts.has("leg_left"), "FULL has one leg unit")
+	_check(full.parts["body"]["armor_hp"] == 120.0, "FULL body armor 120 (body 80 + head 40)")
+	_check(full.parts["body"]["frame_hp"] == 90.0, "FULL body frame 90 (body 60 + head 30)")
 
 	# TANK: hull/turret/treads
 	var tank = await _make_health(2)
@@ -142,5 +142,5 @@ func _verify_full_scenes() -> void:
 		var hs = inst.get_node_or_null("HealthSystem")
 		_check(hs != null, "%s has HealthSystem" % scene_path)
 		if hs:
-			_check(hs.parts.size() == 6, "%s parts = FULL (6)" % scene_path)
+			_check(hs.parts.size() == 4, "%s parts = FULL (4)" % scene_path)
 		inst.queue_free()

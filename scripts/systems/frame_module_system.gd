@@ -12,30 +12,26 @@ const FrameSys = preload("res://scripts/systems/frame_system.gd")
 ## chips that break game rules and create exponential combat synergies.
 ## ---------------------------------------------------------------------------
 
+# ADR 0001: body absorbs the head (3 + 1 = 4 sockets); the leg unit has one
+# socket per leg (2 total). Arms keep one each.
 const DEFAULT_SOCKET_COUNTS: Dictionary = {
-	"head": 1,
-	"body": 3,
-	"torso": 3,
+	"body": 4,
 	"arm_left": 1,
 	"arm_right": 1,
-	"leg_left": 1,
-	"leg_right": 1,
+	"leg": 2,
 }
 
-# Legacy alias for backward compatibility with older tests/callers
+# Socket counts after the merge (kept under the old name for older callers).
 const SOCKET_COUNTS: Dictionary = {
-	"torso": 3,
+	"body": 4,
 	"arm_left": 1,
 	"arm_right": 1,
-	"leg_left": 1,
-	"leg_right": 1,
+	"leg": 2,
 }
 
 static func normalize_slot_name(slot: String) -> String:
 	var s := str(slot).to_lower().strip_edges()
-	if s == "torso":
-		return "body"
-	return s
+	return String(GlobalData.LEGACY_SLOT_ALIAS.get(s, s))
 
 const MODULE_CATALOG: Dictionary = {
 	"v8_twin_turbo": {
@@ -404,7 +400,7 @@ static func init_slots_if_needed() -> void:
 	if GlobalData == null or GlobalData.weapons == null:
 		return
 	var modules: Dictionary = GlobalData.weapons.frame_modules
-	var all_slots := ["head", "body", "arm_left", "arm_right", "leg_left", "leg_right"]
+	var all_slots := ["body", "arm_left", "arm_right", "leg"]
 	for slot in all_slots:
 		var target_count: int = get_socket_count(slot)
 		if not modules.has(slot) or not (modules[slot] is Array):
@@ -455,13 +451,14 @@ static func is_slot_compatible(module_category: String, target_slot: String) -> 
 	var slot := normalize_slot_name(target_slot)
 	if cat == "universal":
 		return true
-	if cat == "head" and slot == "head":
+	# "head" modules now sit in the body slot (ADR 0001).
+	if cat == "head" and slot == "body":
 		return true
-	if (cat == "torso" or cat == "body") and (slot == "body" or slot == "torso"):
+	if (cat == "torso" or cat == "body") and slot == "body":
 		return true
 	if cat == "arm" and (slot == "arm_left" or slot == "arm_right"):
 		return true
-	if cat == "leg" and (slot == "leg_left" or slot == "leg_right"):
+	if cat == "leg" and slot == "leg":
 		return true
 	return false
 

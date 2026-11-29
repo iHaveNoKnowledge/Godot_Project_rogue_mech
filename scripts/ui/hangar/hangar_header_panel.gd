@@ -55,12 +55,10 @@ func build(root: Control) -> void:
 	hdr_box.add_child(controller.tab_container)
 
 	var slots = [
-		{"id": "head", "label": "HEAD"},
-		{"id": "body", "label": "BODY"},
+		{"id": "body", "label": "BODY+HEAD"},
 		{"id": "arm_left", "label": "L.ARM"},
 		{"id": "arm_right", "label": "R.ARM"},
-		{"id": "leg_left", "label": "L.LEGS"},
-		{"id": "leg_right", "label": "R.LEGS"},
+		{"id": "leg", "label": "LEGS"},
 		{"id": "weapon_left", "label": "L.HAND"},
 		{"id": "weapon_right", "label": "R.HAND"},
 		{"id": "shoulder_left", "label": "L.SHLDR"},
@@ -280,8 +278,8 @@ func update_slot_indicators() -> void:
 	if controller == null or not ("slot_tab_buttons" in controller):
 		return
 	var base_labels = {
-		"head": "HEAD", "body": "BODY", "arm_left": "L.ARM", "arm_right": "R.ARM",
-		"leg_left": "L.LEGS", "leg_right": "R.LEGS", "weapon_left": "L.HAND",
+		"body": "BODY+HEAD", "arm_left": "L.ARM", "arm_right": "R.ARM",
+		"leg": "LEGS", "weapon_left": "L.HAND",
 		"weapon_right": "R.HAND", "shoulder_left": "L.SHLDR", "shoulder_right": "R.SHLDR",
 		"weapon_carry": "BACK CARRY"
 	}

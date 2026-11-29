@@ -145,11 +145,11 @@ func test_durability_def_reduction_not_hp() -> void:
 
 	# Pin head max_hp to a known value first (the default plate's HP is
 	# whatever the catalog ships), then degrade durability to 70% (0.70).
-	GlobalData.weapons.equipped_parts["head"]["max_hp"] = 30.0
-	GlobalData.weapons.equipped_parts["head"]["hp"] = 30.0
-	GlobalData.weapons.equipped_parts["head"]["durability"] = 0.70
+	GlobalData.weapons.equipped_parts["body"]["max_hp"] = 30.0
+	GlobalData.weapons.equipped_parts["body"]["hp"] = 30.0
+	GlobalData.weapons.equipped_parts["body"]["durability"] = 0.70
 
-	var dur = GlobalData.get_part_durability("head")
+	var dur = GlobalData.get_part_durability("body")
 	assert_true(is_equal_approx(dur, 0.70), "Head durability is 70%%")
 
 	# DEF multiplier must be exactly 0.70 (same % reduction)
@@ -162,8 +162,8 @@ func test_durability_def_reduction_not_hp() -> void:
 	health.set_script(mecha_health_script)
 	add_child(health)
 
-	var head_max_armor = health.parts["head"]["max_armor"]
-	var base_hp = float(GlobalData.weapons.equipped_parts["head"].get("max_hp", 30.0))
+	var head_max_armor = health.parts["body"]["max_armor"]
+	var base_hp = float(GlobalData.weapons.equipped_parts["body"].get("max_hp", 30.0))
 	assert_true(is_equal_approx(head_max_armor, base_hp), "Head max_armor remains full HP (%.0f), NOT reduced by durability" % base_hp)
 
 	health.queue_free()

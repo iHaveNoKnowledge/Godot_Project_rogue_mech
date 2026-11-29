@@ -568,10 +568,8 @@ func build_pending_register_banner(slot: int) -> void:
 		var name_lbl := Label.new()
 		name_lbl.add_theme_font_size_override("font_size", 11)
 		match required:
-			"leg_left":
-				name_lbl.text = "LEFT LEG"
-			"leg_right":
-				name_lbl.text = "RIGHT LEG"
+			"leg":
+				name_lbl.text = "LEG UNIT"
 			_:
 				name_lbl.text = required.to_upper()
 		row.add_child(name_lbl)

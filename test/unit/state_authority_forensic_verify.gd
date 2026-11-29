@@ -109,7 +109,7 @@ func _case_a_switch() -> void:
 	var id_a: String = GlobalData.hangar.active_hangar_mech_id
 	# Distinct A state.
 	GlobalData.weapons.chassis_id = "standard"
-	GlobalData.weapons.part_damage = {"arm_left": 0.6, "leg_left": 0.3}
+	GlobalData.weapons.part_damage = {"arm_left": 0.6, "leg": 0.3}
 	GlobalData.weapons.weapon_loadout = {"left": "w_A_left", "right": "w_A_right", "carry": [], "ammo": {}}
 	HangarManager.save_active()
 	# Park B then give it pristine distinct state.
@@ -204,12 +204,12 @@ func _case_c_repeated_swap() -> void:
 	# Seed distinct partial damage.
 	HangarManager.load_mech_state(id_a)
 	GlobalData.weapons.chassis_id = "standard"
-	GlobalData.weapons.part_damage = {"leg_left": 0.5, "head": 0.2}
+	GlobalData.weapons.part_damage = {"leg": 0.5, "body": 0.2}
 	GlobalData.weapons.weapon_loadout = {"left": "w_A_left", "right": "w_A_right", "carry": [], "ammo": {}}
 	HangarManager.save_mech_state(id_a)
 	HangarManager.load_mech_state(id_b)
 	GlobalData.weapons.chassis_id = "aegis"
-	GlobalData.weapons.part_damage = {"leg_right": 0.7, "arm_right": 0.1}
+	GlobalData.weapons.part_damage = {"leg": 0.7, "arm_right": 0.1}
 	GlobalData.weapons.weapon_loadout = {"left": "w_B_left", "right": "w_B_right", "carry": [], "ammo": {}}
 	HangarManager.save_mech_state(id_b)
 	var expect_a: Dictionary = _berth_state(id_a)
@@ -241,7 +241,7 @@ func _case_d1_sacrifice_grand_entry() -> void:
 	HangarManager.ensure_roster()
 	# Old mech heavily damaged (sacrifice trigger condition).
 	GlobalData.weapons.chassis_id = "standard"
-	GlobalData.weapons.part_damage = {"body": 1.0, "body_frame": 1.0, "arm_left": 1.0, "leg_left": 0.5}
+	GlobalData.weapons.part_damage = {"body": 1.0, "body_frame": 1.0, "arm_left": 1.0, "leg": 0.5}
 	GlobalData.weapons.weapon_loadout = {"left": "w_old_left", "right": "w_old_right", "carry": [], "ammo": {}}
 	HangarManager.save_active()
 	var old_id: String = GlobalData.hangar.active_hangar_mech_id
@@ -309,14 +309,14 @@ func _case_e_save_load_roundtrip() -> void:
 	HangarManager.ensure_roster()
 	var id_a: String = GlobalData.hangar.active_hangar_mech_id
 	GlobalData.weapons.chassis_id = "standard"
-	GlobalData.weapons.part_damage = {"leg_left": 0.5}
+	GlobalData.weapons.part_damage = {"leg": 0.5}
 	GlobalData.weapons.weapon_loadout = {"left": "w_A_left", "right": "w_A_right", "carry": [], "ammo": {}}
 	HangarManager.save_active()
 	var built: Dictionary = HangarManager.build("MechB")
 	var id_b: String = str(built.get("id", ""))
 	HangarManager.load_mech_state(id_b)
 	GlobalData.weapons.chassis_id = "aegis"
-	GlobalData.weapons.part_damage = {"leg_right": 0.25}
+	GlobalData.weapons.part_damage = {"leg": 0.25}
 	GlobalData.weapons.weapon_loadout = {"left": "w_B_left", "right": "w_B_right", "carry": [], "ammo": {}}
 	HangarManager.save_mech_state(id_b)
 	HangarManager.switch_mech(id_b)

@@ -15,12 +15,10 @@ func _ready() -> void:
 		return
 
 	var loadout := {
-		"head": {"frame": {"id":"frame_head_01","equipped":true}, "armor": {"id":"wanzer_local_head_001","equipped":true,"path":"res://resources/mech/parts/head/wanzer_local_001.tres","slot":"head"}},
 		"body": {"frame": {"id":"frame_body_01","equipped":true}, "armor": {"id":"wanzer_local_body_001","equipped":true,"path":"res://resources/mech/parts/body/wanzer_local_001.tres","slot":"body"}},
 		"arm_left": {"frame": {"id":"frame_arm_left_01","equipped":true}, "armor": {"id":"wanzer_local_arm_left_001","equipped":true,"path":"res://resources/mech/parts/arm_left/wanzer_local_001.tres","slot":"arm_left"}},
 		"arm_right": {"frame": {"id":"frame_arm_right_01","equipped":true}, "armor": {"id":"wanzer_local_arm_right_001","equipped":true,"path":"res://resources/mech/parts/arm_right/wanzer_local_001.tres","slot":"arm_right"}},
-		"leg_left": {"frame": {"id":"frame_leg_left_01","equipped":true}, "armor": {"id":"wanzer_local_leg_left_001","equipped":true,"path":"res://resources/mech/parts/leg_left/wanzer_local_001.tres","slot":"leg_left"}},
-		"leg_right": {"frame": {"id":"frame_leg_right_01","equipped":true}, "armor": {"id":"wanzer_local_leg_right_001","equipped":true,"path":"res://resources/mech/parts/leg_right/wanzer_local_001.tres","slot":"leg_right"}},
+		"leg": {"frame": {"id":"frame_leg_left_01","equipped":true}, "armor": {"id":"wanzer_local_leg_left_001","equipped":true,"path":"res://resources/mech/parts/leg_left/wanzer_local_001.tres","slot":"leg"}},
 	}
 
 	pm.refresh_from_loadout(loadout)

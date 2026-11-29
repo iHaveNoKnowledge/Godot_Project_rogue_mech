@@ -41,7 +41,7 @@ var _accent_color: Color = Color(0.3, 0.6, 1.0, 1.0)
 var _highlight_color: Color = Color(1.0, 0.9, 0.3, 1.0)
 var _dim_color: Color = Color(0.5, 0.5, 0.5, 1.0)
 var current_mode: String = "armor" # "armor", "frame", "attachment", "chassis", "upgrade"
-var selected_slot: String = "head"
+var selected_slot: String = "body"
 var selected_part_path: String = ""
 var selected_part_id: String = ""
 # The selected weapon INSTANCE's uid (per-instance equip: exactly that copy

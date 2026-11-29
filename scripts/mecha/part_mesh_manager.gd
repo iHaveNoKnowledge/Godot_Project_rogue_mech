@@ -69,7 +69,7 @@ func _hide_all_legacy_models() -> void:
 	if zenisrev:
 		zenisrev.visible = false
 
-	for slot in GlobalData.MECHA_SLOTS:
+	for slot in GlobalData.VISUAL_SECTIONS:
 		var p_node = _get_slot_parent_node(slot)
 		if p_node:
 			_hide_legacy_slot_meshes(p_node)
@@ -839,25 +839,26 @@ func refresh_slots() -> void:
 	# repair) every slot renders a faint skeleton so the driver can still see
 	# where each destroyed part goes and place scrap armor on it.
 	if float(GlobalData.weapons.part_damage.get("body_frame", 0.0)) >= 1.0:
-		for slot in GlobalData.MECHA_SLOTS:
+		for slot in GlobalData.VISUAL_SECTIONS:
 			if ghost_mode:
 				_render_ghost_skeleton(slot)
 			else:
 				hide_slot_completely(slot)
 		return
-	for slot in GlobalData.MECHA_SLOTS:
+	for slot in GlobalData.VISUAL_SECTIONS:
 		# A destroyed limb (inner frame gone) is gone for good: the slot renders
 		# nothing rather than a floating ghost frame, matching combat where the
 		# broken part is removed from the mech. In ghost mode (emergency repair /
 		# from-zero assembly) the skeleton stays visible so the player can see
 		# where the missing frame goes and place a scrap patch on it.
-		if float(GlobalData.weapons.part_damage.get(slot + "_frame", 0.0)) >= 1.0:
+		var data_slot := GlobalData.data_slot_for_section(slot)
+		if float(GlobalData.weapons.part_damage.get(data_slot + "_frame", 0.0)) >= 1.0:
 			if ghost_mode:
 				_render_ghost_skeleton(slot)
 			else:
 				hide_slot_completely(slot)
 			continue
-		_rebuild_slot(slot, GlobalData.weapons.equipped_frames.get(slot), GlobalData.weapons.equipped_parts.get(slot), true)
+		_rebuild_slot(slot, GlobalData.weapons.equipped_frames.get(data_slot), GlobalData.weapons.equipped_parts.get(data_slot), true)
 
 
 # Builds every armor slot from explicit per-slot frame + armor dictionaries —
@@ -866,13 +867,16 @@ func refresh_slots() -> void:
 # a {"frame": {...}, "armor": {...}} pair (either may be null/empty).
 func refresh_from_loadout(loadout: Dictionary) -> void:
 	_hide_all_legacy_models()
-	for slot in GlobalData.MECHA_SLOTS:
-		var entry: Dictionary = loadout.get(slot, {})
+	for slot in GlobalData.VISUAL_SECTIONS:
+		var entry: Dictionary = loadout.get(GlobalData.data_slot_for_section(slot), {})
 		_rebuild_slot(slot, entry.get("frame"), entry.get("armor"), false)
 
 
 # Core per-slot rebuild shared by refresh_slots() and refresh_from_loadout().
 func _rebuild_slot(slot: String, frame_data: Variant, equipped: Variant, apply_player_scrap: bool) -> void:
+	# `slot` is a visual section (see GlobalData.VISUAL_SECTIONS); scrap patches are
+	# stored per data slot, so look them up through that.
+	var data_slot := GlobalData.data_slot_for_section(slot)
 	var has_frame = frame_data != null and not (frame_data is Dictionary and frame_data.is_empty())
 
 	var is_armor_equipped = (
@@ -893,15 +897,18 @@ func _rebuild_slot(slot: String, frame_data: Variant, equipped: Variant, apply_p
 		else:
 			# NO INNER FRAME EQUIPPED: Hide slot completely
 			hide_slot_completely(slot)
-	elif apply_player_scrap and GlobalData.weapons.scrap_patches.has(slot):
+	elif apply_player_scrap and GlobalData.weapons.scrap_patches.has(data_slot):
 		# EMERGENCY SCRAP PATCH: the slot was rebuilt from scrap, so show the
 		# bare inner frame (or scrap stand-in) plus the crude patch primitives
 		# the driver placed on it.
 		initialize_slot(slot, null, apply_player_scrap, frame_data)
 		_show_inner_frame(slot)
 		_render_scrap_patch(slot)
-	elif not is_armor_equipped:
-		# INNER FRAME EQUIPPED, NO ARMOR: Render bare skeletal inner frame only
+	elif not is_armor_equipped or slot == "head":
+		# INNER FRAME EQUIPPED, NO ARMOR: Render bare skeletal inner frame only.
+		# The head section never takes the body's armor mesh (that would draw the whole
+		# torso armor on the head). The head is part of the body (ADR 0001), so its armor
+		# comes from the body part only.
 		initialize_slot(slot, null, apply_player_scrap, frame_data)
 		_show_inner_frame(slot)
 	else:
@@ -1041,7 +1048,8 @@ func _get_slot_parent_node(slot_name: String) -> Node3D:
 	var mecha = get_parent()
 	if not mecha:
 		return null
-	var node_name: String = GlobalData.SLOT_TO_NODE.get(slot_name.to_lower(), "")
+	# Visual sections (head, leg_left, leg_right) resolve to their own node.
+	var node_name: String = GlobalData.SECTION_TO_NODE.get(slot_name.to_lower(), GlobalData.SLOT_TO_NODE.get(slot_name.to_lower(), ""))
 	if node_name == "":
 		return null
 	return mecha.get_node_or_null(node_name)

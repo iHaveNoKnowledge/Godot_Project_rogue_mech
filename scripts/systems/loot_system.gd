@@ -363,7 +363,7 @@ func spawn_arm_weapon_drop(drop_pos: Vector3, archetype: int, arm_slot: String) 
 # A random non-blueprint armor plate off the enemy's wreck, as a real armor
 # instance the hangar can equip. Occasional (not every kill) by design.
 func _roll_salvaged_armor() -> Dictionary:
-	var slots: Array[String] = ["head", "body", "arm_left", "arm_right", "leg_left", "leg_right"]
+	var slots: Array[String] = ["body", "arm_left", "arm_right", "leg"]
 	var slot: String = slots[randi() % slots.size()]
 	var catalog: Array = GlobalData.armor_catalog.get(slot, [])
 	var eligible: Array = []

@@ -96,10 +96,10 @@ func _run() -> void:
 	# ---- ACTIVE: v8 dash stacking + berserk speed scale with live state ----
 	# (v8 is leg-category → leg slot; the category gate correctly rejects body)
 	_check(not FrameModuleSystem.install_module("body", 0, "v8_twin_turbo"), "category gate rejects leg module in body socket")
-	FrameModuleSystem.install_module("leg_left", 0, "v8_twin_turbo")
+	FrameModuleSystem.install_module("leg", 0, "v8_twin_turbo")
 	_check(_close(FrameModuleSystem.calculate_dash_stack_multiplier(0), 1.0), "v8 zero stacks neutral")
 	_check(FrameModuleSystem.calculate_dash_stack_multiplier(3) > 1.5, "v8 full stacks boost dash (causal)")
-	FrameModuleSystem.uninstall_module("leg_left", 0)
+	FrameModuleSystem.uninstall_module("leg", 0)
 	FrameModuleSystem.install_module("body", 0, "exposed_frame_berserk")
 	_check(_close(FrameModuleSystem.calculate_berserk_speed_multiplier(), 1.0), "berserk neutral on intact mech")
 	(GlobalData.weapons.part_damage as Dictionary)["arm_left"] = 1.0
@@ -140,20 +140,20 @@ func _run() -> void:
 	FrameModuleSystem.uninstall_module("body", 0)
 
 	# ---- INERT (pinned): legacy lock-on/spread/recoil/melee/roller/jump bonuses ----
-	FrameModuleSystem.install_module("head", 0, "mod_targeting_fcs")
+	FrameModuleSystem.install_module("body", 0, "mod_targeting_fcs")
 	var spread0 := PartPenaltySystem.total_spread_penalty()
 	var lock0 := PartPenaltySystem.head_lock_on_multiplier()
 	_check(_close(float(FrameModuleSystem.get_module_effect("mod_targeting_fcs", "lock_on_bonus", 0.0)), 0.40), "lock_on_bonus data present")
 	_check(PartPenaltySystem.total_spread_penalty() == spread0 and PartPenaltySystem.head_lock_on_multiplier() == lock0, "lock/spread behavior identical with mod installed (inert)")
-	FrameModuleSystem.uninstall_module("head", 0)
+	FrameModuleSystem.uninstall_module("body", 0)
 	FrameModuleSystem.install_module("arm_left", 0, "mod_recoil_gyro_l")
 	_check(_close(float(FrameModuleSystem.get_module_effect("mod_recoil_gyro_l", "recoil_reduction", 0.0)), 0.35), "recoil_reduction data present")
 	FrameModuleSystem.uninstall_module("arm_left", 0)
-	FrameModuleSystem.install_module("leg_left", 0, "mod_roller_overdrive_l")
-	FrameModuleSystem.install_module("leg_right", 0, "mod_shock_absorbers_r")
+	FrameModuleSystem.install_module("leg", 0, "mod_roller_overdrive_l")
+	FrameModuleSystem.install_module("leg", 1, "mod_shock_absorbers_r")
 	_check(FrameModuleSystem.has_module("mod_roller_overdrive_l") and FrameModuleSystem.has_module("mod_shock_absorbers_r"), "mobility mods install")
-	FrameModuleSystem.uninstall_module("leg_left", 0)
-	FrameModuleSystem.uninstall_module("leg_right", 0)
+	FrameModuleSystem.uninstall_module("leg", 0)
+	FrameModuleSystem.uninstall_module("leg", 1)
 
 	# ---- INERT (pinned): uncalled module calculators + backpack secondary fields ----
 	_check(FrameModuleSystem.calculate_berserk_melee_multiplier() == 1.0, "berserk melee calc defined but unconsumed (returns neutral)")

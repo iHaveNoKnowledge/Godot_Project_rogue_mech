@@ -46,7 +46,7 @@ func _test_hollow_ghost_part_recovery() -> void:
 
 	# Simulate a hollow/ghost part with only a uid and no name/stats
 	GlobalData.weapons.equipped_parts["arm_left"] = {"uid": "a_ghost_123", "equipped": true}
-	GlobalData.weapons.equipped_parts["leg_right"] = {}
+	GlobalData.weapons.equipped_parts["leg"] = {}
 
 	# Run instance validation & default recovery
 	SaveGameIO.ensure_equipped_parts_are_instances()
@@ -56,8 +56,8 @@ func _test_hollow_ghost_part_recovery() -> void:
 	_check(healed_arm != null and healed_arm.has("name") and healed_arm["name"] != "Unknown Armor", "Hollow arm_left healed into real part: " + str(healed_arm.get("name", "")))
 	_check(healed_arm.has("hp") and float(healed_arm.get("hp", 0)) > 0, "Healed arm_left has valid positive HP")
 
-	var healed_leg = GlobalData.weapons.equipped_parts.get("leg_right")
-	_check(healed_leg != null and healed_leg.has("name") and healed_leg["name"] != "Unknown Armor", "Empty leg_right healed into real part: " + str(healed_leg.get("name", "")))
+	var healed_leg = GlobalData.weapons.equipped_parts.get("leg")
+	_check(healed_leg != null and healed_leg.has("name") and healed_leg["name"] != "Unknown Armor", "Empty leg unit healed into real part: " + str(healed_leg.get("name", "")))
 
 
 func _test_hangar_ui_displays_real_names() -> void:
@@ -68,7 +68,7 @@ func _test_hangar_ui_displays_real_names() -> void:
 	var hangar = hangar_scene.instantiate()
 	add_child(hangar)
 
-	for slot in ["head", "body", "arm_left", "arm_right", "leg_left", "leg_right"]:
+	for slot in ["body", "body", "arm_left", "arm_right", "leg", "leg"]:
 		hangar.slot_panel.select(slot)
 		var text = hangar.currently_equipped_label.text
 		_check(text != "" and text != "Unknown Armor" and not "Unknown" in text, "Slot %s displays real name in Hangar: '%s'" % [slot, text])

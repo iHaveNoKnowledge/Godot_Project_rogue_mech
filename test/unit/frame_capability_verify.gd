@@ -106,16 +106,18 @@ func _test_module_sockets_and_layouts() -> void:
 			"head": 0, "body": 2, "arm_left": 2, "arm_right": 0, "leg_left": 1, "leg_right": 1
 		}
 	}
-	_check(FrameSys.get_frame_module_slots(frame_a, "head") == 1, "[7a] Frame A head sockets == 1")
-	_check(FrameSys.get_frame_module_slots(frame_b, "head") == 0, "[7b] Frame B head sockets == 0")
+	# ADR 0001: head sockets merge into the body (3 + 1 = 4); legs merge into one unit.
+	_check(FrameSys.get_frame_module_slots(frame_a, "body") == 4, "[7a] Frame A body sockets == 4 (head 1 + body 3)")
+	_check(FrameSys.get_frame_module_slots(frame_b, "body") == 2, "[7b] Frame B body sockets == 2 (head 0 + body 2)")
 	_check(FrameSys.get_frame_module_slots(frame_a, "arm_left") == 1, "[7c] Frame A arm_left sockets == 1")
 	_check(FrameSys.get_frame_module_slots(frame_b, "arm_left") == 2, "[7d] Frame B arm_left sockets == 2")
 	_check(FrameSys.get_frame_module_slots(frame_b, "arm_right") == 0, "[7e] Frame B arm_right sockets == 0")
+	_check(FrameSys.get_frame_module_slots(frame_a, "leg") == 2, "[7f] Frame A leg unit sockets == 2 (1 per leg)")
 
-	# 8. Head socket lookup
+	# 8. A head lookup is an alias of the body slot now
 	var head_def := FrameSys.get_frame_definition("frame_head_01")
-	var head_sockets := FrameSys.get_frame_module_slots(head_def, "head")
-	_check(head_sockets == 1, "[8] Standard head frame module slots == 1")
+	_check(FrameSys.get_frame_module_slots(head_def, "head") == FrameSys.get_frame_module_slots(head_def, "body"),
+		"[8] 'head' sockets resolve to the body slot")
 
 
 func _test_generator_and_backpack_compatibility() -> void:
@@ -265,12 +267,12 @@ func _test_total_weight_consistency_and_breakdown() -> void:
 	GlobalData.weapons.power_core_id = "combustion"
 
 	# 21. Armor weight included once
-	var head_part = GlobalData.weapons.equipped_parts.get("head")
-	var head_weight: float = float(head_part.get("weight", 0.0)) if head_part is Dictionary else float(head_part.weight)
-	GlobalData.weapons.equipped_parts.erase("head")
-	var weight_without_head_armor := LoadoutSystem.get_total_mecha_weight()
-	_check(is_equal_approx(weight_combustion - weight_without_head_armor, head_weight), "[21] Armor weight included exactly once")
-	GlobalData.weapons.equipped_parts["head"] = head_part
+	var arm_part = GlobalData.weapons.equipped_parts.get("arm_left")
+	var arm_weight: float = float(arm_part.get("weight", 0.0)) if arm_part is Dictionary else float(arm_part.weight)
+	GlobalData.weapons.equipped_parts.erase("arm_left")
+	var weight_without_arm_armor := LoadoutSystem.get_total_mecha_weight()
+	_check(is_equal_approx(weight_combustion - weight_without_arm_armor, arm_weight), "[21] Armor weight included exactly once")
+	GlobalData.weapons.equipped_parts["arm_left"] = arm_part
 
 	# 22. Weapon weight included once
 	var weapon_wt := LoadoutSystem.get_loadout_weapon_weight()

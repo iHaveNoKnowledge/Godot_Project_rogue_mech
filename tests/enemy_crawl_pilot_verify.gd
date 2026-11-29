@@ -61,8 +61,7 @@ func _verify_crawl() -> void:
 	var base_speed: float = enemy.move_speed
 
 	# Destroy both legs but keep arms intact.
-	_destroy(hs, "leg_left")
-	_destroy(hs, "leg_right")
+	_destroy(hs, "leg")
 	await get_tree().process_frame
 
 	_check(enemy.ragdolled, "enemy ragdolls when both legs are destroyed")
@@ -100,8 +99,7 @@ func _verify_all_limbs_eject() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 
-	_destroy(rusher.health_system, "leg_left")
-	_destroy(rusher.health_system, "leg_right")
+	_destroy(rusher.health_system, "leg")
 	_destroy(rusher.health_system, "arm_left")
 	_destroy(rusher.health_system, "arm_right")
 	await get_tree().process_frame

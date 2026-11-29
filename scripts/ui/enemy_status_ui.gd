@@ -54,12 +54,7 @@ func _create_ui() -> void:
 	root_vbox.alignment = BoxContainer.ALIGNMENT_CENTER
 	panel.add_child(root_vbox)
 
-	# Row 1: HEAD
-	var row1 = HBoxContainer.new()
-	row1.alignment = BoxContainer.ALIGNMENT_CENTER
-	row1.add_theme_constant_override("separation", 2)
-	root_vbox.add_child(row1)
-	_add_block(row1, "head")
+	# ADR 0001: the head is part of the body, so it has no row of its own.
 
 	# Row 2: L.ARM | BODY | R.ARM
 	var row2 = HBoxContainer.new()
@@ -75,8 +70,7 @@ func _create_ui() -> void:
 	row3.alignment = BoxContainer.ALIGNMENT_CENTER
 	row3.add_theme_constant_override("separation", 2)
 	root_vbox.add_child(row3)
-	_add_block(row3, "leg_left")
-	_add_block(row3, "leg_right")
+	_add_block(row3, "leg")
 
 
 func _add_block(parent: Control, part_name: String) -> void:

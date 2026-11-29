@@ -440,7 +440,7 @@ static func generate_mech_loadout(archetype: int, faction_paint: Dictionary = {}
 			# Outland wanderers use random tier outside both factions (scrap mix)
 			faction_tier = randi_range(1, 3) if FS.get_time_days() >= 15 else randi_range(1, 2)
 	var loadout: Dictionary = {}
-	var slots: Array = ["head", "body", "arm_left", "arm_right", "leg_left", "leg_right"]
+	var slots: Array = ["body", "arm_left", "arm_right", "leg"]
 	for slot in slots:
 		var frame_entry: Dictionary = {}
 		var frames = frame_cat.get(slot, [])

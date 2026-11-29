@@ -28,7 +28,7 @@ func _ready() -> void:
 	GlobalData.narrative.mech_less = false
 	GlobalData.weapons._ensure_default_frames()
 	var armor = load("res://resources/mech/stock/head_standard.tres")
-	GlobalData.weapons.equipped_parts["head"] = armor
+	GlobalData.weapons.equipped_parts["body"] = armor
 
 	var intermission = load("res://scenes/ui/intermission_ui.tscn").instantiate()
 	add_child(intermission)
@@ -43,7 +43,7 @@ func _ready() -> void:
 	_check(intermission.current_view == "status", "Mech Status becomes the current view")
 	var bars_container: Node = intermission.get("status_bars_container")
 	_check(bars_container != null and bars_container.visible, "status bars container is shown")
-	var full_ratio := _find_bar_ratio(bars_container, "head")
+	var full_ratio := _find_bar_ratio(bars_container, "body")
 	_check(absf(full_ratio - 1.0) < 0.02, "undamaged armor bar reads ~100%% (got %.2f)" % full_ratio)
 
 	# Regression: the info panel must render fully inside the viewport and must
@@ -59,24 +59,24 @@ func _ready() -> void:
 			"info panel stays clear of the BoardHUD right column (right edge %.0f)" % info_rect.end.x)
 
 	# Apply live damage: armor at 50%, frame at 20% remaining.
-	GlobalData.weapons.part_damage["head"] = 0.5
-	GlobalData.weapons.part_damage["head_frame"] = 0.8
+	GlobalData.weapons.part_damage["body"] = 0.5
+	GlobalData.weapons.part_damage["body_frame"] = 0.8
 	intermission._rebuild_status_bars()
 	await get_tree().process_frame
-	var armor_ratio := _find_bar_ratio(bars_container, "head", 1)
-	var frame_ratio := _find_bar_ratio(bars_container, "head", 2)
+	var armor_ratio := _find_bar_ratio(bars_container, "body", 1)
+	var frame_ratio := _find_bar_ratio(bars_container, "body", 2)
 	_check(absf(armor_ratio - 0.5) < 0.02, "armor bar follows slot damage (got %.2f)" % armor_ratio)
 	_check(absf(frame_ratio - 0.2) < 0.02, "frame bar follows slot_frame damage (got %.2f)" % frame_ratio)
 
 	# Destroyed part -> its HpPartBar should read destroyed (ratio 0).
-	GlobalData.weapons.part_damage["head"] = 1.0
+	GlobalData.weapons.part_damage["body"] = 1.0
 	intermission._rebuild_status_bars()
 	await get_tree().process_frame
-	var destroyed_ratio := _find_bar_ratio(bars_container, "head", 1)
+	var destroyed_ratio := _find_bar_ratio(bars_container, "body", 1)
 	_check(destroyed_ratio <= 0.01, "destroyed armor bar reads empty (got %.2f)" % destroyed_ratio)
 
 	# Text summary totals also mirror the damage.
-	GlobalData.weapons.part_damage["head"] = 0.5
+	GlobalData.weapons.part_damage["body"] = 0.5
 	var status_text: String = intermission._build_mech_status_text()
 	_check(status_text.contains("ARMOR:"), "status text includes the ARMOR total line")
 	_check(status_text.contains("FRAME:"), "status text includes the FRAME total line")
@@ -109,7 +109,7 @@ func _ready() -> void:
 	intermission._on_status_pressed()
 	await get_tree().process_frame
 	_check(intermission.current_view == "status", "Mech Status works while on foot")
-	_check(_find_bar_ratio(bars_container, "head") == -1.0, "no HP bars are built while on foot")
+	_check(_find_bar_ratio(bars_container, "body") == -1.0, "no HP bars are built while on foot")
 
 	print("INTERMISSION_MECH_STATUS_BARS_VERIFY: checks=%d fails=%d" % [_checks, _fails])
 	await get_tree().process_frame

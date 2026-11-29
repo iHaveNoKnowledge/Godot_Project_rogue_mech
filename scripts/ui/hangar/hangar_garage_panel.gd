@@ -581,7 +581,7 @@ func update_camera_focus(slot: String) -> void:
 	if slot == "backpack":
 		slot = "weapon_carry"
 	elif slot == "legs":
-		slot = "leg_left"
+		slot = "leg"
 
 	# Use MechaScaleSystem.HANGAR_CAM (newest) — replaces legacy 5.8-6.4m hardcodes
 	var cam: Dictionary = MechaScaleSystem.HANGAR_CAM.get(slot, {})
@@ -881,8 +881,7 @@ func get_default_attachment_position(slot: String) -> Vector3:
 		"body": return Vector3(0.0, 0.2, -0.45)
 		"arm_left": return Vector3(-0.05, -0.2, -0.25)
 		"arm_right": return Vector3(0.05, -0.2, -0.25)
-		"leg_left": return Vector3(0.0, -0.45, -0.2)
-		"leg_right": return Vector3(0.0, -0.45, -0.2)
+		"leg": return Vector3(0.0, -0.45, -0.2)
 	return Vector3.ZERO
 
 
@@ -914,7 +913,7 @@ func set_slot_material(slot: String, mat: Material) -> void:
 	if mecha == null:
 		return
 	var section := LoadoutSystem.get_slot_node_path(slot)
-	if slot == "leg_left" or slot == "leg_right":
+	if slot == "leg":
 		for leg in ["LegLeft", "LegRight"]:
 			var node = mecha.get_node_or_null(leg + "/" + leg + "Mesh")
 			if node: node.material_override = mat

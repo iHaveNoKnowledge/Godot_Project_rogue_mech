@@ -36,7 +36,7 @@ const ARCHETYPE_SUPPORT := 3
 # Walking-chassis requirement: a mech needs these three inner frames equipped
 # before it can be parked as a new hangar berth. Shared by build() and the
 # roster page's REGISTER action so the gate can never drift between them.
-const REQUIRED_WALKING_FRAMES: Array[String] = ["body", "leg_left", "leg_right"]
+const REQUIRED_WALKING_FRAMES: Array[String] = ["body", "leg"]
 
 # Resource cost to assemble a new frame into an empty berth via the roster
 # page's REGISTER action (see build()). Charged by the roster panel, not inside

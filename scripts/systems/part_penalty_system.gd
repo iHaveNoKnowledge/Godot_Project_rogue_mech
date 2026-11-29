@@ -65,6 +65,8 @@ const TORSO_HEAT_SEVERE: float = 1.60     # heat accumulation +60%
 ## Returns the frame wear / degradation ratio for a slot (0.0 = 100% dur, 1.0 = 0% dur).
 static func frame_wear(slot: String) -> float:
 	var base_slot := str(slot).replace("_frame", "")
+	# ADR 0001: head is part of the body; legacy leg keys map to the leg unit.
+	base_slot = String(GlobalData.LEGACY_SLOT_ALIAS.get(base_slot, base_slot))
 	var dur := GlobalData.get_frame_durability(base_slot)
 	return clampf(1.0 - dur, 0.0, 1.0)
 
@@ -91,7 +93,7 @@ static func worst_arm_damage() -> float:
 
 ## Worst frame wear across both legs (dictates leg operational penalties).
 static func worst_leg_damage() -> float:
-	return maxf(frame_wear("leg_left"), frame_wear("leg_right"))
+	return frame_wear("leg")
 
 
 # ==========================================================================
@@ -102,7 +104,7 @@ static func worst_leg_damage() -> float:
 
 ## Extra weapon spread from damaged head optics (GDD §6.1: HUD glitch, slow lock-on).
 static func head_spread_penalty() -> float:
-	var dmg := combined_damage("head")
+	var dmg := combined_damage("body")
 	if dmg < THRESHOLD_MILD:
 		return 0.0
 	if dmg < THRESHOLD_MODERATE:
@@ -114,7 +116,7 @@ static func head_spread_penalty() -> float:
 
 ## Lock-on speed multiplier from damaged head sensors (1.0 = normal).
 static func head_lock_on_multiplier() -> float:
-	var dmg := combined_damage("head")
+	var dmg := combined_damage("body")
 	if dmg < THRESHOLD_MILD:
 		return 1.0
 	if dmg < THRESHOLD_MODERATE:
@@ -126,7 +128,7 @@ static func head_lock_on_multiplier() -> float:
 
 ## True when the HUD should show glitch effects (scanlines, static).
 static func head_hud_glitching() -> bool:
-	return combined_damage("head") >= HEAD_HUD_GLITCH_THRESHOLD
+	return combined_damage("body") >= HEAD_HUD_GLITCH_THRESHOLD
 
 
 # --- ARM PENALTIES --|
@@ -254,7 +256,7 @@ static func total_energy_multiplier() -> float:
 static func active_penalties() -> Array[String]:
 	var penalties: Array[String] = []
 	# Head
-	if combined_damage("head") >= THRESHOLD_MILD:
+	if combined_damage("body") >= THRESHOLD_MILD:
 		penalties.append("⚠ HEAD: HUD glitching, slow lock-on")
 	# Arms
 	var arm_dmg := worst_arm_damage()

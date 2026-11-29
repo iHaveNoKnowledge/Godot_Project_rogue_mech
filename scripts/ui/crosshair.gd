@@ -119,14 +119,11 @@ func _check_head_status() -> void:
 	if mecha:
 		var health = mecha.get_node_or_null("HealthSystem")
 		if health:
-			if health.has_method("is_part_destroyed"):
-				is_head_destroyed = health.is_part_destroyed("head")
-			elif "parts" in health and health.parts is Dictionary and health.parts.has("head"):
-				var head_part = health.parts["head"]
-				if head_part is Dictionary:
-					is_head_destroyed = bool(head_part.get("destroyed", false))
-				elif head_part is Object and "destroyed" in head_part:
-					is_head_destroyed = bool(head_part.get("destroyed"))
+			# ADR 0001: head effects follow the merged BODY (armor broken).
+			if "parts" in health and health.parts is Dictionary and health.parts.has("body"):
+				var body_part = health.parts["body"]
+				if body_part is Dictionary:
+					is_head_destroyed = bool(body_part.get("armor_broken", false))
 
 	if warning_label:
 		warning_label.visible = is_head_destroyed

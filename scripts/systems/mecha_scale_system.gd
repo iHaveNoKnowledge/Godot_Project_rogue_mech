@@ -77,6 +77,7 @@ const HANGAR_CAM: Dictionary = {
 	"arm_left": {"pos": Vector3(-2.99, 5.08, -6.21), "look": Vector3(-1.311, 4.7925, 0)},
 	"arm_right": {"pos": Vector3(2.99, 5.08, -6.21), "look": Vector3(1.311, 4.7925, 0)},
 	"weapon_carry": {"pos": Vector3(2.07, 5.31, 6.67), "look": Vector3(0, 4.39, 0.345)},
+	"leg": {"pos": Vector3(0.0, 3.47, -6.2), "look": Vector3(0.0, 3.0675, 0)},   # both legs (ADR 0001)
 	"leg_left": {"pos": Vector3(-1.84, 3.47, -5.75), "look": Vector3(-0.736, 3.0675, 0)},
 	"leg_right": {"pos": Vector3(1.84, 3.47, -5.75), "look": Vector3(0.736, 3.0675, 0)},
 	"default": {"pos": Vector3(4.14, 2.55, -7.36), "look": Vector3(0, 4.62, 0)},

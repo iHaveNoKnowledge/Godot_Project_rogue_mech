@@ -227,17 +227,17 @@ func _test_no_double_damage() -> void:
 	health._init_parts()
 	health.is_player = false
 
-	health.parts["head"]["armor_hp"] = 100.0
-	health.parts["head"]["max_armor"] = 100.0
-	health.parts["head"]["frame_hp"] = 100.0
-	health.parts["head"]["max_frame"] = 100.0
-	health.parts["head"]["armor_broken"] = false
-	health.parts["head"]["resistance"] = {"heat": 1.0, "pierce": 1.0, "impact": 1.0}
+	health.parts["body"]["armor_hp"] = 100.0
+	health.parts["body"]["max_armor"] = 100.0
+	health.parts["body"]["frame_hp"] = 100.0
+	health.parts["body"]["max_frame"] = 100.0
+	health.parts["body"]["armor_broken"] = false
+	health.parts["body"]["resistance"] = {"heat": 1.0, "pierce": 1.0, "impact": 1.0}
 
 	# Take a single hit
-	health.take_damage_to_part("head", 25.0, "pierce")
-	_check(is_equal_approx(health.parts["head"]["armor_hp"], 75.0), "Armor absorbed exactly 25 damage")
-	_check(is_equal_approx(health.parts["head"]["frame_hp"], 100.0), "Frame took 0 damage (no leakage/double damage)")
+	health.take_damage_to_part("body", 25.0, "pierce")
+	_check(is_equal_approx(health.parts["body"]["armor_hp"], 75.0), "Armor absorbed exactly 25 damage")
+	_check(is_equal_approx(health.parts["body"]["frame_hp"], 100.0), "Frame took 0 damage (no leakage/double damage)")
 
 	health.queue_free()
 

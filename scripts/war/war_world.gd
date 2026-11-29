@@ -265,11 +265,12 @@ func _spawn_player_mecha() -> void:
 			if pmm.has_method("refresh_scrap_patches"):
 				pmm.refresh_scrap_patches()
 		else:
-			for slot in GlobalData.MECHA_SLOTS:
-				var tid: String = WarFactionVisual.get_tier_ids("line").get(slot, "")
+			# Visual sections (not gameplay slots): head and each leg are built separately.
+			for section in ["head", "body", "arm_left", "arm_right", "leg_left", "leg_right"]:
+				var tid: String = WarFactionVisual.get_tier_ids("line").get(section, "")
 				if tid != "":
-					var part = pmm.build_part_for_slot({"id": tid, "slot": slot})
-					pmm.initialize_slot(slot, part, false)
+					var part = pmm.build_part_for_slot({"id": tid, "slot": section})
+					pmm.initialize_slot(section, part, false)
 		WarFactionVisual.apply_team_tint(mecha, "friendly")
 
 	# Attach and initialize full combat WeaponManager (same as game_world.tscn)

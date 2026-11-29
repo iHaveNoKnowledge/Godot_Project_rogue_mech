@@ -108,12 +108,10 @@ func open() -> void:
 	scroll.add_child(slots_vbox)
 
 	var slot_meta = [
-		{"id": "head", "name": "HEAD", "desc": "Optics, Targeting Sensors & HUD Core"},
-		{"id": "body", "name": "BODY / TORSO", "desc": "Power Core Reactor, Heat Sinks & Cockpit"},
+		{"id": "body", "name": "BODY + HEAD", "desc": "Power Core Reactor, Heat Sinks, Cockpit, Optics & Sensors"},
 		{"id": "arm_left", "name": "LEFT ARM", "desc": "Primary Weapon Gimbal & Melee Servos"},
 		{"id": "arm_right", "name": "RIGHT ARM", "desc": "Secondary Weapon Gimbal & Heavy Mount"},
-		{"id": "leg_left", "name": "LEFT LEG", "desc": "Suspension, Roller Dash & Walk Actuators"},
-		{"id": "leg_right", "name": "RIGHT LEG", "desc": "Suspension, Roller Dash & Walk Actuators"}
+		{"id": "leg", "name": "LEG UNIT", "desc": "Suspension, Roller Dash & Walk Actuators (both legs)"}
 	]
 
 	var total_repair_cost: int = 0
@@ -313,7 +311,8 @@ func _build_slot_diagnostic_card(slot: String, slot_title: String, slot_sub: Str
 func _get_penalties_for_slot(slot: String, combined_dmg: float) -> Array[String]:
 	var list: Array[String] = []
 	match slot:
-		"head":
+		"body":
+			# ADR 0001: head penalties follow body wear (they used to be a head part).
 			if combined_dmg >= PartPenaltySystem.THRESHOLD_MILD:
 				var sp = PartPenaltySystem.head_spread_penalty() * 100.0
 				var lck = int(round((1.0 - PartPenaltySystem.head_lock_on_multiplier()) * 100.0))
@@ -321,7 +320,6 @@ func _get_penalties_for_slot(slot: String, combined_dmg: float) -> Array[String]
 				list.append("• ⚠ Sensor Glitch: Lock-On Speed -%d%%" % lck)
 			if combined_dmg >= PartPenaltySystem.HEAD_HUD_GLITCH_THRESHOLD:
 				list.append("• ⚠ HUD Interference: Static scanlines active")
-		"body":
 			if combined_dmg >= PartPenaltySystem.THRESHOLD_MILD:
 				var e_loss = int(round((1.0 - PartPenaltySystem.torso_energy_multiplier()) * 100.0))
 				var h_stress = int(round((PartPenaltySystem.torso_heat_multiplier() - 1.0) * 100.0))
@@ -335,7 +333,7 @@ func _get_penalties_for_slot(slot: String, combined_dmg: float) -> Array[String]
 				list.append("• ⚠ Servo Strain: Melee Attack Cadence -%d%%" % m_loss)
 			if combined_dmg >= PartPenaltySystem.ARM_HEAVY_THRESHOLD:
 				list.append("• ✖ Arm Integrity Critical: Cannot wield Heavy Weapons")
-		"leg_left", "leg_right":
+		"leg":
 			if combined_dmg >= PartPenaltySystem.THRESHOLD_MILD:
 				var s_loss = int(round((1.0 - PartPenaltySystem.leg_speed_multiplier()) * 100.0))
 				list.append("• ⚠ Actuator Damage: Walk Speed -%d%%" % s_loss)

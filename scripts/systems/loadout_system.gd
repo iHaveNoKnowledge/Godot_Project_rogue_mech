@@ -708,7 +708,7 @@ static func get_chassis_stats() -> Dictionary:
 	})).duplicate(true)
 	if not result.has("attachment_capacity"):
 		var capacity := float(result.get("max_weight", 75.0))
-		result["attachment_capacity"] = {"head": capacity * 0.10, "body": capacity * 0.35, "arm_left": capacity * 0.14, "arm_right": capacity * 0.14, "leg_left": capacity * 0.16, "leg_right": capacity * 0.16}
+		result["attachment_capacity"] = {"body": capacity * 0.45, "arm_left": capacity * 0.14, "arm_right": capacity * 0.14, "leg": capacity * 0.32}
 	result["movement_type"] = {"standard": "biped", "titan": "heavy", "vanguard": "light", "aegis": "hover", "brawler": "brawler"}.get(GlobalData.weapons.chassis_id, "biped")
 	result["water_traversal"] = result["movement_type"] == "hover"
 	# Power stat gates one-hand gripping of heavy two-hand weapons (rail/minigun).

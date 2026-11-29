@@ -650,8 +650,8 @@ func _build_unit_status() -> void:
 	grid.add_theme_constant_override("v_separation", 4)
 	vbox.add_child(grid)
 
-	var slots := ["head", "body", "arm_left", "arm_right", "leg_left", "leg_right"]
-	var names := ["Head", "Torso", "L-Arm", "R-Arm", "L-Leg", "R-Leg"]
+	var slots := ["body", "arm_left", "arm_right", "leg"]
+	var names := ["Torso+Head", "L-Arm", "R-Arm", "Legs"]
 	for i in range(slots.size()):
 		var lbl = Label.new()
 		lbl.text = "%s: 100%%" % names[i]
@@ -1024,7 +1024,7 @@ func _refresh() -> void:
 		_ewar_label.visible = false
 
 	# Unit Status
-	var names := {"head": "Head", "body": "Torso", "arm_left": "L-Arm", "arm_right": "R-Arm", "leg_left": "L-Leg", "leg_right": "R-Leg"}
+	var names := {"body": "Torso+Head", "arm_left": "L-Arm", "arm_right": "R-Arm", "leg": "Legs"}
 	for slot in _part_status_labels:
 		var dmg: float = float(GlobalData.weapons.part_damage.get(slot, 0.0))
 		var health_pct: int = int((1.0 - dmg) * 100.0)

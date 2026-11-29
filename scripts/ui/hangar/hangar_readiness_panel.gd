@@ -19,7 +19,7 @@ var _modal: Node = null
 ## Refreshes or clears any active readiness warning state.
 func refresh() -> void:
 	if _modal and is_instance_valid(_modal) and not _modal.is_queued_for_deletion():
-		var has_legs = GlobalData.weapons.equipped_parts.has("leg_left") or GlobalData.weapons.equipped_parts.has("leg_right")
+		var has_legs = GlobalData.weapons.equipped_parts.has("leg")
 		var has_body = GlobalData.weapons.equipped_parts.has("body")
 		if has_legs and has_body and _wounded_driver_warning() == "":
 			_modal.queue_free()
@@ -30,7 +30,7 @@ func refresh() -> void:
 # otherwise warn the driver first (incomplete assembly and/or a wounded
 # piloted driver who will not fight until healed).
 func check(on_confirm: Callable) -> void:
-	var has_legs = GlobalData.weapons.equipped_parts.has("leg_left") or GlobalData.weapons.equipped_parts.has("leg_right")
+	var has_legs = GlobalData.weapons.equipped_parts.has("leg")
 	var has_body = GlobalData.weapons.equipped_parts.has("body")
 	var warnings: Array[String] = []
 	if not (has_legs and has_body):

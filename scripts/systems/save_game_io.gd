@@ -277,10 +277,63 @@ static func load_run() -> bool:
 	return true
 
 
+## ADR 0001 migration: rewrites a per-slot save map from legacy slot keys
+## (head, leg_left, leg_right) to the current keys (body, leg). `kind` picks the merge rule:
+##   "damage"  - floats; keep the worst (max) value, suffix "_frame" is kept
+##   "modules" - Arrays of socket ids; head sockets append to body, leg_left then leg_right
+##   "dict"    - Dictionaries (frames, parts, bindings, patches); the new key wins, a
+##               legacy key only fills a slot that is missing or empty
+static func migrate_slot_keys(src: Variant, kind: String) -> Variant:
+	if not (src is Dictionary):
+		return src
+	var out: Dictionary = {}
+	# 1) current keys first so they win over legacy ones
+	for k in src:
+		if not GlobalData.LEGACY_SLOT_ALIAS.has(_base_slot_key(str(k))):
+			out[k] = src[k]
+	# 2) legacy keys merge into their target
+	for k in src:
+		var key := str(k)
+		var base := _base_slot_key(key)
+		if not GlobalData.LEGACY_SLOT_ALIAS.has(base):
+			continue
+		var suffix := key.substr(base.length())
+		var target := String(GlobalData.LEGACY_SLOT_ALIAS[base]) + suffix
+		var value = src[k]
+		match kind:
+			"damage":
+				out[target] = maxf(float(out.get(target, 0.0)), float(value))
+			"modules":
+				# Sockets concatenate: body 3 + head 1 = 4, leg_left 1 + leg_right 1 = 2.
+				out[target] = _concat_modules(out.get(target, []), value)
+			_:
+				var cur = out.get(target, null)
+				var empty: bool = cur == null or (cur is Dictionary and (cur as Dictionary).is_empty())
+				if empty:
+					out[target] = value
+	return out
+
+
+static func _base_slot_key(key: String) -> String:
+	# Strip the "_frame" suffix so "leg_left_frame" is looked up as "leg_left".
+	if key.ends_with("_frame"):
+		return key.substr(0, key.length() - 6)
+	return key
+
+
+static func _concat_modules(existing: Variant, extra: Variant) -> Array:
+	var out: Array = []
+	if existing is Array:
+		out.append_array(existing)
+	if extra is Array:
+		out.append_array(extra)
+	return out
+
+
 static func restore_from_dict(data: Dictionary) -> void:
 	GlobalData.weapons.chassis_id = data.get("chassis", "standard")
 	GlobalData.weapons.power_core_id = data.get("power_core", "combustion")
-	var frames_data = data.get("frames", {})
+	var frames_data = migrate_slot_keys(data.get("frames", {}), "dict")
 	if frames_data is Dictionary and not frames_data.is_empty():
 		for slot in frames_data:
 			GlobalData.weapons.equipped_frames[slot] = resolve_frame_value(frames_data[slot])
@@ -459,13 +512,13 @@ static func restore_from_dict(data: Dictionary) -> void:
 	GlobalData.fuel.siphoned_fuel = float(data.get("siphoned_fuel", 0.0))
 	GlobalData.narrative.driver_repair_skill = int(data.get("driver_repair_skill", 1))
 	GlobalData.narrative.driver_repair_xp = int(data.get("driver_repair_xp", 0))
-	var loaded_patches = data.get("scrap_patches", {})
+	var loaded_patches = migrate_slot_keys(data.get("scrap_patches", {}), "dict")
 	if loaded_patches is Dictionary:
 		GlobalData.weapons.scrap_patches = loaded_patches.duplicate(true)
-	var loaded_bindings = data.get("frame_bindings", {})
+	var loaded_bindings = migrate_slot_keys(data.get("frame_bindings", {}), "dict")
 	if loaded_bindings is Dictionary:
 		GlobalData.weapons.frame_bindings = loaded_bindings.duplicate(true)
-	var loaded_modules = data.get("frame_modules", {})
+	var loaded_modules = migrate_slot_keys(data.get("frame_modules", {}), "modules")
 	if loaded_modules is Dictionary:
 		GlobalData.weapons.frame_modules = loaded_modules.duplicate(true)
 	var loaded_mod_inv = data.get("module_inventory", [])
@@ -570,7 +623,7 @@ static func restore_from_dict(data: Dictionary) -> void:
 				inst["equipped"] = false
 				GlobalData.weapons.armor_inventory.append(inst)
 
-	var parts_dict: Dictionary = data.get("parts", {})
+	var parts_dict: Dictionary = migrate_slot_keys(data.get("parts", {}), "dict")
 	GlobalData.weapons.equipped_parts.clear()
 	for slot in parts_dict:
 		GlobalData.weapons.equipped_parts[slot] = resolve_equipped_part(parts_dict[slot])
@@ -578,7 +631,7 @@ static func restore_from_dict(data: Dictionary) -> void:
 	# Restore the saved damage AFTER migration — equip_armor_instance() rewrites
 	# part_damage from the fresh instance durability (1.0), which would otherwise
 	# wipe the wear that was already restored above.
-	GlobalData.weapons.part_damage = data.get("damage", {})
+	GlobalData.weapons.part_damage = migrate_slot_keys(data.get("damage", {}), "damage")
 	ArmorSystem.sync_equipped_armor_durability()
 
 	GlobalData.narrative.enemy_forces = data.get("enemy_forces", {

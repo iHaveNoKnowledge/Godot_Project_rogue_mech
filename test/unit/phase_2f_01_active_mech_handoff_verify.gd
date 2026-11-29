@@ -109,8 +109,8 @@ func _stage_a_victory_handoff() -> void:
 	print("\n--- Stage A: damaged mecha, Combat -> Combat End -> Board -> Combat ---\n")
 	var fatal_damage := {
 		"arm_left": 1.0,
-		"leg_left": 0.5,
-		"head": 0.3,
+		"leg": 0.5,
+		"body": 0.3,
 		"body": 0.25,
 		"body_frame": 1.0,
 	}
@@ -135,7 +135,7 @@ func _stage_a_victory_handoff() -> void:
 		var body: Dictionary = (hs.parts as Dictionary).get("body", {}) as Dictionary
 		_assert(float(body.get("frame_hp", -1.0)) == 0.0 and bool(body.get("destroyed", false)),
 			"A: destroyed body frame reconstructs destroyed")
-		var leg: Dictionary = (hs.parts as Dictionary).get("leg_left", {}) as Dictionary
+		var leg: Dictionary = (hs.parts as Dictionary).get("leg", {}) as Dictionary
 		_assert(float(leg.get("armor_hp", -1.0)) > 0.0
 			and float(leg.get("armor_hp", -1.0)) < float(leg.get("max_armor", -1.0)),
 			"A: damaged leg reconstructs partially damaged")
@@ -182,7 +182,7 @@ func _stage_b_defeat_handoff() -> void:
 
 	# The doomed machine's working set carries its fatal battle damage.
 	GlobalData.weapons.part_damage = {
-		"body": 1.0, "body_frame": 1.0, "arm_left": 1.0, "leg_left": 0.5, "head": 0.3,
+		"body": 1.0, "body_frame": 1.0, "arm_left": 1.0, "leg": 0.5,
 	}
 	HangarManager.save_active()
 

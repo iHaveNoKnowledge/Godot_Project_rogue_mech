@@ -74,12 +74,10 @@ const SCALE_FACTOR := 1.1
 const SCRAP_COLOR := [0.55, 0.55, 0.62, 1.0]
 
 const SLOT_DISPLAY := {
-	"head": "Head",
-	"body": "Body",
+	"body": "Body + Head",
 	"arm_left": "Arm Left",
 	"arm_right": "Arm Right",
-	"leg_left": "Leg Left",
-	"leg_right": "Leg Right",
+	"leg": "Legs",
 }
 
 

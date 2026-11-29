@@ -93,16 +93,18 @@ func test_catalog_integrity() -> void:
 func test_socket_layout() -> void:
 	print("[2] Socket Layout & Capacity")
 	FrameModuleSystem.init_slots_if_needed()
-	_check(FrameModuleSystem.get_socket_count("torso") == 3, "Torso has 3 core sockets")
+	# ADR 0001: body = torso 3 + head 1; leg unit = one socket per leg.
+	_check(FrameModuleSystem.get_socket_count("body") == 4, "Body has 4 sockets (torso 3 + head 1)")
+	_check(FrameModuleSystem.get_socket_count("torso") == 4, "Legacy 'torso' alias resolves to body (4)")
 	_check(FrameModuleSystem.get_socket_count("arm_left") == 1, "Arm Left has 1 socket")
 	_check(FrameModuleSystem.get_socket_count("arm_right") == 1, "Arm Right has 1 socket")
-	_check(FrameModuleSystem.get_socket_count("leg_left") == 1, "Leg Left has 1 socket")
-	_check(FrameModuleSystem.get_socket_count("leg_right") == 1, "Leg Right has 1 socket")
+	_check(FrameModuleSystem.get_socket_count("leg") == 2, "Leg unit has 2 sockets (1 per leg)")
+	_check(FrameModuleSystem.get_socket_count("leg") == 2, "Legacy 'leg_left' resolves to the leg unit (2)")
 
 	var total_sockets := 0
 	for slot in FrameModuleSystem.SOCKET_COUNTS:
 		total_sockets += FrameModuleSystem.get_socket_count(slot)
-	_check(total_sockets == 7, "Total Inner Frame capacity is 7 sockets")
+	_check(total_sockets == 8, "Total Inner Frame capacity is 8 sockets")
 
 
 func test_installation_and_compatibility() -> void:
@@ -111,10 +113,10 @@ func test_installation_and_compatibility() -> void:
 	FrameModuleSystem.init_slots_if_needed()
 
 	# Leg module into Leg slot -> Success
-	var res_leg := FrameModuleSystem.install_module("leg_left", 0, "v8_twin_turbo")
-	_check(res_leg == true, "Installing leg module into leg_left succeeds")
+	var res_leg := FrameModuleSystem.install_module("leg", 0, "v8_twin_turbo")
+	_check(res_leg == true, "Installing leg module into the leg unit succeeds")
 	_check(FrameModuleSystem.has_module("v8_twin_turbo") == true, "has_module('v8_twin_turbo') returns true")
-	_check(FrameModuleSystem.get_installed_module_id("leg_left", 0) == "v8_twin_turbo", "Installed module ID matches")
+	_check(FrameModuleSystem.get_installed_module_id("leg", 0) == "v8_twin_turbo", "Installed module ID matches")
 
 	# Incompatible category: Leg module into Torso slot -> Should fail
 	var res_incompat := FrameModuleSystem.install_module("torso", 0, "v8_twin_turbo")
@@ -126,7 +128,7 @@ func test_installation_and_compatibility() -> void:
 	_check(FrameModuleSystem.has_module("heat_kinetic_converter") == true, "has_module('heat_kinetic_converter') returns true")
 
 	# Uninstall module
-	var uninstalled_id := FrameModuleSystem.uninstall_module("leg_left", 0)
+	var uninstalled_id := FrameModuleSystem.uninstall_module("leg", 0)
 	_check(uninstalled_id == "v8_twin_turbo", "Uninstalling returns the uninstalled module ID")
 	_check(FrameModuleSystem.has_module("v8_twin_turbo") == false, "Module is no longer active after uninstall")
 	_check(GlobalData.weapons.module_inventory.has("v8_twin_turbo"), "Uninstalled module returned to cargo inventory")
@@ -139,7 +141,7 @@ func test_synergy_calculations() -> void:
 
 	# 1. V8 Twin-Turbo Dash Stacking
 	_check(is_equal_approx(FrameModuleSystem.calculate_dash_stack_multiplier(0), 1.0), "V8 without module active returns 1.0")
-	FrameModuleSystem.install_module("leg_right", 0, "v8_twin_turbo")
+	FrameModuleSystem.install_module("leg", 0, "v8_twin_turbo")
 	_check(is_equal_approx(FrameModuleSystem.calculate_dash_stack_multiplier(0), 1.0), "V8 at 0 stacks returns 1.0")
 	_check(is_equal_approx(FrameModuleSystem.calculate_dash_stack_multiplier(1), 1.20), "V8 at 1 stack returns 1.20 (+20% speed)")
 	_check(is_equal_approx(FrameModuleSystem.calculate_dash_stack_multiplier(2), 1.40), "V8 at 2 stacks returns 1.40 (+40% speed)")
@@ -158,7 +160,7 @@ func test_synergy_calculations() -> void:
 	FrameModuleSystem.install_module("torso", 2, "exposed_frame_berserk")
 	# Simulate 2 broken slots
 	GlobalData.weapons.part_damage["arm_left"] = 1.0
-	GlobalData.weapons.part_damage["leg_right"] = 1.0
+	GlobalData.weapons.part_damage["leg"] = 1.0
 	var speed_mult := FrameModuleSystem.calculate_berserk_speed_multiplier()
 	var melee_mult := FrameModuleSystem.calculate_berserk_melee_multiplier()
 	_check(is_equal_approx(speed_mult, 1.30), "Berserk with 2 broken plates yields +30% speed (1.30)")
@@ -193,7 +195,7 @@ func test_save_load_persistence() -> void:
 	FrameModuleSystem.init_slots_if_needed()
 
 	FrameModuleSystem.install_module("torso", 0, "phantom_decoy")
-	FrameModuleSystem.install_module("leg_left", 0, "v8_twin_turbo")
+	FrameModuleSystem.install_module("leg", 0, "v8_twin_turbo")
 	GlobalData.weapons.module_inventory.append("nanite_frame_mesh")
 
 	SaveGameIO.save_run()

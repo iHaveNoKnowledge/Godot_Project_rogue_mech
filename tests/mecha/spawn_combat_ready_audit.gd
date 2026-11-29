@@ -118,8 +118,8 @@ func _run() -> void:
 	# ---- C. damaged-save restoration ----
 	GlobalData.weapons.part_damage["arm_left"] = 1.0
 	GlobalData.weapons.part_damage["arm_left_frame"] = 1.0
-	GlobalData.weapons.part_damage["leg_right"] = 0.5
-	GlobalData.weapons.part_damage["head"] = 0.3
+	GlobalData.weapons.part_damage["leg"] = 0.5
+	GlobalData.weapons.part_damage["body"] = 0.3
 	GlobalData.weapons.part_damage["body"] = 0.2
 	var m2 := _spawn_mech(Vector3(20, 10, 0))
 	await _land(m2)
@@ -127,7 +127,7 @@ func _run() -> void:
 	await get_tree().process_frame
 	var hs2: Node = _hs(m2)
 	_check(hs2.parts["arm_left"]["destroyed"] == true, "restored destroyed arm")
-	_check(is_equal_approx(hs2.parts["leg_right"]["armor_hp"], hs2.parts["leg_right"]["max_armor"] * 0.5), "restored partial armor")
+	_check(is_equal_approx(hs2.parts["leg"]["armor_hp"], hs2.parts["leg"]["max_armor"] * 0.5), "restored partial armor")
 	var wm2: Node = m2.get_node_or_null("WeaponManager")
 	_check(wm2._hand_usable("left") == false and wm2._hand_usable("right") == true, "capability re-derived per-arm")
 	m1.queue_free()

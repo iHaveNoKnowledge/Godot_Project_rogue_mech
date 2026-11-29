@@ -49,7 +49,7 @@ func populate(slot: String) -> void:
 		return
 
 	if controller.current_mode == "attachment":
-		if slot not in ["head", "body", "arm_left", "arm_right", "leg_left", "leg_right"]:
+		if slot not in ["body", "arm_left", "arm_right", "leg"]:
 			controller.part_item_list.add_item("Select a body section first")
 		else:
 			var max_sockets: int = GlobalData.get_slot_frame_sockets(slot)

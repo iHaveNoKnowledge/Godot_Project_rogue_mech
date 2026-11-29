@@ -16,14 +16,12 @@ extends RefCounted
 ## ---------------------------------------------------------------------------
 
 # Default module sockets per slot when not overridden by frame definition
+# ADR 0001: body absorbs the head (3 + 1 = 4); the leg unit has one socket per leg.
 const DEFAULT_SOCKET_COUNTS: Dictionary = {
-	"head": 1,
-	"body": 3,
-	"torso": 3,
+	"body": 4,
 	"arm_left": 1,
 	"arm_right": 1,
-	"leg_left": 1,
-	"leg_right": 1,
+	"leg": 2,
 }
 
 # Recognized Frame Tags (metadata for current and future mechanics)
@@ -123,15 +121,19 @@ static func get_frame_max_armor_weight(frame_data: Variant) -> float:
 ## Returns the number of module sockets supported by this frame for a slot.
 static func get_frame_module_slots(frame_data: Variant, slot: String = "") -> int:
 	var dict := _resolve_frame_dict(frame_data, slot)
-	var norm_slot := slot.to_lower().strip_edges()
-	if norm_slot == "torso":
-		norm_slot = "body"
+	var norm_slot := String(GlobalData.LEGACY_SLOT_ALIAS.get(slot.to_lower().strip_edges(), slot.to_lower().strip_edges()))
 
 	if dict.has("module_slots"):
 		var ms = dict["module_slots"]
 		if ms is int or ms is float:
 			return int(ms)
 		elif ms is Dictionary:
+			# Old data may still list head / leg_left / leg_right separately. Missing
+			# entries use the old defaults: torso 3, head 1, each leg 1.
+			if norm_slot == "body" and (ms.has("head") or ms.has("body")):
+				return int(ms.get("body", 3)) + int(ms.get("head", 1))
+			if norm_slot == "leg" and (ms.has("leg_left") or ms.has("leg_right") or ms.has("leg")):
+				return int(ms.get("leg", int(ms.get("leg_left", 1)) + int(ms.get("leg_right", 1))))
 			if norm_slot != "" and ms.has(norm_slot):
 				return int(ms[norm_slot])
 			elif ms.has("body"):

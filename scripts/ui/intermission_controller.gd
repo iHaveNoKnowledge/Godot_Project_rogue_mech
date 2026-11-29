@@ -706,19 +706,17 @@ func _slot_frame_max(slot: String) -> float:
 
 func _default_slot_armor(slot: String) -> float:
 	match slot:
-		"head": return 30.0
-		"body": return 60.0
+		"body": return 90.0   # body 60 + head 30 (ADR 0001)
 		"arm_left", "arm_right": return 25.0
-		"leg_left", "leg_right": return 30.0
+		"leg": return 60.0    # two legs 30 + 30
 		_: return 25.0
 
 
 func _default_slot_frame(slot: String) -> float:
 	match slot:
-		"head": return 20.0
-		"body": return 40.0
+		"body": return 60.0   # body 40 + head 20
 		"arm_left", "arm_right": return 15.0
-		"leg_left", "leg_right": return 20.0
+		"leg": return 40.0    # two legs 20 + 20
 		_: return 15.0
 
 

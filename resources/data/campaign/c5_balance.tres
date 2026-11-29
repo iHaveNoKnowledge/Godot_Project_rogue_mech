@@ -10,3 +10,5 @@ withdraw_heat = 3
 segment_days = 2
 grunt_travel_days = 1
 npc_reinforcement_travel_days = 1
+auto_battle_ratio = 0.2
+auto_battle_max_rounds = 5

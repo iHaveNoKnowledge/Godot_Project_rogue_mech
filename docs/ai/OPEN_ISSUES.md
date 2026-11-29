@@ -196,3 +196,12 @@ Source design: `docs/ai/C5_CAMPAIGN_TERRITORY_TURFWAR_PLAN.md` (Section 4.3 and 
 
 ### Issue C5-15: Placeholder balance and content
 - **Status:** OPEN (C5-3 extended). Daily mission templates and rewards, the Grunt loss rate, hire prices, withdrawal heat, and claim costs are placeholders. Hire price and loss rate are passed in as configuration.
+
+### Status update (C5-10, C5-13, C5-8, C5-15 after the user decisions)
+- **C5-8 (guard flags the mission file): RESOLVED.** One narrow exception was approved and added for `campaign_mission_registry.gd` and its `.uid`.
+- **C5-10 (segments and travel): RESOLVED.** Battle Segment clock, travelling Grunts, and NPC reinforcements join at segment boundaries. Travelling Grunts return in full if the war is decided first.
+- **C5-13 (tie at zero): RESOLVED by user decision.** Simultaneous zero is a mutual wipe and leaves the territory empty.
+- **C5-15 (placeholder balance): PARTLY RESOLVED.** Values moved to `resources/data/campaign/c5_balance.tres`. All values remain placeholders until tuned.
+- **C5-9 (persistence flake): OPEN, not reproduced** in five consecutive runs.
+- **C5-14 (live combat wiring): OPEN.** The "send Mecha" button and the live `GameManager` and `EventBus` wiring are not built.
+- **C5-16 (auto-battle UI): OPEN.** The auto-resolve logic exists and is tested, but there is no button yet.

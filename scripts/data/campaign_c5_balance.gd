@@ -23,6 +23,10 @@ const DEFAULT_PATH := "res://resources/data/campaign/c5_balance.tres"
 @export var grunt_travel_days: int = 1
 ## Campaign days an NPC reinforcement spends travelling before it can fight.
 @export var npc_reinforcement_travel_days: int = 1
+## Auto-battle attrition share per round (CampaignAutoBattle ratio).
+@export var auto_battle_ratio: float = 0.2
+## Auto-battle round cap before the engagement is left as a stalemate.
+@export var auto_battle_max_rounds: int = 5
 
 
 ## Loads the default balance resource, or a fresh defaults object if missing.
@@ -38,12 +42,19 @@ static func load_default() -> CampaignC5Balance:
 func is_valid() -> bool:
 	return hire_cost_per_grunt >= 0 and grunt_loss_rate > 0.0 and grunt_loss_rate <= 1.0 \
 		and withdraw_heat >= 0 and segment_days >= 1 and grunt_travel_days >= 0 \
-		and npc_reinforcement_travel_days >= 0
+		and npc_reinforcement_travel_days >= 0 \
+		and auto_battle_ratio > 0.0 and auto_battle_ratio <= 1.0 \
+		and auto_battle_max_rounds >= 1
 
 
 ## Config dictionary for CampaignTurfWarManager.resolve_round.
 func round_config() -> Dictionary:
 	return {"loss_rate": grunt_loss_rate}
+
+
+## Config dictionary for CampaignTurfWarManager.auto_resolve.
+func auto_config() -> Dictionary:
+	return {"ratio": auto_battle_ratio, "max_rounds": auto_battle_max_rounds}
 
 
 ## Config dictionary for CampaignTurfWarManager.apply_tactical_result.

@@ -36,3 +36,4 @@ fi
 "$GODOT_EXE" --headless "res://test/unit/mech_load_rules_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/repair_sell_price_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/ps2_snap_shader_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/cockpit_dark_metal_matte_verify.tscn"

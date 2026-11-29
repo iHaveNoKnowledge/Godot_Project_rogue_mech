@@ -378,6 +378,11 @@ func initialize_slot(slot_name: String, part: ArmorPart, apply_player_damage: bo
 		if frame_mesh_lower: _clear_children(frame_mesh_lower)
 		if frame_mesh_foot: _clear_children(frame_mesh_foot)
 		_build_procedural_inner_frame(slot_name, frame_mesh, frame_mesh_lower, frame_data, frame_mesh_foot)
+	# Authored dark steel (metallic 0.92 / roughness 0.22) has nothing to reflect and renders
+	# as flat black slabs (chest armour, cockpit walls). Matte it across the whole inner frame.
+	_matte_dark_metal_surfaces(frame_mesh, null)
+	if frame_mesh_lower: _matte_dark_metal_surfaces(frame_mesh_lower, null)
+	if frame_mesh_foot: _matte_dark_metal_surfaces(frame_mesh_foot, null)
 	frame_mesh.visible = true
 	if frame_mesh_lower: frame_mesh_lower.visible = true
 	if frame_mesh_foot: frame_mesh_foot.visible = true
@@ -1704,7 +1709,7 @@ func _build_procedural_inner_frame(slot_name: String, upper_container: Node3D, l
 				if holo and holo is MeshInstance3D:
 					holo.material_override = _get_shared_holo_mat()
 
-				# Mount seated pilot mannequin into cockpit tub
+								# Mount seated pilot mannequin into cockpit tub
 				var pilot_mannequin = _create_cockpit_pilot_mannequin()
 				pilot_mannequin.visible = is_cockpit_pilot_seated
 				b_tub.add_child(pilot_mannequin)
@@ -3340,3 +3345,24 @@ func _ensure_arm_pauldron(slot_name: String, armor_mesh: Node3D) -> void:
 		mi.position = entry[2]
 		mi.material_override = mat
 		holder.add_child(mi)
+
+
+# Makes dark, highly metallic cockpit surfaces matte so they read without reflections.
+# Works on per-surface duplicates so shared/authored materials are not mutated; skips the HUD.
+func _matte_dark_metal_surfaces(root: Node, skip: Node) -> void:
+	for n in root.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if mi == skip or mi.mesh == null:
+			continue
+		var surfaces := mi.mesh.get_surface_count()
+		for i in range(surfaces):
+			var mat := mi.get_active_material(i)
+			if not (mat is StandardMaterial3D):
+				continue
+			var sm := mat as StandardMaterial3D
+			var c := sm.albedo_color
+			if sm.metallic >= 0.5 and (c.r + c.g + c.b) / 3.0 < 0.5:
+				var dup := sm.duplicate() as StandardMaterial3D
+				dup.metallic = 0.3
+				dup.roughness = 0.6
+				mi.set_surface_override_material(i, dup)

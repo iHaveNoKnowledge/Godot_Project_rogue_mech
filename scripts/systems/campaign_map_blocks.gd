@@ -70,6 +70,15 @@ static func get_blocks() -> Array:
 	return out
 
 
+## Returns the block whose outline contains `point`, or {} when none does.
+static func block_at(point: Vector2, blocks: Array) -> Dictionary:
+	for b in blocks:
+		var block: Dictionary = b
+		if Geometry2D.is_point_in_polygon(point, block.get("polygon", PackedVector2Array())):
+			return block
+	return {}
+
+
 static func get_block_count() -> int:
 	return BLOCK_COUNT
 

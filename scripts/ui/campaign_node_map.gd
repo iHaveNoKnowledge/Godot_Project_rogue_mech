@@ -25,6 +25,10 @@ const CampaignTurnExecutive = preload("res://scripts/systems/campaign_turn_execu
 const CampaignTerritory = preload("res://scripts/systems/campaign_territory.gd")
 const CampaignTerritoryVisualizer = preload("res://scripts/ui/campaign_territory_visualizer.gd")
 const CampaignMapBlocks = preload("res://scripts/systems/campaign_map_blocks.gd")
+const CampaignTurfWarManager = preload("res://scripts/systems/campaign_turf_war_manager.gd")
+const CampaignPlayerManpowerPool = preload("res://scripts/systems/campaign_player_manpower_pool.gd")
+const CampaignC5Balance = preload("res://scripts/data/campaign_c5_balance.gd")
+const FactionSystem = preload("res://scripts/systems/faction_system.gd")
 const CampaignTerritoryClaimAction = preload("res://scripts/systems/campaign_territory_claim_action.gd")
 const CampaignBase = preload("res://scripts/systems/campaign_base.gd")
 const CampaignResupplyAction = preload("res://scripts/systems/campaign_resupply_action.gd")
@@ -77,6 +81,12 @@ var _turn_label: Label
 var _end_turn_button: Button
 var _turn_status_label: Label
 var _player_force_panel: CampaignPlayerForcePanel
+
+# Territory block selection and Turf War panel (C5 UI)
+var _selected_block_id: String = ""
+var _territory_title: Label
+var _territory_info: Label
+var _territory_buttons: VBoxContainer
 
 
 func _ready() -> void:
@@ -191,6 +201,7 @@ func _create_ui_structure() -> void:
 	_map_canvas.custom_minimum_size = CampaignMapBlocks.MAP_SIZE
 	_map_canvas.mouse_filter = Control.MOUSE_FILTER_PASS
 	_map_canvas.draw.connect(_on_map_canvas_draw)
+	_map_canvas.gui_input.connect(_on_map_canvas_gui_input)
 	_map_scroll.add_child(_map_canvas)
 
 	_map_nodes_container = Control.new()
@@ -289,6 +300,7 @@ func _create_ui_structure() -> void:
 	_feedback_label.add_theme_color_override("font_color", COLOR_TEXT_MUTED)
 	_feedback_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sidebar_vbox.add_child(_feedback_label)
+	sidebar_vbox.add_child(_build_territory_panel())
 
 	sidebar_vbox.add_child(_create_separator())
 
@@ -540,6 +552,15 @@ func _on_map_canvas_draw() -> void:
 		# Midpoint waypoint indicator
 		var mid := (pos_a + pos_b) * 0.5
 		_map_canvas.draw_circle(mid, 3.0, line_color)
+
+	# Highlight the selected territory block
+	if _selected_block_id != "":
+		for b in CampaignMapBlocks.get_blocks():
+			if str((b as Dictionary).get("id", "")) == _selected_block_id:
+				var outline: PackedVector2Array = (b as Dictionary)["polygon"]
+				var closed := outline.duplicate()
+				closed.append(outline[0])
+				_map_canvas.draw_polyline(closed, Color(1.0, 1.0, 1.0, 0.95), 4.0, true)
 
 
 # -----------------------------------------------------------------------------
@@ -1057,3 +1078,145 @@ func _create_separator() -> HSeparator:
 	s.border_color = Color(0.18, 0.20, 0.22, 1.0)
 	sep.add_theme_stylebox_override("separator", s)
 	return sep
+
+
+# -----------------------------------------------------------------------------
+# TERRITORY BLOCKS & TURF WAR PANEL
+# -----------------------------------------------------------------------------
+func _build_territory_panel() -> Control:
+	var box := VBoxContainer.new()
+	_territory_title = Label.new()
+	box.add_child(_territory_title)
+	_territory_info = Label.new()
+	_territory_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(_territory_info)
+	_territory_buttons = VBoxContainer.new()
+	box.add_child(_territory_buttons)
+	_refresh_territory_panel()
+	return box
+
+
+func _on_map_canvas_gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		var hit := CampaignMapBlocks.block_at(event.position, CampaignMapBlocks.get_blocks())
+		if not hit.is_empty():
+			select_block(str(hit.get("id", "")))
+
+
+func select_block(block_id: String) -> void:
+	_selected_block_id = block_id
+	_refresh_territory_panel()
+	if _map_canvas:
+		_map_canvas.queue_redraw()
+
+
+func _territory_id_for_selected() -> String:
+	var assign := CampaignMapBlocks.assignments_for_scenario(GlobalData.current_campaign_scenario_id)
+	return str(assign.get(_selected_block_id, ""))
+
+
+func _clear_territory_buttons() -> void:
+	# Detach first so stale buttons are never found or pressed in the same frame.
+	for c in _territory_buttons.get_children():
+		_territory_buttons.remove_child(c)
+		c.queue_free()
+
+
+func _refresh_territory_panel() -> void:
+	if _territory_title == null:
+		return
+	_clear_territory_buttons()
+	if _selected_block_id == "":
+		_territory_title.text = "TERRITORY"
+		_territory_info.text = "คลิกบล็อกบนแผนที่เพื่อดูดินแดน"
+		return
+	var tid := _territory_id_for_selected()
+	if tid == "" or not CampaignTerritory.has_territory(tid):
+		_territory_title.text = "BLOCK %s" % _selected_block_id.to_upper()
+		_territory_info.text = "บล็อกนี้ยังไม่มีดินแดน"
+		return
+	var controller := CampaignTerritory.get_controller(tid)
+	var owner_name := FactionSystem.get_faction_name(controller) if controller != "" else "ไม่มีเจ้าของ"
+	var state := CampaignTerritory.control_to_name(CampaignTerritory.get_control_state(tid))
+	var pool := CampaignPlayerManpowerPool.get_state()
+	_territory_title.text = tid
+	_territory_info.text = "สถานะ: %s\nเจ้าของ: %s\nGrunt ว่าง: %d" % [state, owner_name, int(pool["available"])]
+	var wars := CampaignTurfWarManager.get_war_for_territory(tid)
+	if not wars.is_empty():
+		_build_war_buttons(wars[0])
+	else:
+		_build_idle_buttons(tid)
+
+
+func _build_idle_buttons(tid: String) -> void:
+	var claim := CampaignTerritoryClaimAction.check_claim(tid)
+	if bool(claim.get("ok", false)):
+		var claim_btn := _create_button("CLAIM TERRITORY (%d cr)" % int(claim.get("cost", 0)), false, false, Vector2(0, 32))
+		claim_btn.pressed.connect(_on_territory_claim_pressed.bind(tid))
+		_territory_buttons.add_child(claim_btn)
+	var war := CampaignTurfWarManager.can_start_war(tid)
+	if bool(war.get("ok", false)):
+		var war_btn := _create_button("START TURF WAR", false, false, Vector2(0, 32))
+		war_btn.pressed.connect(_on_start_war_pressed.bind(tid))
+		_territory_buttons.add_child(war_btn)
+
+
+func _build_war_buttons(w: Dictionary) -> void:
+	var wid := str(w.get("id", ""))
+	var balance := CampaignC5Balance.load_default()
+	_territory_info.text += "\nTURF WAR %s: ผู้โจม %d (รอทาง %d) | ผู้ป้องกัน %d | segment %d/%d" % [
+		wid, int(w.get("attacker_units", 0)), int(w.get("pending_grunts", 0)),
+		int(w.get("defender_units", 0)), int(w.get("segment_days_elapsed", 0)), int(w.get("segment_length", 1))]
+	var hire_btn := _create_button("HIRE +5 GRUNTS (%d cr each)" % balance.hire_cost_per_grunt, false, false, Vector2(0, 32))
+	hire_btn.pressed.connect(_on_hire_pressed.bind(5, balance.hire_cost_per_grunt))
+	_territory_buttons.add_child(hire_btn)
+	var commit_btn := _create_button("COMMIT +5 GRUNTS", false, false, Vector2(0, 32))
+	commit_btn.pressed.connect(_on_commit_pressed.bind(wid, 5, balance.grunt_travel_days))
+	_territory_buttons.add_child(commit_btn)
+	var auto_btn := _create_button("AUTO-RESOLVE (ให้ระบบสรุป)", false, false, Vector2(0, 32))
+	auto_btn.pressed.connect(_on_auto_resolve_pressed.bind(wid, balance.auto_config()))
+	_territory_buttons.add_child(auto_btn)
+	var mecha_btn := _create_button("SEND MECHA (ยังไม่เชื่อมการต่อสู้)", false, false, Vector2(0, 32))
+	mecha_btn.disabled = true
+	_territory_buttons.add_child(mecha_btn)
+
+
+func _set_territory_feedback(text: String, ok: bool) -> void:
+	if _feedback_label:
+		_feedback_label.text = text
+		_feedback_label.add_theme_color_override("font_color", COLOR_SUCCESS if ok else COLOR_DANGER)
+	_refresh_territory_panel()
+	if _map_canvas:
+		_map_canvas.queue_redraw()
+
+
+func _on_territory_claim_pressed(tid: String) -> void:
+	var r := CampaignTerritoryClaimAction.claim(tid)
+	var ok := bool(r.get("ok", false))
+	_set_territory_feedback("Claim %s: %s" % [tid, "ok" if ok else str(r.get("reason", "rejected"))], ok)
+
+
+func _on_start_war_pressed(tid: String) -> void:
+	var balance := CampaignC5Balance.load_default()
+	var r := CampaignTurfWarManager.start_war(tid, balance.default_defender_units, balance.segment_days)
+	var ok := bool(r.get("ok", false))
+	_set_territory_feedback("Turf War %s: %s" % [tid, "started" if ok else str(r.get("reason", "rejected"))], ok)
+
+
+func _on_hire_pressed(count: int, cost_each: int) -> void:
+	var r := CampaignPlayerManpowerPool.hire(count, cost_each)
+	var ok := bool(r.get("ok", false))
+	_set_territory_feedback("Hire %d Grunts: %s" % [count, "ok" if ok else str(r.get("reason", "rejected"))], ok)
+
+
+func _on_commit_pressed(wid: String, count: int, travel_days: int) -> void:
+	var r := CampaignTurfWarManager.commit_grunts(wid, count, travel_days)
+	var ok := bool(r.get("ok", false))
+	_set_territory_feedback("Commit %d Grunts: %s" % [count, "ok" if ok else str(r.get("reason", "rejected"))], ok)
+
+
+func _on_auto_resolve_pressed(wid: String, config: Dictionary) -> void:
+	var r := CampaignTurfWarManager.auto_resolve(wid, config)
+	var ok := bool(r.get("ok", false))
+	var detail := str(r.get("outcome", "")) if ok else str(r.get("reason", "rejected"))
+	_set_territory_feedback("Auto-battle: %s" % detail, ok)

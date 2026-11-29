@@ -40,6 +40,23 @@ static func reset() -> void:
 	_next_id = 1
 
 
+## Read-only precheck for starting a war on `territory_id` (no state change).
+## Returns {ok, reason}. Mirrors start_war's prerequisites.
+static func can_start_war(territory_id: String) -> Dictionary:
+	var tid := territory_id.strip_edges()
+	if tid == "" or not CampaignTerritory.has_territory(tid):
+		return {"ok": false, "reason": "unknown_territory"}
+	var player := FactionSystem.get_player_faction()
+	var defender := CampaignTerritory.get_controller(tid)
+	if CampaignTerritory.get_control_state(tid) == CampaignTerritory.ControlState.CONTESTED:
+		return {"ok": false, "reason": "already_contested"}
+	if defender == "" or defender == player:
+		return {"ok": false, "reason": "not_enemy_controlled"}
+	if not _adjacent_to_player(tid, player):
+		return {"ok": false, "reason": "not_adjacent"}
+	return {"ok": true, "reason": ""}
+
+
 ## Starts a Turf War against `territory_id` with `defender_units` defenders.
 ## Returns {ok, reason, war_id}. Atomic: nothing changes on rejection.
 static func start_war(territory_id: String, defender_units: int, segment_days: int = 1) -> Dictionary:

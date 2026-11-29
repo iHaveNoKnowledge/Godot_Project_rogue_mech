@@ -23,6 +23,8 @@ const DEFAULT_PATH := "res://resources/data/campaign/c5_balance.tres"
 @export var grunt_travel_days: int = 1
 ## Campaign days an NPC reinforcement spends travelling before it can fight.
 @export var npc_reinforcement_travel_days: int = 1
+## Defenders placed when the player starts a Turf War (until NPC forces supply it).
+@export var default_defender_units: int = 6
 ## Auto-battle attrition share per round (CampaignAutoBattle ratio).
 @export var auto_battle_ratio: float = 0.2
 ## Auto-battle round cap before the engagement is left as a stalemate.

@@ -185,8 +185,8 @@ func _verify_enemy_ragdoll() -> void:
 	var rusher := _spawn_enemy(0)
 	await get_tree().process_frame
 	await get_tree().process_frame
-	_destroy(rusher.health_system, "leg_left")
-	_destroy(rusher.health_system, "leg_right")
+	_destroy(rusher.health_system, "leg")
+	_destroy(rusher.health_system, "leg")
 	await get_tree().process_frame
 	await get_tree().process_frame
 	_check(rusher.ragdolled, "rusher ragdolls once both legs are gone")
@@ -199,8 +199,8 @@ func _verify_enemy_ragdoll() -> void:
 	var emptyskel := _spawn_enemy(0)
 	await get_tree().process_frame
 	await get_tree().process_frame
-	_destroy(emptyskel.health_system, "leg_left")
-	_destroy(emptyskel.health_system, "leg_right")
+	_destroy(emptyskel.health_system, "leg")
+	_destroy(emptyskel.health_system, "leg")
 	_destroy(emptyskel.health_system, "arm_left")
 	_destroy(emptyskel.health_system, "arm_right")
 	await get_tree().process_frame
@@ -227,8 +227,8 @@ func _verify_enemy_ragdoll() -> void:
 	var ranged := _spawn_enemy(1)
 	await get_tree().process_frame
 	await get_tree().process_frame
-	_destroy(ranged.health_system, "leg_left")
-	_destroy(ranged.health_system, "leg_right")
+	_destroy(ranged.health_system, "leg")
+	_destroy(ranged.health_system, "leg")
 	await get_tree().process_frame
 	_check(ranged.ragdolled, "ranged mech ragdolls when it loses both legs")
 	_check(ranged.piloted, "ranged pilot stays and fights from the ground")
@@ -273,7 +273,7 @@ func _verify_pilot_light_and_sparks() -> void:
 
 	# Head destroyed → the status light dies even while piloted.
 	hs.set_piloted(true)
-	_destroy(hs, "head")
+	_destroy(hs, "body")
 	await get_tree().process_frame
 	if light:
 		_check(not light.visible, "destroyed head kills the status light")
@@ -292,7 +292,7 @@ func _verify_pilot_light_and_sparks() -> void:
 	var blight = body_enemy.get_node_or_null("Head/PilotLight")
 	var b_sparks_before := _count_sparks(self)
 	_destroy(bhs, "arm_left")
-	_destroy(bhs, "leg_right")
+	_destroy(bhs, "leg")
 	await get_tree().process_frame
 	var b_saw_spark := false
 	for i in range(300):

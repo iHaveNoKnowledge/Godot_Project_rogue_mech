@@ -56,12 +56,12 @@ func _test_frame_durability_triggers_operational_debuffs() -> void:
 		GlobalData.weapons.part_damage[slot + "_frame"] = 0.0
 	
 	# Degrade Head frame durability to 0.50 (50% wear >= 40% threshold mild)
-	GlobalData.degrade_frame_durability("head", 0.50)
-	_check(PartPenaltySystem.head_spread_penalty() > 0.0, "Head frame at 50% durability causes weapon spread penalty")
-	_check(PartPenaltySystem.head_lock_on_multiplier() < 1.0, "Head frame at 50% durability causes lock-on speed reduction")
+	GlobalData.degrade_frame_durability("body", 0.50)
+	_check(PartPenaltySystem.head_spread_penalty() > 0.0, "Body(head) frame at 50% durability causes weapon spread penalty")
+	_check(PartPenaltySystem.head_lock_on_multiplier() < 1.0, "Body(head) frame at 50% durability causes lock-on speed reduction")
 	
 	# Degrade Leg frame durability to 0.35 (65% wear >= 60% threshold moderate)
-	GlobalData.degrade_frame_durability("leg_left", 0.65)
+	GlobalData.degrade_frame_durability("leg", 0.65)
 	_check(PartPenaltySystem.leg_speed_multiplier() <= 0.75, "Leg frame at 35% durability reduces walk speed to <= 75%")
 	_check(PartPenaltySystem.leg_dash_multiplier() <= 0.65, "Leg frame at 35% durability reduces dash speed to <= 65%")
 	
@@ -79,19 +79,13 @@ func _test_frame_durability_triggers_operational_debuffs() -> void:
 
 
 func _test_armor_durability_def_scaling() -> void:
-	print("Testing Armor Durability DEF scaling (<50% reduces DEF by up to 20%)...")
+	print("Testing Armor Durability DEF scaling (DEF scales 1:1 with durability, floor 0.10)...")
 	_check(ArmorSystem.get_durability_def_multiplier(1.0) == 1.0, "100% Durability gives 1.0 DEF multiplier")
-	_check(ArmorSystem.get_durability_def_multiplier(0.75) == 1.0, "75% Durability gives 1.0 DEF multiplier")
-	_check(ArmorSystem.get_durability_def_multiplier(0.50) == 1.0, "50% Durability gives 1.0 DEF multiplier (no reduction threshold)")
-	
-	var def_40 = ArmorSystem.get_durability_def_multiplier(0.40)
-	_check(is_equal_approx(def_40, 0.96), "40% Durability gives 0.96 DEF multiplier (-4%%)")
-	
-	var def_25 = ArmorSystem.get_durability_def_multiplier(0.25)
-	_check(is_equal_approx(def_25, 0.90), "25% Durability gives 0.90 DEF multiplier (-10%%)")
-	
-	var def_0 = ArmorSystem.get_durability_def_multiplier(0.0)
-	_check(is_equal_approx(def_0, 0.80), "0% Durability gives 0.80 DEF multiplier (-20%% max reduction)")
+	_check(is_equal_approx(ArmorSystem.get_durability_def_multiplier(0.75), 0.75), "75% Durability gives 0.75 DEF multiplier")
+	_check(is_equal_approx(ArmorSystem.get_durability_def_multiplier(0.50), 0.50), "50% Durability gives 0.50 DEF multiplier")
+	_check(is_equal_approx(ArmorSystem.get_durability_def_multiplier(0.40), 0.40), "40% Durability gives 0.40 DEF multiplier")
+	_check(is_equal_approx(ArmorSystem.get_durability_def_multiplier(0.25), 0.25), "25% Durability gives 0.25 DEF multiplier")
+	_check(is_equal_approx(ArmorSystem.get_durability_def_multiplier(0.0), 0.10), "0% Durability gives the 0.10 floor")
 
 
 func _test_armor_permadeath_at_zero_durability() -> void:

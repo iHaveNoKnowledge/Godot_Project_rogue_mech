@@ -76,7 +76,7 @@ func _verify_part_penalties_matrix() -> void:
 	_check(not PartPenaltySystem.head_hud_glitching(), "Healthy head HUD is not glitching")
 	
 	# Severe head wear (0.80 wear -> 0.20 frame durability)
-	GlobalData.weapons.equipped_frames["head"] = {"durability": 0.20}
+	GlobalData.weapons.equipped_frames["body"] = {"durability": 0.20}
 	_check(PartPenaltySystem.head_hud_glitching(), "Head HUD glitching active at high wear")
 	_check(is_equal_approx(PartPenaltySystem.head_spread_penalty(), PartPenaltySystem.HEAD_SPREAD_SEVERE), "Head spread penalty severe applied")
 	_check(is_equal_approx(PartPenaltySystem.head_lock_on_multiplier(), PartPenaltySystem.HEAD_LOCK_ON_SEVERE), "Head lock-on multiplier severe applied")
@@ -87,7 +87,7 @@ func _verify_part_penalties_matrix() -> void:
 	_check(PartPenaltySystem.arm_cannot_equip_heavy(), "Arm heavy weapon lockout active at severe damage")
 	
 	# Severe leg wear
-	GlobalData.weapons.equipped_frames["leg_right"] = {"durability": 0.10}
+	GlobalData.weapons.equipped_frames["leg"] = {"durability": 0.10}
 	_check(is_equal_approx(PartPenaltySystem.leg_speed_multiplier(), PartPenaltySystem.LEG_SPEED_SEVERE), "Leg walk speed reduced to severe tier")
 	_check(is_equal_approx(PartPenaltySystem.leg_dash_multiplier(), PartPenaltySystem.LEG_DASH_SEVERE), "Leg dash speed reduced to severe tier")
 
@@ -99,8 +99,14 @@ func _verify_arm_destruction_weapon_lifecycle() -> void:
 	var mecha: Node3D = mecha_scene.instantiate()
 	add_child(mecha)
 	
-	var wm = mecha.get_node("WeaponManager")
-	var hs: MechaHealthBase = mecha.get_node("MechaHealth")
+	# The scene has no WeaponManager child (the game adds it at runtime) and the
+	# health node is named HealthSystem; create the manager the same way the game does.
+	var wm = mecha.get_node_or_null("WeaponManager")
+	if wm == null:
+		wm = load("res://scripts/mecha/weapon_manager.gd").new()
+		wm.name = "WeaponManager"
+		mecha.add_child(wm)
+	var hs: MechaHealthBase = mecha.get_node("HealthSystem")
 	var blade_res: WeaponPart = load("res://resources/mech/stock/weapon_heat_blade.tres")
 	
 	wm.right_hand = blade_res
@@ -133,8 +139,8 @@ func _verify_full_persistence_and_repair_lifecycle() -> void:
 	# Inflict damage on arm_left and leg_left
 	GlobalData.weapons.part_damage["arm_left"] = 1.0
 	GlobalData.weapons.part_damage["arm_left_frame"] = 0.60
-	GlobalData.weapons.part_damage["leg_left"] = 0.85
-	GlobalData.weapons.part_damage["leg_left_frame"] = 0.40
+	GlobalData.weapons.part_damage["leg"] = 0.85
+	GlobalData.weapons.part_damage["leg_frame"] = 0.40
 	
 	# Emergency repair arm_left
 	var patch := RepairSystem.apply_emergency_repair("arm_left")
@@ -142,9 +148,9 @@ func _verify_full_persistence_and_repair_lifecycle() -> void:
 	_check(not GlobalData.weapons.part_damage.has("arm_left"), "arm_left damage cleared")
 	
 	# Professional repair leg_left
-	var rep_ok := RepairSystem.apply_professional_repair("leg_left")
+	var rep_ok := RepairSystem.apply_professional_repair("leg")
 	_check(rep_ok, "Professional repair applied to leg_left")
-	_check(not GlobalData.weapons.part_damage.has("leg_left"), "leg_left damage cleared")
+	_check(not GlobalData.weapons.part_damage.has("leg"), "leg_left damage cleared")
 	
 	# Save run
 	var save_ok := SaveGameIO.save_run()
@@ -159,5 +165,5 @@ func _verify_full_persistence_and_repair_lifecycle() -> void:
 	
 	_check(GlobalData.weapons.scrap_patches.has("arm_left"), "arm_left scrap patch intact after reload")
 	_check(not GlobalData.weapons.part_damage.has("arm_left"), "arm_left remains repaired after reload")
-	_check(not GlobalData.weapons.part_damage.has("leg_left"), "leg_left remains fully restored after reload")
-	_check(not GlobalData.weapons.scrap_patches.has("leg_left"), "leg_left has no scrap patches after reload")
+	_check(not GlobalData.weapons.part_damage.has("leg"), "leg_left remains fully restored after reload")
+	_check(not GlobalData.weapons.scrap_patches.has("leg"), "leg_left has no scrap patches after reload")

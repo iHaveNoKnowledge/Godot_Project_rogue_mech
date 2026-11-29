@@ -81,7 +81,7 @@ func _run() -> void:
 	await get_tree().physics_frame
 	_hs = _mech.get_node_or_null("HealthSystem")
 	_check(_hs != null, "HealthSystem present with 6-slot parts")
-	_check(_hs.parts.keys().size() == 6, "six damageable slots")
+	_check(_hs.parts.keys().size() == 4, "four damageable slots (body incl. head, arm_l, arm_r, leg)")
 	_hs.health_changed.connect(_on_hc)
 	_hs.armor_broken.connect(_on_ab)
 	_hs.part_destroyed.connect(_on_pd)
@@ -94,8 +94,8 @@ func _run() -> void:
 	var head_pos: Vector3 = (_mech.get_node_or_null("Head") as Node3D).global_position
 	var leg_pos: Vector3 = (_mech.get_node_or_null("LegLeft") as Node3D).global_position
 	_check(_hs._resolve_hit(arm_pos)["slot"] == "arm_left", "hit at arm resolves arm_left")
-	_check(_hs._resolve_hit(head_pos)["slot"] == "head", "hit at head resolves head")
-	_check(_hs._resolve_hit(leg_pos)["slot"] == "leg_left", "hit at leg resolves leg_left")
+	_check(_hs._resolve_hit(head_pos)["slot"] == "body", "hit at head resolves head")
+	_check(_hs._resolve_hit(leg_pos)["slot"] == "leg", "hit at leg resolves leg_left")
 
 	# ---- 2. layering: armor absorbs first, frame untouched ----
 	var before := _hp("arm_left")
@@ -104,15 +104,15 @@ func _run() -> void:
 	var after := _hp("arm_left")
 	_check(after[0] < before[0], "armor absorbs first hit")
 	_check(is_equal_approx(after[1], before[1]), "frame untouched while armor intact")
-	_check(_hp("head")[0] == _hs.parts["head"]["max_armor"], "other slots untouched by localized hit")
+	_check(_hp("body")[0] == _hs.parts["body"]["max_armor"], "other slots untouched by localized hit")
 
 	# ---- 3. single-hit linearity (durability wear legitimately raises the
 	# second identical hit; a double-apply would double ONE call instead) ----
-	var h0: float = _hs.parts["leg_right"]["armor_hp"]
-	_hs.take_damage_to_part("leg_right", 10.0, "kinetic")
-	var h1: float = _hs.parts["leg_right"]["armor_hp"]
-	_hs.take_damage_to_part("leg_right", 10.0, "kinetic")
-	var h2: float = _hs.parts["leg_right"]["armor_hp"]
+	var h0: float = _hs.parts["leg"]["armor_hp"]
+	_hs.take_damage_to_part("leg", 10.0, "kinetic")
+	var h1: float = _hs.parts["leg"]["armor_hp"]
+	_hs.take_damage_to_part("leg", 10.0, "kinetic")
+	var h2: float = _hs.parts["leg"]["armor_hp"]
 	var d1: float = h0 - h1
 	var d2: float = h1 - h2
 	_check(d1 > 0.0 and d2 > 0.0 and d2 < 2.0 * d1, "identical hits apply once each (%.3f, %.3f)" % [d1, d2])
@@ -142,7 +142,7 @@ func _run() -> void:
 	# ---- 5. break transitions: armor -> frame -> destroyed, signals once each ----
 	_sig["armor_broken"] = 0
 	_sig["part_destroyed"] = 0
-	_hs.take_damage_to_part("arm_left", 500.0, "kinetic")
+	_hs.take_damage_to_part("arm_left", float(_hs.parts["arm_left"]["armor_hp"]), "kinetic")  # armor only
 	await get_tree().physics_frame
 	_check(_hs.parts["arm_left"]["armor_broken"] == true, "arm_left armor breaks")
 	_check(_sig["armor_broken"] == 1, "armor_broken emitted exactly once")
@@ -172,13 +172,13 @@ func _run() -> void:
 	_check(wm._hand_usable("left") == false, "broken arm disables hand weapon")
 	_check(wm._hand_usable("right") == true, "intact arm still usable")
 	var spd_before: float = PartPenaltySystem.total_board_speed_multiplier()
-	_hs.take_damage_to_part("leg_left", 500.0, "kinetic")
-	_hs.take_damage_to_part("leg_left", 500.0, "kinetic")
+	_hs.take_damage_to_part("leg", 500.0, "kinetic")
+	_hs.take_damage_to_part("leg", 500.0, "kinetic")
 	await get_tree().physics_frame
 	var spd_after: float = PartPenaltySystem.total_board_speed_multiplier()
 	print("speed mult before=%.3f after leg break=%.3f" % [spd_before, spd_after])
 	_check(spd_after <= spd_before, "leg break does not speed up mech")
-	_check(_hs.is_part_destroyed("leg_left"), "leg_left destroyed")
+	_check(_hs.is_part_destroyed("leg"), "leg_left destroyed")
 
 	# ---- 8. persistence keys ----
 	var pd: Dictionary = GlobalData.weapons.part_damage
@@ -195,7 +195,7 @@ func _run() -> void:
 	await get_tree().process_frame
 
 	# ---- 9. body armor break (no mech-destroy cascade) ----
-	_hs.take_damage_to_part("body", 500.0, "kinetic")
+	_hs.take_damage_to_part("body", float(_hs.parts["body"]["armor_hp"]), "kinetic")  # armor only
 	await get_tree().physics_frame
 	_check(_hs.parts["body"]["armor_broken"] == true, "body armor breaks")
 	_check(_hs.is_destroyed == false, "armor break alone does not destroy mech")
@@ -220,7 +220,7 @@ func _run() -> void:
 	var hpF: Vector3 = (mechF.get_node_or_null("Head") as Node3D).global_position
 	var hitF: Vector3 = hpF + fwdF * 0.9 + Vector3(0, 0.35, 0)
 	var rr: Dictionary = hsF._resolve_hit(hitF)
-	_check(rr["slot"] == "head", "pristine explosive resolves head primary")
+	_check(rr["slot"] == "body", "pristine explosive resolves head primary")
 	var pre := {}
 	for s in hsF.parts.keys():
 		pre[s] = float(hsF.parts[s]["armor_hp"]) + float(hsF.parts[s]["frame_hp"])
@@ -236,7 +236,7 @@ func _run() -> void:
 		if dd > dmax:
 			dmax = dd
 			dmaxslot = s
-	_check(dmaxslot == "head" and total > 39.0, "primary dominates + splash exists (head=%.2f total=%.2f)" % [float(pre["head"]) - float(hsF.parts["head"]["armor_hp"]) - float(hsF.parts["head"]["frame_hp"]), total])
+	_check(dmaxslot == "body" and total > 39.0, "primary dominates + splash exists (head=%.2f total=%.2f)" % [float(pre["body"]) - float(hsF.parts["body"]["armor_hp"]) - float(hsF.parts["body"]["frame_hp"]), total])
 	_check(_bus_hits > 0, "damage events reach the bus (%d)" % _bus_hits)
 	mechF.queue_free()
 	await get_tree().process_frame

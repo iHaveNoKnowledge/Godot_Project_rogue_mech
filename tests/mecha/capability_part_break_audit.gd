@@ -100,7 +100,7 @@ func _run() -> void:
 
 	# ---- A. arm states: intact / armor-broken usable, frame-destroyed blocked ----
 	_check(_wm._hand_usable("left") == true, "intact arm usable")
-	_hs.take_damage_to_part("arm_left", 500.0, "kinetic")
+	_hs.take_damage_to_part("arm_left", float(_hs.parts["arm_left"]["armor_hp"]), "kinetic")  # exactly the armor: break armor only
 	await get_tree().physics_frame
 	_check(_hs.parts["arm_left"]["armor_broken"] == true, "arm_left armor broken")
 	_check(_wm._hand_usable("left") == true, "armor break alone keeps hand usable")
@@ -178,13 +178,13 @@ func _run() -> void:
 	# available. Enemy dummies additionally ragdoll/crawl; the player mech
 	# has no crawl state (immobilization would soft-lock the run).
 	var mult_pre: float = PartPenaltySystem.leg_speed_multiplier()
-	_hs.take_damage_to_part("leg_left", 500.0, "kinetic")
-	_hs.take_damage_to_part("leg_left", 500.0, "kinetic")
+	_hs.take_damage_to_part("leg", 500.0, "kinetic")
+	_hs.take_damage_to_part("leg", 500.0, "kinetic")
 	await get_tree().physics_frame
-	_check(_hs.is_part_destroyed("leg_left"), "leg_left destroyed")
+	_check(_hs.is_part_destroyed("leg"), "leg_left destroyed")
 	_check(is_equal_approx(PartPenaltySystem.leg_speed_multiplier(), mult_pre), "destroyed leg alone does not change speed mult (durability channel separate)")
-	_hs.take_damage_to_part("leg_right", 500.0, "kinetic")
-	_hs.take_damage_to_part("leg_right", 500.0, "kinetic")
+	_hs.take_damage_to_part("leg", 500.0, "kinetic")
+	_hs.take_damage_to_part("leg", 500.0, "kinetic")
 	await get_tree().physics_frame
 	_check(is_equal_approx(PartPenaltySystem.leg_speed_multiplier(), mult_pre), "both legs destroyed -> still durability-driven (no stacking)")
 	_mech.cmd_world_direction = Vector3(0, 0, -1)
@@ -193,7 +193,7 @@ func _run() -> void:
 	_check(_mech.velocity.length() > 0.5, "movement still available with broken legs (v=%.2f)" % _mech.velocity.length())
 	_mech.cmd_world_direction = Vector3.ZERO
 	# durability channel itself (the real penalty path)
-	var tok := _set_wear("leg_left", 0.1)
+	var tok := _set_wear("leg", 0.1)
 	_check(is_equal_approx(PartPenaltySystem.leg_speed_multiplier(), 0.55), "worn legs -> 55% speed (%.2f)" % PartPenaltySystem.leg_speed_multiplier())
 	_restore_wear(tok)
 	_check(is_equal_approx(PartPenaltySystem.leg_speed_multiplier(), mult_pre), "durability restore recovers speed")
@@ -203,17 +203,17 @@ func _run() -> void:
 	var s0: float = PartPenaltySystem.head_spread_penalty()
 	var l0: float = PartPenaltySystem.head_lock_on_multiplier()
 	var g0: bool = PartPenaltySystem.head_hud_glitching()
-	_hs.take_damage_to_part("head", 40.0, "kinetic")
+	_hs.take_damage_to_part("body", 40.0, "kinetic")
 	await get_tree().physics_frame
-	var tokh := _set_wear("head", 0.1)
+	var tokh := _set_wear("body", 0.1)
 	_check(PartPenaltySystem.head_spread_penalty() > s0, "worn head raises spread")
 	_check(PartPenaltySystem.head_lock_on_multiplier() < l0, "worn head slows lock-on")
 	_check(PartPenaltySystem.head_hud_glitching() == true, "worn head flags HUD glitch (was %s)" % str(g0))
 	_restore_wear(tokh)
-	_hs.take_damage_to_part("head", 500.0, "kinetic")
-	_hs.take_damage_to_part("head", 500.0, "kinetic")
+	_hs.take_damage_to_part("body", 500.0, "kinetic")
+	_hs.take_damage_to_part("body", 500.0, "kinetic")
 	await get_tree().physics_frame
-	_check(_hs.is_part_destroyed("head"), "head destroyed")
+	_check(_hs.is_part_destroyed("body"), "head destroyed")
 
 	# ---- G. body energy/heat penalties (durability channel) ----
 	var e0: float = PartPenaltySystem.torso_energy_multiplier()

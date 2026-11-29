@@ -506,11 +506,19 @@ func _mesh_global_aabb(mesh: MeshInstance3D) -> AABB:
 # Collects every rendered mesh under a slot's ArmorMesh/FrameMesh containers
 # (including lower-joint containers such as Forearm/Shin sub-meshes).
 func _get_slot_surfaces(slot_name: String, container_name: String) -> Array:
-	var section := _get_section_node(slot_name)
 	var result: Array = []
+	# ADR 0001: the body slot owns the Head node too, so head surfaces must be hit-tested.
+	var sections: Array = []
+	var section := _get_section_node(slot_name)
 	if section == null:
 		return result
-	_collect_surface_meshes(section, container_name, result)
+	sections.append(section)
+	if slot_name == "body" and get_parent() != null:
+		var head_node := get_parent().get_node_or_null("Head") as Node3D
+		if head_node != null:
+			sections.append(head_node)
+	for sec in sections:
+		_collect_surface_meshes(sec, container_name, result)
 	return result
 
 
@@ -1468,7 +1476,7 @@ func _spawn_part_spark(slot: String) -> void:
 		return
 	var spark_pos := section.global_position + Vector3(randf_range(-0.2, 0.2), randf_range(0.1, 0.4), randf_range(-0.2, 0.2))
 	EffectFactory.spawn_box_spark(get_tree(), spark_pos,
-		Vector3(0.06, 0.06, 0.5), Color(1.0, 0.85, 0.4), 0.1, 3.0)
+		Vector3(0.06, 0.06, 0.5), Color(1.0, 0.85, 0.4), 0.1, 3.0, null, "PartSpark")
 
 
 func is_armor_broken(slot_name: String) -> bool:

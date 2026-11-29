@@ -8,6 +8,16 @@ var _checks: int = 0
 var _fails: int = 0
 
 
+
+## Penalties are driven by FRAME DURABILITY (1 - wear), not by combat damage (ADR 0001 / GDD 6.1).
+func _set_wear(slot: String, wear: float) -> void:
+	GlobalData.weapons.equipped_frames[slot] = {"name": "test frame", "durability": clampf(1.0 - wear, 0.0, 1.0)}
+
+
+func _reset_wear() -> void:
+	GlobalData.weapons.part_damage.clear()
+	GlobalData.weapons.equipped_frames.clear()
+
 func _check(condition: bool, msg: String) -> void:
 	_checks += 1
 	if condition:
@@ -27,19 +37,19 @@ func _ready() -> void:
 	# 1. Test Part Penalty System Formatting with Strikethrough Base Numbers
 	# -----------------------------------------------------------------------
 	# Pristine -> No active penalties report
-	GlobalData.weapons.part_damage.clear()
+	_reset_wear()
 	var empty_report := PartPenaltySystem.get_detailed_penalty_report()
 	_check(empty_report == "", "Pristine mech produces no penalty report")
 
 	# Damage legs (60% damage) -> triggers walk and dash penalties
-	GlobalData.weapons.part_damage["leg_left"] = 0.65
+	_set_wear("leg", 0.65)
 	var leg_report := PartPenaltySystem.get_detailed_penalty_report()
 	_check(leg_report.contains("LEGS (Walk Speed)"), "Report flags leg walk speed penalty")
 	_check(leg_report.contains("[s]100%[/s] -> 75%"), "Report shows strikethrough base 100% and penalty 75% ([s]100%[/s] -> 75%)")
 	_check(leg_report.contains("LEGS (Dash Speed)"), "Report flags roller dash penalty")
 
 	# Damage torso (60% damage) -> triggers energy and heat penalties
-	GlobalData.weapons.part_damage["body"] = 0.65
+	_set_wear("body", 0.65)
 	var torso_report := PartPenaltySystem.get_detailed_penalty_report()
 	_check(torso_report.contains("TORSO (Max Energy)") and torso_report.contains("[s]100%[/s] -> 75%"), "Report flags torso max energy degradation")
 	_check(torso_report.contains("TORSO (Heat Stress)"), "Report flags faster heat accumulation")

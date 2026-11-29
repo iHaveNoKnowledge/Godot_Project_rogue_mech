@@ -79,8 +79,10 @@ static func spawn_flash(scene: SceneTree, pos: Vector3, color: Color,
 ## sparks, detonation shrapnel, and weapon-impact sparks.
 static func spawn_box_spark(scene: SceneTree, pos: Vector3, size: Vector3,
 		color: Color, duration: float = 0.15, energy: float = 4.0,
-		parent: Node3D = null) -> void:
+		parent: Node3D = null, node_name: String = "") -> void:
 	var mesh_inst := MeshInstance3D.new()
+	if node_name != "":
+		mesh_inst.name = node_name   # lets callers/tests find this effect by name
 	var box := BoxMesh.new()
 	box.size = size
 	mesh_inst.mesh = box

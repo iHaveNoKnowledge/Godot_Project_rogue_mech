@@ -73,17 +73,25 @@ func _test_mecha_health_part_break_variants() -> void:
 
 	# 3. Blunt damage -> Heavy Impact & Shockwave Ring
 	count_before = get_child_count()
-	hs.take_damage_to_part("leg_left", 9999.0, "blunt", "armor")
-	_check(hs.parts["leg_left"]["armor_broken"], "LegLeft armor broken by blunt")
+	hs.take_damage_to_part("leg", 9999.0, "blunt", "armor")
+	_check(hs.parts["leg"]["armor_broken"], "LegLeft armor broken by blunt")
 	_check(get_child_count() > count_before, "Blunt armor break spawned shockwave and debris nodes")
 
-	# 4. EMP damage -> Electrical Arc Burst
+	# 4. EMP damage -> Electrical Arc Burst (needs an intact armor to break again)
+	hs.parts["leg"]["armor_broken"] = false
+	hs.parts["leg"]["armor_hp"] = hs.parts["leg"]["max_armor"]
+	hs.parts["leg"]["frame_hp"] = hs.parts["leg"]["max_frame"]
+	hs.parts["leg"]["destroyed"] = false
 	count_before = get_child_count()
-	hs.take_damage_to_part("leg_right", 9999.0, "emp", "armor")
-	_check(hs.parts["leg_right"]["armor_broken"], "LegRight armor broken by EMP")
+	hs.take_damage_to_part("leg", 9999.0, "emp", "armor")
+	_check(hs.parts["leg"]["armor_broken"], "LegRight armor broken by EMP")
 	_check(get_child_count() > count_before, "EMP armor break spawned electrical arc nodes")
 
-	# 5. Frame Destroyed -> Catastrophic Frame Destruction
+	# 5. Frame Destroyed -> Catastrophic Frame Destruction (arm_left must be intact first)
+	hs.parts["arm_left"]["armor_broken"] = false
+	hs.parts["arm_left"]["armor_hp"] = hs.parts["arm_left"]["max_armor"]
+	hs.parts["arm_left"]["frame_hp"] = hs.parts["arm_left"]["max_frame"]
+	hs.parts["arm_left"]["destroyed"] = false
 	count_before = get_child_count()
 	hs.take_damage_to_part("arm_left", 9999.0, "kinetic", "frame")
 	_check(hs.parts["arm_left"]["destroyed"], "ArmLeft frame destroyed")

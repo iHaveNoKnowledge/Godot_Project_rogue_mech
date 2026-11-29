@@ -60,19 +60,19 @@ func _test_armor_overflow_penetration() -> void:
 	hs.parts["arm_left"]["destroyed"] = false
 	hs.parts["arm_left"]["resistance"] = {"pierce": 1.0, "heat": 1.0, "impact": 1.0}
 	
-	var armor_broken_fired := false
-	var part_destroyed_fired := false
-	hs.armor_broken.connect(func(slot): if slot == "arm_left": armor_broken_fired = true)
-	hs.part_destroyed.connect(func(slot): if slot == "arm_left": part_destroyed_fired = true)
+	var armor_broken_fired := [false]
+	var part_destroyed_fired := [false]
+	hs.armor_broken.connect(func(slot): if slot == "arm_left": armor_broken_fired[0] = true)
+	hs.part_destroyed.connect(func(slot): if slot == "arm_left": part_destroyed_fired[0] = true)
 	
 	# Apply 35 damage (20 should break armor, 15 should reach frame)
 	hs.take_damage_to_part("arm_left", 35.0, "pierce")
 	
 	_check(hs.parts["arm_left"]["armor_hp"] == 0.0, "Armor HP reduced to 0")
 	_check(hs.parts["arm_left"]["armor_broken"] == true, "Armor broken flag set to true")
-	_check(armor_broken_fired, "armor_broken signal emitted")
+	_check(armor_broken_fired[0], "armor_broken signal emitted")
 	_check(is_equal_approx(hs.parts["arm_left"]["frame_hp"], 85.0), "Frame HP reduced from 100 to 85 (15 overflow absorbed, actual: %f)" % hs.parts["arm_left"]["frame_hp"])
-	_check(not part_destroyed_fired, "part_destroyed signal NOT emitted since frame is alive (85 HP)")
+	_check(not part_destroyed_fired[0], "part_destroyed signal NOT emitted since frame is alive (85 HP)")
 	_check(hs.parts["arm_left"]["destroyed"] == false, "arm_left destroyed flag is false")
 	
 	# Verify persistent damage cache
@@ -96,15 +96,15 @@ func _test_sub_break_damage() -> void:
 	hs.parts["arm_right"]["destroyed"] = false
 	hs.parts["arm_right"]["resistance"] = {"pierce": 1.0, "heat": 1.0, "impact": 1.0}
 	
-	var armor_broken_fired := false
-	hs.armor_broken.connect(func(slot): if slot == "arm_right": armor_broken_fired = true)
+	var armor_broken_fired := [false]
+	hs.armor_broken.connect(func(slot): if slot == "arm_right": armor_broken_fired[0] = true)
 	
 	# Apply 12 damage (armor absorbs all 12, frame takes 0)
 	hs.take_damage_to_part("arm_right", 12.0, "pierce")
 	
 	_check(is_equal_approx(hs.parts["arm_right"]["armor_hp"], 18.0), "Armor HP reduced from 30 to 18")
 	_check(hs.parts["arm_right"]["armor_broken"] == false, "Armor remains unbroken")
-	_check(not armor_broken_fired, "armor_broken signal not fired")
+	_check(not armor_broken_fired[0], "armor_broken signal not fired")
 	_check(is_equal_approx(hs.parts["arm_right"]["frame_hp"], 50.0), "Frame HP untouched at 50")
 	_check(is_equal_approx(float(GlobalData.weapons.part_damage.get("arm_right", 0.0)), 12.0 / 30.0), "Persistent armor damage ratio is 0.4")
 	_check(float(GlobalData.weapons.part_damage.get("arm_right_frame", 0.0)) == 0.0, "Persistent frame damage ratio is 0.0")
@@ -118,19 +118,19 @@ func _test_direct_frame_damage_when_armor_broken() -> void:
 	var mecha := _create_test_mecha()
 	var hs: MechaHealthBase = mecha.get_node("MechaHealth")
 	
-	hs.parts["leg_left"]["armor_hp"] = 0.0
-	hs.parts["leg_left"]["max_armor"] = 25.0
-	hs.parts["leg_left"]["frame_hp"] = 40.0
-	hs.parts["leg_left"]["max_frame"] = 40.0
-	hs.parts["leg_left"]["armor_broken"] = true
-	hs.parts["leg_left"]["destroyed"] = false
+	hs.parts["leg"]["armor_hp"] = 0.0
+	hs.parts["leg"]["max_armor"] = 25.0
+	hs.parts["leg"]["frame_hp"] = 40.0
+	hs.parts["leg"]["max_frame"] = 40.0
+	hs.parts["leg"]["armor_broken"] = true
+	hs.parts["leg"]["destroyed"] = false
 	
 	# Apply 15 damage directly to broken armor slot
-	hs.take_damage_to_part("leg_left", 15.0, "pierce")
+	hs.take_damage_to_part("leg", 15.0, "pierce")
 	
-	_check(hs.parts["leg_left"]["armor_hp"] == 0.0, "Armor HP stays 0")
-	_check(is_equal_approx(hs.parts["leg_left"]["frame_hp"], 25.0), "Frame HP reduced from 40 to 25")
-	_check(is_equal_approx(float(GlobalData.weapons.part_damage.get("leg_left_frame", 0.0)), 15.0 / 40.0), "Persistent frame damage ratio is 0.375")
+	_check(hs.parts["leg"]["armor_hp"] == 0.0, "Armor HP stays 0")
+	_check(is_equal_approx(hs.parts["leg"]["frame_hp"], 25.0), "Frame HP reduced from 40 to 25")
+	_check(is_equal_approx(float(GlobalData.weapons.part_damage.get("leg_frame", 0.0)), 15.0 / 40.0), "Persistent frame damage ratio is 0.375")
 	
 	mecha.queue_free()
 
@@ -141,25 +141,25 @@ func _test_lethal_overflow_frame_destruction() -> void:
 	var mecha := _create_test_mecha()
 	var hs: MechaHealthBase = mecha.get_node("MechaHealth")
 	
-	hs.parts["head"]["armor_hp"] = 10.0
-	hs.parts["head"]["max_armor"] = 10.0
-	hs.parts["head"]["frame_hp"] = 20.0
-	hs.parts["head"]["max_frame"] = 20.0
-	hs.parts["head"]["armor_broken"] = false
-	hs.parts["head"]["destroyed"] = false
-	hs.parts["head"]["resistance"] = {"pierce": 1.0, "heat": 1.0, "impact": 1.0}
+	hs.parts["body"]["armor_hp"] = 10.0
+	hs.parts["body"]["max_armor"] = 10.0
+	hs.parts["body"]["frame_hp"] = 20.0
+	hs.parts["body"]["max_frame"] = 20.0
+	hs.parts["body"]["armor_broken"] = false
+	hs.parts["body"]["destroyed"] = false
+	hs.parts["body"]["resistance"] = {"pierce": 1.0, "heat": 1.0, "impact": 1.0}
 	
-	var part_destroyed_fired := false
-	hs.part_destroyed.connect(func(slot): if slot == "head": part_destroyed_fired = true)
+	var part_destroyed_fired := [false]
+	hs.part_destroyed.connect(func(slot): if slot == "body": part_destroyed_fired[0] = true)
 	
 	# Apply 50 damage (10 breaks armor, 40 destroys frame of 20 HP)
-	hs.take_damage_to_part("head", 50.0, "pierce")
+	hs.take_damage_to_part("body", 50.0, "pierce")
 	
-	_check(hs.parts["head"]["armor_hp"] == 0.0, "Armor HP is 0")
-	_check(hs.parts["head"]["frame_hp"] == 0.0, "Frame HP is 0")
-	_check(hs.parts["head"]["armor_broken"] == true, "Armor broken is true")
-	_check(hs.parts["head"]["destroyed"] == true, "Head destroyed is true")
-	_check(part_destroyed_fired, "part_destroyed signal fired on lethal penetration")
-	_check(is_equal_approx(float(GlobalData.weapons.part_damage.get("head_frame", 0.0)), 1.0), "Persistent frame damage ratio is 1.0 (destroyed)")
+	_check(hs.parts["body"]["armor_hp"] == 0.0, "Armor HP is 0")
+	_check(hs.parts["body"]["frame_hp"] == 0.0, "Frame HP is 0")
+	_check(hs.parts["body"]["armor_broken"] == true, "Armor broken is true")
+	_check(hs.parts["body"]["destroyed"] == true, "Head destroyed is true")
+	_check(part_destroyed_fired[0], "part_destroyed signal fired on lethal penetration")
+	_check(is_equal_approx(float(GlobalData.weapons.part_damage.get("body_frame", 0.0)), 1.0), "Persistent frame damage ratio is 1.0 (destroyed)")
 	
 	mecha.queue_free()

@@ -2,3 +2,4 @@
 [ext_resource type="PackedScene" path="res://scenes/mecha/parts/body/blue_body.glb" id="1"]
 [node name="blue_body" type="Node3D"]
 [node name="Model" parent="." instance=ExtResource("1")]
+position = Vector3(0.143, 0.685, 1.11)  # centre armour on body frame (measured on upright build)

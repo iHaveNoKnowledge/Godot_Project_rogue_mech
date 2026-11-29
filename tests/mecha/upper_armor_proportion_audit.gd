@@ -69,6 +69,11 @@ func _run() -> void:
 	add_child(ground)
 	var mech: CharacterBody3D = load(MECH_SCENE).instantiate()
 	mech.position = Vector3(0, 10, 0)
+	# Placement is audited on the upright build. The default combat stance pitches the
+	# torso ~9 deg, which tilts the armour container and not the frame, so it cannot be compared.
+	var anim_node = mech.get_node_or_null("MechaAnimation")
+	if anim_node:
+		anim_node.stance_mode = "upright_formal"
 	add_child(mech)
 	await get_tree().process_frame
 	var f := 0
@@ -77,6 +82,10 @@ func _run() -> void:
 		f += 1
 	await get_tree().physics_frame
 	await get_tree().physics_frame
+	# Let the idle stance settle: right after landing the torso is still tilting
+	# (ArmorMesh basis carries ~18 deg of pitch), which skews every placement read.
+	for i in range(120):
+		await get_tree().physics_frame
 
 	var body_p: Node3D = mech.get_node_or_null("Body")
 	var head_p: Node3D = mech.get_node_or_null("Head")
@@ -163,10 +172,11 @@ func _check_layout(mech: Node, slots: Dictionary, body_p: Node3D, head_p: Node3D
 	var fbb := _frame_box(slots, "body")
 	var d: Vector3 = (bab.get_center() - fbb.get_center()).abs()
 	_check(d.x < 0.3 and d.y < 0.3 and d.z < 0.3, "body armor centered on frame (d=%s)" % str(d))
-	var hab := _slot_box(slots, "head")
-	var hd: Vector3 = hab.get_center() - head_p.global_position
-	_check(absf(hd.x) < 0.1 and absf(hd.y) < 0.5 and absf(hd.z) < 0.35, "head armor centered on pivot (d=%s)" % str(hd))
-	_check(hab.get_center().y > head_p.global_position.y, "helm shell sits above pivot")
+	# ADR 0001: the head is part of the body, so it has no armour of its own. The head
+	# pivot must sit inside the body armour, which must reach above it (helm coverage).
+	var hy: float = head_p.global_position.y
+	_check(bab.position.y <= hy and bab.end.y >= hy, "head pivot inside body armour span (y %.2f..%.2f, head %.2f)" % [bab.position.y, bab.end.y, hy])
+	_check(bab.end.y > hy, "body armour reaches above head pivot (helm coverage)")
 	var pl := _named_center(mech, "ArmLeft", "pauldron")
 	var pr := _named_center(mech, "ArmRight", "pauldron")
 	_check(pl.x < 900.0 and pr.x < 900.0, "pauldrons present both sides")

@@ -34,18 +34,18 @@ func _test_slot_indicators_and_diagnostic_button() -> void:
 	add_child(hangar)
 
 	# Set leg_right damage to 50% (triggers mild & moderate leg penalty)
-	GlobalData.weapons.part_damage["leg_right_frame"] = 0.50
+	GlobalData.weapons.part_damage["leg_frame"] = 0.50
 	hangar.stats_panel.update()
 
-	var r_leg_btn: Button = hangar.slot_tab_buttons.get("leg_right")
+	var r_leg_btn: Button = hangar.slot_tab_buttons.get("leg")
 	_check(r_leg_btn != null, "R.LEGS slot tab button exists")
 	_check(r_leg_btn != null and "🟡" in r_leg_btn.text, "R.LEGS tab button has 🟡 warning indicator: " + (r_leg_btn.text if r_leg_btn else ""))
 
 	# Set head damage to 85% (triggers severe head penalty)
-	GlobalData.weapons.part_damage["head"] = 0.85
+	GlobalData.weapons.part_damage["body"] = 0.85
 	hangar.stats_panel.update()
 
-	var head_btn: Button = hangar.slot_tab_buttons.get("head")
+	var head_btn: Button = hangar.slot_tab_buttons.get("body")
 	_check(head_btn != null and "🔴" in head_btn.text, "HEAD tab button has 🔴 critical indicator: " + (head_btn.text if head_btn else ""))
 
 	var diag_btn: Button = hangar.diagnostic_button
@@ -64,7 +64,7 @@ func _test_diagnostic_modal_data_and_jump() -> void:
 	add_child(hangar)
 
 	# Set leg_right damage
-	GlobalData.weapons.part_damage["leg_right_frame"] = 0.50
+	GlobalData.weapons.part_damage["leg_frame"] = 0.50
 	hangar.stats_panel.update()
 
 	# Open Diagnostic Modal
@@ -74,11 +74,11 @@ func _test_diagnostic_modal_data_and_jump() -> void:
 	_check(hangar.diagnostic_modal.is_open, "DiagnosticModal is_open is true")
 
 	# Test Jump-to-Slot for leg_right
-	_check(hangar.selected_slot != "leg_right", "Initially selected slot is not leg_right")
-	hangar.slot_panel.select("leg_right")
+	_check(hangar.selected_slot != "leg", "Initially selected slot is not leg_right")
+	hangar.slot_panel.select("leg")
 	hangar.diagnostic_modal.close()
 
-	_check(hangar.selected_slot == "leg_right", "Selected slot switched to leg_right via Jump-to-Slot")
+	_check(hangar.selected_slot == "leg", "Selected slot switched to leg_right via Jump-to-Slot")
 	_check(not hangar.diagnostic_modal.is_open, "DiagnosticModal is closed after jump")
 
 	hangar.queue_free()

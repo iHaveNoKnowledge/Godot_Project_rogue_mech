@@ -152,8 +152,8 @@ func _verify_register_pilot() -> void:
 	rp.register_mech(2)
 	await get_tree().process_frame
 	GlobalData.weapons.equipped_frames["body"] = (GlobalData.frame_catalog["body"][0] as Dictionary).duplicate()
-	GlobalData.weapons.equipped_frames["leg_left"] = (GlobalData.frame_catalog["leg_left"][0] as Dictionary).duplicate()
-	GlobalData.weapons.equipped_frames["leg_right"] = (GlobalData.frame_catalog["leg_right"][0] as Dictionary).duplicate()
+	GlobalData.weapons.equipped_frames["leg"] = (GlobalData.frame_catalog["leg"][0] as Dictionary).duplicate()
+	GlobalData.weapons.equipped_frames["leg"] = (GlobalData.frame_catalog["leg"][0] as Dictionary).duplicate()
 	rp.refresh_pending_register()
 	if rp.pending_register_button:
 		rp.pending_register_button.pressed.emit()

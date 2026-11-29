@@ -63,7 +63,7 @@ func _test_realtime_hangar_setup_and_camera_focus() -> void:
 	var gp = hangar.garage_panel
 
 	# 1. Head focus (upper framing)
-	gp.update_camera_focus("head")
+	gp.update_camera_focus("body")
 	_assert(gp.cam_target_pos.y > mecha.position.y + 3.0, "Head focus aims camera higher up (target Y = %.2f)" % gp.cam_target_pos.y)
 
 	# 2. Arm Left focus (camera angles towards mecha's left arm at -X)
@@ -145,12 +145,12 @@ func _test_realtime_hangar_live_part_fitting() -> void:
 
 	# Test Button Clickability
 	# 1. Click Slot Tab 'head'
-	if hangar.slot_tab_buttons.has("head"):
-		var head_btn: Button = hangar.slot_tab_buttons["head"]
+	if hangar.slot_tab_buttons.has("body"):
+		var head_btn: Button = hangar.slot_tab_buttons["body"]
 		_assert(head_btn != null and is_instance_valid(head_btn), "Head slot tab button exists")
 		_assert(head_btn.mouse_filter == Control.MOUSE_FILTER_STOP, "Head slot button has MOUSE_FILTER_STOP to capture mouse clicks")
 		head_btn.pressed.emit()
-		_assert(hangar.selected_slot == "head", "Clicking Head tab switches selected_slot to 'head'")
+		_assert(hangar.selected_slot == "body", "Clicking Head tab switches selected_slot to 'head'")
 
 	# 2. Click Slot Tab 'arm_left'
 	if hangar.slot_tab_buttons.has("arm_left"):

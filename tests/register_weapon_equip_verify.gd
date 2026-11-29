@@ -43,8 +43,8 @@ func _verify_driver_register_weapon_equip() -> void:
 	rp.register_mech(2)
 	await get_tree().process_frame
 	GlobalData.weapons.equipped_frames["body"] = (GlobalData.frame_catalog["body"][0] as Dictionary).duplicate()
-	GlobalData.weapons.equipped_frames["leg_left"] = (GlobalData.frame_catalog["leg_left"][0] as Dictionary).duplicate()
-	GlobalData.weapons.equipped_frames["leg_right"] = (GlobalData.frame_catalog["leg_right"][0] as Dictionary).duplicate()
+	GlobalData.weapons.equipped_frames["leg"] = (GlobalData.frame_catalog["leg"][0] as Dictionary).duplicate()
+	GlobalData.weapons.equipped_frames["leg"] = (GlobalData.frame_catalog["leg"][0] as Dictionary).duplicate()
 	ctrl.persist_panel.commit_and_save()
 	rp.refresh_pending_register()
 	if rp.pending_register_button:
@@ -125,8 +125,8 @@ func _verify_fleet_register_weapon_equip() -> void:
 	rp.register_mech(2)
 	await get_tree().process_frame
 	GlobalData.weapons.equipped_frames["body"] = (GlobalData.frame_catalog["body"][0] as Dictionary).duplicate()
-	GlobalData.weapons.equipped_frames["leg_left"] = (GlobalData.frame_catalog["leg_left"][0] as Dictionary).duplicate()
-	GlobalData.weapons.equipped_frames["leg_right"] = (GlobalData.frame_catalog["leg_right"][0] as Dictionary).duplicate()
+	GlobalData.weapons.equipped_frames["leg"] = (GlobalData.frame_catalog["leg"][0] as Dictionary).duplicate()
+	GlobalData.weapons.equipped_frames["leg"] = (GlobalData.frame_catalog["leg"][0] as Dictionary).duplicate()
 	ctrl.persist_panel.commit_and_save()
 	rp.refresh_pending_register()
 	if rp.pending_register_button:

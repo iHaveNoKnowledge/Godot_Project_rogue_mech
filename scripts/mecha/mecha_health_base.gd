@@ -326,7 +326,7 @@ func take_damage_at_local_point(amount: float, local_pos: Vector3, world_pos: Ve
 ## Resolves which slot a local-space impact point hits (simple y/x heuristic).
 func _determine_hit_from_local(local_pos: Vector3) -> String:
 	if local_pos.y > 2.0:
-		return "head"
+		return "body"   # head is part of the body (ADR 0001)
 	elif local_pos.y > 0.5:
 		if local_pos.x < -0.3:
 			return "arm_left"
@@ -335,10 +335,7 @@ func _determine_hit_from_local(local_pos: Vector3) -> String:
 		else:
 			return "body"
 	else:
-		if local_pos.x < 0.0:
-			return "leg_left"
-		else:
-			return "leg_right"
+		return "leg"   # both legs are one unit
 
 
 ## Returns the first non-destroyed slot name, or "" when all are destroyed.
@@ -806,7 +803,7 @@ func _on_frame_destroyed(slot_name: String, damage_type: String = "") -> void:
 
 	# Any destroyed frame can kill the status light: the head (light is on the
 	# head) or the BODY (the engine core is gone — no power for any light).
-	if slot_name == "head" or slot_name == "body":
+	if slot_name == "body":
 		_update_pilot_light()
 
 	if total_frame_hp <= 0.0 or slot_name == "body":
@@ -1283,12 +1280,12 @@ func _get_scrap_size(slot_name: String) -> Vector3:
 func _spawn_part_scrap_pickup(slot_name: String) -> void:
 	var scrap_amount := 3
 	match slot_name:
-		"head":
-			scrap_amount = 4
 		"body":
 			scrap_amount = 5
-		"arm_left", "arm_right", "leg_left", "leg_right":
+		"arm_left", "arm_right":
 			scrap_amount = 3
+		"leg":
+			scrap_amount = 4
 	var section = _get_section_node(slot_name)
 	if section == null:
 		return
@@ -1440,7 +1437,7 @@ func _update_pilot_light() -> void:
 	# OR a destroyed BODY — the torso carries the engine core, so when it is
 	# gone there is no power left for any light.
 	_pilot_light.visible = _piloted and not is_destroyed \
-		and not is_part_destroyed("head") and not is_part_destroyed("body")
+		and not is_part_destroyed("body")
 
 
 # Damaged parts throw electrical sparks at their joints — but only while a

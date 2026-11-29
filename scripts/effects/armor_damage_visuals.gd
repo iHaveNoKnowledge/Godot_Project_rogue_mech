@@ -79,12 +79,10 @@ func _setup_mesh_overlays() -> void:
 	# 2. Fallback for mechs WITHOUT a PartMeshManager (primitive-built dummies):
 	# bind each standard section subtree to the slot's armor material.
 	var slot_node_map := {
-		"head": ["Head"],
-		"body": ["Body"],
+		"body": ["Body", "Head"],       # head is part of the body (ADR 0001)
 		"arm_left": ["ArmLeft"],
 		"arm_right": ["ArmRight"],
-		"leg_left": ["LegLeft"],
-		"leg_right": ["LegRight"],
+		"leg": ["LegLeft", "LegRight"],  # one leg unit, two nodes
 	}
 
 	for slot in slot_node_map:

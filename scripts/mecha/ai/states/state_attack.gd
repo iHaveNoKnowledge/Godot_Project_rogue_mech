@@ -623,8 +623,9 @@ func _fire_ranged() -> void:
 	var dir: Vector3 = (to_pos - from_pos).normalized()
 
 	var is_head_broken := false
-	if enemy.health_system and enemy.health_system.parts.has("head"):
-		if enemy.health_system.parts["head"].get("destroyed", false):
+	# ADR 0001: head effects follow the merged BODY (armor broken).
+	if enemy.health_system and enemy.health_system.parts.has("body"):
+		if enemy.health_system.parts["body"].get("armor_broken", false):
 			is_head_broken = true
 
 	if is_head_broken:

@@ -2,15 +2,11 @@ extends MechaHealthBase
 
 
 func _init_parts() -> void:
+	# ADR 0001: head merged into body; both legs are one "leg" unit.
 	parts = {
-		"head": {
-			"armor_hp": 30.0, "max_armor": 30.0, "armor_class": 1.2,
-			"frame_hp": 20.0, "max_frame": 20.0,
-			"armor_broken": false, "destroyed": false, "mesh": null
-		},
 		"body": {
-			"armor_hp": 60.0, "max_armor": 60.0, "armor_class": 1.0,
-			"frame_hp": 40.0, "max_frame": 40.0,
+			"armor_hp": 90.0, "max_armor": 90.0, "armor_class": 1.0,   # body 60 + head 30
+			"frame_hp": 60.0, "max_frame": 60.0,                        # body 40 + head 20
 			"armor_broken": false, "destroyed": false, "mesh": null
 		},
 		"arm_left": {
@@ -23,14 +19,9 @@ func _init_parts() -> void:
 			"frame_hp": 15.0, "max_frame": 15.0,
 			"armor_broken": false, "destroyed": false, "mesh": null
 		},
-		"leg_left": {
-			"armor_hp": 30.0, "max_armor": 30.0, "armor_class": 0.8,
-			"frame_hp": 20.0, "max_frame": 20.0,
-			"armor_broken": false, "destroyed": false, "mesh": null
-		},
-		"leg_right": {
-			"armor_hp": 30.0, "max_armor": 30.0, "armor_class": 0.8,
-			"frame_hp": 20.0, "max_frame": 20.0,
+		"leg": {
+			"armor_hp": 60.0, "max_armor": 60.0, "armor_class": 0.8,   # two legs 30 + 30
+			"frame_hp": 40.0, "max_frame": 40.0,                        # two legs 20 + 20
 			"armor_broken": false, "destroyed": false, "mesh": null
 		},
 	}

@@ -1,39 +1,33 @@
 extends CanvasLayer
 
+# ADR 0001: slot "body" covers the head (head bars hidden), slot "leg" drives
+# both leg bars. Each slot maps to an Array of bar/value nodes.
 @onready var armor_bars: Dictionary = {
-	"head": %HeadArmorBar,
-	"body": %BodyArmorBar,
-	"arm_left": %ArmLArmorBar,
-	"leg_left": %LegLArmorBar,
-	"arm_right": %ArmRArmorBar,
-	"leg_right": %LegRArmorBar,
+	"body": [%BodyArmorBar],
+	"arm_left": [%ArmLArmorBar],
+	"arm_right": [%ArmRArmorBar],
+	"leg": [%LegLArmorBar, %LegRArmorBar],
 }
 
 @onready var frame_bars: Dictionary = {
-	"head": %HeadFrameBar,
-	"body": %BodyFrameBar,
-	"arm_left": %ArmLFrameBar,
-	"leg_left": %LegLFrameBar,
-	"arm_right": %ArmRFrameBar,
-	"leg_right": %LegRFrameBar,
+	"body": [%BodyFrameBar],
+	"arm_left": [%ArmLFrameBar],
+	"arm_right": [%ArmRFrameBar],
+	"leg": [%LegLFrameBar, %LegRFrameBar],
 }
 
 @onready var armor_values: Dictionary = {
-	"head": %HeadArmorValue,
-	"body": %BodyArmorValue,
-	"arm_left": %ArmLArmorValue,
-	"leg_left": %LegLArmorValue,
-	"arm_right": %ArmRArmorValue,
-	"leg_right": %LegRArmorValue,
+	"body": [%BodyArmorValue],
+	"arm_left": [%ArmLArmorValue],
+	"arm_right": [%ArmRArmorValue],
+	"leg": [%LegLArmorValue, %LegRArmorValue],
 }
 
 @onready var frame_values: Dictionary = {
-	"head": %HeadFrameValue,
-	"body": %BodyFrameValue,
-	"arm_left": %ArmLFrameValue,
-	"leg_left": %LegLFrameValue,
-	"arm_right": %ArmRFrameValue,
-	"leg_right": %LegRFrameValue,
+	"body": [%BodyFrameValue],
+	"arm_left": [%ArmLFrameValue],
+	"arm_right": [%ArmRFrameValue],
+	"leg": [%LegLFrameValue, %LegRFrameValue],
 }
 
 var health_system: Node = null
@@ -97,6 +91,10 @@ var _penalty_flash_tween: Tween = null
 
 
 func _ready() -> void:
+	# ADR 0001: head has no own bars any more; its values live on the body bars.
+	for head_node in [%HeadArmorBar, %HeadFrameBar, %HeadArmorValue, %HeadFrameValue]:
+		if head_node:
+			head_node.visible = false
 	_create_hit_flash()
 	_create_mode_vignette()
 	_create_energy_row()
@@ -482,14 +480,18 @@ func _refresh(slot_name: String) -> void:
 	if not health_system.parts.has(slot_name):
 		return
 	var part = health_system.parts[slot_name]
-	if armor_bars[slot_name]:
-		armor_bars[slot_name].setup(part["armor_hp"], part["max_armor"], part["destroyed"])
-	if frame_bars[slot_name]:
-		frame_bars[slot_name].setup(part["frame_hp"], part["max_frame"], part["destroyed"])
-	if armor_values[slot_name]:
-		armor_values[slot_name].text = "%d" % int(part["armor_hp"])
-	if frame_values[slot_name]:
-		frame_values[slot_name].text = "%d" % int(part["frame_hp"])
+	for bar in armor_bars[slot_name]:
+		if bar:
+			bar.setup(part["armor_hp"], part["max_armor"], part["destroyed"])
+	for bar in frame_bars[slot_name]:
+		if bar:
+			bar.setup(part["frame_hp"], part["max_frame"], part["destroyed"])
+	for label in armor_values[slot_name]:
+		if label:
+			label.text = "%d" % int(part["armor_hp"])
+	for label in frame_values[slot_name]:
+		if label:
+			label.text = "%d" % int(part["frame_hp"])
 
 
 func _update_all_bars() -> void:

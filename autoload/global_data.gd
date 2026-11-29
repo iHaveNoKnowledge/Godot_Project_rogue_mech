@@ -99,43 +99,55 @@ const EMERGENCY_REPAIR_BASE_SCRAP: int = 5
 const EMERGENCY_REPAIR_SCRAP_PER_ARMOR_HP: float = 0.1
 const EMERGENCY_REPAIR_SCRAP_PER_FRAME_HP: float = 0.15
 
+## Slots after the leg-unit merge (ADR 0001): the head is part of the body and
+## both legs are one "leg" unit. The 3D nodes stay separate (see LEG_NODES).
 const MECHA_SLOTS: Array[String] = [
-	"head", "body", "arm_left", "arm_right", "leg_left", "leg_right"
+	"body", "arm_left", "arm_right", "leg"
 ]
 
-## Maps slot name -> mecha-root-relative scene node name (Head, Body, etc.).
-const SLOT_TO_NODE: Dictionary = {
-	"head": "Head", "body": "Body",
-	"arm_left": "ArmLeft", "arm_right": "ArmRight",
-	"leg_left": "LegLeft", "leg_right": "LegRight",
+## Legacy slot ids from before the merge -> current slot id. Used when loading saves
+## and old data so existing progress keeps working.
+const LEGACY_SLOT_ALIAS: Dictionary = {
+	"head": "body", "torso": "body",
+	"leg_left": "leg", "leg_right": "leg",
 }
+
+## The two physical leg nodes that together make up the "leg" slot.
+const LEG_NODES: Array[String] = ["LegLeft", "LegRight"]
+
+## Maps slot name -> mecha-root-relative scene node name (primary node per slot).
+const SLOT_TO_NODE: Dictionary = {
+	"body": "Body",
+	"arm_left": "ArmLeft", "arm_right": "ArmRight",
+	"leg": "LegLeft",
+}
+
+
+static func normalize_slot(slot: String) -> String:
+	return String(LEGACY_SLOT_ALIAS.get(slot, slot))
 
 ## Maps slot name -> local-space offset used for hit detection on enemies.
 const SLOT_OFFSETS: Dictionary = {
-	"head": Vector3(0, 2.2, 0),
-	"body": Vector3(0, 1.3, 0),
+	"body": Vector3(0, 1.6, 0),      # covers the merged head
 	"arm_left": Vector3(-0.9, 1.4, 0),
 	"arm_right": Vector3(0.9, 1.4, 0),
-	"leg_left": Vector3(-0.4, 0.5, 0),
-	"leg_right": Vector3(0.4, 0.5, 0),
+	"leg": Vector3(0, 0.5, 0),       # midpoint of both legs
 }
 
 ## Maps slot name -> scrap wreckage box size.
 const SLOT_SCRAP_SIZE: Dictionary = {
-	"head": Vector3(0.5, 0.45, 0.55),
-	"body": Vector3(0.9, 1.1, 0.7),
+	"body": Vector3(0.9, 1.25, 0.7),  # taller: includes the head
 	"arm_left": Vector3(0.4, 0.8, 0.4),
 	"arm_right": Vector3(0.4, 0.8, 0.4),
-	"leg_left": Vector3(0.5, 0.9, 0.5),
-	"leg_right": Vector3(0.5, 0.9, 0.5),
+	"leg": Vector3(1.0, 0.9, 0.5),    # both legs side by side
 }
 
 const SAVE_PATH := "user://savegame.json"
 
 # Where a scrap primitive may be attached on the mech.
 const SCRAP_ATTACH_OPTIONS := {
-	"head": [{"name": "Head", "node": "Head"}],
 	"body": [
+		{"name": "Head", "node": "Head"},
 		{"name": "Body", "node": "Body"},
 		{"name": "Chest Plate", "node": "Body/ChestPlate"},
 		{"name": "Backpack", "node": "Body/Backpack"},
@@ -148,15 +160,13 @@ const SCRAP_ATTACH_OPTIONS := {
 		{"name": "Upper Arm", "node": "ArmRight"},
 		{"name": "Forearm", "node": "ArmRight/ForearmRight"},
 	],
-	"leg_left": [
-		{"name": "Thigh", "node": "LegLeft"},
-		{"name": "Shin", "node": "LegLeft/ShinLeft"},
-		{"name": "Foot", "node": "LegLeft/ShinLeft/FootLeft"},
-	],
-	"leg_right": [
-		{"name": "Thigh", "node": "LegRight"},
-		{"name": "Shin", "node": "LegRight/ShinRight"},
-		{"name": "Foot", "node": "LegRight/ShinRight/FootRight"},
+	"leg": [
+		{"name": "Thigh L", "node": "LegLeft"},
+		{"name": "Shin L", "node": "LegLeft/ShinLeft"},
+		{"name": "Foot L", "node": "LegLeft/ShinLeft/FootLeft"},
+		{"name": "Thigh R", "node": "LegRight"},
+		{"name": "Shin R", "node": "LegRight/ShinRight"},
+		{"name": "Foot R", "node": "LegRight/ShinRight/FootRight"},
 	],
 }
 
@@ -468,7 +478,7 @@ var frame_property_catalog: Array = [
 	{
 		"id": "mod_targeting_fcs",
 		"name": "Tactical FCS Sensor",
-		"slot": "head",
+		"slot": "body",
 		"type": "sensor",
 		"desc": "+40% Lock-On tracking speed, -15% weapon spread.",
 		"lock_on_bonus": 0.40,
@@ -479,7 +489,7 @@ var frame_property_catalog: Array = [
 	{
 		"id": "mod_threat_analyzer",
 		"name": "Weakpoint Scanner",
-		"slot": "head",
+		"slot": "body",
 		"type": "sensor",
 		"desc": "Analyzes armor fault lines. +15% Critical hit chance.",
 		"crit_bonus": 0.15,
@@ -531,7 +541,7 @@ var frame_property_catalog: Array = [
 	{
 		"id": "mod_roller_overdrive_l",
 		"name": "Roller Overdrive Bearings",
-		"slot": "leg_left",
+		"slot": "leg",
 		"type": "mobility",
 		"desc": "+30% Roller Dash speed, -20% roller energy cost.",
 		"roller_speed_bonus": 0.30,
@@ -541,7 +551,7 @@ var frame_property_catalog: Array = [
 	{
 		"id": "mod_roller_overdrive_r",
 		"name": "Roller Overdrive Bearings",
-		"slot": "leg_right",
+		"slot": "leg",
 		"type": "mobility",
 		"desc": "+30% Roller Dash speed, -20% roller energy cost.",
 		"roller_speed_bonus": 0.30,
@@ -551,7 +561,7 @@ var frame_property_catalog: Array = [
 	{
 		"id": "mod_shock_absorbers_l",
 		"name": "Hydraulic Impact Dampeners",
-		"slot": "leg_left",
+		"slot": "leg",
 		"type": "mobility",
 		"desc": "Zero landing stun, +20% jump height.",
 		"jump_bonus": 0.20,
@@ -561,7 +571,7 @@ var frame_property_catalog: Array = [
 	{
 		"id": "mod_shock_absorbers_r",
 		"name": "Hydraulic Impact Dampeners",
-		"slot": "leg_right",
+		"slot": "leg",
 		"type": "mobility",
 		"desc": "Zero landing stun, +20% jump height.",
 		"jump_bonus": 0.20,
@@ -1042,7 +1052,7 @@ func get_arm_power(side: String) -> float:
 
 func get_leg_power() -> float:
 	var power := float(LoadoutSystem.get_chassis_stats().get("power", 12.0))
-	for leg in ["leg_left", "leg_right"]:
+	for leg in ["leg"]:
 		var f = weapons.equipped_frames.get(leg, {})
 		if f is Dictionary:
 			power += float(f.get("carry_bonus", 0.0))

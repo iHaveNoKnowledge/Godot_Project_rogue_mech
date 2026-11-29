@@ -186,9 +186,8 @@ func _check_lock_on() -> void:
 	var head_destroyed: bool = false
 	if target and is_instance_valid(target):
 		var health = target.get_node_or_null("HealthSystem")
-		if health and health.has_method("is_part_destroyed") and health.is_part_destroyed("head"):
-			head_destroyed = true
-		elif health and health.get("parts") != null and health.parts.has("head") and health.parts["head"].get("destroyed", false):
+		# ADR 0001: head effects follow the merged BODY (armor broken).
+		if health and health.get("parts") != null and health.parts.has("body") and health.parts["body"].get("armor_broken", false):
 			head_destroyed = true
 
 	if head_destroyed:

@@ -263,21 +263,21 @@ func _test_repair_gate() -> void:
 	CampaignSupplyScript.reset()
 	GlobalData.weapons.reset()
 	GlobalData.currency.credits = 5000
-	GlobalData.weapons.part_damage["leg_left"] = 0.5
+	GlobalData.weapons.part_damage["leg"] = 0.5
 	var credits_before: int = int(GlobalData.currency.credits)
-	var supply_cost := RepairSystem.get_professional_repair_supply_cost("leg_left")
+	var supply_cost := RepairSystem.get_professional_repair_supply_cost("leg")
 	_check(supply_cost >= 1, "professional repair quotes SUPPLY (%d)" % supply_cost)
 	_check(RepairSystem.get_professional_repair_supply_cost("not_a_slot") == 0,
 		"unknown slot quotes no SUPPLY")
 	CampaignSupplyScript.set_amount(CampaignSupplyScript.KEY_SUPPLY, 0)
-	_check(not RepairSystem.apply_professional_repair("leg_left"),
+	_check(not RepairSystem.apply_professional_repair("leg"),
 		"professional repair fails with no SUPPLY")
 	_check(int(GlobalData.currency.credits) == credits_before,
 		"failed repair spends no credits")
-	_check(is_equal_approx(float(GlobalData.weapons.part_damage.get("leg_left", 0.0)), 0.5),
+	_check(is_equal_approx(float(GlobalData.weapons.part_damage.get("leg", 0.0)), 0.5),
 		"failed repair leaves damage untouched")
 	CampaignSupplyScript.set_amount(CampaignSupplyScript.KEY_SUPPLY, supply_cost)
-	_check(RepairSystem.apply_professional_repair("leg_left"),
+	_check(RepairSystem.apply_professional_repair("leg"),
 		"professional repair succeeds with SUPPLY")
 	_check(CampaignSupplyScript.get_amount(CampaignSupplyScript.KEY_SUPPLY) == 0,
 		"professional repair consumes SUPPLY")

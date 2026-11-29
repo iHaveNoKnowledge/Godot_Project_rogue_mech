@@ -754,7 +754,7 @@ func _both_arms_destroyed() -> bool:
 func _both_legs_destroyed() -> bool:
 	if health_system == null or not health_system.has_method("is_part_destroyed"):
 		return false
-	return health_system.is_part_destroyed("leg_left") and health_system.is_part_destroyed("leg_right")
+	return health_system.is_part_destroyed("leg")
 
 
 func _on_part_destroyed(slot_name: String) -> void:
@@ -1386,11 +1386,10 @@ func get_attack_aim_direction(player_pos: Vector3) -> Vector3:
 	var base_dir = (player_pos - global_position).normalized()
 	
 	# ตรวจหาว่าหัวศัตรูโดนทำลายไปแล้วหรือยัง
+	# ADR 0001: head effects follow the BODY (merged part). Use body armor broken.
 	var is_head_broken = false
-	if health_system and health_system.has_method("is_part_destroyed"):
-		is_head_broken = health_system.is_part_destroyed("head")
-	elif health_system and health_system.get("parts") != null and health_system.parts.has("head"):
-		is_head_broken = health_system.parts["head"].get("destroyed", false)
+	if health_system and health_system.get("parts") != null and health_system.parts.has("body"):
+		is_head_broken = health_system.parts["body"].get("armor_broken", false)
 		
 	if is_head_broken:
 		# หัวหัก/หัวหลุด: สาดกระสุนกระเจิง ส่ายเบี้ยวออกทิศทางเดิมอย่างรุนแรง (Precision Penalty)

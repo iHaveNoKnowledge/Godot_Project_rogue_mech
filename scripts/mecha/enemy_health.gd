@@ -90,15 +90,11 @@ func take_heal(amount: float) -> void:
 func _init_parts() -> void:
 	match layout:
 		Layout.FULL:
+			# ADR 0001: head merged into body; both legs are one "leg" unit.
 			parts = {
-				"head": {
-					"armor_hp": 40.0, "max_armor": 40.0, "armor_class": 1.0,
-					"frame_hp": 30.0, "max_frame": 30.0,
-					"armor_broken": false, "destroyed": false, "mesh": null
-				},
 				"body": {
-					"armor_hp": 80.0, "max_armor": 80.0, "armor_class": 0.9,
-					"frame_hp": 60.0, "max_frame": 60.0,
+					"armor_hp": 120.0, "max_armor": 120.0, "armor_class": 0.9,   # body 80 + head 40
+					"frame_hp": 90.0, "max_frame": 90.0,                          # body 60 + head 30
 					"armor_broken": false, "destroyed": false, "mesh": null
 				},
 				"arm_left": {
@@ -111,14 +107,9 @@ func _init_parts() -> void:
 					"frame_hp": 20.0, "max_frame": 20.0,
 					"armor_broken": false, "destroyed": false, "mesh": null
 				},
-				"leg_left": {
-					"armor_hp": 40.0, "max_armor": 40.0, "armor_class": 0.7,
-					"frame_hp": 30.0, "max_frame": 30.0,
-					"armor_broken": false, "destroyed": false, "mesh": null
-				},
-				"leg_right": {
-					"armor_hp": 40.0, "max_armor": 40.0, "armor_class": 0.7,
-					"frame_hp": 30.0, "max_frame": 30.0,
+				"leg": {
+					"armor_hp": 80.0, "max_armor": 80.0, "armor_class": 0.7,   # two legs 40 + 40
+					"frame_hp": 60.0, "max_frame": 60.0,                         # two legs 30 + 30
 					"armor_broken": false, "destroyed": false, "mesh": null
 				},
 			}

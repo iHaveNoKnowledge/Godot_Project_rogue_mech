@@ -143,6 +143,8 @@ static func advance_campaign_turn(reason: String = "", opts: Dictionary = {}) ->
 		# Passive territory income (C5-D): settled at the day boundary, inside the
 		# faction economy phase. Mission rewards are never paid here.
 		receipt["territory_income"] = CampaignTerritoryIncome.settle_for_turn(_campaign_turn)
+		# Turf Wars persist across the day boundary (C5-F): they age, never flip ownership.
+		CampaignTurfWarManager.advance_day()
 		_count_phase(PHASE_FACTION_ECONOMY)
 		phases.append(PHASE_FACTION_ECONOMY)
 	else:

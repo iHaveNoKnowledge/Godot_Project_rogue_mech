@@ -125,8 +125,9 @@ func _test_tie_is_defeat() -> void:
 	CampaignPlayerManpowerPool.award(2)
 	CampaignTurfWarManager.commit_grunts(wid, 2)
 	var r := CampaignTurfWarManager.resolve_round(wid, {"loss_rate": 1.0})
-	_check(str(r.get("outcome")) == "defeat", "simultaneous zero is a defeat, not a transfer")
-	_check(CampaignTerritory.get_controller("terr_g_front") == "zeon", "tie leaves the territory with the defender")
+	_check(str(r.get("outcome")) == "mutual", "simultaneous zero is a mutual wipe, not a transfer")
+	_check(CampaignTerritory.get_control_state("terr_g_front") == CampaignTerritory.ControlState.UNCONTROLLED, "mutual wipe leaves the territory empty (UNCONTROLLED)")
+	_check(str(CampaignTurfWarManager.get_war(wid).get("state")) == CampaignTurfWarManager.STATE_RESOLVED_MUTUAL, "war is marked resolved_mutual")
 
 
 func _test_invalid_inputs() -> void:

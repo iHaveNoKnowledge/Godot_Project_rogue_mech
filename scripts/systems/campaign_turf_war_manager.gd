@@ -28,6 +28,7 @@ const CampaignStrategicHeat = preload("res://scripts/systems/campaign_strategic_
 const STATE_ACTIVE := "active"
 const STATE_RESOLVED_WON := "resolved_won"
 const STATE_RESOLVED_LOST := "resolved_lost"
+const STATE_RESOLVED_MUTUAL := "resolved_mutual"
 
 static var _wars: Dictionary = {}
 static var _next_id: int = 1
@@ -40,12 +41,14 @@ static func reset() -> void:
 
 ## Starts a Turf War against `territory_id` with `defender_units` defenders.
 ## Returns {ok, reason, war_id}. Atomic: nothing changes on rejection.
-static func start_war(territory_id: String, defender_units: int) -> Dictionary:
+static func start_war(territory_id: String, defender_units: int, segment_days: int = 1) -> Dictionary:
 	var tid := territory_id.strip_edges()
 	if tid == "" or not CampaignTerritory.has_territory(tid):
 		return {"ok": false, "reason": "unknown_territory", "war_id": ""}
 	if defender_units <= 0:
 		return {"ok": false, "reason": "no_defenders", "war_id": ""}
+	if segment_days < 1:
+		return {"ok": false, "reason": "invalid_segment", "war_id": ""}
 	var player := FactionSystem.get_player_faction()
 	var defender := CampaignTerritory.get_controller(tid)
 	if CampaignTerritory.get_control_state(tid) == CampaignTerritory.ControlState.CONTESTED:
@@ -73,6 +76,11 @@ static func start_war(territory_id: String, defender_units: int) -> Dictionary:
 		"attacker_units": 0,
 		"rounds": 0,
 		"mecha_status": "none",
+		"segment_length": segment_days,
+		"segment_days_elapsed": 0,
+		"segments_elapsed": 0,
+		"pending": [],
+		"pending_grunts": 0,
 	}
 	return {"ok": true, "reason": "", "war_id": war_id}
 
@@ -87,6 +95,7 @@ static func advance_day() -> int:
 			continue
 		w["elapsed_days"] = int(w.get("elapsed_days", 0)) + 1
 		aged += 1
+		_tick_segment(w)
 	return aged
 
 
@@ -153,18 +162,76 @@ static func _adjacent_to_player(territory_id: String, player: String) -> bool:
 
 ## Commits `count` Grunts from the manpower pool to an active war (C5-G). The
 ## pool moves them to committed; the war carries them as attacker units.
-static func commit_grunts(war_id: String, count: int) -> Dictionary:
+static func commit_grunts(war_id: String, count: int, travel_days: int = 0) -> Dictionary:
 	if not _wars.has(war_id):
 		return {"ok": false, "reason": "unknown_war"}
 	var w: Dictionary = _wars[war_id]
 	if str(w.get("state", "")) != STATE_ACTIVE:
 		return {"ok": false, "reason": "war_not_active"}
+	if travel_days < 0 or count <= 0:
+		return {"ok": false, "reason": "invalid_amount"}
 	var r := CampaignPlayerManpowerPool.commit(count)
 	if not bool(r.get("ok", false)):
 		return r
-	w["committed_grunts"] = int(w.get("committed_grunts", 0)) + count
-	w["attacker_units"] = int(w.get("attacker_units", 0)) + count
-	return {"ok": true, "reason": "", "committed_grunts": int(w["committed_grunts"])}
+	if travel_days == 0:
+		w["committed_grunts"] = int(w.get("committed_grunts", 0)) + count
+		w["attacker_units"] = int(w.get("attacker_units", 0)) + count
+	else:
+		# Committed Grunts leave the pool now and fight only after they arrive at a
+		# Battle Segment boundary. If the war is decided first, they return in full.
+		_pending(w).append({"kind": "grunt", "count": count, "days_left": travel_days})
+		w["pending_grunts"] = int(w.get("pending_grunts", 0)) + count
+	return {"ok": true, "reason": "", "committed_grunts": int(w.get("committed_grunts", 0)),
+		"pending_grunts": int(w.get("pending_grunts", 0))}
+
+
+## Queues an NPC reinforcement. It joins the defender at a Battle Segment
+## boundary after travel_days. Zero travel joins immediately.
+static func queue_npc_reinforcement(war_id: String, count: int, travel_days: int = 0) -> Dictionary:
+	if not _wars.has(war_id):
+		return {"ok": false, "reason": "unknown_war"}
+	var w: Dictionary = _wars[war_id]
+	if str(w.get("state", "")) != STATE_ACTIVE:
+		return {"ok": false, "reason": "war_not_active"}
+	if count <= 0 or travel_days < 0:
+		return {"ok": false, "reason": "invalid_amount"}
+	if travel_days == 0:
+		w["defender_units"] = int(w.get("defender_units", 0)) + count
+	else:
+		_pending(w).append({"kind": "npc", "count": count, "days_left": travel_days})
+	return {"ok": true, "reason": "", "defender_units": int(w.get("defender_units", 0))}
+
+
+## Advances one Battle Segment day for a war: travel counts down, and when the
+## segment elapses, arrivals whose travel is done join the fight.
+static func _tick_segment(w: Dictionary) -> void:
+	for p in _pending(w):
+		(p as Dictionary)["days_left"] = int((p as Dictionary).get("days_left", 0)) - 1
+	w["segment_days_elapsed"] = int(w.get("segment_days_elapsed", 0)) + 1
+	if int(w["segment_days_elapsed"]) < int(w.get("segment_length", 1)):
+		return
+	w["segment_days_elapsed"] = 0
+	w["segments_elapsed"] = int(w.get("segments_elapsed", 0)) + 1
+	var still: Array = []
+	for p in _pending(w):
+		var entry: Dictionary = p
+		if int(entry.get("days_left", 0)) > 0:
+			still.append(entry)
+			continue
+		var n := int(entry.get("count", 0))
+		if str(entry.get("kind", "")) == "grunt":
+			w["committed_grunts"] = int(w.get("committed_grunts", 0)) + n
+			w["attacker_units"] = int(w.get("attacker_units", 0)) + n
+			w["pending_grunts"] = int(w.get("pending_grunts", 0)) - n
+		else:
+			w["defender_units"] = int(w.get("defender_units", 0)) + n
+	w["pending"] = still
+
+
+static func _pending(w: Dictionary) -> Array:
+	if not (w.get("pending") is Array):
+		w["pending"] = []
+	return w["pending"]
 
 
 ## Resolves one combat round (C5-G). Force Counts carry over. Both sides lose
@@ -202,14 +269,21 @@ static func resolve_round(war_id: String, config: Dictionary) -> Dictionary:
 
 	var tid := str(w.get("territory_id", ""))
 	var outcome := "ongoing"
-	if d <= 0:
-		outcome = "victory" if a > 0 else "defeat"
+	if d <= 0 and a > 0:
+		outcome = "victory"
+	elif d <= 0 and a <= 0:
+		outcome = "mutual"
 	elif a <= 0:
 		outcome = "defeat"
 
 	if outcome == "victory":
 		CampaignTerritory.set_controlled(tid, str(w.get("attacker_faction", "")))
 		_finish(w, STATE_RESOLVED_WON, a)
+	elif outcome == "mutual":
+		# Both sides wiped out in the same round: the defender is beaten too, so the
+		# territory is left empty (UNCONTROLLED) rather than handed to either side.
+		CampaignTerritory.set_uncontrolled(tid)
+		_finish(w, STATE_RESOLVED_MUTUAL, 0)
 	elif outcome == "defeat":
 		CampaignTerritory.set_controlled(tid, str(w.get("defender_faction", "")))
 		_finish(w, STATE_RESOLVED_LOST, a)
@@ -223,6 +297,12 @@ static func resolve_round(war_id: String, config: Dictionary) -> Dictionary:
 
 
 static func _finish(w: Dictionary, state: String, survivors: int) -> void:
+	# Grunts still travelling return to the pool in full (C5-10).
+	var travelling := int(w.get("pending_grunts", 0))
+	if travelling > 0:
+		CampaignPlayerManpowerPool.return_committed(travelling)
+	w["pending"] = []
+	w["pending_grunts"] = 0
 	var committed := int(w.get("committed_grunts", 0))
 	if committed > 0:
 		CampaignPlayerManpowerPool.resolve(committed, mini(survivors, committed))

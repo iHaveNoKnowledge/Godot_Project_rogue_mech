@@ -17,7 +17,7 @@ extends Node
 
 # Mirrors CampaignTurnExecutive.PHASE_ORDER (incl. the C4-B4 strategic phases
 # and the S2-B assault phase); stale copies flag legitimate phases as unknown.
-const TURN_PHASES := ["begin_turn", "faction_economy", "spy", "enemy_base",
+const TURN_PHASES := ["begin_turn", "faction_economy", "campaign_supply", "spy", "enemy_base",
 	"strategic_detection", "strategic_heat", "strategic_assault",
 	"board_day_compatibility", "rival", "era", "scavenger", "end_turn"]
 
@@ -241,6 +241,12 @@ func _test_no_orchestration_authority() -> void:
 	var _exec_scrubbed := _exec_code.replace("CampaignBaseDefense.process_assault_turn", "")
 	_check(_exec_code.count("CampaignBaseDefense.process_assault_turn") == 1,
 		"assault-scheduling call occurs at exactly one site")
+	# Approved C5-D exception (narrow): the turn may call the territory income
+	# owner exactly once to settle, and once to reset its idempotency marker.
+	# The owner itself holds all territory logic (CampaignTerritoryIncome).
+	_exec_scrubbed = _exec_scrubbed.replace("CampaignTerritoryIncome.settle_for_turn", "").replace("CampaignTerritoryIncome.reset", "")
+	_check(_exec_code.count("CampaignTerritoryIncome.settle_for_turn") == 1 and _exec_code.count("CampaignTerritoryIncome.reset") == 1,
+		"territory income owner is called at exactly one settle site and one reset site")
 	_check(not _exec_scrubbed.contains("CampaignForce")
 		and not _exec_scrubbed.contains("CampaignTerritory")
 		and not _exec_scrubbed.contains("CampaignBase")

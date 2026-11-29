@@ -140,6 +140,9 @@ static func advance_campaign_turn(reason: String = "", opts: Dictionary = {}) ->
 	# Faction/world economy (pre-migration: BoardManager._advance_calendar_day).
 	if day_boundary:
 		FactionEconomySystem.advance_day_economy()
+		# Passive territory income (C5-D): settled at the day boundary, inside the
+		# faction economy phase. Mission rewards are never paid here.
+		receipt["territory_income"] = CampaignTerritoryIncome.settle_for_turn(_campaign_turn)
 		_count_phase(PHASE_FACTION_ECONOMY)
 		phases.append(PHASE_FACTION_ECONOMY)
 	else:
@@ -317,6 +320,7 @@ static func reset() -> void:
 	_executing = false
 	_last_receipt = {}
 	_phase_call_counts = {}
+	CampaignTerritoryIncome.reset()
 
 
 static func _count_phase(phase: String) -> void:

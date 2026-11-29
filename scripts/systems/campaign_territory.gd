@@ -325,6 +325,27 @@ static func get_claim_cost(territory_id: String) -> int:
 	return int((_territories[territory_id] as Dictionary).get("claim_cost", 0))
 
 
+## Read-only passive income (C5-D): summed yields over territories CONTROLLED by
+## faction_id. CONTESTED and uncontrolled territories contribute nothing.
+static func get_controlled_income(faction_id: String) -> Dictionary:
+	var credits := 0
+	var scrap := 0
+	var ids: Array = []
+	if faction_id == "":
+		return {"credits": 0, "scrap": 0, "territory_ids": ids}
+	for tid in _territories.keys():
+		var t: Dictionary = _territories[tid]
+		if int(t.get("control", ControlState.UNCONTROLLED)) != ControlState.CONTROLLED:
+			continue
+		if str(t.get("controller", "")) != faction_id:
+			continue
+		credits += int(t.get("income_credits", 0))
+		scrap += int(t.get("income_scrap", 0))
+		ids.append(tid)
+	ids.sort()
+	return {"credits": credits, "scrap": scrap, "territory_ids": ids}
+
+
 static func is_controlled(territory_id: String) -> bool:
 	return get_control_state(territory_id) == ControlState.CONTROLLED
 

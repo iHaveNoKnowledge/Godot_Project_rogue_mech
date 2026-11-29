@@ -34,6 +34,19 @@ static func get_repair_cost(slot: String) -> int:
 	return maxi(1, int(ceil(cost)))
 
 
+# Credit sell value of a part from its base price and condition.
+# damage_ratio 0 = pristine (full 40% of base), 1 = wrecked (floor 30% of that).
+# Pure helper: no UI is wired to it yet (plan Step 4).
+const SELL_PRICE_RATIO := 0.4
+const SELL_CONDITION_FLOOR := 0.3
+
+static func get_sell_price(base_price: int, damage_ratio: float) -> int:
+	var condition := 1.0 - clampf(damage_ratio, 0.0, 1.0)
+	var value := float(maxi(base_price, 0)) * SELL_PRICE_RATIO * (SELL_CONDITION_FLOOR + (1.0 - SELL_CONDITION_FLOOR) * condition)
+	# Small epsilon so float noise (25.999...) does not truncate a whole credit down.
+	return int(value + 0.000001)
+
+
 # Scrap cost to emergency-patch a slot, based on how much of it is damaged.
 static func get_emergency_repair_scrap_cost(slot: String) -> int:
 	var dmg := clampf(float(GlobalData.weapons.part_damage.get(slot, 0.0)), 0.0, 1.0)

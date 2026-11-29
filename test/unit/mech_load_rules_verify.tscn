@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://test/unit/mech_load_rules_verify.gd" id="1_mlr"]
+
+[node name="MechLoadRulesVerify" type="Node"]
+script = ExtResource("1_mlr")

@@ -145,6 +145,8 @@ static func advance_campaign_turn(reason: String = "", opts: Dictionary = {}) ->
 		receipt["territory_income"] = CampaignTerritoryIncome.settle_for_turn(_campaign_turn)
 		# Turf Wars persist across the day boundary (C5-F): they age, never flip ownership.
 		CampaignTurfWarManager.advance_day()
+		# Node missions rotate at the day boundary (C5-I). Rewards never touch income.
+		CampaignMissionRegistry.rotate_daily(_campaign_turn)
 		_count_phase(PHASE_FACTION_ECONOMY)
 		phases.append(PHASE_FACTION_ECONOMY)
 	else:

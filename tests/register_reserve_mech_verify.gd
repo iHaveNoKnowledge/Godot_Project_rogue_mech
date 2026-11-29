@@ -33,7 +33,7 @@ func test_register_as_reserve_mech() -> void:
 	add_child(hangar)
 	hangar._build_ui_layout()
 
-	var roster_panel: HangarRosterPanel = hangar.roster_panel
+	var roster_panel: HangarRosterPanel = hangar.roster_panel_ui
 	assert_true(roster_panel != null, "Roster panel exists")
 
 	# Equip walking chassis
@@ -78,7 +78,7 @@ func test_register_as_active_mech() -> void:
 	add_child(hangar)
 	hangar._build_ui_layout()
 
-	var roster_panel: HangarRosterPanel = hangar.roster_panel
+	var roster_panel: HangarRosterPanel = hangar.roster_panel_ui
 
 	GlobalData.weapons.equipped_frames["body"] = {"id": "frame_standard_body", "name": "Standard Body Frame", "hp": 100.0}
 	GlobalData.weapons.equipped_frames["leg_left"] = {"id": "frame_standard_leg", "name": "Standard Leg Frame", "hp": 80.0}

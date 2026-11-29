@@ -47,7 +47,7 @@ func test_rebuild_and_combat_readiness() -> void:
 	add_child(hangar)
 	hangar._build_ui_layout()
 
-	var roster_panel: HangarRosterPanel = hangar.roster_panel
+	var roster_panel: HangarRosterPanel = hangar.roster_panel_ui
 	roster_panel.build_register_dialog(1)
 	roster_panel.register_dialog_active_check.button_pressed = true
 	roster_panel._confirm_register(1)

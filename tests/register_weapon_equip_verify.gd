@@ -56,6 +56,10 @@ func _verify_driver_register_weapon_equip() -> void:
 	# becomes active.
 	if rp.register_dialog_edit:
 		rp.register_dialog_edit.text = "Reg Mech"
+	# The dialog defaults to RESERVE when a piloted mech already exists (4e13f988);
+	# these scenarios register the new mech as the active one, so tick that box.
+	if rp.register_dialog_active_check:
+		rp.register_dialog_active_check.button_pressed = true
 	rp._confirm_register(2)
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -134,6 +138,10 @@ func _verify_fleet_register_weapon_equip() -> void:
 		await get_tree().process_frame
 	if rp.register_dialog_edit:
 		rp.register_dialog_edit.text = "Fleet Mech"
+	# The dialog defaults to RESERVE when a piloted mech already exists (4e13f988);
+	# these scenarios register the new mech as the active one, so tick that box.
+	if rp.register_dialog_active_check:
+		rp.register_dialog_active_check.button_pressed = true
 	rp._confirm_register(2)
 	await get_tree().process_frame
 	await get_tree().process_frame

@@ -1389,6 +1389,7 @@ func _get_shared_armor_mat(col: Color) -> ShaderMaterial:
 	armor_mat.set_shader_parameter("metallic", 0.08)
 	armor_mat.set_shader_parameter("roughness", 0.68)
 	armor_mat.set_shader_parameter("panel_grid_scale", 0.0)
+	armor_mat.set_shader_parameter("panel_line_depth", 0.55)  # shader default, set explicitly
 	armor_mat.set_shader_parameter("edge_wear", 0.10)
 	armor_mat.set_shader_parameter("rim_strength", 0.06)
 	_apply_polyhaven_pbr(armor_mat, 1.2, 0.8)

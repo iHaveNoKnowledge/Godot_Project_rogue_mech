@@ -21,14 +21,14 @@ func _check(cond: bool, name: String) -> void:
 
 
 func _ready() -> void:
+	# The controller ignores player input unless the mouse is captured (real play always captures).
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	GlobalData.reset_run_data()
 	GlobalData.weapons.equipped_frames = {
-		"head": {"carry_bonus": 8.0, "weight": 3.0},
 		"body": {"carry_bonus": 8.0, "weight": 3.0},
 		"arm_left": {"carry_bonus": 3.0, "weight": 3.0},
 		"arm_right": {"carry_bonus": 3.0, "weight": 3.0},
-		"leg_left": {"carry_bonus": 2.0, "weight": 3.0},
-		"leg_right": {"carry_bonus": 2.0, "weight": 3.0},
+		"leg": {"carry_bonus": 2.0, "weight": 3.0},
 	}
 	_build_world()
 	await get_tree().process_frame
@@ -81,6 +81,7 @@ func _build_world() -> void:
 	col.position.y = 1.2
 	mech.add_child(col)
 	add_child(mech)
+	mech.claim_player_authority()  # _ready() drops player authority for non-grouped mechs
 	mech.global_position = Vector3(0, 3, 0)
 
 

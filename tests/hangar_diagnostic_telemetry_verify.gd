@@ -34,7 +34,7 @@ func _test_slot_indicators_and_diagnostic_button() -> void:
 	add_child(hangar)
 
 	# Set leg_right damage to 50% (triggers mild & moderate leg penalty)
-	GlobalData.weapons.part_damage["leg_frame"] = 0.50
+	_set_frame_wear("leg", 0.50)
 	hangar.stats_panel.update()
 
 	var r_leg_btn: Button = hangar.slot_tab_buttons.get("leg")
@@ -42,7 +42,7 @@ func _test_slot_indicators_and_diagnostic_button() -> void:
 	_check(r_leg_btn != null and "🟡" in r_leg_btn.text, "R.LEGS tab button has 🟡 warning indicator: " + (r_leg_btn.text if r_leg_btn else ""))
 
 	# Set head damage to 85% (triggers severe head penalty)
-	GlobalData.weapons.part_damage["body"] = 0.85
+	_set_frame_wear("body", 0.85)
 	hangar.stats_panel.update()
 
 	var head_btn: Button = hangar.slot_tab_buttons.get("body")
@@ -64,7 +64,7 @@ func _test_diagnostic_modal_data_and_jump() -> void:
 	add_child(hangar)
 
 	# Set leg_right damage
-	GlobalData.weapons.part_damage["leg_frame"] = 0.50
+	_set_frame_wear("leg", 0.50)
 	hangar.stats_panel.update()
 
 	# Open Diagnostic Modal
@@ -129,10 +129,19 @@ func _test_combat_hud_penalty_telemetry() -> void:
 	_check(not hud._penalty_panel.visible, "Penalty panel hidden when 0 penalties active")
 
 	# Introduce leg damage (speed penalty)
-	GlobalData.weapons.part_damage["leg_left_frame"] = 0.60
+	_set_frame_wear("leg", 0.60)
 	hud._update_combat_penalties()
 
 	_check(hud._penalty_panel.visible, "Penalty panel visible when leg penalty active")
 	_check(hud._penalty_label != null and "LEGS" in hud._penalty_label.text, "Penalty label reflects LEGS malfunction text: " + (hud._penalty_label.text if hud._penalty_label else ""))
 
 	hud.queue_free()
+
+
+# Penalties are driven by FRAME DURABILITY (1 - wear), so set the slot's frame durability.
+func _set_frame_wear(slot: String, wear: float) -> void:
+	var frame = GlobalData.weapons.equipped_frames.get(slot, {})
+	if not (frame is Dictionary) or frame.is_empty():
+		frame = (GlobalData.frame_catalog.get(slot, [{}])[0] as Dictionary).duplicate()
+	frame["durability"] = clampf(1.0 - wear, 0.0, 1.0)
+	GlobalData.weapons.equipped_frames[slot] = frame

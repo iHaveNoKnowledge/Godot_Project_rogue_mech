@@ -86,7 +86,7 @@ func _verify_pilots_page() -> void:
 	_check(not ctrl.roster_panel_ui.roster_panel.visible, "pilots page hides the roster page")
 
 	var text := _collect_text(pp.pilots_panel)
-	_check(text.contains("PILOT ROSTER"), "pilots page has its title")
+	_check(text.contains("ROSTER"), "pilots page has its roster title (tab renamed from PILOT ROSTER)")
 	_check(text.contains("YOU (driver)"), "pilots page lists the player driver")
 
 	# A healthy fleet unit shows with its live HP and no mech when unseated.
@@ -164,6 +164,10 @@ func _verify_register_pilot() -> void:
 	var mechs_before := HangarManager.get_mechs().size()
 	if rp.register_dialog_edit:
 		rp.register_dialog_edit.text = "Reggie"
+	# Dialog defaults to RESERVE when a piloted mech already exists (4e13f988); this
+	# scenario checks the registered frame becoming the piloted mech, so tick the box.
+	if rp.register_dialog_active_check:
+		rp.register_dialog_active_check.button_pressed = true
 	if rp.register_dialog:
 		var ok := _find_button_by_text(rp.register_dialog, "REGISTER FRAME")
 		if ok:

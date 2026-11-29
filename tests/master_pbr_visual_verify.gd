@@ -62,13 +62,14 @@ func _verify_part_mesh_manager_pbr_materials() -> void:
 	# 1. Inner Frame Material
 	var frame_mat: ShaderMaterial = pmm._get_dark_frame_material()
 	_check(frame_mat is ShaderMaterial, "Inner frame material is ShaderMaterial")
-	_check(frame_mat.get_shader_parameter("metallic") >= 0.90, "Inner frame has high metallic (>= 0.90)")
-	_check(frame_mat.get_shader_parameter("roughness") <= 0.30, "Inner frame has low roughness (<= 0.30)")
+	# Realistic PBR pass (3b0f5dec): inner frame is dark brushed steel, matte-ish.
+	_check(frame_mat.get_shader_parameter("metallic") >= 0.30 and frame_mat.get_shader_parameter("metallic") <= 0.40, "Inner frame is brushed steel (metallic 0.30-0.40)")
+	_check(frame_mat.get_shader_parameter("roughness") >= 0.55, "Inner frame is matte (roughness >= 0.55)")
 
 	# 2. Chrome Material
 	var chrome_mat: ShaderMaterial = pmm._get_chrome_material()
 	_check(chrome_mat is ShaderMaterial, "Chrome material is ShaderMaterial")
-	_check(chrome_mat.get_shader_parameter("metallic") >= 0.95, "Chrome material has ultra-high metallic (>= 0.95)")
+	_check(chrome_mat.get_shader_parameter("metallic") >= 0.85, "Chrome material has high metallic (>= 0.85)")
 
 	# 3. Eye Sensor Material
 	var sensor_mat: ShaderMaterial = pmm._get_eye_sensor_material()

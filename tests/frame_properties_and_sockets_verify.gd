@@ -15,22 +15,26 @@ func _ready() -> void:
 
 	# 1. Verify Dynamic Camera Orbits in HangarGaragePanel
 	var garage := HangarGaragePanel.new()
+	# Camera conventions follow MechaScaleSystem.HANGAR_CAM and AGENTS.md (backward = +Z).
+	garage.update_camera_focus("body")
+	var body_look_y: float = garage.cam_look_target.y
+
 	garage.update_camera_focus("arm_left")
 	_check(garage.cam_look_target.x < -0.5, "arm_left looks toward left arm (-X)")
-	_check(garage.cam_target_pos.x > 0.0, "arm_left frames from positive angle (+X) toward left arm")
+	_check(garage.cam_target_pos.x < 0.0, "arm_left camera sits on the left arm's side (-X)")
 
 	garage.update_camera_focus("arm_right")
 	_check(garage.cam_look_target.x > 0.5, "arm_right looks toward right arm (+X)")
-	_check(garage.cam_target_pos.x < 0.0, "arm_right frames from negative angle (-X) toward right arm")
+	_check(garage.cam_target_pos.x > 0.0, "arm_right camera sits on the right arm's side (+X)")
 
 	garage.update_camera_focus("leg_left")
-	_check(garage.cam_look_target.x < -0.2 and garage.cam_look_target.y < 1.5, "leg_left looks toward lower left leg")
+	_check(garage.cam_look_target.x < -0.2 and garage.cam_look_target.y < body_look_y, "leg_left looks toward lower left leg")
 
 	garage.update_camera_focus("leg_right")
-	_check(garage.cam_look_target.x > 0.2 and garage.cam_look_target.y < 1.5, "leg_right looks toward lower right leg")
+	_check(garage.cam_look_target.x > 0.2 and garage.cam_look_target.y < body_look_y, "leg_right looks toward lower right leg")
 
 	garage.update_camera_focus("weapon_carry")
-	_check(garage.cam_target_pos.z < -2.0, "weapon_carry orbits behind mecha backpack")
+	_check(garage.cam_target_pos.z > 2.0, "weapon_carry orbits behind mecha backpack (+Z is backward)")
 
 	# 2. Verify Frame Property Catalog & Sockets in GlobalData
 	_check(GlobalData.frame_property_catalog.size() >= 10, "GlobalData has rich frame property catalog (size >= 10)")

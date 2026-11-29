@@ -291,9 +291,8 @@ func update_slot_indicators() -> void:
 		if slot_id.begins_with("weapon"):
 			btn.text = base_text
 			continue
-		var a_dmg := clampf(float(GlobalData.weapons.part_damage.get(slot_id, 0.0)), 0.0, 1.0)
-		var f_dmg := clampf(float(GlobalData.weapons.part_damage.get(slot_id + "_frame", 0.0)), 0.0, 1.0)
-		var max_dmg := maxf(a_dmg, f_dmg)
+		# Indicators mirror the operational penalties, which are driven by frame wear.
+		var max_dmg := PartPenaltySystem.frame_wear(slot_id)
 		if max_dmg >= PartPenaltySystem.THRESHOLD_SEVERE: # 80%+
 			btn.text = "🔴 %s" % base_text
 			btn.add_theme_color_override("font_color", Color(1.0, 0.4, 0.4))

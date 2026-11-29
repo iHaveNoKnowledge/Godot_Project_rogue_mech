@@ -64,7 +64,8 @@ func _test_realtime_hangar_setup_and_camera_focus() -> void:
 
 	# 1. Head focus (upper framing)
 	gp.update_camera_focus("body")
-	_assert(gp.cam_target_pos.y > mecha.position.y + 3.0, "Head focus aims camera higher up (target Y = %.2f)" % gp.cam_target_pos.y)
+	_assert(gp.cam_target_pos.y > mecha.global_position.y + 3.0, "Head focus aims camera higher up (target Y = %.2f)" % gp.cam_target_pos.y)
+	var body_focus_y: float = gp.cam_target_pos.y
 
 	# 2. Arm Left focus (camera angles towards mecha's left arm at -X)
 	gp.update_camera_focus("arm_left")
@@ -76,7 +77,8 @@ func _test_realtime_hangar_setup_and_camera_focus() -> void:
 
 	# 4. Legs focus (lower angle)
 	gp.update_camera_focus("legs")
-	_assert(gp.cam_target_pos.y < mecha.position.y + 4.0, "Legs focus drops camera to lower height (target Y = %.2f)" % gp.cam_target_pos.y)
+	# Realtime targets include the mech's scale, so compare against the body focus, not raw meters.
+	_assert(gp.cam_target_pos.y < body_focus_y, "Legs focus drops camera below body focus (leg Y = %.2f < body Y = %.2f)" % [gp.cam_target_pos.y, body_focus_y])
 
 	# 5. Backpack focus (rear angle: in Godot +Z is behind mecha which faces -Z)
 	gp.update_camera_focus("backpack")

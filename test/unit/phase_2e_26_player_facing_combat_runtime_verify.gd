@@ -245,22 +245,23 @@ func _test_armor_part_destruction_feedback() -> void:
 	add_child(core_hud)
 	core_hud._update_all_bars()
 
-	_check(core_hud.armor_values["body"].text == "80", "[T6-1] Initial body armor HUD text is 80")
-	_check(core_hud.frame_values["body"].text == "60", "[T6-2] Initial body frame HUD text is 60")
+	_check(core_hud.armor_values["body"][0].text == "120", "[T6-1] Initial body armor HUD text is 120 (enemy FULL: body 80 + head 40, ADR 0001)")
+	_check(core_hud.frame_values["body"][0].text == "90", "[T6-2] Initial body frame HUD text is 90 (enemy FULL: body 60 + head 30)")
 
-	# Break body armor (80 damage)
-	health._apply_armor_damage("body", 80.0, "kinetic")
+	# Break body armor (exactly its 120 armor: merged body + head)
+	health._apply_armor_damage("body", 120.0, "kinetic")
 	core_hud._refresh("body")
 
-	_check(core_hud.armor_values["body"].text == "0", "[T6-3] Body armor HUD text is 0 after armor break")
-	_check(core_hud.frame_values["body"].text == "60", "[T6-4] Body frame HUD text remains 60")
+	_check(core_hud.armor_values["body"][0].text == "0", "[T6-3] Body armor HUD text is 0 after armor break")
+	# Armor absorbs part of the hit (enemy DEF multiplier), so only the overflow reaches the frame.
+	_check(int(core_hud.frame_values["body"][0].text) < 90 and int(core_hud.frame_values["body"][0].text) > 0, "[T6-4] Body frame HUD only takes the overflow after armor break")
 
-	# Destroy body frame (60 damage)
-	health._apply_frame_damage("body", 60.0, "kinetic")
+	# Destroy body frame (its 90 frame HP)
+	health._apply_frame_damage("body", 90.0, "kinetic")
 	core_hud._refresh("body")
 
-	_check(core_hud.frame_values["body"].text == "0", "[T6-5] Body frame HUD text is 0 after part destruction")
-	_check(core_hud.frame_bars["body"].destroyed == true, "[T6-6] Body frame bar marked destroyed")
+	_check(core_hud.frame_values["body"][0].text == "0", "[T6-5] Body frame HUD text is 0 after part destruction")
+	_check(core_hud.frame_bars["body"][0].destroyed == true, "[T6-6] Body frame bar marked destroyed")
 
 	dummy_mech.queue_free()
 	core_hud.queue_free()
@@ -284,12 +285,12 @@ func _test_player_hp_synchronization() -> void:
 	core_hud._update_all_bars()
 
 	# Damage head armor
-	health._apply_armor_damage("head", 15.0, "kinetic")
-	core_hud._refresh("head")
+	health._apply_armor_damage("body", 15.0, "kinetic")
+	core_hud._refresh("body")
 
-	_check(int(core_hud.armor_values["head"].text) < 40, "[T7-1] Head armor HUD text updated to reduced armor value")
-	_check(core_hud.armor_values["leg_left"].text == "40", "[T7-2] Unrelated leg_left armor unchanged at 40")
-	_check(core_hud.armor_values["leg_right"].text == "40", "[T7-3] Unrelated leg_right armor unchanged at 40")
+	_check(int(core_hud.armor_values["body"][0].text) < 120, "[T7-1] Head (merged body) armor HUD text updated to reduced value")
+	_check(core_hud.armor_values["leg"][0].text == "80", "[T7-2] Leg unit left bar unchanged (leg unit armor = 80)")
+	_check(core_hud.armor_values["leg"][1].text == "80", "[T7-3] Leg unit right bar unchanged (leg unit armor = 80)")
 
 	dummy_mech.queue_free()
 	core_hud.queue_free()
@@ -319,7 +320,8 @@ func _test_enemy_target_hp_synchronization() -> void:
 	_check(body_armor_rect.color == enemy_ui._color_armor_ok, "[T8-3] Enemy body armor block starts with OK color")
 
 	# Break enemy body armor
-	enemy_health._apply_armor_damage("body", 80.0, "kinetic")
+	# Enemy DEF multiplier is 0.9: raw 133.5 lands 120.15 on armor (120) -> armor breaks, frame barely touched.
+	enemy_health._apply_armor_damage("body", 133.5, "kinetic")
 	enemy_ui._update_status()
 
 	_check(body_armor_rect.color == enemy_ui._color_armor_broken, "[T8-4] Enemy body armor block reflects broken armor color")
@@ -345,8 +347,8 @@ func _test_enemy_destruction_ui_cleanup() -> void:
 	enemy_ui.setup_target(enemy)
 
 	# Destroy body frame
-	enemy_health._apply_armor_damage("body", 80.0, "kinetic") # armor
-	enemy_health._apply_frame_damage("body", 60.0, "kinetic") # frame
+	enemy_health._apply_armor_damage("body", 200.0, "kinetic") # armor (120) broken
+	enemy_health._apply_frame_damage("body", 90.0, "kinetic") # frame (90, enemy FULL body)
 	enemy_ui._update_status()
 
 	var body_frame_rect: ColorRect = enemy_ui.part_blocks["body"]["frame"]

@@ -165,3 +165,9 @@ Source design: `docs/ai/C5_CAMPAIGN_TERRITORY_TURFWAR_PLAN.md` (Section 4.3 and 
 - **Status:** OPEN
 - **Description:** `CampaignPlayerManpowerPool` does not exist. Grunt counts in the confirmed Turf War rules depend on it.
 - **Recommended resolution:** Implement in Phase C5-E before C5-F.
+
+### Issue C5-7: Exit-time resource-leak warnings in combat scenes (pre-existing, not C5)
+- **Category:** Test hygiene (outside C5)
+- **Status:** OPEN (baseline confirmed; root cause not investigated)
+- **Description:** Headless runs of `dynamic_encounter_director_verify`, `missile_lock_release_verify`, `missile_lock_cone_sweep_verify`, `weapon_drop_side_effects_verify`, and `harbor_combat_map_verify` print "resources still in use at exit" or "ObjectDB instances leaked" after all checks pass. A run of the same scenes on `f501a0ed`, the commit before C5-B, printed the same warnings with exit 0. `missile_dual_trigger_contention_verify` printed them on one run and not another, so the warning is intermittent.
+- **Recommended resolution:** Track down the leaking resources in a separate combat-cleanup task. Do not fold this into the campaign phases.

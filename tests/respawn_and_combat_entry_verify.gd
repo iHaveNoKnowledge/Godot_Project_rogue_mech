@@ -48,9 +48,9 @@ func test_rebuild_and_combat_readiness() -> void:
 	hangar._build_ui_layout()
 
 	var roster_panel: HangarRosterPanel = hangar.roster_panel_ui
-	roster_panel.build_register_dialog(1)
+	roster_panel.build_register_dialog(2)  # slot 1 is the starting mech
 	roster_panel.register_dialog_active_check.button_pressed = true
-	roster_panel._confirm_register(1)
+	roster_panel._confirm_register(2)
 
 	assert_true(GlobalData.fuel.traversal_mode == "convoy", "Traversal mode restored to convoy")
 	assert_true(GlobalData.board.board_mp >= 4, "Movement points granted")

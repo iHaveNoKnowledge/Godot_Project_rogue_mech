@@ -263,6 +263,11 @@ func _test_no_orchestration_authority() -> void:
 		while entry != "":
 			if not dir.current_is_dir():
 				var n := entry.to_lower()
+				if n == "campaign_mission_registry.gd" or n == "campaign_mission_registry.gd.uid":
+					# Approved exception (narrow, user-approved): the named mission domain owner
+					# from the C5 plan, not a cross-domain orchestrator.
+					entry = dir.get_next()
+					continue
 				if n.contains("campaign_action") or n.contains("campaign_command") \
 						or n.contains("campaign_operation") or n.contains("campaign_mission") \
 						or n.contains("strategic_action") or n.contains("campaign_orchestrat") \

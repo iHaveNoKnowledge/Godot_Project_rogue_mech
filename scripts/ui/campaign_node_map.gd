@@ -24,6 +24,7 @@ const CampaignPlayerDispatch = preload("res://scripts/systems/campaign_player_di
 const CampaignTurnExecutive = preload("res://scripts/systems/campaign_turn_executive.gd")
 const CampaignTerritory = preload("res://scripts/systems/campaign_territory.gd")
 const CampaignTerritoryVisualizer = preload("res://scripts/ui/campaign_territory_visualizer.gd")
+const CampaignTerritoryClaimAction = preload("res://scripts/systems/campaign_territory_claim_action.gd")
 const CampaignBase = preload("res://scripts/systems/campaign_base.gd")
 const CampaignResupplyAction = preload("res://scripts/systems/campaign_resupply_action.gd")
 const CampaignTradeAction = preload("res://scripts/systems/campaign_trade_action.gd")
@@ -734,6 +735,12 @@ func _update_action_buttons(is_player_here: bool, is_reachable: bool, node_type:
 		capture_btn.pressed.connect(_on_action_capture_pressed)
 		_actions_container.add_child(capture_btn)
 
+	# 4b. Claim territory (C5-C): player stands at a node in an adjacent unowned territory
+	if is_player_here and CampaignTerritoryClaimAction.get_claimable_territory_for_node(_selected_node_id) != "":
+		var claim_btn := _create_button("CLAIM TERRITORY", false, false, Vector2(0, 32))
+		claim_btn.pressed.connect(_on_action_claim_pressed)
+		_actions_container.add_child(claim_btn)
+
 	# 5. Attack (if hostile forces present)
 	var forces: Array = inspection.get("forces", [])
 	var has_hostiles := false
@@ -919,6 +926,10 @@ func _on_action_trade_pressed() -> void:
 
 func _on_action_capture_pressed() -> void:
 	dispatch_node_action("capture")
+
+
+func _on_action_claim_pressed() -> void:
+	dispatch_node_action("claim")
 
 
 func _on_action_attack_pressed() -> void:

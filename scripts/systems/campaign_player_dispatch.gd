@@ -39,6 +39,7 @@ extends RefCounted
 const CampaignNodeInspection = preload("res://scripts/systems/campaign_node_inspection.gd")
 const CampaignInvestigateAction = preload("res://scripts/systems/campaign_investigate_action.gd")
 const CampaignResupplyAction = preload("res://scripts/systems/campaign_resupply_action.gd")
+const CampaignTerritoryClaimAction = preload("res://scripts/systems/campaign_territory_claim_action.gd")
 const CampaignTradeAction = preload("res://scripts/systems/campaign_trade_action.gd")
 const CampaignCaptureAction = preload("res://scripts/systems/campaign_capture_action.gd")
 const CampaignAttackAction = preload("res://scripts/systems/campaign_attack_action.gd")
@@ -70,6 +71,7 @@ static func register_default_handlers() -> void:
 	register_handler("attack", Callable(CampaignAttackAction, "handle_attack"))
 	register_handler("defend", Callable(CampaignDefendAction, "handle_defend"))
 	register_handler("recover", Callable(CampaignRecoverAction, "handle_recover"))
+	register_handler("claim", Callable(CampaignTerritoryClaimAction, "handle_claim"))
 
 
 

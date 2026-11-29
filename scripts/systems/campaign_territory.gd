@@ -113,6 +113,7 @@ static func register_territory(territory_id: String, members: Array = []) -> Str
 		"category": "",
 		"income_credits": 0,
 		"income_scrap": 0,
+		"claim_cost": 0,
 	}
 	return territory_id
 
@@ -304,6 +305,24 @@ static func get_yield(territory_id: String) -> Dictionary:
 		"income_credits": int(t.get("income_credits", 0)),
 		"income_scrap": int(t.get("income_scrap", 0)),
 	}
+
+
+## Sets the one-time credit cost to claim an unowned territory (C5-C).
+## Placeholder balance data. Atomic: unknown id or negative cost returns false.
+static func set_claim_cost(territory_id: String, cost: int) -> bool:
+	if not _territories.has(territory_id):
+		return false
+	if cost < 0:
+		return false
+	(_territories[territory_id] as Dictionary)["claim_cost"] = cost
+	return true
+
+
+## Returns the claim cost, or -1 for unknown ids.
+static func get_claim_cost(territory_id: String) -> int:
+	if not _territories.has(territory_id):
+		return -1
+	return int((_territories[territory_id] as Dictionary).get("claim_cost", 0))
 
 
 static func is_controlled(territory_id: String) -> bool:

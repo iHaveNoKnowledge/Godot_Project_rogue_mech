@@ -127,6 +127,8 @@ static func apply_scenario(scenario: Resource, sector: int = 1) -> Dictionary:
 						str(terr_spec.get("category", "")).strip_edges(),
 						int(terr_spec.get("income_credits", 0)),
 						int(terr_spec.get("income_scrap", 0)))
+				if terr_spec.has("claim_cost"):
+					CampaignTerritory.set_claim_cost(tid, int(terr_spec.get("claim_cost", 0)))
 				territories_created.append(tid)
 
 	# 2.5 Apply authored territory adjacency (registered only after all identities exist)

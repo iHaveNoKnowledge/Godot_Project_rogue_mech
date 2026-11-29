@@ -51,12 +51,23 @@ uniform vec4 emission_color : source_color = vec4(0.0, 0.0, 0.0, 1.0);
 uniform float emission_energy : hint_range(0.0, 20.0) = 0.0;
 uniform float pulse_speed : hint_range(0.0, 10.0) = 0.0;
 
+group_uniforms VertexSnap;
+// PS2-style vertex wobble: snaps clip-space XY to a grid of this many steps.
+// 0 = off (default, no visual change). ~220 approximates PS2 jitter.
+uniform float snap_resolution : hint_range(0.0, 400.0) = 0.0;
+
 varying vec3 v_pos;
 varying vec3 v_normal;
 
 void vertex() {
 	v_pos = VERTEX;
 	v_normal = normalize(NORMAL);
+	if (snap_resolution > 0.0) {
+		vec4 clip = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0));
+		vec2 ndc = clip.xy / clip.w;
+		ndc = floor(ndc * snap_resolution + 0.5) / snap_resolution;
+		POSITION = vec4(ndc * clip.w, clip.z, clip.w);
+	}
 }
 
 float hash31(vec3 p) {

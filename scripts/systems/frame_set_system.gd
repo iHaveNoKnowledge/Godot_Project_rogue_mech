@@ -17,7 +17,7 @@ extends RefCounted
 ## gracefully without collapsing surviving parts or breaking the build.
 ##
 ## System Responsibilities:
-##   - Identifies frame sets and counts equipped pieces across the 6 segments.
+##   - Identifies frame sets and counts equipped pieces across the 4 segments.
 ##   - Evaluates active set tiers against data-driven arbitrary thresholds.
 ##   - Aggregates active set bonuses (stat modifiers & special capabilities).
 ##   - Computes derived stats without mutating base frame definitions or instances.
@@ -25,14 +25,17 @@ extends RefCounted
 ##   - Excludes destroyed frame pieces from active set counts.
 ## ---------------------------------------------------------------------------
 
+# ADR 0001: head merged into body, both legs are one "leg" unit -> 4 pieces.
 const SLOTS: Array[String] = [
-	"head",
 	"body",
 	"arm_left",
 	"arm_right",
-	"leg_left",
-	"leg_right"
+	"leg",
 ]
+
+## Legacy frame keys still present in unmigrated data; the leg unit falls back to them.
+const LEG_FALLBACK_SLOTS: Array[String] = ["leg_left", "leg_right"]
+const MAX_SET_PIECES := 4
 
 # Built-in Default Set Definitions registry
 static var _registry: Dictionary = {}
@@ -59,11 +62,11 @@ static func _ensure_registry() -> void:
 				"description": "+10 Frame HP",
 				"stats": {"hp_flat": 10.0}
 			},
-			4: {
+			3: {
 				"description": "+5 kg Carry Capacity",
 				"stats": {"carry_capacity_flat": 5.0}
 			},
-			6: {
+			4: {
 				"description": "Standard Maintenance Protocol (+15 Frame HP, +5 kg Carry Capacity)",
 				"stats": {"hp_flat": 15.0, "carry_capacity_flat": 5.0},
 				"capabilities": ["standard_field_maintenance"]
@@ -81,11 +84,11 @@ static func _ensure_registry() -> void:
 				"description": "+15% Recoil Resistance",
 				"stats": {"recoil_resistance_add": 0.15}
 			},
-			4: {
+			3: {
 				"description": "+10% Movement Speed",
 				"stats": {"movement_speed_mult": 1.10}
 			},
-			6: {
+			4: {
 				"description": "Neural-Link Overdrive Capability",
 				"capabilities": ["valkyrion_overdrive"]
 			}
@@ -102,11 +105,11 @@ static func _ensure_registry() -> void:
 				"description": "+5 kg Carry Capacity",
 				"stats": {"carry_capacity_flat": 5.0}
 			},
-			4: {
+			3: {
 				"description": "+20% Scrap Salvage Yield",
 				"stats": {"scrap_yield_mult": 1.20}
 			},
-			6: {
+			4: {
 				"description": "Pre-Cog Hazard Instinct",
 				"capabilities": ["vagrant_hazard_sense"]
 			}
@@ -123,11 +126,11 @@ static func _ensure_registry() -> void:
 				"description": "+20 Frame HP",
 				"stats": {"hp_flat": 20.0}
 			},
-			4: {
+			3: {
 				"description": "+25% Recoil Resistance",
 				"stats": {"recoil_resistance_add": 0.25}
 			},
-			6: {
+			4: {
 				"description": "Siege Fortress Anchorage",
 				"capabilities": ["heavy_siege_lock"]
 			}
@@ -168,7 +171,7 @@ static func get_all_set_definitions() -> Dictionary:
 # PIECE COUNTING & SLOT EVALUATION
 # ===========================================================================
 
-## Scans the 6 anatomical frame slots and returns a count of equipped pieces
+## Scans the 4 frame slots and returns a count of equipped pieces
 ## per set_id: { "valkyrion": 4, "vagrant": 2 }.
 ## Strictly ignores armor, backpacks, generators, weapons, modules, and attachments.
 static func get_equipped_set_counts() -> Dictionary:
@@ -181,7 +184,7 @@ static func get_equipped_set_counts() -> Dictionary:
 		return counts
 
 	for slot in SLOTS:
-		var frame = equipped_frames.get(slot, null)
+		var frame = _frame_for_slot(equipped_frames, slot)
 		if frame == null or not (frame is Dictionary) or frame.is_empty():
 			continue
 
@@ -205,7 +208,21 @@ static func get_equipped_set_counts() -> Dictionary:
 	return counts
 
 
-## Returns the number of pieces equipped for a specific frame set (0 to 6).
+## The "leg" piece reads the unified key first, then falls back to legacy leg_left/leg_right.
+static func _frame_for_slot(equipped_frames: Dictionary, slot: String) -> Variant:
+	var direct = equipped_frames.get(slot, null)
+	# An empty dict means "nothing equipped here", so it must not shadow the legacy keys.
+	if direct != null and not (direct is Dictionary and direct.is_empty()):
+		return direct
+	if slot == "leg":
+		for legacy in LEG_FALLBACK_SLOTS:
+			var f = equipped_frames.get(legacy, null)
+			if f != null:
+				return f
+	return null
+
+
+## Returns the number of pieces equipped for a specific frame set (0 to 4).
 static func get_set_piece_count(set_id: String) -> int:
 	var counts := get_equipped_set_counts()
 	return int(counts.get(set_id.to_lower().strip_edges(), 0))
@@ -372,7 +389,7 @@ static func format_set_summary_bbcode() -> String:
 		var count: int = counts[set_id]
 		var def := get_set_definition(set_id)
 		var set_name: String = str(def.get("name", set_id.capitalize()))
-		lines.append("[b][color=#00e5ff]%s Set[/color][/b] (%d/6)" % [set_name, count])
+		lines.append("[b][color=#00e5ff]%s Set[/color][/b] (%d/4)" % [set_name, count])
 
 		var bonuses: Dictionary = def.get("bonuses", {})
 		var thresholds: Array[int] = []

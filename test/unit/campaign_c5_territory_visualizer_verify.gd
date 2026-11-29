@@ -1,23 +1,23 @@
 extends Node
-## CAMPAIGN C5-B TERRITORY VISUALIZER VERIFY (Phase C5-B, pure visualization).
+## CAMPAIGN C5-B TERRITORY VISUALIZER VERIFY (block-based revision).
 ##
 ## Proves:
-## 1. build_layout draws one district per territory with drawable members.
-## 2. Districts tile the map bounds (area sums to the bounds area).
-## 3. CONTROLLED uses the controller's faction color; CONTESTED and
-##    UNCONTROLLED use neutral styles; unknown controllers fall back to neutral.
-## 4. Territories with no drawn member nodes are skipped, never invented.
-## 5. Layout building is read-only: territory serialization is unchanged.
-## 6. generate_voronoi_from_sites rejects non-finite and out-of-bounds sites.
-## 7. draw() runs on a real canvas without errors.
+## 1. The map is 24 non-overlapping city blocks inside the map bounds, with
+##    street gaps between neighbours.
+## 2. A territory fills exactly the blocks assigned to it. Block borders are
+##    exact rectangles, so territories never bleed into streets.
+## 3. CONTROLLED takes the controller's faction colour, CONTESTED takes the
+##    warning amber, UNCONTROLLED stays grey, and an unknown controller falls
+##    back to neutral.
+## 4. Unassigned blocks and blocks pointing at unknown territories are neutral
+##    and reported.
+## 5. Building the layout is read-only (territory state unchanged).
+## 6. draw() runs on a live canvas without errors.
 
 const CampaignTerritory = preload("res://scripts/systems/campaign_territory.gd")
-const CampaignTerritoryGeometry = preload("res://scripts/systems/campaign_territory_geometry.gd")
+const CampaignMapBlocks = preload("res://scripts/systems/campaign_map_blocks.gd")
 const CampaignTerritoryVisualizer = preload("res://scripts/ui/campaign_territory_visualizer.gd")
-const CampaignNodeRegistry = preload("res://scripts/systems/campaign_node_registry.gd")
 const FactionSystem = preload("res://scripts/systems/faction_system.gd")
-
-const BOUNDS := Rect2(0, 0, 950, 680)
 
 var _fails := 0
 var _checks := 0
@@ -34,18 +34,15 @@ func _check(cond: bool, name: String) -> void:
 
 func _ready() -> void:
 	await get_tree().process_frame
+	_test_block_geometry()
 	_seed()
-
-	_test_layout_districts_and_colors()
-	_test_tiling_covers_bounds()
+	_test_fills_whole_blocks()
 	_test_styles()
-	_test_skip_without_positions()
+	_test_unassigned_and_unknown()
 	_test_read_only()
-	_test_sites_api_rejects_bad_input()
+	_test_frontier_default_assignment()
 	await _test_draw_smoke()
-
 	CampaignTerritory.clear()
-	CampaignNodeRegistry.clear()
 
 	print("CAMPAIGN_C5_TERRITORY_VISUALIZER_VERIFY: checks=%d fails=%d" % [_checks, _fails])
 	if _fails > 0:
@@ -58,112 +55,108 @@ func _ready() -> void:
 
 func _seed() -> void:
 	CampaignTerritory.clear()
-	CampaignNodeRegistry.clear()
-	CampaignNodeRegistry.register_node(1, Vector2i(1, 1), "safehouse", "node_v_a", Vector2(100, 200))
-	CampaignNodeRegistry.register_node(1, Vector2i(3, 2), "city", "node_v_b", Vector2(300, 200))
-	CampaignNodeRegistry.register_node(1, Vector2i(5, 3), "fuel_depot", "node_v_c", Vector2(500, 300))
-	CampaignNodeRegistry.register_node(1, Vector2i(7, 4), "enemy_base", "node_v_d", Vector2(700, 300))
-	CampaignTerritory.register_territory("terr_v_alpha", ["node_v_a", "node_v_b"])
+	CampaignTerritory.register_territory("terr_v_alpha", [])
 	CampaignTerritory.set_controlled("terr_v_alpha", "federation")
-	CampaignTerritory.register_territory("terr_v_beta", ["node_v_c", "node_v_d"])
+	CampaignTerritory.register_territory("terr_v_beta", [])
 	CampaignTerritory.set_controlled("terr_v_beta", "zeon")
-	CampaignTerritory.register_territory("terr_v_empty", [])
+	CampaignTerritory.register_territory("terr_v_gamma", [])
+	CampaignTerritory.set_contested("terr_v_gamma", ["federation", "zeon"])
 
 
-func _positions() -> Dictionary:
-	var out: Dictionary = {}
-	for nid in ["node_v_a", "node_v_b", "node_v_c", "node_v_d"]:
-		out[nid] = CampaignNodeRegistry.get_node(nid).get("map_position", Vector2.ZERO)
-	return out
+func _assign() -> Dictionary:
+	return {"blk_01": "terr_v_alpha", "blk_02": "terr_v_alpha", "blk_09": "terr_v_beta", "blk_10": "terr_v_gamma"}
 
 
-func _entry(layout: Dictionary, tid: String) -> Dictionary:
+func _layout() -> Dictionary:
+	return CampaignTerritoryVisualizer.build_layout(CampaignMapBlocks.get_blocks(), CampaignTerritory.get_territories(), _assign())
+
+
+func _entry(layout: Dictionary, bid: String) -> Dictionary:
 	for e in layout.get("entries", []):
-		if e.get("id") == tid:
+		if str((e as Dictionary).get("id", "")) == bid:
 			return e
 	return {}
 
 
-func _test_layout_districts_and_colors() -> void:
-	var layout := CampaignTerritoryVisualizer.build_layout(BOUNDS, CampaignTerritory.get_territories(), _positions())
-	_check(bool(layout.get("ok", false)), "layout builds for controlled territories")
-	_check(layout.get("entries", []).size() == 2, "one district per drawable territory")
-	var alpha := _entry(layout, "terr_v_alpha")
-	var beta := _entry(layout, "terr_v_beta")
-	_check(not alpha.is_empty() and not beta.is_empty(), "both controlled districts present")
-	var fed: Color = FactionSystem.get_faction_paint("federation")["base"]
-	var border: Color = alpha.get("border", Color())
-	_check(absf(border.r - fed.r) < 0.001 and absf(border.g - fed.g) < 0.001 and absf(border.b - fed.b) < 0.001,
-		"controlled district border uses federation faction color")
-	_check(int(alpha.get("control", -1)) == CampaignTerritory.ControlState.CONTROLLED, "alpha reports CONTROLLED")
-	_check(str(beta.get("controller", "")) == "zeon", "beta reports zeon as controller")
-	var poly: PackedVector2Array = alpha.get("polygon", PackedVector2Array())
-	_check(poly.size() >= 3, "district polygon has at least three vertices")
+func _test_block_geometry() -> void:
+	var blocks := CampaignMapBlocks.get_blocks()
+	_check(blocks.size() == 24 and CampaignMapBlocks.get_block_count() == 24, "map has 24 city blocks")
+	var bounds := Rect2(Vector2.ZERO, CampaignMapBlocks.MAP_SIZE)
+	var inside := true
+	var overlap := false
+	for i in range(blocks.size()):
+		var ri: Rect2 = blocks[i]["rect"]
+		if not bounds.encloses(ri):
+			inside = false
+		for j in range(i + 1, blocks.size()):
+			if ri.intersects(blocks[j]["rect"]):
+				overlap = true
+	_check(inside, "every block lies inside the map bounds")
+	_check(not overlap, "no two blocks overlap")
+	var gap: float = (blocks[1]["rect"] as Rect2).position.x - (blocks[0]["rect"] as Rect2).end.x
+	_check(absf(gap - CampaignMapBlocks.STREET) < 0.001, "neighbouring blocks are separated by a street")
+	var poly := CampaignMapBlocks.block_polygon(blocks[0]["rect"])
+	_check(poly.size() == 4, "a block is a four-cornered polygon")
 
 
-func _test_tiling_covers_bounds() -> void:
-	var layout := CampaignTerritoryVisualizer.build_layout(BOUNDS, CampaignTerritory.get_territories(), _positions())
-	var total := 0.0
-	for e in layout.get("entries", []):
-		var poly: PackedVector2Array = e["polygon"]
-		var area := 0.0
-		for i in range(poly.size()):
-			var p := poly[i]
-			var q := poly[(i + 1) % poly.size()]
-			area += p.x * q.y - q.x * p.y
-		total += absf(area) * 0.5
-	_check(absf(total - BOUNDS.size.x * BOUNDS.size.y) < 1.0, "districts tile the full map bounds")
-	var geo := CampaignTerritoryGeometry.validate_regions(
-		{"terr_v_alpha": _entry(layout, "terr_v_alpha")["polygon"], "terr_v_beta": _entry(layout, "terr_v_beta")["polygon"]},
-		BOUNDS)
-	_check(geo.is_empty(), "district regions pass geometry validation")
+func _test_fills_whole_blocks() -> void:
+	var layout := _layout()
+	_check(bool(layout.get("ok", false)) and (layout.get("entries", []) as Array).size() == 24, "layout has one entry per block")
+	var e := _entry(layout, "blk_01")
+	_check(str(e.get("territory_id")) == "terr_v_alpha", "assigned block records its territory")
+	var rect: Rect2 = CampaignMapBlocks.get_blocks()[0]["rect"]
+	var poly: PackedVector2Array = e.get("polygon", PackedVector2Array())
+	var area := 0.0
+	for i in range(poly.size()):
+		var p := poly[i]
+		var q := poly[(i + 1) % poly.size()]
+		area += p.x * q.y - q.x * p.y
+	_check(absf(absf(area) * 0.5 - rect.size.x * rect.size.y) < 0.5, "a block polygon covers exactly its rectangle")
 
 
 func _test_styles() -> void:
-	var contested := CampaignTerritoryVisualizer.style_for({"control": CampaignTerritory.ControlState.CONTESTED, "controller": ""})
-	_check(contested["border"] == CampaignTerritoryVisualizer.CONTESTED_BORDER, "CONTESTED uses neutral warning border")
+	var layout := _layout()
+	var fed: Color = FactionSystem.get_faction_paint("federation")["base"]
+	var alpha_fill: Color = _entry(layout, "blk_01").get("fill", Color())
+	_check(absf(alpha_fill.r - fed.r) < 0.001 and absf(alpha_fill.g - fed.g) < 0.001 and absf(alpha_fill.b - fed.b) < 0.001,
+		"controlled block fill uses federation faction colour")
+	_check(absf(alpha_fill.a - CampaignTerritoryVisualizer.CONTROLLED_FILL_ALPHA) < 0.001, "controlled block fill uses the controlled alpha")
+	_check(_entry(layout, "blk_10").get("fill") == CampaignTerritoryVisualizer.CONTESTED_FILL, "contested block uses the warning amber")
 	var neutral := CampaignTerritoryVisualizer.style_for({"control": CampaignTerritory.ControlState.UNCONTROLLED, "controller": ""})
-	_check(neutral["fill"] == CampaignTerritoryVisualizer.NEUTRAL_FILL, "UNCONTROLLED uses neutral fill")
+	_check(neutral["fill"] == CampaignTerritoryVisualizer.NEUTRAL_FILL, "uncontrolled style is neutral grey")
 	var unknown := CampaignTerritoryVisualizer.style_for({"control": CampaignTerritory.ControlState.CONTROLLED, "controller": "no_such_faction"})
 	_check(unknown["border"] == CampaignTerritoryVisualizer.NEUTRAL_BORDER, "unknown controller falls back to neutral")
 
 
-func _test_skip_without_positions() -> void:
-	var layout := CampaignTerritoryVisualizer.build_layout(BOUNDS, CampaignTerritory.get_territories(), {})
-	_check(bool(layout.get("ok", false)) and layout.get("entries", []).is_empty(), "no positions yields an empty but valid layout")
-	var skipped: Array = layout.get("skipped", [])
-	_check(skipped.has("terr_v_alpha") and skipped.has("terr_v_empty"), "territories without drawn members are reported as skipped")
-	var partial := CampaignTerritoryVisualizer.build_layout(BOUNDS, CampaignTerritory.get_territories(),
-		{"node_v_a": Vector2(100, 200), "node_v_c": Vector2(500, 300)})
-	_check(partial.get("entries", []).size() == 2, "partial positions still draw each territory with a visible member")
+func _test_unassigned_and_unknown() -> void:
+	var layout := _layout()
+	var unassigned: Array = layout.get("unassigned", [])
+	_check(unassigned.size() == 20, "blocks without an assignment are reported as unassigned")
+	var free := _entry(layout, "blk_05")
+	_check(free.get("fill") == CampaignTerritoryVisualizer.NEUTRAL_FILL and str(free.get("territory_id")) == "", "unassigned block is neutral with no territory")
+	var bad := CampaignTerritoryVisualizer.build_layout(CampaignMapBlocks.get_blocks(), CampaignTerritory.get_territories(), {"blk_03": "terr_missing"})
+	_check((bad.get("unassigned", []) as Array).has("blk_03"), "block pointing at an unknown territory is reported and neutral")
 
 
 func _test_read_only() -> void:
-	var before := CampaignTerritory.serialize()
-	var before_text := JSON.stringify(before)
-	CampaignTerritoryVisualizer.build_layout(BOUNDS, CampaignTerritory.get_territories(), _positions())
-	CampaignTerritoryVisualizer.build_layout(BOUNDS, CampaignTerritory.get_territories(), {})
-	_check(JSON.stringify(CampaignTerritory.serialize()) == before_text, "build_layout leaves territory state unchanged")
+	var before := JSON.stringify(CampaignTerritory.serialize())
+	_layout()
+	CampaignTerritoryVisualizer.build_layout(CampaignMapBlocks.get_blocks(), CampaignTerritory.get_territories(), {})
+	_check(JSON.stringify(CampaignTerritory.serialize()) == before, "building the layout leaves territory state unchanged")
 
 
-func _test_sites_api_rejects_bad_input() -> void:
-	var ok := CampaignTerritoryGeometry.generate_voronoi_from_sites(
-		{"t_left": Vector2(200, 300), "t_right": Vector2(700, 300)}, BOUNDS)
-	_check(bool(ok.get("ok", false)) and (ok.get("regions", {}) as Dictionary).size() == 2, "two interior sites partition the bounds")
-	var outside := CampaignTerritoryGeometry.generate_voronoi_from_sites({"t_out": Vector2(-5, 10)}, BOUNDS)
-	_check(not bool(outside.get("ok", true)), "site outside bounds is rejected")
-	var nan_site := CampaignTerritoryGeometry.generate_voronoi_from_sites({"t_nan": Vector2(NAN, 10)}, BOUNDS)
-	_check(not bool(nan_site.get("ok", true)), "non-finite site is rejected")
-	var empty := CampaignTerritoryGeometry.generate_voronoi_from_sites({}, BOUNDS)
-	_check(not bool(empty.get("ok", true)), "empty site set is rejected")
+func _test_frontier_default_assignment() -> void:
+	var assign := CampaignMapBlocks.assignments_for_scenario("frontier_skirmish")
+	_check(not assign.is_empty(), "frontier_skirmish has a block assignment")
+	_check(CampaignMapBlocks.assignments_for_scenario("some_other_scenario").is_empty(), "other scenarios get no assignment until authored")
 
 
 func _test_draw_smoke() -> void:
 	var canvas := Control.new()
-	canvas.custom_minimum_size = BOUNDS.size
-	canvas.size = BOUNDS.size
+	canvas.custom_minimum_size = CampaignMapBlocks.MAP_SIZE
+	canvas.size = CampaignMapBlocks.MAP_SIZE
 	add_child(canvas)
-	var layout := CampaignTerritoryVisualizer.build_layout(BOUNDS, CampaignTerritory.get_territories(), _positions())
+	var layout := _layout()
 	canvas.draw.connect(func() -> void: CampaignTerritoryVisualizer.draw(canvas, layout))
 	canvas.queue_redraw()
 	await get_tree().process_frame

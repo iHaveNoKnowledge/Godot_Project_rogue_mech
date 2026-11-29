@@ -113,6 +113,7 @@ static func register_territory(territory_id: String, members: Array = []) -> Str
 		"category": "",
 		"income_credits": 0,
 		"income_scrap": 0,
+		"claim_cost": 0,
 	}
 	return territory_id
 
@@ -306,6 +307,45 @@ static func get_yield(territory_id: String) -> Dictionary:
 	}
 
 
+## Sets the one-time credit cost to claim an unowned territory (C5-C).
+## Placeholder balance data. Atomic: unknown id or negative cost returns false.
+static func set_claim_cost(territory_id: String, cost: int) -> bool:
+	if not _territories.has(territory_id):
+		return false
+	if cost < 0:
+		return false
+	(_territories[territory_id] as Dictionary)["claim_cost"] = cost
+	return true
+
+
+## Returns the claim cost, or -1 for unknown ids.
+static func get_claim_cost(territory_id: String) -> int:
+	if not _territories.has(territory_id):
+		return -1
+	return int((_territories[territory_id] as Dictionary).get("claim_cost", 0))
+
+
+## Read-only passive income (C5-D): summed yields over territories CONTROLLED by
+## faction_id. CONTESTED and uncontrolled territories contribute nothing.
+static func get_controlled_income(faction_id: String) -> Dictionary:
+	var credits := 0
+	var scrap := 0
+	var ids: Array = []
+	if faction_id == "":
+		return {"credits": 0, "scrap": 0, "territory_ids": ids}
+	for tid in _territories.keys():
+		var t: Dictionary = _territories[tid]
+		if int(t.get("control", ControlState.UNCONTROLLED)) != ControlState.CONTROLLED:
+			continue
+		if str(t.get("controller", "")) != faction_id:
+			continue
+		credits += int(t.get("income_credits", 0))
+		scrap += int(t.get("income_scrap", 0))
+		ids.append(tid)
+	ids.sort()
+	return {"credits": credits, "scrap": scrap, "territory_ids": ids}
+
+
 static func is_controlled(territory_id: String) -> bool:
 	return get_control_state(territory_id) == ControlState.CONTROLLED
 
@@ -400,6 +440,10 @@ static func serialize() -> Dictionary:
 			"contesting": Array(t.get("contesting", [])).duplicate(),
 			"members": Array(t.get("members", [])).duplicate(),
 			"neighbors": Array(t.get("neighbors", [])).duplicate(),
+			"category": str(t.get("category", "")),
+			"income_credits": int(t.get("income_credits", 0)),
+			"income_scrap": int(t.get("income_scrap", 0)),
+			"claim_cost": int(t.get("claim_cost", 0)),
 		})
 	return {"territories": out}
 
@@ -475,6 +519,11 @@ static func deserialize(data: Variant) -> void:
 				(_territories[rid] as Dictionary)["neighbors"] = (n_raw as Array).duplicate()
 			else:
 				(_territories[rid] as Dictionary)["neighbors"] = n_raw
+		# Yields and claim cost (C5-J). Invalid values are rejected atomically
+		# by the setters, leaving the registered defaults in place.
+		set_yield(rid, str(row.get("category", "")).strip_edges(),
+			int(row.get("income_credits", 0)), int(row.get("income_scrap", 0)))
+		set_claim_cost(rid, int(row.get("claim_cost", 0)))
 
 
 static func clear() -> void:

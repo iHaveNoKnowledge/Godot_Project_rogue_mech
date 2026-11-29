@@ -1,0 +1,51 @@
+class_name CampaignC5Balance
+extends Resource
+
+## ---------------------------------------------------------------------------
+## CAMPAIGN C5 BALANCE DATA — tuning values kept out of code.
+##
+## Every value here is a PLACEHOLDER (unbalanced) until tuned. Edit the .tres
+## file under resources/data/campaign/ to change them; no code change needed.
+## Callers read these and pass them to the owners as configuration.
+## ---------------------------------------------------------------------------
+
+const DEFAULT_PATH := "res://resources/data/campaign/c5_balance.tres"
+
+## Credits to hire one Grunt into the manpower pool.
+@export var hire_cost_per_grunt: int = 15
+## Share of the opposing count removed each round (0 < rate <= 1).
+@export var grunt_loss_rate: float = 0.5
+## Strategic Heat added at the territory's node when the player withdraws the Mecha.
+@export var withdraw_heat: int = 3
+## Campaign days in one Battle Segment. Arrivals are checked at each boundary.
+@export var segment_days: int = 2
+## Campaign days a committed Grunt spends travelling before it can fight.
+@export var grunt_travel_days: int = 1
+## Campaign days an NPC reinforcement spends travelling before it can fight.
+@export var npc_reinforcement_travel_days: int = 1
+
+
+## Loads the default balance resource, or a fresh defaults object if missing.
+static func load_default() -> CampaignC5Balance:
+	if ResourceLoader.exists(DEFAULT_PATH):
+		var res = load(DEFAULT_PATH)
+		if res is CampaignC5Balance:
+			return res
+	return CampaignC5Balance.new()
+
+
+## Returns true when every value is in a playable range.
+func is_valid() -> bool:
+	return hire_cost_per_grunt >= 0 and grunt_loss_rate > 0.0 and grunt_loss_rate <= 1.0 \
+		and withdraw_heat >= 0 and segment_days >= 1 and grunt_travel_days >= 0 \
+		and npc_reinforcement_travel_days >= 0
+
+
+## Config dictionary for CampaignTurfWarManager.resolve_round.
+func round_config() -> Dictionary:
+	return {"loss_rate": grunt_loss_rate}
+
+
+## Config dictionary for CampaignTurfWarManager.apply_tactical_result.
+func tactical_config() -> Dictionary:
+	return {"withdraw_heat": withdraw_heat}

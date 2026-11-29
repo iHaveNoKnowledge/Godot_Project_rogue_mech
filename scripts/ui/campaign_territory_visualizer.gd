@@ -2,88 +2,75 @@ class_name CampaignTerritoryVisualizer
 extends RefCounted
 
 ## ---------------------------------------------------------------------------
-## STRATEGIC TERRITORY MAP LAYER — Phase C5-B (pure visualization).
+## STRATEGIC TERRITORY MAP LAYER — Phase C5-B (block-based, read-only).
 ##
-## Draws district boundaries on the strategic node map canvas. Each territory's
-## site is the centroid of its member nodes as currently drawn; the district
-## polygons come from CampaignTerritoryGeometry.generate_voronoi_from_sites.
+## Fills each city block with the colour of the territory that owns it. A
+## territory controls whole blocks, and borders follow the streets between them.
+## Unowned blocks stay neutral grey.
 ##
 ## Authority boundaries:
+##   - Geometry comes from CampaignMapBlocks (fixed layout).
 ##   - Ownership and control come only from CampaignTerritory (read-only).
-##   - Faction colors come only from FactionSystem (read-only).
-##   - Node positions are supplied by the caller (the map's rendered layout).
-##   - Zero mutation of territory, node, route, or turn state.
-##   - Territories with no drawn member nodes are skipped, never invented.
-##
-## Route lines stay in the node map; this layer only draws district fills
-## and boundaries underneath them.
+##   - Faction colours come only from FactionSystem (read-only).
+##   - Block assignment is supplied by the caller (per-scenario data).
+##   - Zero mutation of any campaign state.
 ## ---------------------------------------------------------------------------
 
 const CampaignTerritory = preload("res://scripts/systems/campaign_territory.gd")
-const CampaignTerritoryGeometry = preload("res://scripts/systems/campaign_territory_geometry.gd")
+const CampaignMapBlocks = preload("res://scripts/systems/campaign_map_blocks.gd")
 const FactionSystem = preload("res://scripts/systems/faction_system.gd")
 
 const NEUTRAL_BORDER := Color(0.45, 0.48, 0.52, 0.55)
-const NEUTRAL_FILL := Color(0.45, 0.48, 0.52, 0.04)
+const NEUTRAL_FILL := Color(0.45, 0.48, 0.52, 0.08)
 const CONTESTED_BORDER := Color(0.95, 0.65, 0.20, 0.85)
-const CONTESTED_FILL := Color(0.95, 0.65, 0.20, 0.10)
-const CONTROLLED_FILL_ALPHA := 0.18
+const CONTESTED_FILL := Color(0.95, 0.65, 0.20, 0.22)
+const CONTROLLED_FILL_ALPHA := 0.45
 const CONTROLLED_BORDER_ALPHA := 0.90
 const BORDER_WIDTH := 2.0
 
 
-## Builds the district layout. node_positions maps node id -> Vector2 in canvas
-## space. Returns {ok, errors, entries, skipped}; entries hold id, polygon,
-## control, controller, fill and border. Pure: reads state, mutates nothing.
-static func build_layout(bounds: Rect2, territories: Array, node_positions: Dictionary) -> Dictionary:
-	var sites: Dictionary = {}
-	var meta: Dictionary = {}
-	var skipped: Array[String] = []
-	for raw in territories:
-		if not (raw is Dictionary):
-			continue
-		var tid := str(raw.get("id", "")).strip_edges()
-		if tid == "":
-			continue
-		var sum := Vector2.ZERO
-		var count := 0
-		for member in raw.get("members", []):
-			var mid := str(member)
-			if node_positions.has(mid):
-				sum += node_positions[mid]
-				count += 1
-		if count == 0:
-			skipped.append(tid)
-			continue
-		sites[tid] = sum / float(count)
-		meta[tid] = raw
-
-	if sites.is_empty():
-		return {"ok": true, "errors": [], "entries": [], "skipped": skipped}
-
-	var result := CampaignTerritoryGeometry.generate_voronoi_from_sites(sites, bounds)
-	if not bool(result.get("ok", false)):
-		return {"ok": false, "errors": result.get("errors", []), "entries": [], "skipped": skipped}
-
+## Builds the block layout. assignments maps block id -> territory id.
+## Returns {ok, errors, entries, unassigned}. Each entry: id, territory_id,
+## polygon, control, controller, fill, border. Pure: reads state, mutates nothing.
+static func build_layout(blocks: Array, territories: Array, assignments: Dictionary) -> Dictionary:
+	var by_id: Dictionary = {}
+	for t in territories:
+		if t is Dictionary:
+			by_id[str((t as Dictionary).get("id", ""))] = t
 	var entries: Array = []
-	var regions: Dictionary = result.get("regions", {})
-	var ids: Array = regions.keys()
-	ids.sort()
-	for tid in ids:
-		var territory: Dictionary = meta[tid]
+	var unassigned: Array[String] = []
+	for b in blocks:
+		var block: Dictionary = b
+		var bid := str(block.get("id", ""))
+		var rect: Rect2 = block.get("rect", Rect2())
+		var tid := str(assignments.get(bid, ""))
+		var territory: Dictionary = by_id.get(tid, {})
+		if territory.is_empty():
+			unassigned.append(bid)
+			var neutral := {"fill": NEUTRAL_FILL, "border": NEUTRAL_BORDER}
+			entries.append(_entry(bid, "", CampaignTerritory.ControlState.UNCONTROLLED, "", CampaignMapBlocks.block_polygon(rect), neutral))
+			continue
 		var style := style_for(territory)
-		entries.append({
-			"id": tid,
-			"polygon": PackedVector2Array(regions[tid]),
-			"control": int(territory.get("control", CampaignTerritory.ControlState.UNCONTROLLED)),
-			"controller": str(territory.get("controller", "")),
-			"fill": style["fill"],
-			"border": style["border"],
-		})
-	return {"ok": true, "errors": [], "entries": entries, "skipped": skipped}
+		entries.append(_entry(bid, tid,
+			int(territory.get("control", CampaignTerritory.ControlState.UNCONTROLLED)),
+			str(territory.get("controller", "")),
+			CampaignMapBlocks.block_polygon(rect), style))
+	return {"ok": true, "errors": [], "entries": entries, "unassigned": unassigned}
 
 
-## Colors for one territory. CONTROLLED uses the controller's faction color,
+static func _entry(bid: String, tid: String, control: int, controller: String, poly: PackedVector2Array, style: Dictionary) -> Dictionary:
+	return {
+		"id": bid,
+		"territory_id": tid,
+		"polygon": poly,
+		"control": control,
+		"controller": controller,
+		"fill": style["fill"],
+		"border": style["border"],
+	}
+
+
+## Colours for one territory. CONTROLLED uses the controller's faction colour,
 ## CONTESTED uses a neutral warning amber, and UNCONTROLLED stays grey.
 static func style_for(territory: Dictionary) -> Dictionary:
 	var control := int(territory.get("control", CampaignTerritory.ControlState.UNCONTROLLED))

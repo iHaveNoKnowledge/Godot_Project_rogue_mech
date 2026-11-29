@@ -476,6 +476,13 @@ static func _validate_initial_territories(scenario: Resource, authored_node_ids:
 			_add_error(errors, "INVALID_TERRITORY_INCOME", "initial_territory_specs[%d]" % i,
 				"Territory with income must declare a category.")
 
+		# Claim cost (C5-C): optional non-negative integer.
+		if spec.has("claim_cost"):
+			var raw_cost = spec["claim_cost"]
+			if not (raw_cost is int) or int(raw_cost) < 0:
+				_add_error(errors, "INVALID_TERRITORY_CLAIM_COST", "initial_territory_specs[%d].claim_cost" % i,
+					"Territory claim_cost must be a non-negative integer.")
+
 	# Neighbors Validation (cross-referencing all authored territories)
 	for i in range(terr_val.size()):
 		var spec = terr_val[i]

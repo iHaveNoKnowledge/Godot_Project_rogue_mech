@@ -43,3 +43,15 @@ static func settle_for_turn(turn: int) -> Dictionary:
 	_last_settled_turn = turn
 	return {"ok": true, "applied": true, "reason": "", "turn": turn, "faction_id": faction,
 		"credits": credits, "scrap": scrap, "territory_ids": income.get("territory_ids", [])}
+
+
+## Save payload (C5-J): the last settled campaign turn.
+static func serialize() -> Dictionary:
+	return {"last_settled_turn": _last_settled_turn}
+
+
+## Restores the settlement marker. Missing or wrong-typed data restores to -1.
+static func deserialize(data: Variant) -> void:
+	reset()
+	if data is Dictionary:
+		_last_settled_turn = int((data as Dictionary).get("last_settled_turn", -1))

@@ -440,6 +440,10 @@ static func serialize() -> Dictionary:
 			"contesting": Array(t.get("contesting", [])).duplicate(),
 			"members": Array(t.get("members", [])).duplicate(),
 			"neighbors": Array(t.get("neighbors", [])).duplicate(),
+			"category": str(t.get("category", "")),
+			"income_credits": int(t.get("income_credits", 0)),
+			"income_scrap": int(t.get("income_scrap", 0)),
+			"claim_cost": int(t.get("claim_cost", 0)),
 		})
 	return {"territories": out}
 
@@ -515,6 +519,11 @@ static func deserialize(data: Variant) -> void:
 				(_territories[rid] as Dictionary)["neighbors"] = (n_raw as Array).duplicate()
 			else:
 				(_territories[rid] as Dictionary)["neighbors"] = n_raw
+		# Yields and claim cost (C5-J). Invalid values are rejected atomically
+		# by the setters, leaving the registered defaults in place.
+		set_yield(rid, str(row.get("category", "")).strip_edges(),
+			int(row.get("income_credits", 0)), int(row.get("income_scrap", 0)))
+		set_claim_cost(rid, int(row.get("claim_cost", 0)))
 
 
 static func clear() -> void:

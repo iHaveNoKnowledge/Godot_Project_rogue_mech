@@ -33,6 +33,8 @@ const _DICT_FIELDS := [
 	"faction_relations", "territories", "bases", "forces", "campaign_battles",
 	"campaign_strategic_heat", "campaign_strategic_detection",
 	"campaign_assaults", "campaign_supply", "campaign_player_forces",
+	"campaign_territory_income", "campaign_claim_receipts", "campaign_player_manpower",
+	"campaign_turf_wars", "campaign_missions",
 ]
 
 ## Root fields that must be Arrays when present (restore iterates them).
@@ -161,6 +163,13 @@ static func save_run() -> bool:
 		# ({detachments: [...]}). Owned and shaped by CampaignPlayerForce.
 		# Missing key (old saves) restores empty — no bump.
 		"campaign_player_forces": CampaignPlayerForce.serialize(),
+		# Phase C5-J: territory economy and strategic campaign state. Missing keys
+		# (old saves) restore to empty, so no schema bump.
+		"campaign_territory_income": CampaignTerritoryIncome.serialize(),
+		"campaign_claim_receipts": CampaignTerritoryClaimAction.serialize(),
+		"campaign_player_manpower": CampaignPlayerManpowerPool.serialize(),
+		"campaign_turf_wars": CampaignTurfWarManager.serialize(),
+		"campaign_missions": CampaignMissionRegistry.serialize(),
 		# Phase 5AE / C1 / C3 / C2.6 (Campaign V2): active scenario, campaign instance, player faction, and strategic node.
 		"scenario_id": GlobalData.current_campaign_scenario_id,
 		"campaign_id": GlobalData.current_campaign_id,
@@ -323,6 +332,12 @@ static func restore_from_dict(data: Dictionary) -> void:
 	# Phase C8-A (Campaign V2): player detachments. The deserializer resets its
 	# own registry first and skips rows with dangling node/base refs.
 	CampaignPlayerForce.deserialize(data.get("campaign_player_forces", {}))
+	# Phase C5-J: restored after territories so yields and claim cost apply.
+	CampaignTerritoryIncome.deserialize(data.get("campaign_territory_income", {}))
+	CampaignTerritoryClaimAction.deserialize(data.get("campaign_claim_receipts", {}))
+	CampaignPlayerManpowerPool.deserialize(data.get("campaign_player_manpower", {}))
+	CampaignTurfWarManager.deserialize(data.get("campaign_turf_wars", {}))
+	CampaignMissionRegistry.deserialize(data.get("campaign_missions", {}))
 	# Phase 5AE / C1 / C3 / C2.6 (Campaign V2): active scenario, campaign instance, player faction, & player node.
 	GlobalData.current_campaign_scenario_id = str(data.get("scenario_id", ""))
 	GlobalData.current_campaign_id = str(data.get("campaign_id", ""))

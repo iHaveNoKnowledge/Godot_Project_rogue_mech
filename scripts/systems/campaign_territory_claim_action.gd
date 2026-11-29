@@ -127,3 +127,21 @@ static func _is_adjacent_to_player_control(territory_id: String, faction: String
 		if CampaignTerritory.is_controlled(nid) and CampaignTerritory.get_controller(nid) == faction:
 			return true
 	return false
+
+
+## Save payload (C5-J): receipts and the next receipt id.
+static func serialize() -> Dictionary:
+	return {"receipts": _receipts.duplicate(true), "next_id": _next_receipt_id}
+
+
+## Restores receipts. Missing or wrong-typed data restores to none.
+static func deserialize(data: Variant) -> void:
+	clear_receipts()
+	if not (data is Dictionary):
+		return
+	var raw = (data as Dictionary).get("receipts", [])
+	if raw is Array:
+		for r in raw:
+			if r is Dictionary:
+				_receipts.append((r as Dictionary).duplicate(true))
+	_next_receipt_id = maxi(int((data as Dictionary).get("next_id", 1)), 1)

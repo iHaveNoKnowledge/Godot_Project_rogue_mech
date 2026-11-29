@@ -82,6 +82,7 @@ func _build_world() -> void:
 	mech.add_child(col)
 	add_child(mech)
 	mech.claim_player_authority()  # _ready() drops player authority for non-grouped mechs
+	mech.input_gate_override = true  # headless: no captured mouse, so enable player input explicitly
 	mech.global_position = Vector3(0, 3, 0)
 
 
@@ -229,8 +230,9 @@ func _verify_roller_energy() -> void:
 	mech.input_dir = Vector2.ZERO
 	for i in range(20):
 		await get_tree().physics_frame
-	_check(is_equal_approx(mech.energy_system.energy, 100.0),
-		"roller dash standing still drains NO energy")
+	# Passive battle regen (6.5/s) may raise energy; the check is that nothing was drained.
+	_check(mech.energy_system.energy >= 100.0 - 0.001,
+		"roller dash standing still drains NO energy (energy=%.2f)" % mech.energy_system.energy)
 	mech.is_roller_dashing = false
 
 

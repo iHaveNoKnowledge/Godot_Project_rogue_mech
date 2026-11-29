@@ -55,6 +55,15 @@ var max_energy: float:
 		elif GlobalData.fuel:
 			GlobalData.fuel.mech_max_energy = val
 
+## Test seam: when true, player input is read even without a captured mouse
+## (headless test runs cannot capture the mouse). Never set in gameplay.
+var input_gate_override: bool = false
+
+
+func _player_input_enabled() -> bool:
+	return input_gate_override or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+
+
 ## Decoupled Pilot-Vehicle Drive Interface
 @export var is_player_driven: bool = false
 var seated_pilot: Node = null
@@ -434,7 +443,7 @@ func _handle_movement_input() -> void:
 		return
 
 	if is_player_driven:
-		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED or bool(get_meta("is_tuning_in_hangar", false)):
+		if not _player_input_enabled() or bool(get_meta("is_tuning_in_hangar", false)):
 			input_dir = Vector2.ZERO
 			return
 		input_dir = Input.get_vector("move_left", "move_right", "move_forward", "move_back")

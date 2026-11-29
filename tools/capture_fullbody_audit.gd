@@ -1,6 +1,7 @@
 extends Node
 ## FULL MECHA VISUAL INTEGRATION AUDIT CAPTURE
 ## Renders all 8 required full-body audit perspectives with solid framing.
+## Screenshot TOOL, not a verify test: needs a renderer (does not run headless).
 
 func _ready() -> void:
 	await get_tree().process_frame

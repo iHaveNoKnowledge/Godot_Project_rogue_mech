@@ -401,6 +401,10 @@ func initialize_slot(slot_name: String, part: ArmorPart, apply_player_damage: bo
 			if armor_mesh_lower: _clear_children(armor_mesh_lower)
 			if armor_mesh_foot: _clear_children(armor_mesh_foot)
 			_build_procedural_outer_armor(slot_name, armor_mesh, armor_mesh_lower, part, armor_mesh_foot)
+		# Arms without a shoulder piece in their armour (e.g. the default blue arm) get a
+		# pauldron here; armour that already ships one (tankmech) is left alone.
+		if slot_name == "arm_left" or slot_name == "arm_right":
+			_ensure_arm_pauldron(slot_name, armor_mesh)
 
 		# Player-only: reflect the current combat damage cache in the visuals.
 		# Enemies (refresh_from_loadout) skip this — their damage lives in their
@@ -3305,3 +3309,34 @@ func update_cloak_visual(delta: float, velocity: Vector3) -> void:
 		tr.rotation_degrees.z = sin(_cloak_time * 4.0) * 12.0 * flutter_intensity
 		tr.rotation_degrees.x = 35.0 + cos(_cloak_time * 3.0) * 8.0 * flutter_intensity
 		tr.position.y = -0.6 + sin(_cloak_time * 2.0) * 0.05 * flutter_intensity
+
+
+# Shoulder pauldron for arm armour that has none. Dimensions and placement match the
+# tankmech arm (tools/build_tankmech_parts.py, build_arm), authored in mecha-local
+# units; the INV_WORLD_SCALE holder makes them render at true size in the WORLD_SCALE container.
+const PAULDRON_SIZE := Vector3(1.15, 1.20, 1.35)
+const PAULDRON_SKIRT_SIZE := Vector3(0.72, 0.68, 0.86)
+
+func _ensure_arm_pauldron(slot_name: String, armor_mesh: Node3D) -> void:
+	if armor_mesh == null or armor_mesh.find_child("*pauldron*", true, false) != null:
+		return
+	var sign_x := -1.0 if slot_name == "arm_left" else 1.0
+	var side := "L" if sign_x < 0.0 else "R"
+	var holder := Node3D.new()
+	holder.name = "Pauldron%s" % side
+	holder.scale = Vector3.ONE * INV_WORLD_SCALE
+	armor_mesh.add_child(holder)
+	var mat := _get_shared_armor_mat(Color(0.28, 0.32, 0.38))
+	var parts := [
+		["pauldron_%s" % side, PAULDRON_SIZE, Vector3(sign_x * 0.85, 0.08, -0.05)],
+		["pauldron_skirt_%s" % side, PAULDRON_SKIRT_SIZE, Vector3(sign_x * 1.02, -0.30, 0.0)],
+	]
+	for entry in parts:
+		var mi := MeshInstance3D.new()
+		mi.name = entry[0]
+		var box := BoxMesh.new()
+		box.size = entry[1]
+		mi.mesh = box
+		mi.position = entry[2]
+		mi.material_override = mat
+		holder.add_child(mi)

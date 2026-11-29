@@ -24,6 +24,7 @@ const CampaignPlayerDispatch = preload("res://scripts/systems/campaign_player_di
 const CampaignTurnExecutive = preload("res://scripts/systems/campaign_turn_executive.gd")
 const CampaignTerritory = preload("res://scripts/systems/campaign_territory.gd")
 const CampaignTerritoryVisualizer = preload("res://scripts/ui/campaign_territory_visualizer.gd")
+const CampaignMapBlocks = preload("res://scripts/systems/campaign_map_blocks.gd")
 const CampaignTerritoryClaimAction = preload("res://scripts/systems/campaign_territory_claim_action.gd")
 const CampaignBase = preload("res://scripts/systems/campaign_base.gd")
 const CampaignResupplyAction = preload("res://scripts/systems/campaign_resupply_action.gd")
@@ -187,7 +188,7 @@ func _create_ui_structure() -> void:
 	map_container.add_child(_map_scroll)
 
 	_map_canvas = Control.new()
-	_map_canvas.custom_minimum_size = Vector2(950, 680)
+	_map_canvas.custom_minimum_size = CampaignMapBlocks.MAP_SIZE
 	_map_canvas.mouse_filter = Control.MOUSE_FILTER_PASS
 	_map_canvas.draw.connect(_on_map_canvas_draw)
 	_map_scroll.add_child(_map_canvas)
@@ -503,14 +504,11 @@ func _on_map_canvas_draw() -> void:
 
 	var player_node_id := CampaignPlayerMovement.get_current_node_id()
 
-	# Draw District Layer (read-only; beneath routes so boundaries never obscure them)
-	var node_positions: Dictionary = {}
-	for nid in _rendered_nodes:
-		node_positions[nid] = _rendered_nodes[nid]["position"]
+	# Draw block-based territory layer (read-only; beneath routes)
 	var district_layout := CampaignTerritoryVisualizer.build_layout(
-		Rect2(Vector2.ZERO, _map_canvas.custom_minimum_size),
+		CampaignMapBlocks.get_blocks(),
 		CampaignTerritory.get_territories(),
-		node_positions
+		CampaignMapBlocks.assignments_for_scenario(GlobalData.current_campaign_scenario_id)
 	)
 	CampaignTerritoryVisualizer.draw(_map_canvas, district_layout)
 

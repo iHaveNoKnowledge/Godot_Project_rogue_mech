@@ -23,6 +23,7 @@ const CampaignNodeInspection = preload("res://scripts/systems/campaign_node_insp
 const CampaignPlayerDispatch = preload("res://scripts/systems/campaign_player_dispatch.gd")
 const CampaignTurnExecutive = preload("res://scripts/systems/campaign_turn_executive.gd")
 const CampaignTerritory = preload("res://scripts/systems/campaign_territory.gd")
+const CampaignTerritoryVisualizer = preload("res://scripts/ui/campaign_territory_visualizer.gd")
 const CampaignBase = preload("res://scripts/systems/campaign_base.gd")
 const CampaignResupplyAction = preload("res://scripts/systems/campaign_resupply_action.gd")
 const CampaignTradeAction = preload("res://scripts/systems/campaign_trade_action.gd")
@@ -500,6 +501,17 @@ func _on_map_canvas_draw() -> void:
 		return
 
 	var player_node_id := CampaignPlayerMovement.get_current_node_id()
+
+	# Draw District Layer (read-only; beneath routes so boundaries never obscure them)
+	var node_positions: Dictionary = {}
+	for nid in _rendered_nodes:
+		node_positions[nid] = _rendered_nodes[nid]["position"]
+	var district_layout := CampaignTerritoryVisualizer.build_layout(
+		Rect2(Vector2.ZERO, _map_canvas.custom_minimum_size),
+		CampaignTerritory.get_territories(),
+		node_positions
+	)
+	CampaignTerritoryVisualizer.draw(_map_canvas, district_layout)
 
 	# Draw Route Connections
 	for r in _rendered_routes:

@@ -41,6 +41,41 @@ static func generate_voronoi(territory_ids: Array, bounds: Rect2, seed: int) -> 
 			rng.randf_range(bounds.position.x, bounds.end.x),
 			rng.randf_range(bounds.position.y, bounds.end.y)
 		)
+	return _partition(ids, sites, bounds, seed)
+
+
+## Same partition as generate_voronoi, but the caller supplies the site of each
+## territory (for example, the centroid of its node members). Sites must be
+## finite points inside bounds. Returns the same shape as generate_voronoi.
+static func generate_voronoi_from_sites(sites_in: Dictionary, bounds: Rect2) -> Dictionary:
+	var errors: Array[String] = []
+	var ids: Array[String] = []
+	var sites: Dictionary = {}
+	for raw_id in sites_in.keys():
+		var territory_id := str(raw_id).strip_edges()
+		var raw_site: Variant = sites_in[raw_id]
+		if territory_id.is_empty() or ids.has(territory_id):
+			errors.append("territory ids must be unique non-empty strings after trimming")
+			continue
+		if not (raw_site is Vector2) or not is_finite(raw_site.x) or not is_finite(raw_site.y):
+			errors.append("territory site must be a finite Vector2: %s" % territory_id)
+			continue
+		if not bounds.has_point(raw_site):
+			errors.append("territory site lies outside bounds: %s" % territory_id)
+			continue
+		ids.append(territory_id)
+		sites[territory_id] = raw_site
+	ids.sort()
+	if ids.is_empty():
+		errors.append("at least one territory site is required")
+	if not _rect_is_valid(bounds):
+		errors.append("map bounds must be finite and have positive width and height")
+	if not errors.is_empty():
+		return _failure(errors, 0, bounds)
+	return _partition(ids, sites, bounds, 0)
+
+
+static func _partition(ids: Array[String], sites: Dictionary, bounds: Rect2, seed: int) -> Dictionary:
 	var regions: Dictionary = {}
 	for territory_id in ids:
 		var polygon := _rect_polygon(bounds)

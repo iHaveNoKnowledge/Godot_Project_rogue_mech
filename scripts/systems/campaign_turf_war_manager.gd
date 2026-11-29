@@ -4,6 +4,7 @@ extends RefCounted
 const CampaignPlayerManpowerPool = preload("res://scripts/systems/campaign_player_manpower_pool.gd")
 const CampaignTerritory = preload("res://scripts/systems/campaign_territory.gd")
 const FactionSystem = preload("res://scripts/systems/faction_system.gd")
+const CampaignStrategicHeat = preload("res://scripts/systems/campaign_strategic_heat.gd")
 
 ## ---------------------------------------------------------------------------
 ## TURF WAR LIFECYCLE OWNER — Phase C5-F (plan §4.3).
@@ -71,6 +72,7 @@ static func start_war(territory_id: String, defender_units: int) -> Dictionary:
 		"committed_grunts": 0,
 		"attacker_units": 0,
 		"rounds": 0,
+		"mecha_status": "none",
 	}
 	return {"ok": true, "reason": "", "war_id": war_id}
 
@@ -230,3 +232,75 @@ static func _finish(w: Dictionary, state: String, survivors: int) -> void:
 
 static func _ceil_loss(count: int, rate: float) -> int:
 	return maxi(1, ceili(float(count) * rate - 0.000000001))
+
+
+## Deploys the player's customized Mecha into an active war (C5-H). The Mecha
+## counts as one attacker unit. It can be deployed once per war. After it is
+## lost or withdrawn it cannot re-enter the same battle.
+static func deploy_mecha(war_id: String) -> Dictionary:
+	if not _wars.has(war_id):
+		return {"ok": false, "reason": "unknown_war"}
+	var w: Dictionary = _wars[war_id]
+	if str(w.get("state", "")) != STATE_ACTIVE:
+		return {"ok": false, "reason": "war_not_active"}
+	if str(w.get("mecha_status", "none")) != "none":
+		return {"ok": false, "reason": "mecha_already_used"}
+	w["mecha_status"] = "deployed"
+	w["attacker_units"] = int(w.get("attacker_units", 0)) + 1
+	return {"ok": true, "reason": "", "attacker_units": int(w["attacker_units"])}
+
+
+## Applies an authoritative tactical result (C5-H). result:
+##   {"winner": "player" | "enemy", "reason": "victory" | "destroyed" | "withdrew"}
+## config: {"withdraw_heat": int >= 0} (configuration).
+##
+## Tactical victory overrides Grunt odds: the defenders are removed and the
+## territory transfers to the attacker. Any other outcome loses the Mecha as one
+## unit. The war then continues as a Grunt-led fight. Withdrawal adds Strategic
+## Heat at the territory's first member node. The Mecha never re-enters.
+static func apply_tactical_result(war_id: String, result: Dictionary, config: Dictionary) -> Dictionary:
+	if not _wars.has(war_id):
+		return {"ok": false, "reason": "unknown_war"}
+	var w: Dictionary = _wars[war_id]
+	if str(w.get("state", "")) != STATE_ACTIVE:
+		return {"ok": false, "reason": "war_not_active"}
+	if str(w.get("mecha_status", "none")) != "deployed":
+		return {"ok": false, "reason": "no_mecha_engagement"}
+	var heat_amount := int(config.get("withdraw_heat", 0))
+	if heat_amount < 0:
+		return {"ok": false, "reason": "invalid_heat"}
+	var winner := str(result.get("winner", ""))
+	var reason := str(result.get("reason", ""))
+	var tid := str(w.get("territory_id", ""))
+	var valid_pairs := [["player", "victory"], ["enemy", "destroyed"], ["enemy", "withdrew"]]
+	if not valid_pairs.has([winner, reason]):
+		return {"ok": false, "reason": "invalid_result"}
+
+	if winner == "player":
+		w["mecha_status"] = "won"
+		w["defender_units"] = 0
+		CampaignTerritory.set_controlled(tid, str(w.get("attacker_faction", "")))
+		_finish(w, STATE_RESOLVED_WON, int(w.get("attacker_units", 0)))
+		return {"ok": true, "reason": "", "outcome": "victory", "heat_applied": 0}
+
+	w["mecha_status"] = "lost"
+	w["attacker_units"] = maxi(int(w.get("attacker_units", 0)) - 1, 0)
+	var heat_applied := 0
+	if reason == "withdrew" and heat_amount > 0:
+		heat_applied = _apply_withdraw_heat(tid, heat_amount)
+	var outcome := "ongoing"
+	if int(w.get("attacker_units", 0)) <= 0:
+		CampaignTerritory.set_controlled(tid, str(w.get("defender_faction", "")))
+		_finish(w, STATE_RESOLVED_LOST, 0)
+		outcome = "defeat"
+	return {"ok": true, "reason": "", "outcome": outcome, "heat_applied": heat_applied}
+
+
+static func _apply_withdraw_heat(territory_id: String, amount: int) -> int:
+	var members: Array = CampaignTerritory.get_members(territory_id).duplicate()
+	if members.is_empty():
+		return 0
+	members.sort()
+	var node_id := str(members[0])
+	var r := CampaignStrategicHeat.add_node_heat(node_id, amount)
+	return amount if bool(r.get("ok", false)) else 0

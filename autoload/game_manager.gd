@@ -1,6 +1,6 @@
 extends Node
 
-enum State { MENU, BOARD, COMBAT, SAFEHOUSE, HANGAR, EJECT, PILOT, WAR }
+enum State { MENU, BOARD, COMBAT, SAFEHOUSE, HANGAR, EJECT, PILOT, WAR, TRAINING }
 
 var current_state: State = State.MENU
 
@@ -223,6 +223,11 @@ func enter_war() -> void:
 	get_tree().call_deferred("change_scene_to_file", "res://scenes/war/war_world.tscn")
 	transition_to(State.WAR)
 	AudioManager.play_combat_music("war")
+
+
+func enter_training_room() -> void:
+	get_tree().call_deferred("change_scene_to_file", "res://scenes/training/training_room.tscn")
+	transition_to(State.TRAINING)
 
 
 func return_to_menu() -> void:

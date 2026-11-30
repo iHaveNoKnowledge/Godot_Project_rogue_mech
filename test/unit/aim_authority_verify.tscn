@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://test/unit/aim_authority_verify.gd" id="1_aav"]
+
+[node name="AimAuthorityVerify" type="Node"]
+script = ExtResource("1_aav")

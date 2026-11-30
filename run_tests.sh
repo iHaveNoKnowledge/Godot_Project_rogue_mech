@@ -39,3 +39,4 @@ fi
 "$GODOT_EXE" --headless "res://test/unit/cockpit_dark_metal_matte_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/atmosphere_grade_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/training_room_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/aim_authority_verify.tscn"

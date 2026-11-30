@@ -53,7 +53,7 @@ func physics_process(delta: float) -> void:
 			charge_direction = face_dir
 			# A charge costs energy (tuned per archetype), so a heavy that keeps
 			# charging eventually runs dry and withdraws.
-			enemy.energy = maxf(enemy.energy - enemy.charge_energy_cost, 0.0)
+			enemy.spend_energy(enemy.charge_energy_cost)
 	else:
 		# Charging!
 		enemy.velocity = charge_direction * charge_speed

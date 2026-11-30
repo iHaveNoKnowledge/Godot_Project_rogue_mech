@@ -499,7 +499,7 @@ func _process_ranged_combat(delta: float, distance: float) -> void:
 		if enemy.get("archetype") == 5 and enemy.has_method("set_shield_up"):
 			enemy.set_shield_up(false)
 			_shield_down_timer = SHIELD_RANGED_EXPOSED
-		enemy.energy = maxf(enemy.energy - enemy.attack_energy_cost, 0.0)
+		enemy.spend_energy(enemy.attack_energy_cost)
 
 	if _shield_down_timer > 0.0:
 		_shield_down_timer = maxf(_shield_down_timer - delta, 0.0)

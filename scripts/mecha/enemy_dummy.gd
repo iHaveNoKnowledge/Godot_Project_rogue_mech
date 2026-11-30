@@ -58,6 +58,16 @@ var flee_reason: String = ""
 # patrolling). Movement is applied here in _physics_process so the state
 # machine is paused for the burst's duration.
 var is_dashing: bool = false
+# Energy pacing (mirrors the player's Flash Burn and regen rules). Regen pauses
+# after any spend, and consecutive dashes inside DASH_SPAM_WINDOW cost more, so
+# a rusher can burst a few dashes and must then rest. Without this the regen
+# during the dash cooldown outpaced the cost and the pool never ran dry.
+const ENERGY_REGEN_DELAY := 1.5
+const DASH_SPAM_WINDOW := 4.0
+const DASH_SPAM_COST_STEP := 0.5
+var _energy_regen_block: float = 0.0
+var _dash_spam_window: float = 0.0
+var _dash_spam_count: int = 0
 var dash_speed: float = 20.0
 var dash_duration: float = 0.3
 var dash_cooldown: float = 3.2
@@ -630,9 +640,14 @@ func _process(delta: float) -> void:
 		fire_core.tick(delta)
 		if not is_melee_fallback_active and is_out_of_ammo():
 			switch_to_melee_fallback()
-	# Recharge the pool whenever the enemy isn't mid-dash. The cost is charged
-	# up front in start_dash(), so an enemy that never boosts stays topped up.
-	if not is_dashing:
+	_energy_regen_block = maxf(_energy_regen_block - delta, 0.0)
+	_dash_spam_window = maxf(_dash_spam_window - delta, 0.0)
+	if _dash_spam_window <= 0.0:
+		_dash_spam_count = 0
+	# Recharge the pool when the enemy isn't mid-dash and no spend was made
+	# within ENERGY_REGEN_DELAY. The cost is charged up front by spend_energy(),
+	# so an enemy that never spends stays topped up.
+	if not is_dashing and _energy_regen_block <= 0.0:
 		energy = minf(energy + energy_regen_rate * delta, max_energy)
 	# Physical shield plates never regenerate — a damaged plate stays damaged.
 
@@ -889,7 +904,7 @@ func set_drive_commands(world_dir: Vector3, aim_pt: Vector3, _fire_l: bool = fal
 	if not is_on_floor():
 		velocity.y -= 19.6 * get_physics_process_delta_time()
 
-	if _dash and not is_dashing and dash_cooldown_timer <= 0.0 and energy >= dash_energy_cost:
+	if _dash and not is_dashing and dash_cooldown_timer <= 0.0 and energy >= current_dash_cost():
 		start_dash(world_dir)
 
 	if world_dir.length_squared() > 0.01:
@@ -1238,7 +1253,8 @@ func _apply_energy_tuning() -> void:
 func start_dash(dir: Vector3) -> bool:
 	if archetype != 0:
 		return false
-	if energy < dash_energy_cost or dash_cooldown_timer > 0.0 or is_dashing:
+	var cost := current_dash_cost()
+	if energy < cost or dash_cooldown_timer > 0.0 or is_dashing:
 		return false
 	dash_direction = dir.normalized()
 	dash_direction.y = 0.0
@@ -1247,10 +1263,25 @@ func start_dash(dir: Vector3) -> bool:
 	is_dashing = true
 	dash_timer = dash_duration
 	dash_cooldown_timer = dash_cooldown
-	energy = maxf(energy - dash_energy_cost, 0.0)
+	spend_energy(cost)
+	_dash_spam_count += 1
+	_dash_spam_window = DASH_SPAM_WINDOW
 	if AudioManager:
 		AudioManager.play_dash(global_position)
 	return true
+
+
+# Cost of the next dash. Each dash already made inside DASH_SPAM_WINDOW adds
+# DASH_SPAM_COST_STEP of the base cost, so bursts get expensive.
+func current_dash_cost() -> float:
+	return dash_energy_cost * (1.0 + float(_dash_spam_count) * DASH_SPAM_COST_STEP)
+
+
+# Single entry for every energy spend (dash, melee swing, charge). Pauses regen
+# for ENERGY_REGEN_DELAY so the pool only refills during a real lull.
+func spend_energy(amount: float) -> void:
+	energy = maxf(energy - amount, 0.0)
+	_energy_regen_block = ENERGY_REGEN_DELAY
 
 
 # True when the pool is too drained to keep fighting — the enemy should break

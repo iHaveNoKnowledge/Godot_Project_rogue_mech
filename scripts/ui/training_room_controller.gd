@@ -1,23 +1,26 @@
 extends Node3D
-## Training Room (ห้องซ้อม) — 3D sandbox.
-## - Walled range with a raised platform (ramp), a ledge, cover blocks and a low wall.
-## - Player mech dressed from the armor/frame catalogs; CUSTOMISE panel swaps armor and
-##   frames per slot live. This loadout is sandbox-only and never writes campaign data.
-## - AI pilots: archetype + behaviour trait, placed on a grid in front of the player.
-## - Falling out of the range returns the mech to the start point.
-## Scene changes go through GameManager.
+## Training Room (ห้องซ้อม) — 3D sandbox with two modes, toggled by TAB:
+##   UI mode   : cursor free, HUD clickable, mech and AI frozen. Spawn AI, customise the mech.
+##   PLAY mode : cursor captured, HUD hidden, mech and AI active. TAB returns to UI mode.
+## Terrain: walls, cover, a ledge and a raised platform (above mech height) with a ramp.
+## Loadout (armor, frames, hand weapons) is sandbox-only and never writes campaign data.
+## Falling out of the range returns the mech to the start point. Scene changes go through GameManager.
 
 const AtmosphereScript = preload("res://scripts/arena/atmosphere_manager.gd")
+const WeaponManagerScript = preload("res://scripts/mecha/weapon_manager.gd")
 
 const TITLE_TEXT := "TRAINING  ROOM"
 const BACK_TEXT := "BACK  TO  MENU"
 const SPAWN_TEXT := "SPAWN  AI"
 const CLEAR_TEXT := "CLEAR  AI"
 const BARE_TEXT := "BARE  FRAME"
-const IDLE_STATUS := "Pick an AI type and behaviour, then SPAWN. Camera unlock key toggles the mouse."
+const NONE_TEXT := "NONE"
+const IDLE_STATUS := "UI mode. Spawn AI, customise the mech, then press TAB to play."
+const PLAY_STATUS := "PLAY mode. Press TAB to return to the UI."
 
 const PLAYER_SCENE := "res://scenes/mecha/mecha_base.tscn"
 const CAMERA_SCENE := "res://scenes/camera/mecha_camera.tscn"
+const WEAPON_DIR := "res://resources/mech/stock"
 const PLAYER_START := Vector3(0.0, 0.5, 8.0)
 const SPAWN_CENTER := Vector3(0.0, 0.5, -22.0)
 const SPAWN_SPACING := 4.5
@@ -26,6 +29,7 @@ const MAX_SPAWN_COUNT := 4
 const RANGE_SIZE := Vector3(120.0, 0.2, 120.0)
 const FALL_LIMIT_Y := -6.0
 const STEEL_PAINT := Color(0.42, 0.44, 0.40, 1.0)
+const SANDBOX_AMMO_RESERVE := 300
 
 const SLOT_LABELS := {
 	"body": "BODY",
@@ -53,10 +57,10 @@ const AI_BEHAVIORS := [
 	{"label": "SCAVENGER", "trait": "Scavenger"},
 ]
 
-const CONCRETE := Color(0.46, 0.46, 0.44, 1.0)
-const OLIVE := Color(0.36, 0.37, 0.27, 1.0)
-const RUST := Color(0.42, 0.30, 0.22, 1.0)
-const SAND := Color(0.55, 0.50, 0.38, 1.0)
+const CONCRETE := Color(0.50, 0.50, 0.47, 1.0)
+const OLIVE := Color(0.42, 0.44, 0.30, 1.0)
+const RUST := Color(0.48, 0.34, 0.24, 1.0)
+const SAND := Color(0.60, 0.55, 0.42, 1.0)
 
 var title_label: Label = null
 var status_label: Label = null
@@ -68,15 +72,20 @@ var clear_button: Button = null
 var back_button: Button = null
 
 var player_mecha: Node3D = null
+var weapon_manager: Node3D = null
 var spawned_ai: Array[Node3D] = []
+
+var _hud_layer: CanvasLayer = null
+var _camera: Node = null
+var _play_mode := false
 
 # Sandbox loadout state (slot -> index). Armor index 0 = bare frame; frame index picks eligible frame.
 var _armor_options: Dictionary = {}
 var _frame_options: Dictionary = {}
 var _armor_choice: Dictionary = {}
 var _frame_choice: Dictionary = {}
-var _armor_pickers: Dictionary = {}
-var _frame_pickers: Dictionary = {}
+var _weapon_options: Array = []
+var _hand_choice: Dictionary = {"left": 0, "right": 0}
 
 
 static func archetype_options() -> Array:
@@ -96,30 +105,36 @@ static func spawn_position(index: int) -> Vector3:
 	return Vector3(SPAWN_CENTER.x + x, SPAWN_CENTER.y, z)
 
 
+## Ramp geometry: a 6.5m rise at 18 degrees. Platform top is 6.5m, above the ~4.7m mech.
+const PLATFORM_TOP := 6.5
+const RAMP_PITCH := -18.0
+const RAMP_LENGTH := 21.03   # PLATFORM_TOP / sin(18 deg)
+const RAMP_CENTER_Z := 4.0   # bottom ground contact near z=-6, top meets the platform edge at z=14
+
 ## Static obstacle layout. pos is the box centre; pitch/yaw are degrees about X/Y.
-## kind: wall | cover | ledge | platform | ramp. Ramp pitch is negative so the slope rises toward +Z.
+## kind: wall | cover | ledge | platform | ramp.
 static func obstacle_layout() -> Array:
 	return [
-		# Boundary walls (inner faces at x/z = +-60).
-		{"kind": "wall", "pos": Vector3(-60.75, 4.0, 0.0), "size": Vector3(1.5, 8.0, 121.5), "pitch": 0.0, "yaw": 0.0, "color": CONCRETE},
-		{"kind": "wall", "pos": Vector3(60.75, 4.0, 0.0), "size": Vector3(1.5, 8.0, 121.5), "pitch": 0.0, "yaw": 0.0, "color": CONCRETE},
-		{"kind": "wall", "pos": Vector3(0.0, 4.0, -60.75), "size": Vector3(121.5, 8.0, 1.5), "pitch": 0.0, "yaw": 0.0, "color": CONCRETE},
-		{"kind": "wall", "pos": Vector3(0.0, 4.0, 60.75), "size": Vector3(121.5, 8.0, 1.5), "pitch": 0.0, "yaw": 0.0, "color": CONCRETE},
+		# Boundary walls, 20m tall (inner faces at x/z = +-60).
+		{"kind": "wall", "pos": Vector3(-60.75, 10.0, 0.0), "size": Vector3(1.5, 20.0, 121.5), "pitch": 0.0, "yaw": 0.0, "color": CONCRETE},
+		{"kind": "wall", "pos": Vector3(60.75, 10.0, 0.0), "size": Vector3(1.5, 20.0, 121.5), "pitch": 0.0, "yaw": 0.0, "color": CONCRETE},
+		{"kind": "wall", "pos": Vector3(0.0, 10.0, -60.75), "size": Vector3(121.5, 20.0, 1.5), "pitch": 0.0, "yaw": 0.0, "color": CONCRETE},
+		{"kind": "wall", "pos": Vector3(0.0, 10.0, 60.75), "size": Vector3(121.5, 20.0, 1.5), "pitch": 0.0, "yaw": 0.0, "color": CONCRETE},
 		# Inner walls.
-		{"kind": "wall", "pos": Vector3(0.0, 0.8, -8.0), "size": Vector3(14.0, 1.6, 1.0), "pitch": 0.0, "yaw": 0.0, "color": CONCRETE},
-		{"kind": "wall", "pos": Vector3(24.0, 3.0, -22.0), "size": Vector3(12.0, 6.0, 1.0), "pitch": 0.0, "yaw": 0.0, "color": CONCRETE},
-		{"kind": "wall", "pos": Vector3(-30.0, 3.0, 18.0), "size": Vector3(1.0, 6.0, 12.0), "pitch": 0.0, "yaw": 0.0, "color": CONCRETE},
-		# Cover blocks.
-		{"kind": "cover", "pos": Vector3(-12.0, 0.9, -2.0), "size": Vector3(3.0, 1.8, 1.5), "pitch": 0.0, "yaw": 0.0, "color": OLIVE},
-		{"kind": "cover", "pos": Vector3(10.0, 0.9, -4.0), "size": Vector3(3.0, 1.8, 1.5), "pitch": 0.0, "yaw": 0.0, "color": OLIVE},
-		{"kind": "cover", "pos": Vector3(-6.0, 0.9, -12.0), "size": Vector3(3.0, 1.8, 1.5), "pitch": 0.0, "yaw": 20.0, "color": OLIVE},
-		{"kind": "cover", "pos": Vector3(14.0, 0.9, 6.0), "size": Vector3(3.0, 1.8, 1.5), "pitch": 0.0, "yaw": -15.0, "color": OLIVE},
-		{"kind": "cover", "pos": Vector3(-16.0, 0.9, 10.0), "size": Vector3(3.0, 1.8, 1.5), "pitch": 0.0, "yaw": 0.0, "color": OLIVE},
+		{"kind": "wall", "pos": Vector3(0.0, 1.0, -8.0), "size": Vector3(14.0, 2.0, 1.0), "pitch": 0.0, "yaw": 0.0, "color": CONCRETE},
+		{"kind": "wall", "pos": Vector3(24.0, 5.0, -22.0), "size": Vector3(12.0, 10.0, 1.0), "pitch": 0.0, "yaw": 0.0, "color": CONCRETE},
+		{"kind": "wall", "pos": Vector3(-30.0, 5.0, 18.0), "size": Vector3(1.0, 10.0, 12.0), "pitch": 0.0, "yaw": 0.0, "color": CONCRETE},
+		# Cover blocks, 2.8m tall (chest-high on the mech).
+		{"kind": "cover", "pos": Vector3(-12.0, 1.4, -2.0), "size": Vector3(3.0, 2.8, 1.5), "pitch": 0.0, "yaw": 0.0, "color": OLIVE},
+		{"kind": "cover", "pos": Vector3(10.0, 1.4, -4.0), "size": Vector3(3.0, 2.8, 1.5), "pitch": 0.0, "yaw": 0.0, "color": OLIVE},
+		{"kind": "cover", "pos": Vector3(-6.0, 1.4, -12.0), "size": Vector3(3.0, 2.8, 1.5), "pitch": 0.0, "yaw": 20.0, "color": OLIVE},
+		{"kind": "cover", "pos": Vector3(14.0, 1.4, 6.0), "size": Vector3(3.0, 2.8, 1.5), "pitch": 0.0, "yaw": -15.0, "color": OLIVE},
+		{"kind": "cover", "pos": Vector3(-16.0, 1.4, 10.0), "size": Vector3(3.0, 2.8, 1.5), "pitch": 0.0, "yaw": 0.0, "color": OLIVE},
 		# Low ledge the mech can step onto.
 		{"kind": "ledge", "pos": Vector3(-22.0, 0.3, 0.0), "size": Vector3(8.0, 0.6, 6.0), "pitch": 0.0, "yaw": 0.0, "color": SAND},
-		# Raised platform (2.4m) with a ramp on its near side.
-		{"kind": "platform", "pos": Vector3(22.0, 1.2, 14.0), "size": Vector3(10.0, 2.4, 10.0), "pitch": 0.0, "yaw": 0.0, "color": RUST},
-		{"kind": "ramp", "pos": Vector3(22.0, 1.2, 4.65), "size": Vector3(3.0, 0.3, 9.0), "pitch": -15.5, "yaw": 0.0, "color": RUST},
+		# Raised platform, top at PLATFORM_TOP, with a ramp on its -Z side.
+		{"kind": "platform", "pos": Vector3(28.0, PLATFORM_TOP * 0.5, 20.0), "size": Vector3(12.0, PLATFORM_TOP, 12.0), "pitch": 0.0, "yaw": 0.0, "color": RUST},
+		{"kind": "ramp", "pos": Vector3(28.0, PLATFORM_TOP * 0.5, RAMP_CENTER_Z), "size": Vector3(4.0, 0.4, RAMP_LENGTH), "pitch": RAMP_PITCH, "yaw": 0.0, "color": RUST},
 	]
 
 
@@ -162,18 +177,64 @@ static func build_loadout(armor_by_slot: Dictionary, frame_by_slot: Dictionary) 
 	return loadout
 
 
+## Stock weapon resource paths (weapon_*.tres), sorted. Handles exported .remap entries.
+static func list_stock_weapon_paths() -> Array:
+	var out: Array = []
+	var dir := DirAccess.open(WEAPON_DIR)
+	if dir == null:
+		return out
+	for f in dir.get_files():
+		var name := f.trim_suffix(".remap")
+		if name.begins_with("weapon_") and name.ends_with(".tres"):
+			out.append(WEAPON_DIR.path_join(name))
+	out.sort()
+	return out
+
+
 func _ready() -> void:
 	_load_catalog_options()
 	_build_world()
 	_spawn_player()
 	_build_hud()
 	_apply_player_loadout()
+	_set_play_mode(false)
 	_set_status(IDLE_STATUS)
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_TAB:
+		_set_play_mode(not _play_mode)
+		get_viewport().set_input_as_handled()
 
 
 func _physics_process(_delta: float) -> void:
 	if player_mecha and is_instance_valid(player_mecha) and needs_respawn(player_mecha.global_position.y):
 		respawn_player()
+
+
+func is_play_mode() -> bool:
+	return _play_mode
+
+
+## TAB toggles this. UI mode freezes the actors and frees the cursor; play mode does the reverse
+## and hides the HUD so clicks go to the mech, not to the panels.
+func _set_play_mode(on: bool) -> void:
+	_play_mode = on
+	if _hud_layer:
+		_hud_layer.visible = not on
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if on else Input.MOUSE_MODE_VISIBLE
+	if _camera:
+		_camera.set("is_mouse_captured", on)
+	_set_actor_active(player_mecha, on)
+	for ai in spawned_ai:
+		_set_actor_active(ai, on)
+	if status_label:
+		_set_status(PLAY_STATUS if on else IDLE_STATUS)
+
+
+func _set_actor_active(node: Node, on: bool) -> void:
+	if node and is_instance_valid(node):
+		node.process_mode = Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED
 
 
 func respawn_player() -> void:
@@ -192,17 +253,20 @@ func _load_catalog_options() -> void:
 		_frame_options[slot] = eligible_frames(frames if frames is Array else [])
 		_armor_choice[slot] = 1 if (_armor_options[slot] as Array).size() > 0 else 0
 		_frame_choice[slot] = 0
+	_weapon_options.clear()
+	for path in list_stock_weapon_paths():
+		var w := load(path) as WeaponPart
+		if w:
+			_weapon_options.append(w)
 
 
 func _build_world() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = AtmosphereScript.grade_color(Color(0.16, 0.18, 0.17, 1.0),
-		AtmosphereScript.GRADE_SKY_DESATURATION, AtmosphereScript.GRADE_SKY_VALUE_SCALE)
+	env.background_color = Color(0.30, 0.33, 0.34, 1.0)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = AtmosphereScript.grade_color(Color(0.45, 0.47, 0.45, 1.0),
-		AtmosphereScript.GRADE_SKY_DESATURATION, AtmosphereScript.GRADE_SKY_VALUE_SCALE)
-	env.ambient_light_energy = 0.9
+	env.ambient_light_color = Color(0.70, 0.72, 0.70, 1.0)
+	env.ambient_light_energy = 1.0
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	AtmosphereScript.grade_environment(env)
 	var world_env := WorldEnvironment.new()
@@ -211,7 +275,7 @@ func _build_world() -> void:
 
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-60.0, 30.0, 0.0)
-	sun.light_energy = 1.2
+	sun.light_energy = 1.5
 	sun.light_color = AtmosphereScript.grade_color(Color(1.0, 0.97, 0.9, 1.0), AtmosphereScript.GRADE_SUN_DESATURATION, 1.0)
 	sun.shadow_enabled = true
 	add_child(sun)
@@ -229,7 +293,7 @@ func _build_world() -> void:
 	var box_mesh := BoxMesh.new()
 	box_mesh.size = RANGE_SIZE
 	var ground_mat := StandardMaterial3D.new()
-	ground_mat.albedo_color = Color(0.32, 0.35, 0.33, 1.0)
+	ground_mat.albedo_color = Color(0.40, 0.43, 0.40, 1.0)
 	ground_mat.roughness = 0.95
 	box_mesh.material = ground_mat
 	mesh.mesh = box_mesh
@@ -242,11 +306,8 @@ func _build_world() -> void:
 
 	var camera_scene := load(CAMERA_SCENE) as PackedScene
 	if camera_scene:
-		var camera := camera_scene.instantiate()
-		add_child(camera)
-		# Cursor starts free so the HUD is clickable; camera_unlock toggles capture for aiming.
-		camera.set("is_mouse_captured", false)
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		_camera = camera_scene.instantiate()
+		add_child(_camera)
 
 
 func _add_block(entry: Dictionary) -> void:
@@ -286,6 +347,12 @@ func _spawn_player() -> void:
 	player_mecha.add_to_group("player")
 	player_mecha.position = PLAYER_START
 	add_child(player_mecha)
+
+	# Sandbox WeaponManager. Left/right hands are set from the HAND pickers, never from GlobalData.
+	weapon_manager = Node3D.new()
+	weapon_manager.set_script(WeaponManagerScript)
+	weapon_manager.name = "WeaponManager"
+	player_mecha.add_child(weapon_manager)
 
 
 ## Dresses the player mech from the current sandbox picks. Returns false if no PartMeshManager.
@@ -332,8 +399,35 @@ func set_frame_choice(slot: String, frame_index: int) -> bool:
 	return _apply_player_loadout()
 
 
-## Visible mesh instances under the player's slot sockets (Head/Body/Arm/Leg). PartMeshManager
-## builds armor and inner-frame meshes beneath these sockets, so this rises when armor is worn.
+## Equips a stock weapon in "left" or "right" (0 = empty hand). Returns false on bad input.
+func set_hand_weapon(hand: String, option_index: int) -> bool:
+	if hand != "left" and hand != "right":
+		return false
+	if option_index < 0 or option_index > _weapon_options.size():
+		return false
+	if weapon_manager == null:
+		return false
+	var weapon: WeaponPart = null
+	if option_index > 0:
+		# Duplicate so each hand owns its own ammo core (WeaponManager keys cores by instance).
+		weapon = (_weapon_options[option_index - 1] as WeaponPart).duplicate() as WeaponPart
+	if hand == "left":
+		weapon_manager.set("left_hand", weapon)
+	else:
+		weapon_manager.set("right_hand", weapon)
+	_hand_choice[hand] = option_index
+	if weapon:
+		var core = weapon_manager.call("_core_for_weapon", weapon)
+		if core:
+			core.ammo = weapon.max_ammo
+		weapon_manager.call("add_battle_reserve", weapon.get_ammo_type(), SANDBOX_AMMO_RESERVE)
+	if weapon_manager.has_method("_enforce_two_hand_grip"):
+		weapon_manager.call("_enforce_two_hand_grip")
+	weapon_manager.call("_update_weapon_visuals")
+	return true
+
+
+## Number of visible mesh instances under the player's slot sockets (Head/Body/Arm/Leg).
 func visible_player_mesh_count() -> int:
 	if player_mecha == null:
 		return 0
@@ -355,14 +449,14 @@ func _count_visible_meshes(node: Node) -> int:
 
 
 func _build_hud() -> void:
-	var layer := CanvasLayer.new()
-	layer.layer = 10
-	add_child(layer)
+	_hud_layer = CanvasLayer.new()
+	_hud_layer.layer = 10
+	add_child(_hud_layer)
 
 	var panel := PanelContainer.new()
 	panel.position = Vector2(24, 24)
 	panel.custom_minimum_size = Vector2(300, 0)
-	layer.add_child(panel)
+	_hud_layer.add_child(panel)
 
 	var vbox := VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 8)
@@ -413,16 +507,16 @@ func _build_hud() -> void:
 	back_button.pressed.connect(_on_back_pressed)
 	vbox.add_child(back_button)
 
-	_build_customize_panel(layer)
+	_build_customize_panel()
 
 
-func _build_customize_panel(layer: CanvasLayer) -> void:
+func _build_customize_panel() -> void:
 	var panel := PanelContainer.new()
 	panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	panel.offset_left = -330.0
 	panel.offset_right = -24.0
 	panel.offset_top = 24.0
-	layer.add_child(panel)
+	_hud_layer.add_child(panel)
 
 	var vbox := VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 6)
@@ -434,13 +528,24 @@ func _build_customize_panel(layer: CanvasLayer) -> void:
 	vbox.add_child(heading)
 
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(300, 380)
+	scroll.custom_minimum_size = Vector2(300, 420)
 	vbox.add_child(scroll)
 
 	var list := VBoxContainer.new()
 	list.add_theme_constant_override("separation", 6)
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(list)
+
+	list.add_child(_caption("WEAPONS"))
+	for hand in ["left", "right"]:
+		list.add_child(_caption("HAND  %s" % hand.to_upper()))
+		var pick := OptionButton.new()
+		pick.add_item(NONE_TEXT, 0)
+		for i in _weapon_options.size():
+			pick.add_item((_weapon_options[i] as WeaponPart).weapon_name, i + 1)
+		pick.select(int(_hand_choice.get(hand, 0)))
+		pick.item_selected.connect(_on_hand_selected.bind(hand))
+		list.add_child(pick)
 
 	for slot in GlobalData.MECHA_SLOTS:
 		list.add_child(_caption(str(SLOT_LABELS.get(slot, slot))))
@@ -454,7 +559,6 @@ func _build_customize_panel(layer: CanvasLayer) -> void:
 		armor_pick.select(int(_armor_choice.get(slot, 0)))
 		armor_pick.item_selected.connect(_on_armor_selected.bind(slot))
 		list.add_child(armor_pick)
-		_armor_pickers[slot] = armor_pick
 
 		list.add_child(_caption("FRAME"))
 		var frame_pick := OptionButton.new()
@@ -465,7 +569,13 @@ func _build_customize_panel(layer: CanvasLayer) -> void:
 			frame_pick.select(int(_frame_choice.get(slot, 0)))
 		frame_pick.item_selected.connect(_on_frame_selected.bind(slot))
 		list.add_child(frame_pick)
-		_frame_pickers[slot] = frame_pick
+
+
+func _on_hand_selected(index: int, hand: String) -> void:
+	if set_hand_weapon(hand, index):
+		_set_status("%s hand updated." % hand.capitalize())
+	else:
+		_set_status("Weapon change rejected.")
 
 
 func _on_armor_selected(index: int, slot: String) -> void:
@@ -495,6 +605,7 @@ func _set_status(text: String) -> void:
 
 
 ## Spawns `count` AI mechs of the selected archetype and behaviour. Returns the spawned nodes.
+## Spawned AI follow the current mode: frozen in UI mode, active in play mode.
 func spawn_ai(archetype_index: int, behavior_index: int, count: int) -> Array[Node3D]:
 	var spawned: Array[Node3D] = []
 	if archetype_index < 0 or archetype_index >= AI_ARCHETYPES.size():
@@ -517,6 +628,7 @@ func spawn_ai(archetype_index: int, behavior_index: int, count: int) -> Array[No
 		add_child(ai)
 		if ai.has_method("setup_beehave_tree"):
 			ai.call("setup_beehave_tree", trait_name)
+		_set_actor_active(ai, _play_mode)
 		spawned.append(ai)
 	spawned_ai.append_array(spawned)
 	return spawned

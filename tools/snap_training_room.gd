@@ -29,6 +29,8 @@ func _ready() -> void:
 		"player": [Vector3(0.0, 4.5, 22.0), Vector3(0.0, 3.0, 6.0)],
 	}
 	for view_name in views:
+		if view_name == "player":
+			room.call("_set_play_mode", true)
 		cam.global_position = views[view_name][0]
 		cam.look_at(views[view_name][1], Vector3.UP)
 		cam.make_current()

@@ -53,11 +53,12 @@ func _ready() -> void:
 	_check(is_equal_approx(env.adjustment_saturation, AtmosphereManagerScript.GRADE_ADJ_SATURATION)
 		and env.adjustment_saturation < 0.85,
 		"grade_environment desaturates the frame (saturation < 0.85)")
-	_check(env.adjustment_brightness < 1.0, "grade_environment lowers brightness below 1.0")
+	_check(is_equal_approx(env.adjustment_brightness, 1.0),
+		"grade_environment keeps brightness neutral (grade is colour style, not lighting)")
 	_check(env.adjustment_contrast > 1.0, "grade_environment adds contrast above 1.0")
 	_check(is_equal_approx(env.tonemap_exposure, AtmosphereManagerScript.GRADE_TONEMAP_EXPOSURE)
-		and env.tonemap_exposure < 1.02,
-		"grade_environment lowers tonemap exposure below the old 1.02")
+		and env.tonemap_exposure >= 1.0,
+		"grade_environment does not darken tonemap exposure (>= 1.0)")
 
 	print("ATMO_GRADE SUMMARY: %d checks, %d failed" % [_checks, _fails])
 	print("ATMO_GRADE PASS" if _fails == 0 else "ATMO_GRADE FAIL")

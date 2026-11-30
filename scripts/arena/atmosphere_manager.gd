@@ -2,14 +2,15 @@ extends Node
 
 ## Manages WorldEnvironment, Sky, Fog, and Lighting for Desert, Highrise City, Crossroads, and River Bridge themes.
 
-## Field-grade targets (Front Mission 4/5 Online-style: dusty, desaturated, low-key).
-## Saturation < 1 pulls every colour toward grey; brightness < 1 lowers the key.
+## Field-grade targets (Front Mission 4/5 Online-style: dusty, desaturated, gritty).
+## The grade is COLOUR STYLE only: saturation, contrast and desaturation of the palette.
+## Brightness and exposure are LIGHTING and stay neutral here, so the grade never darkens a scene.
 const GRADE_ADJ_SATURATION := 0.45
 const GRADE_ADJ_CONTRAST := 1.15
-const GRADE_ADJ_BRIGHTNESS := 0.86
-const GRADE_TONEMAP_EXPOSURE := 0.90
+const GRADE_ADJ_BRIGHTNESS := 1.0
+const GRADE_TONEMAP_EXPOSURE := 1.05
 const GRADE_SKY_DESATURATION := 0.65
-const GRADE_SKY_VALUE_SCALE := 0.80
+const GRADE_SKY_VALUE_SCALE := 1.0
 const GRADE_SUN_DESATURATION := 0.35
 
 

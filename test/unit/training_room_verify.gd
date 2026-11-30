@@ -79,6 +79,17 @@ func _ready() -> void:
 	_check(in_bounds, "all obstacles lie inside the 120m range")
 	_check(start_clear, "start area around the player spawn is clear of obstacles")
 	_check(ramp_rises, "ramp slope rises toward the platform (+Z)")
+	var tall_walls := 0
+	var platform_top := 0.0
+	for entry in layout:
+		var size: Vector3 = entry["size"]
+		var pos_y: float = (entry["pos"] as Vector3).y
+		if str(entry["kind"]) == "wall" and size.y >= 15.0:
+			tall_walls += 1
+		if str(entry["kind"]) == "platform":
+			platform_top = pos_y + size.y * 0.5
+	_check(tall_walls >= 4, "boundary walls are tall (>= 15m), not knee-high")
+	_check(platform_top >= 6.0, "raised platform top is above the mech height (>= 6m)")
 
 	# --- Fall-respawn rule ------------------------------------------------------
 	_check(TrainingRoomScript.needs_respawn(-7.0), "mech below the fall limit triggers respawn")
@@ -150,8 +161,36 @@ func _ready() -> void:
 		_check(room.spawn_ai(-1, 0, 1).is_empty(), "invalid archetype index is rejected")
 		_check(room.spawn_ai(0, 99, 1).is_empty(), "invalid behaviour index is rejected")
 
+		# --- Hand weapons -------------------------------------------------------
+		_check(TrainingRoomScript.list_stock_weapon_paths().size() > 0, "stock weapon list is not empty")
+		_check(room._weapon_options.size() > 0, "weapon picker has stock weapons to offer")
+		_check(room.set_hand_weapon("left", 1), "left hand accepts a stock weapon")
+		_check(room.weapon_manager.left_hand != null, "left hand weapon is actually equipped on WeaponManager")
+		_check(room.set_hand_weapon("right", 1), "right hand accepts a stock weapon")
+		_check(room.set_hand_weapon("left", 0) and room.weapon_manager.left_hand == null, "NONE empties the left hand")
+		_check(not room.set_hand_weapon("middle", 0), "unknown hand is rejected")
+		_check(not room.set_hand_weapon("right", 999), "out-of-range weapon index is rejected")
+
+		# --- Mode toggle (UI vs PLAY) ---------------------------------------------
+		_check(not room.is_play_mode(), "room starts in UI mode")
+		_check(room.player_mecha.process_mode == Node.PROCESS_MODE_DISABLED, "mech is frozen in UI mode")
+		var tab_event := InputEventKey.new()
+		tab_event.keycode = KEY_TAB
+		tab_event.physical_keycode = KEY_TAB
+		tab_event.pressed = true
+		room._input(tab_event)
+		_check(room.is_play_mode(), "TAB switches to PLAY mode")
+		_check(room.player_mecha.process_mode == Node.PROCESS_MODE_INHERIT, "mech is active in PLAY mode")
+		_check(not room._hud_layer.visible, "HUD is hidden in PLAY mode so clicks reach the mech")
+		room._input(tab_event)
+		_check(not room.is_play_mode(), "TAB again returns to UI mode")
+		_check(room._hud_layer.visible, "HUD is visible again in UI mode")
+
+		var frozen_ai: Array = room.spawn_ai(0, 0, 1)
+		_check(not frozen_ai.is_empty() and (frozen_ai[0] as Node).process_mode == Node.PROCESS_MODE_DISABLED,
+			"AI spawned in UI mode is frozen")
 		var cleared: int = room.clear_ai()
-		_check(cleared == 2 + TrainingRoomScript.MAX_SPAWN_COUNT, "clear_ai reports every tracked mech")
+		_check(cleared == 2 + TrainingRoomScript.MAX_SPAWN_COUNT + 1, "clear_ai reports every tracked mech")
 		_check(room.spawned_ai.is_empty(), "clear_ai empties the tracked list")
 		room.queue_free()
 

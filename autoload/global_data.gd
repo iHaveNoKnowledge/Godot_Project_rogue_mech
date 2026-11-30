@@ -1188,6 +1188,8 @@ func reset_run_data() -> void:
 	# reason (no ACTIVE battle survives the clear above, so no live session
 	# can survive either). Clears only bridge-owned statics; safe when empty.
 	CampaignAttackBridge.reset_attack_state()
+	# C5-H: a pending Turf War Mecha engagement is run state too.
+	CampaignTurfCombatBridge.clear_live_state()
 	# Phase 5AF (Campaign V2): faction economies are run state.
 	FactionEconomySystem.reset()
 	# Phase C4-B1 (Campaign V2): strategic node operational heat traces are run state.

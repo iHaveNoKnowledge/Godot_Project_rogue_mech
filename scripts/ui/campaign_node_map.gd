@@ -90,6 +90,9 @@ var _territory_buttons: VBoxContainer
 
 
 func _ready() -> void:
+	# C5-H: a fresh scene with no live engagement cannot own a "deployed" war,
+	# so any such war is a stranded Mecha from an exit that skipped the funnels.
+	CampaignTurfCombatBridge.recover_stranded()
 	_create_ui_structure()
 	refresh_map()
 	# Auto-select player's current node if available
@@ -1176,8 +1179,10 @@ func _build_war_buttons(w: Dictionary) -> void:
 	var auto_btn := _create_button("AUTO-RESOLVE (ให้ระบบสรุป)", false, false, Vector2(0, 32))
 	auto_btn.pressed.connect(_on_auto_resolve_pressed.bind(wid, balance.auto_config()))
 	_territory_buttons.add_child(auto_btn)
-	var mecha_btn := _create_button("SEND MECHA (ยังไม่เชื่อมการต่อสู้)", false, false, Vector2(0, 32))
-	mecha_btn.disabled = true
+	var mecha_btn := _create_button("SEND MECHA (ส่งเมคเข้าสู้)", false, false, Vector2(0, 32))
+	mecha_btn.disabled = str(w.get("mecha_status", "none")) != "none" \
+		or CampaignTurfCombatBridge.get_pending_war_id() != ""
+	mecha_btn.pressed.connect(_on_send_mecha_pressed.bind(wid, balance.tactical_config()))
 	_territory_buttons.add_child(mecha_btn)
 
 
@@ -1213,6 +1218,17 @@ func _on_commit_pressed(wid: String, count: int, travel_days: int) -> void:
 	var r := CampaignTurfWarManager.commit_grunts(wid, count, travel_days)
 	var ok := bool(r.get("ok", false))
 	_set_territory_feedback("Commit %d Grunts: %s" % [count, "ok" if ok else str(r.get("reason", "rejected"))], ok)
+
+
+## C5-H: deploys the Mecha into the war and enters tactical combat. The bridge
+## records the engagement first; the result returns through combat_ended /
+## combat_escaped / the GameManager exit funnels.
+func _on_send_mecha_pressed(wid: String, config: Dictionary) -> void:
+	var r := CampaignTurfCombatBridge.begin_engagement(wid, config)
+	if not bool(r.get("ok", false)):
+		_set_territory_feedback("Send Mecha: %s" % str(r.get("reason", "rejected")), false)
+		return
+	GameManager.enter_combat("grunt")
 
 
 func _on_auto_resolve_pressed(wid: String, config: Dictionary) -> void:

@@ -121,7 +121,7 @@ func _test_war_buttons(map) -> void:
 	_check(_button_with(map, "START TURF WAR") == null, "the same territory cannot start a second war")
 
 	var mecha := _button_with(map, "SEND MECHA")
-	_check(mecha.disabled, "SEND MECHA is disabled until the combat bridge is wired")
+	_check(not mecha.disabled, "SEND MECHA is available for an active war with no Mecha deployed")
 
 	var hire := _button_with(map, "HIRE")
 	var before := GlobalData.currency.credits

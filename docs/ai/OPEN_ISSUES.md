@@ -192,7 +192,7 @@ Source design: `docs/ai/C5_CAMPAIGN_TERRITORY_TURFWAR_PLAN.md` (Section 4.3 and 
 - **Status:** Decided by implementation, not confirmed by the user. Simultaneous zero keeps the territory with the defender.
 
 ### Issue C5-14: Live combat bridge not wired
-- **Status:** OPEN. `GameManager.enter_combat` and `EventBus.combat_ended` are not connected to `CampaignTurfWarManager.apply_tactical_result`. Needs an in-game playtest.
+- **Status:** CODE WIRED (2026-11-30), NEEDS IN-GAME PLAYTEST. `CampaignTurfCombatBridge` (`scripts/systems/campaign_turf_combat_bridge.gd`) deploys the Mecha, enters tactical combat as "grunt" from SEND MECHA, and maps `combat_ended` (victory / defeat), `combat_escaped`, and the `GameManager.return_to_board` / `return_to_node_map` / `game_over` exit funnels onto `apply_tactical_result`. Verified headless by `campaign_c5_turf_combat_bridge_verify.tscn` (33/33). Not yet verified: a real tactical fight launched from the node map, and the scene return path.
 
 ### Issue C5-15: Placeholder balance and content
 - **Status:** OPEN (C5-3 extended). Daily mission templates and rewards, the Grunt loss rate, hire prices, withdrawal heat, and claim costs are placeholders. Hire price and loss rate are passed in as configuration.
@@ -203,5 +203,6 @@ Source design: `docs/ai/C5_CAMPAIGN_TERRITORY_TURFWAR_PLAN.md` (Section 4.3 and 
 - **C5-13 (tie at zero): RESOLVED by user decision.** Simultaneous zero is a mutual wipe and leaves the territory empty.
 - **C5-15 (placeholder balance): PARTLY RESOLVED.** Values moved to `resources/data/campaign/c5_balance.tres`. All values remain placeholders until tuned.
 - **C5-9 (persistence flake): OPEN, not reproduced** in five consecutive runs.
-- **C5-14 (live combat wiring): OPEN.** The "send Mecha" button and the live `GameManager` and `EventBus` wiring are not built.
-- **C5-16 (auto-battle UI): OPEN.** The auto-resolve logic exists and is tested, but there is no button yet.
+- **C5-14 (live combat wiring): CODE WIRED, PLAYTEST PENDING.** See the C5-14 entry above.
+- **C5-16 (auto-battle UI): RESOLVED.** The AUTO-RESOLVE button is wired in the Turf War panel (C5-UI, `campaign_c5_territory_ui_verify` 16/16).
+- **C5-5 (heat on withdrawal): RESOLVED.** Withdrawal, escape, and abandon add `withdraw_heat` at the territory's first member node through `CampaignTurfCombatBridge`.

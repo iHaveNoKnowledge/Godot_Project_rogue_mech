@@ -303,6 +303,12 @@ static func intervene(battle_id: String, player_faction: String = "") -> Diction
 			"reason": "attack_engagement_active",
 			"battle_id": battle_id,
 		}
+	if CampaignTurfCombatBridge.get_pending_war_id() != "":
+		return {
+			"ok": false,
+			"reason": "turf_engagement_active",
+			"battle_id": battle_id,
+		}
 	var check := can_intervene(battle_id, cur_player_faction)
 	if not bool(check.get("ok", false)):
 		return check

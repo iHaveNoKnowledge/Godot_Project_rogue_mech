@@ -1,7 +1,7 @@
 # Work Handoff & Session State
 
 ## 1. Current State Summary
-- **Current Task:** Mech 1:1 Scale Step 1 — uniform ×1.2017 player-mech upscale (COMPLETE, all suites green); Step 2 exact Blender pivot/armor migration PENDING.
+- **Current Task:** Phase C5 Turf War — C5-14 live Mecha combat bridge wired (code + headless suites green; in-game playtest pending). Mech 1:1 Scale Step 2 (exact Blender pivot/armor migration) remains PENDING. See §21.
 - **Current Branch:** `main`
 - **Local HEAD:** `3e9e25d1` (`feat(campaign): unify the auto-battle formula and tune it from a real playthrough`); the Step 1 mech-scale work is uncommitted in the working tree.
 - **Working-Tree Inventory & Status:**
@@ -412,3 +412,16 @@
 - **Deferred:** Enemy and ally mech scaling (enemy visuals code-authoritative; `enemy_boss.tscn` root 1.5 override risk); gameplay fixed world offsets (`mecha_controller.gd`, `mecha_combat.gd`, `mecha_hitbox.gd`).
 - **Note:** `./run_tests.sh` is unavailable in this Windows environment (no bash); suites were run as standalone scenes with the Godot 4.6.2 console binary.
 
+---
+
+## 21. Session Note (2026-11-30): C5-14 Live Turf War Mecha Combat Bridge
+
+- **Gap closed:** SEND MECHA was a disabled placeholder, so a Turf War could never be fought with the player's Mecha in live combat. `CampaignTurfCombatBridge` (`scripts/systems/campaign_turf_combat_bridge.gd`) now connects it.
+- **Flow:** SEND MECHA -> `begin_engagement(war_id, balance.tactical_config())` (deploys once via `CampaignTurfWarManager.deploy_mecha`, records one pending slot, subscribes `combat_ended` / `combat_escaped`) -> `GameManager.enter_combat("grunt")`. Results: `combat_ended(true)` = player victory; `combat_ended(false)` = Mecha destroyed (war continues as Grunts); `combat_escaped` = withdrawal (heat); `GameManager.return_to_board` / `return_to_node_map` / `game_over` call `abandon_engagement()` = withdrawal; `CampaignTurfCombatBridge.recover_stranded()` runs in the node map `_ready` and settles a "deployed" war with no live slot as a withdrawal (crash recovery, so a war cannot stay stuck).
+- **Mutual exclusion:** attack `record_attack_engagement` and `CampaignBaseDefense.intervene` refuse while a Turf Mecha engagement is live; `begin_engagement` refuses while an attack or defence engagement is pending.
+- **Reset:** `GlobalData.reset_run_data()` calls `CampaignTurfCombatBridge.clear_live_state()`.
+- **Naming gotcha:** the bridge's reset was first named `reset_state()` and silently did not clear the static slot in headless runs (the body never executed; a probe confirmed it). Renamed to `clear_live_state()`, which works. Do not reuse `reset_state` for static bridge helpers in this project without a probe.
+- **Environment fix:** a stale `.godot/global_script_class_cache.cfg` (0 entries for turf classes) made `save_game_io.gd` fail to parse and cascaded into many suite failures. Running `Godot --headless --import` regenerated it. Run that after pulling new `class_name` scripts.
+- **Evidence:** `campaign_c5_turf_combat_bridge_verify.tscn` 33/33 (new, registered in `run_tests.sh`); `campaign_c5_territory_ui_verify` 16/16 (assertion updated: SEND MECHA is now enabled when eligible); `campaign_c5_mecha_combat_bridge_verify` 20/20; `campaign_c5_turf_auto_battle_verify` 19/19; `campaign_c5_turf_war_lifecycle_verify` 20/20; `campaign_c5_end_to_end_acceptance_verify` 28/28; `campaign_c5_persistence_verify` 21/21; `campaign_base_defense_verify`, `campaign_attack_action_verify`, `campaign_strategic_node_map_ui_verify` exit 0.
+- **Open / not verified:** a real tactical fight launched from the node map and returned to the node map has NOT been playtested. The result mapping is verified only through the hooks (`_on_turf_combat_ended` etc.), not through a live scene. See OPEN_ISSUES C5-14.
+- **Uncommitted note:** `docs/ai/C5_CAMPAIGN_TERRITORY_TURFWAR_PLAN.md` has a pre-existing one-line whitespace change (leading blank line) that is not part of this work and was left alone.

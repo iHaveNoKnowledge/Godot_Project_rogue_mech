@@ -434,4 +434,6 @@
 - **Verification:** `mech_factory_loadout_verify` 16/16, `mech_factory_enemy_profile_verify` 10/10, full `run_tests.sh` exit 0 with 0 SCRIPT ERROR.
 - **Remaining:** see OPEN_ISSUES §5. Next slices in order: weapon/attack profile, ally and backup spawners, frame family, player roster.
 - **Error log:** OPEN_ISSUES §5, "Errors found during the migration". Most important: the missing gitignored `Mech_00_Anim.fbx` blocks `enemy_melee_anim_verify`.
+- **Slice 3 (2026-11-30, fad17640):** ammo, fire style, and shield profiles moved into the factory. Verified by `mech_factory_weapon_profile_verify` 15/15 and `enemy_ammo_and_tactical_melee_verify` 36/36.
+- **Slice 4 (2026-11-30):** base stats moved from `EnemyAttackTemplates` into `MechBlueprint`. The old class is now a facade. Verified by `mech_factory_base_stats_verify` 12/12. Two stale suites are logged in OPEN_ISSUES §5 items 7 and 8.
 

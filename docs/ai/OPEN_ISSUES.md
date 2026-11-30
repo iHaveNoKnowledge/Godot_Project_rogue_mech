@@ -232,4 +232,11 @@ Goal: one source of truth for mech construction. Enemies first, then allies, bac
 4. **Enemy dash/energy** (regen during cooldown): fixed in `39f9d43d`.
 5. **`tests/enemy_melee_anim_verify.tscn` fails 10/10 (environmental, not code).** `Mech_00_Anim.fbx` lives under `download/`, which is gitignored, and is not present in this checkout. `MechaActionAnimator` then returns false and the test fails. Fix: copy `download/Mech_00/Char_Anim/Mech_00_Anim.fbx` from the machine that has it. This suite is not in `run_tests.sh`.
 6. **`clip_retarget_verify` format-string leak** (`mean=%.1f` printed raw): not reproducible in the current file; the format is applied correctly. Marked resolved.
+7. **`tests/melee_verify.tscn` fails 5/13 (stale, pre-existing).** It expects a rusher `attack_range` of 3.5 and a collision-based swing. R21 (melee pacing) changed the rusher to an 8.5 range with a telegraphed lunge, and the test was not updated. It already failed at HEAD before the migration. It is not in `run_tests.sh`. Fix: rewrite the scenario around the lunge model.
+8. **`tests/test_faction_economy_and_ai.gd` cannot run with `-s`.** Compiling `global_data.gd` needs the `EventBus` autoload, which is not loaded in script mode. Run it as a scene, or drop it. It is not in `run_tests.sh`.
+
+
+### Slice 4: base combat stats (done)
+- `EnemyAttackTemplates` keeps its API as a facade. The numbers moved to `MechBlueprint.enemy_stats()` / `enemy_hp()`, copied from the source with the enum names replaced by integers.
+- `MechFactory.apply_enemy_base_stats()` writes the stats. `enemy_dummy._apply_archetype_stats()` calls it.
 

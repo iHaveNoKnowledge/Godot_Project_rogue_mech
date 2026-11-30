@@ -429,14 +429,8 @@ func _setup_state_machine() -> void:
 
 
 func _apply_archetype_stats() -> void:
-	var stats = EnemyAttackTemplates.get_stats(archetype)
-	if stats.is_empty():
+	if not MechFactory.apply_enemy_base_stats(self, archetype):
 		return
-	move_speed = stats["move_speed"]
-	roller_speed = float(stats.get("roller_speed", 14.0))
-	attack_range = stats["attack_range"]
-	attack_damage = stats["attack_damage"]
-	attack_cooldown = stats["attack_cooldown"]
 
 	var is_boss: bool = (squad_role == "commander") or (pilot_data.get("is_boss", false))
 	var is_ace: bool = int(pilot_data.get("tier", 1)) >= 3 or pilot_trait in ["Aggressive", "Tactical"]

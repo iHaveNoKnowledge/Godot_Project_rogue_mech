@@ -179,3 +179,18 @@ static func apply_enemy_shield_profile(enemy: Object, archetype: int) -> void:
 	if hp > 0.0:
 		enemy.set("shield_active", true)
 
+
+## Writes base combat stats (speed, range, damage, cooldown) from the blueprint.
+## Returns false for an archetype with no stats, so the caller can stop early
+## exactly as before.
+static func apply_enemy_base_stats(enemy: Object, archetype: int, is_full: bool = false) -> bool:
+	var stats := MechBlueprint.enemy_stats(archetype, is_full)
+	if stats.is_empty():
+		return false
+	enemy.set("move_speed", float(stats["move_speed"]))
+	enemy.set("roller_speed", float(stats.get("roller_speed", 14.0)))
+	enemy.set("attack_range", float(stats["attack_range"]))
+	enemy.set("attack_damage", float(stats["attack_damage"]))
+	enemy.set("attack_cooldown", float(stats["attack_cooldown"]))
+	return true
+

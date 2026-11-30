@@ -157,3 +157,25 @@ static func _faction_tier_for(faction_id: String) -> int:
 		return randi_range(1, 3) if FS.get_time_days() >= 15 else randi_range(1, 2)
 	return FS.get_tier(faction_id)
 
+
+## Writes the ammo fields for an enemy: magazine, reload time, and reserve.
+## Returns the number of fields written.
+static func apply_enemy_ammo_profile(enemy: Object, archetype: int, is_boss: bool, is_ace: bool) -> int:
+	var p := MechBlueprint.enemy_ammo_profile(archetype, is_boss, is_ace)
+	var written := 0
+	for key in p:
+		enemy.set(key, p[key])
+		written += 1
+	return written
+
+
+## Writes the shield plate fields. Non-shield archetypes end up with no shield.
+static func apply_enemy_shield_profile(enemy: Object, archetype: int) -> void:
+	var p := MechBlueprint.enemy_shield_profile(archetype)
+	var hp: float = float(p["max_hp"])
+	enemy.set("shield_max_hp", hp)
+	enemy.set("shield_current_hp", hp)
+	enemy.set("shield_type", str(p["type"]))
+	if hp > 0.0:
+		enemy.set("shield_active", true)
+

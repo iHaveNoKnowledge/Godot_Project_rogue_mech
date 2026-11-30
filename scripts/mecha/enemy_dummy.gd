@@ -441,25 +441,8 @@ func _apply_archetype_stats() -> void:
 	var is_boss: bool = (squad_role == "commander") or (pilot_data.get("is_boss", false))
 	var is_ace: bool = int(pilot_data.get("tier", 1)) >= 3 or pilot_trait in ["Aggressive", "Tactical"]
 
-	# Set finite magazine & reserve ammo per tier and archetype
-	if archetype == 1:  # RANGED
-		max_ammo = 25
-		reload_time = 3.0
-		var mag_mult: int = 8 if is_boss else (4 if is_ace else 3)
-		reserve_ammo = max_ammo * mag_mult
-	elif archetype == 2:  # HEAVY (cannon / charge)
-		max_ammo = 6
-		reload_time = 4.0
-		var mag_mult: int = 6 if is_boss else (3 if is_ace else 2)
-		reserve_ammo = max_ammo * mag_mult
-	elif archetype == 5:  # SHIELD_RANGED (shield + gun)
-		max_ammo = 25
-		reload_time = 3.0
-		var mag_mult: int = 6 if is_boss else (3 if is_ace else 2)
-		reserve_ammo = max_ammo * mag_mult
-	else:
-		max_ammo = 0
-		reserve_ammo = -1 # Melee / Support archetypes stay ammo-free
+	# Finite magazine and reserve per archetype and rank (blueprint table).
+	MechFactory.apply_enemy_ammo_profile(self, archetype, is_boss, is_ace)
 
 	_build_fire_core()
 
@@ -490,20 +473,10 @@ func switch_to_melee_fallback() -> void:
 # paced by the AI state machine (attack_timer), so the core's own cooldown is
 # disabled (fire_interval = 0) — it owns ammo/reload/heat + projectile spawning.
 func _build_fire_core() -> void:
-	var color := Color(1.0, 0.35, 0.2)
-	match archetype:
-		0: color = Color(1.0, 0.55, 0.2)   # Rusher: orange
-		2: color = Color(0.9, 0.25, 0.25)  # Heavy: red
-		3: color = Color(0.6, 0.85, 0.35)  # Support: lime
-		4: color = Color(0.35, 0.6, 1.0)   # Shield melee: steel blue
-		5: color = Color(1.0, 0.6, 0.2)    # Shield ranged: amber
-	# Each ranged archetype fires one of the three attack types (heat/pierce/
-	# blunt) so the type minigame applies to enemy fire too — pierce bullets,
-	# blunt cannon shells, heat missiles.
-	var attack_type := "pierce"
-	match archetype:
-		2: attack_type = "blunt"
-		3: attack_type = "heat"
+	# Tracer colour and damage type come from the blueprint (heat/pierce/blunt).
+	var style := MechBlueprint.enemy_fire_style(archetype)
+	var color: Color = style["color"]
+	var attack_type: String = style["damage_type"]
 	fire_core = WeaponCore.from_stats({
 		"attack_damage": attack_damage,
 		"attack_cooldown": attack_cooldown,
@@ -540,21 +513,7 @@ func _process(delta: float) -> void:
 # is a safe no-op for non-shield enemies. Plates never regenerate — HP shown
 # here is all they get for the fight.
 func _apply_shield_stats() -> void:
-	match archetype:
-		4:  # SHIELD_MELEE — heavy anti-blunt slab (soaks the player's swings)
-			shield_max_hp = 180.0
-			shield_current_hp = shield_max_hp
-			shield_type = "blunt"
-		5:  # SHIELD_RANGED — lighter anti-pierce field plate
-			shield_max_hp = 120.0
-			shield_current_hp = shield_max_hp
-			shield_type = "pierce"
-		_:
-			shield_max_hp = 0.0
-			shield_current_hp = 0.0
-			shield_type = ""
-	if shield_max_hp > 0.0:
-		shield_active = true
+	MechFactory.apply_enemy_shield_profile(self, archetype)
 
 
 func set_shield_up(on: bool) -> void:

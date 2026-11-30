@@ -117,3 +117,58 @@ static func enemy_palette(archetype: int) -> Dictionary:
 static func enemy_body_scale(archetype: int) -> float:
 	return float(ENEMY_BODY_SCALE.get(archetype, 1.0))
 
+
+## Magazine and reload per archetype. mag_mult is reserve magazines: boss, ace,
+## or grunt. Archetypes not listed are ammo-free (max_ammo 0, reserve -1).
+const ENEMY_AMMO := {
+	1: {"max_ammo": 25, "reload_time": 3.0, "mag_boss": 8, "mag_ace": 4, "mag_grunt": 3},  # RANGED
+	2: {"max_ammo": 6, "reload_time": 4.0, "mag_boss": 6, "mag_ace": 3, "mag_grunt": 2},   # HEAVY
+	5: {"max_ammo": 25, "reload_time": 3.0, "mag_boss": 6, "mag_ace": 3, "mag_grunt": 2},  # SHIELD RANGED
+}
+
+## Tracer colour and damage type per archetype. Rusher, melee-only units, and
+## others use the default colour and pierce.
+const ENEMY_FIRE_COLOR := {
+	0: Color(1.0, 0.55, 0.2),   # Rusher: orange
+	2: Color(0.9, 0.25, 0.25),  # Heavy: red
+	3: Color(0.6, 0.85, 0.35),  # Support: lime
+	4: Color(0.35, 0.6, 1.0),   # Shield melee: steel blue
+	5: Color(1.0, 0.6, 0.2),    # Shield ranged: amber
+}
+const ENEMY_FIRE_TYPE := {
+	2: "blunt",  # Heavy cannon shells
+	3: "heat",   # Support missiles
+}
+
+## Shield plates per archetype (only the shield archetypes carry one).
+const ENEMY_SHIELD := {
+	4: {"max_hp": 180.0, "type": "blunt"},   # SHIELD MELEE: anti-blunt slab
+	5: {"max_hp": 120.0, "type": "pierce"},  # SHIELD RANGED: anti-pierce field
+}
+
+
+static func enemy_ammo_profile(archetype: int, is_boss: bool, is_ace: bool) -> Dictionary:
+	if not ENEMY_AMMO.has(archetype):
+		# Ammo-free: reload time is left untouched, as before the migration.
+		return {"max_ammo": 0, "reserve_ammo": -1}
+	var a: Dictionary = ENEMY_AMMO[archetype]
+	var mag: int = int(a["mag_boss"]) if is_boss else (int(a["mag_ace"]) if is_ace else int(a["mag_grunt"]))
+	return {
+		"max_ammo": int(a["max_ammo"]),
+		"reload_time": float(a["reload_time"]),
+		"reserve_ammo": int(a["max_ammo"]) * mag,
+	}
+
+
+static func enemy_fire_style(archetype: int) -> Dictionary:
+	return {
+		"color": ENEMY_FIRE_COLOR.get(archetype, Color(1.0, 0.35, 0.2)),
+		"damage_type": str(ENEMY_FIRE_TYPE.get(archetype, "pierce")),
+	}
+
+
+static func enemy_shield_profile(archetype: int) -> Dictionary:
+	if ENEMY_SHIELD.has(archetype):
+		return (ENEMY_SHIELD[archetype] as Dictionary).duplicate(true)
+	return {"max_hp": 0.0, "type": ""}
+

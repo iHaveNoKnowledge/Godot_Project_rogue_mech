@@ -1196,54 +1196,7 @@ func _physics_process(delta: float) -> void:
 # Applies the per-archetype energy economy after archetype stats land (so the
 # costs/drains match how each enemy fights). See the tuning table above.
 func _apply_energy_tuning() -> void:
-	match archetype:
-		0:  # RUSHER — aggressive brawler: dashes + swings are pricey, regen fast,
-			# short withdrawals, sprints away and comes right back.
-			dash_energy_cost = 20.0
-			attack_energy_cost = 6.0
-			energy_regen_rate = 12.0
-			low_energy_threshold = 15.0
-			recharged_energy = 50.0
-			flee_speed_mult = 1.5
-		1:  # RANGED — sustained fire outpaces regen (6/shot @ 0.6s > 8/s), pulls
-			# out early to keep distance and returns only when fully recharged.
-			dash_energy_cost = 18.0
-			attack_energy_cost = 6.0
-			energy_regen_rate = 8.0
-			low_energy_threshold = 25.0
-			recharged_energy = 70.0
-			flee_speed_mult = 1.1
-		2:  # HEAVY — near-efficient: the charge is the only real drain, so it
-			# rarely runs dry; a fleeing heavy is SLOW (easy to punish).
-			dash_energy_cost = 18.0
-			attack_energy_cost = 5.0
-			charge_energy_cost = 5.0
-			energy_regen_rate = 7.0
-			low_energy_threshold = 15.0
-			recharged_energy = 40.0
-			flee_speed_mult = 0.9
-		3:  # SUPPORT — heals are cheap (5 per 1s cycle < 9/s regen), stays in
-			# the fight and retreats at a normal pace.
-			dash_energy_cost = 18.0
-			attack_energy_cost = 5.0
-			energy_regen_rate = 9.0
-			low_energy_threshold = 20.0
-			recharged_energy = 60.0
-			flee_speed_mult = 1.2
-		4:  # SHIELD MELEE — deliberate brawler: slow-ish regen, fights long.
-			dash_energy_cost = 18.0
-			attack_energy_cost = 6.0
-			energy_regen_rate = 8.0
-			low_energy_threshold = 15.0
-			recharged_energy = 45.0
-			flee_speed_mult = 1.1
-		5:  # SHIELD RANGED — sustained fire drains it like a regular ranged unit.
-			dash_energy_cost = 18.0
-			attack_energy_cost = 6.0
-			energy_regen_rate = 8.0
-			low_energy_threshold = 25.0
-			recharged_energy = 70.0
-			flee_speed_mult = 1.1
+	MechFactory.apply_enemy_energy_profile(self, archetype)
 
 
 # --- Rusher dash ------------------------------------------------------------

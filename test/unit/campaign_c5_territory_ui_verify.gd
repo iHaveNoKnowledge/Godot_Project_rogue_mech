@@ -34,7 +34,11 @@ func _ready() -> void:
 	_seed()
 	var map = CampaignNodeMapScene.instantiate()
 	add_child(map)
+	map.size = Vector2(1900, 1000)
 	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(not map._end_turn_button.get_global_rect().intersects(map._player_force_panel.get_global_rect()), "END CAMPAIGN TURN does not overlap the detachment panel")
+	_check(map._player_force_panel.get_global_rect().size.y > 100.0, "the detachment panel reports its full height")
 	_test_selection_and_panel(map)
 	_test_war_buttons(map)
 	map.queue_free()

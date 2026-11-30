@@ -26,6 +26,8 @@ const STREET := 30.0
 const MAP_SEED := 1130
 const TRAPEZOID_CHANCE := 0.25
 const SQUARE_TOLERANCE := 0.1
+const MIN_SHARED_EDGE := 40.0
+const BLOCK_SCENARIO_ID := "block_frontier"
 
 ## PLACEHOLDER assignment for the frontier_skirmish scenario only. Other
 ## scenarios must supply their own mapping. Blocks not listed stay unowned.
@@ -128,8 +130,47 @@ static func _area(rect: Variant) -> float:
 	return r.size.x * r.size.y
 
 
-## Default block-to-territory assignment for the current scenario data.
+## Block-to-territory assignment for the current scenario data.
+## block_frontier: every block is its own territory (terr_<block id>).
 static func assignments_for_scenario(scenario_id: String) -> Dictionary:
+	if scenario_id == BLOCK_SCENARIO_ID:
+		var out := {}
+		for b in get_blocks():
+			var bid := str(b["id"])
+			out[bid] = territory_id_for_block(bid)
+		return out
 	if scenario_id == "frontier_skirmish":
 		return FRONTIER_ASSIGNMENTS.duplicate()
 	return {}
+
+
+## Territory id that owns a block in the block scenario.
+static func territory_id_for_block(block_id: String) -> String:
+	return "terr_" + block_id
+
+
+## Pairs of block ids that share a street edge. Two blocks are adjacent when
+## one edge lies exactly one STREET away from the other and the two edges
+## overlap by at least MIN_SHARED_EDGE. Returns [[a, b], ...] with a < b.
+static func adjacency_pairs(blocks: Array) -> Array:
+	var pairs: Array = []
+	for i in range(blocks.size()):
+		for j in range(i + 1, blocks.size()):
+			var a: Rect2 = blocks[i]["rect"]
+			var b: Rect2 = blocks[j]["rect"]
+			var side_by_side := absf(a.end.x + STREET - b.position.x) < 0.5 or absf(b.end.x + STREET - a.position.x) < 0.5
+			var stacked := absf(a.end.y + STREET - b.position.y) < 0.5 or absf(b.end.y + STREET - a.position.y) < 0.5
+			var linked := false
+			if side_by_side and _overlap(a.position.y, a.end.y, b.position.y, b.end.y) >= MIN_SHARED_EDGE:
+				linked = true
+			elif stacked and _overlap(a.position.x, a.end.x, b.position.x, b.end.x) >= MIN_SHARED_EDGE:
+				linked = true
+			if linked:
+				var ida := str(blocks[i]["id"])
+				var idb := str(blocks[j]["id"])
+				pairs.append([ida, idb] if ida < idb else [idb, ida])
+	return pairs
+
+
+static func _overlap(a0: float, a1: float, b0: float, b1: float) -> float:
+	return maxf(0.0, minf(a1, b1) - maxf(a0, b0))

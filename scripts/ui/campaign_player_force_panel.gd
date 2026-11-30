@@ -43,7 +43,12 @@ func _ready() -> void:
 	var root := VBoxContainer.new()
 	root.name = "PlayerForceRoot"
 	root.add_theme_constant_override("separation", 6)
+	root.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	add_child(root)
+	# A plain Control does not report its child's height to the sidebar, so the
+	# sidebar placed END CAMPAIGN TURN on top of the buttons below. Report it here.
+	root.minimum_size_changed.connect(_sync_height.bind(root))
+	_sync_height(root)
 
 	_header_label = Label.new()
 	_header_label.name = "HeaderLabel"
@@ -105,6 +110,7 @@ func _ready() -> void:
 	root.add_child(_result_label)
 
 	_built = true
+	_sync_height(root)
 	refresh()
 
 
@@ -390,3 +396,11 @@ func _on_station_pressed() -> void:
 
 func _on_unstation_pressed() -> void:
 	unstation()
+
+
+## Keeps this panel as tall as its content so parent containers never overlap it.
+func _sync_height(root: Control) -> void:
+	if root == null:
+		return
+	custom_minimum_size = Vector2(0, root.get_combined_minimum_size().y)
+	size_flags_horizontal = Control.SIZE_FILL

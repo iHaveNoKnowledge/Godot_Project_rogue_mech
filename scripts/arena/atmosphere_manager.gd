@@ -4,13 +4,13 @@ extends Node
 
 ## Field-grade targets (Front Mission 4/5 Online-style: dusty, desaturated, low-key).
 ## Saturation < 1 pulls every colour toward grey; brightness < 1 lowers the key.
-const GRADE_ADJ_SATURATION := 0.72
-const GRADE_ADJ_CONTRAST := 1.10
-const GRADE_ADJ_BRIGHTNESS := 0.94
-const GRADE_TONEMAP_EXPOSURE := 0.96
-const GRADE_SKY_DESATURATION := 0.40
-const GRADE_SKY_VALUE_SCALE := 0.88
-const GRADE_SUN_DESATURATION := 0.18
+const GRADE_ADJ_SATURATION := 0.45
+const GRADE_ADJ_CONTRAST := 1.15
+const GRADE_ADJ_BRIGHTNESS := 0.86
+const GRADE_TONEMAP_EXPOSURE := 0.90
+const GRADE_SKY_DESATURATION := 0.65
+const GRADE_SKY_VALUE_SCALE := 0.80
+const GRADE_SUN_DESATURATION := 0.35
 
 
 func _ready() -> void:

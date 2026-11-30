@@ -1,8 +1,8 @@
 extends Node
-## Verifies the 3D Training Room: scene loads, the player mech is spawned in group "player",
-## the AI-type and behaviour option tables are complete and resolvable, spawning places AI
-## mechs with the right archetype and grid positions, clearing removes them, and GameManager
-## exposes enter_training_room().
+## Verifies the 3D Training Room: option tables, spawn grid, terrain layout (walls, cover,
+## ledge, raised platform + ramp, start area kept clear), fall-respawn rule, catalog filters,
+## loadout building, live armor/frame changes that actually dress the player mech, and
+## GameManager.enter_training_room().
 
 const TRAINING_SCENE := "res://scenes/training/training_room.tscn"
 const TrainingRoomScript = preload("res://scripts/ui/training_room_controller.gd")
@@ -20,8 +20,17 @@ func _check(cond: bool, test_name: String) -> void:
 		printerr("TRAINING_FAIL: " + test_name)
 
 
+func _overlaps_start(entry: Dictionary) -> bool:
+	# Start clearance rectangle: x in [-3, 3], z in [4, 11] around PLAYER_START (0, 8).
+	var pos: Vector3 = entry["pos"]
+	var size: Vector3 = entry["size"]
+	var x_gap := absf(pos.x) - size.x * 0.5
+	var z_gap := absf(pos.z - 7.5) - size.z * 0.5
+	return x_gap < 3.0 and z_gap < 3.5
+
+
 func _ready() -> void:
-	# Option tables (pure data, no scene needed).
+	# --- Option tables ---------------------------------------------------------
 	var archetypes: Array = TrainingRoomScript.archetype_options()
 	var behaviors: Array = TrainingRoomScript.behavior_options()
 	_check(archetypes.size() == 6, "six AI archetypes offered (matches Archetype enum 0..5)")
@@ -38,28 +47,94 @@ func _ready() -> void:
 	_check(behaviors.size() >= 2 and str(behaviors[0]["trait"]) == "Balanced",
 		"behaviour list starts with Balanced and has alternatives")
 
-	# Spawn grid is distinct and row-major.
+	# --- Spawn grid ------------------------------------------------------------
 	var p0 := TrainingRoomScript.spawn_position(0)
 	var p1 := TrainingRoomScript.spawn_position(1)
 	var p3 := TrainingRoomScript.spawn_position(3)
 	_check(not p0.is_equal_approx(p1), "consecutive spawn slots differ")
 	_check(is_equal_approx(p3.z, p0.z - TrainingRoomScript.SPAWN_SPACING), "fourth slot starts a new row toward -Z")
 
+	# --- Terrain layout --------------------------------------------------------
+	var layout: Array = TrainingRoomScript.obstacle_layout()
+	var kinds := {}
+	var in_bounds := true
+	var start_clear := true
+	var ramp_rises := false
+	for entry in layout:
+		var k := str(entry["kind"])
+		kinds[k] = int(kinds.get(k, 0)) + 1
+		var pos: Vector3 = entry["pos"]
+		if absf(pos.x) > 61.0 or absf(pos.z) > 61.0:
+			in_bounds = false
+		if float(entry["pitch"]) == 0.0 and float(entry["yaw"]) == 0.0 and _overlaps_start(entry):
+			start_clear = false
+		if k == "ramp":
+			var rot_basis := Basis.from_euler(Vector3(deg_to_rad(float(entry["pitch"])), 0.0, 0.0))
+			var top := rot_basis * Vector3(0.0, 0.0, 4.5)
+			ramp_rises = top.y > 0.0 and top.z > 0.0
+	_check(int(kinds.get("wall", 0)) >= 5, "walls: four boundary walls plus inner walls")
+	_check(int(kinds.get("cover", 0)) >= 3, "at least three cover blocks")
+	_check(int(kinds.get("ledge", 0)) >= 1, "at least one low ledge")
+	_check(int(kinds.get("platform", 0)) >= 1 and int(kinds.get("ramp", 0)) >= 1, "raised platform has a ramp")
+	_check(in_bounds, "all obstacles lie inside the 120m range")
+	_check(start_clear, "start area around the player spawn is clear of obstacles")
+	_check(ramp_rises, "ramp slope rises toward the platform (+Z)")
+
+	# --- Fall-respawn rule ------------------------------------------------------
+	_check(TrainingRoomScript.needs_respawn(-7.0), "mech below the fall limit triggers respawn")
+	_check(not TrainingRoomScript.needs_respawn(0.2), "mech on the ground does not trigger respawn")
+
+	# --- Catalog filters -------------------------------------------------------
+	var armor_in := [{"name": "ok"}, {"name": "bp", "blueprint_only": true}, "junk"]
+	_check(TrainingRoomScript.eligible_armor(armor_in).size() == 1, "eligible_armor drops blueprint-only and non-dict entries")
+	var frame_in := [{"name": "std", "type": "Standard"}, {"name": "vk", "type": "Valkyrion Tier"}]
+	_check(TrainingRoomScript.eligible_frames(frame_in).size() == 1, "eligible_frames drops Valkyrion-tier frames")
+
+	# --- Loadout building -------------------------------------------------------
+	var loadout: Dictionary = TrainingRoomScript.build_loadout(
+		{"body": {"name": "plate", "color": Color.RED}}, {"body": {"name": "frame"}})
+	_check(loadout.size() == GlobalData.MECHA_SLOTS.size(), "build_loadout covers every mech slot")
+	var body: Dictionary = loadout["body"]
+	_check(bool((body["armor"] as Dictionary).get("equipped", false)), "chosen armor is marked equipped")
+	_check((body["armor"] as Dictionary)["color"] == TrainingRoomScript.STEEL_PAINT, "armor paint is the sandbox steel")
+	_check((loadout["arm_left"]["armor"] as Dictionary).is_empty(), "unchosen slot stays bare")
+
+	# --- Scene: spawn, dress, customise, respawn --------------------------------
 	var packed := load(TRAINING_SCENE) as PackedScene
 	_check(packed != null, "training room scene loads")
 	if packed:
 		var room := packed.instantiate()
 		add_child(room)
-		_check(room.get("title_label") != null and room.get("status_label") != null,
-			"HUD labels are built")
-		_check(room.get("back_button") != null and room.back_button.text == "BACK  TO  MENU",
-			"back button is built with the expected text")
-		_check(room.get("archetype_pick") != null and room.archetype_pick.item_count == archetypes.size(),
-			"AI type picker lists every archetype")
-		_check(room.get("behavior_pick") != null and room.behavior_pick.item_count == behaviors.size(),
-			"AI behaviour picker lists every trait")
-		_check(room.get("player_mecha") != null and room.player_mecha.is_in_group("player"),
-			"player mech is spawned in group player")
+		_check(room.get("title_label") != null and room.get("status_label") != null, "HUD labels are built")
+		_check(room.get("back_button") != null and room.back_button.text == "BACK  TO  MENU", "back button text is correct")
+		_check(room.archetype_pick.item_count == archetypes.size(), "AI type picker lists every archetype")
+		_check(room.behavior_pick.item_count == behaviors.size(), "AI behaviour picker lists every trait")
+		_check(room.player_mecha != null and room.player_mecha.is_in_group("player"), "player mech is spawned in group player")
+
+		var catalog_ok := false
+		for slot in GlobalData.MECHA_SLOTS:
+			if (room._armor_options.get(slot, []) as Array).size() > 0:
+				catalog_ok = true
+		_check(catalog_ok, "armor catalog offers at least one eligible part")
+
+		var dressed: int = room.visible_player_mesh_count()
+		for slot in GlobalData.MECHA_SLOTS:
+			room.set_armor_choice(slot, 0)
+		var bare: int = room.visible_player_mesh_count()
+		_check(dressed > bare, "mech on entry shows more meshes than bare frames (not naked)")
+		_check(bare > 0, "bare frames still render (skeleton is visible)")
+		for slot in GlobalData.MECHA_SLOTS:
+			room.set_armor_choice(slot, 1)
+		_check(room.visible_player_mesh_count() > bare, "re-selecting armor adds meshes back")
+		_check(not room.set_armor_choice("nope", 0), "unknown slot is rejected")
+		_check(not room.set_armor_choice("body", 999), "out-of-range armor index is rejected")
+		_check(not room.set_frame_choice("body", -1), "negative frame index is rejected")
+
+		room.player_mecha.global_position = Vector3(0.0, -10.0, 0.0)
+		room.respawn_player()
+		_check(absf(room.player_mecha.global_position.y - TrainingRoomScript.PLAYER_START.y) < 0.01
+			and absf(room.player_mecha.global_position.z - TrainingRoomScript.PLAYER_START.z) < 0.01,
+			"respawn returns a fallen mech to the start point")
 
 		var placed: Array = room.spawn_ai(2, 1, 2)
 		_check(placed.size() == 2, "spawn_ai places the requested count")

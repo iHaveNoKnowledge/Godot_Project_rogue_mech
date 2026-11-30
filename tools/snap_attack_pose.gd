@@ -30,6 +30,12 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	mecha.process_mode = Node.PROCESS_MODE_DISABLED
+	# Optional third argument "frame": set every slot to BARE FRAME so only the inner frame swings.
+	# (Hiding ArmorMesh alone is not enough: the frame is not drawn while armor is equipped.)
+	if args.size() >= 3 and args[2] == "frame":
+		for slot in GlobalData.MECHA_SLOTS:
+			room.set_armor_choice(slot, 0)
+		await get_tree().process_frame
 	# Retargeted path is off by default in combat; this tool exists to look at it.
 	MechaActionAnimatorScript.use_retargeted_attack = true
 
@@ -63,3 +69,4 @@ func _ready() -> void:
 			img.save_png(path)
 			print("SNAP saved: " + path)
 	get_tree().quit(0)
+

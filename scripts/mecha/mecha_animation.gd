@@ -59,6 +59,7 @@ func _ready() -> void:
 	clip_retarget = MechaClipRetarget.new()
 	clip_retarget.name = "ClipRetarget"
 	add_child(clip_retarget)
+	action_animator.clip_source = clip_retarget
 	_refresh_node_refs()
 	EventBus.mecha_occupancy_changed.connect(_on_occupancy_changed)
 # Resolves the mech's part-slot nodes. Called on _ready AND lazily whenever a
@@ -163,6 +164,13 @@ func _update_clip_animation(delta: float) -> void:
 	if ds != null and ds.get("is_dashing") == true:
 		debug_branch = "procedural_pulse"
 		_run_procedural(delta)
+		return
+	# An active attack clip owns the whole body. The run driver must not switch sources under it
+	# (that would thrash the shared player each frame), so the swing is applied here instead.
+	if action_animator != null and action_animator.clip_attack_active():
+		debug_branch = "clip_attack"
+		action_animator.update(delta)
+		action_animator.apply_to_joints(_build_joints_dict(), 1.0, false)
 		return
 	_walk.is_moving = mecha.velocity.length() > 0.8
 	if not _walk.is_moving or clip_retarget == null:

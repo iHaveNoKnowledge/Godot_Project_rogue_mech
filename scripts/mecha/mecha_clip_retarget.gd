@@ -26,6 +26,17 @@ const CLIP_ALIASES := {
 	MechaRig.CLIP_RUN: "RunCycle",
 }
 
+## Melee attack clips: one GLB skin (same 85-joint innerframe skeleton as the run) carrying
+## the six Mech_Attack* animations, retargeted from the ARP source in Blender. Unlike the run,
+## attacks are NOT looped: MechaActionAnimator owns their timing and drives them through
+## sample_clip_at(), so strike and completion events stay in one place.
+const ATTACK_SOURCE := "res://scenes/mecha/animations/innerframe_attack_clips.glb"
+const ATTACK_CLIPS: Array = [
+	"Mech_Attack1_L", "Mech_Attack1_R",
+	"Mech_Attack2_L", "Mech_Attack2_R",
+	"Mech_Attack3_L", "Mech_Attack3_R",
+]
+
 # The run clip's ground speed, measured from the baked cycle itself:
 # stride x cadence-per-unit-rate. Rebaked clip (grounded stride ~4.85m,
 # cadence/rate ~1.75): rate = h_speed / 8.5 holds sync ~= 1.0 through cruise.
@@ -117,7 +128,54 @@ func _ready() -> void:
 		_build_source(clip_name, String(CLIP_SOURCES[clip_name]))
 	if _sources.has(MechaRig.CLIP_RUN):
 		_use_source(MechaRig.CLIP_RUN)
+	_build_attack_sources()
 	register_json_clip(MechaRig.CLIP_SPRINT_KIMODO, SPRINT_JSON_PATH)
+
+
+## One instance of the attack GLB serves every attack clip: the skeleton is shared and each
+## clip is a separate animation on the same AnimationPlayer. Non-looping, manual stepping.
+func _build_attack_sources() -> void:
+	if not ResourceLoader.exists(ATTACK_SOURCE):
+		return
+	var packed: PackedScene = load(ATTACK_SOURCE)
+	if packed == null or not packed.can_instantiate():
+		return
+	var inst: Node = packed.instantiate()
+	add_child(inst)
+	_free_meshes(inst)
+	var skel := _find_skeleton(inst)
+	var pl := _find_player(inst)
+	if skel == null or pl == null:
+		inst.queue_free()
+		return
+	pl.playback_process_mode = AnimationPlayer.ANIMATION_PROCESS_MANUAL
+	for clip_name in ATTACK_CLIPS:
+		if not pl.has_animation(clip_name):
+			continue
+		pl.get_animation(clip_name).loop_mode = Animation.LOOP_NONE
+		_sources[clip_name] = {"skeleton": skel, "player": pl, "anim_name": clip_name}
+
+
+## Pose for an attack clip at an explicit clip time, written onto the pivots like advance_and_apply.
+## Switches the active source if needed and remembers where the run left off. Returns false when
+## the clip is unknown, so the caller can keep its procedural fallback.
+func sample_clip_at(clip_name: String, t: float, joints: Dictionary, body_base_y: float) -> bool:
+	if not _sources.has(clip_name) or _json_clips.has(clip_name):
+		return false
+	if active_clip != clip_name:
+		_use_source(clip_name)
+	if player == null:
+		return false
+	player.seek(clampf(t, 0.0, player.current_animation_length), true)
+	_apply_pose(joints, body_base_y)
+	return true
+
+
+## Remembers the playback position of the source we are leaving, so the run resumes where it was.
+func _store_position() -> void:
+	if active_clip == "" or player == null or not _sources.has(active_clip):
+		return
+	_sources[active_clip]["pos"] = player.current_animation_position
 
 
 ## Registers a transfer-baked JSON clip (MechaJsonClip). No-ops when the
@@ -165,6 +223,8 @@ func _use_source(clip_name: String) -> void:
 	var src: Dictionary = _sources.get(clip_name, {})
 	if src.is_empty():
 		return
+	if active_clip != clip_name:
+		_store_position()
 	skeleton = src["skeleton"]
 	player = src["player"]
 	active_clip = clip_name
@@ -172,7 +232,11 @@ func _use_source(clip_name: String) -> void:
 	_cache_rest()
 	var anim_name: String = src.get("anim_name", clip_name)
 	player.play(anim_name)
-	player.seek(randf() * player.current_animation_length, true)
+	var resume: float = float(src.get("pos", -1.0))
+	if resume >= 0.0:
+		player.seek(clampf(resume, 0.0, player.current_animation_length), true)
+	else:
+		player.seek(randf() * player.current_animation_length, true)
 
 
 func has_clip(clip_name: String) -> bool:

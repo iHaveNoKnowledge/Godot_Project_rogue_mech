@@ -61,7 +61,7 @@ func _ready() -> void:
 			cam.look_at(mecha.global_position + Vector3(0.0, 3.0, 0.0), Vector3.UP)
 			cam.make_current()
 			if not rest_only:
-				ao.apply_to_joints(anim._build_joints_dict(), 1.0, false)
+				anim._apply_action_pose(anim._build_joints_dict(), false)
 			for i in range(4):
 				await get_tree().process_frame
 			var img := get_viewport().get_texture().get_image()

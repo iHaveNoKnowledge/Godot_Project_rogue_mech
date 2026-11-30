@@ -93,6 +93,18 @@ func _ready() -> void:
 	var pivot_out: Node3D = j2["arm_left"]
 	_check(pivot_out.rotation.distance_to(Vector3.ZERO) > 0.05, "animator writes a non-rest arm pose through the source")
 
+	# --- Skinned attack display (AttackRigDisplay) ---------------------------------
+	const AttackRigDisplayScript = preload("res://scripts/mecha/attack_rig_display.gd")
+	var disp = AttackRigDisplayScript.new()
+	add_child(disp)
+	_check(not disp.is_showing(), "display starts hidden")
+	_check(disp.show_clip("Mech_Attack1_L", 0.2), "display plays an attack clip on the skinned model")
+	_check(disp.is_showing(), "display is visible while a swing plays")
+	_check(not disp.show_clip("NoSuchAttack", 0.2), "display rejects an unknown clip")
+	disp.hide_rig()
+	_check(not disp.is_showing(), "display hides when the swing ends")
+	_check(absf(AttackRigDisplayScript.DISPLAY_SCALE - 0.75) < 0.001, "display uses the measured 0.75 fit")
+
 	print("ATTACK_CLIP SUMMARY: %d checks, %d failed" % [_checks, _fails])
 	print("ATTACK_CLIP PASS" if _fails == 0 else "ATTACK_CLIP FAIL")
 	get_tree().quit(0 if _fails == 0 else 1)

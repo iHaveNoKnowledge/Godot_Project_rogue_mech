@@ -23,6 +23,8 @@ var foot_ik: MechaFootIK = null
 var _walk: MechaWalkingSystem = null
 var action_animator: MechaActionAnimator = null
 var clip_retarget: MechaClipRetarget = null
+const AttackRigDisplayScript = preload("res://scripts/mecha/attack_rig_display.gd")
+var attack_display = null # AttackRigDisplay (preloaded above); untyped so its methods resolve at runtime
 var debug_branch: String = ""
 var air_timer: float = 0.0
 var current_recoil: float = 0.0
@@ -56,6 +58,9 @@ func _ready() -> void:
 	action_animator = MechaActionAnimator.new()
 	action_animator.name = "ActionAnimator"
 	add_child(action_animator)
+	attack_display = AttackRigDisplayScript.new()
+	attack_display.name = "AttackRig"
+	add_child(attack_display)
 	clip_retarget = MechaClipRetarget.new()
 	clip_retarget.name = "ClipRetarget"
 	add_child(clip_retarget)
@@ -170,7 +175,7 @@ func _update_clip_animation(delta: float) -> void:
 	if action_animator != null and action_animator.clip_attack_active():
 		debug_branch = "clip_attack"
 		action_animator.update(delta)
-		action_animator.apply_to_joints(_build_joints_dict(), 1.0, false)
+		_apply_action_pose(_build_joints_dict(), false)
 		return
 	_walk.is_moving = mecha.velocity.length() > 0.8
 	if not _walk.is_moving or clip_retarget == null:
@@ -202,7 +207,7 @@ func _update_clip_animation(delta: float) -> void:
 	_update_shield_arm(delta)
 	if action_animator:
 		action_animator.update(delta)
-		action_animator.apply_to_joints(joints, 1.0, false)
+		_apply_action_pose(joints, false)
 
 
 # Lateral sidestep overlay for strafing. The run clip only knows forward,
@@ -352,7 +357,7 @@ func _run_procedural(delta: float) -> void:
 		action_animator.update(delta)
 		var joints := _build_joints_dict()
 		var is_stationary: bool = not _walk.is_moving
-		action_animator.apply_to_joints(joints, 1.0, is_stationary)
+		_apply_action_pose(joints, is_stationary)
 
 	if foot_ik:
 		foot_ik.update_ik(delta)
@@ -1068,3 +1073,30 @@ func _lerp_to_original(delta: float) -> void:
 		shin_right.rotation = shin_right.rotation.lerp(Vector3.ZERO, speed)
 func play_recoil() -> void:
 	current_recoil = recoil_amount
+
+
+## Action pose for this frame. During a Mech_Attack swing the skinned innerframe model carries the
+## pose and the armor/frame sockets are hidden; otherwise the pivot pose is written as before.
+func _apply_action_pose(joints: Dictionary, is_stationary: bool) -> void:
+	if action_animator == null:
+		return
+	if action_animator.clip_attack_active() and attack_display != null \
+			and attack_display.show_clip(action_animator.current_anim_name, action_animator.anim_time):
+		_set_sockets_visible(false)
+		return
+	_set_sockets_visible(true)
+	if attack_display != null:
+		attack_display.hide_rig()
+	action_animator.apply_to_joints(joints, 1.0, is_stationary)
+
+
+## Armor/frame sockets of the mech. Hiding a socket hides its plates and frame, nothing else.
+const POSE_SOCKETS: Array = ["Head", "Body", "ArmLeft", "ArmRight", "LegLeft", "LegRight"]
+
+func _set_sockets_visible(on: bool) -> void:
+	if mecha == null:
+		return
+	for socket_name in POSE_SOCKETS:
+		var node := mecha.get_node_or_null(socket_name) as Node3D
+		if node != null and node.visible != on:
+			node.visible = on

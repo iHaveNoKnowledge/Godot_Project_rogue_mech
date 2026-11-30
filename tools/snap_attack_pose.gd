@@ -40,17 +40,22 @@ func _ready() -> void:
 		"side": Vector3(9.0, 3.6, 0.0),
 	}
 	var ao = anim.action_animator
-	ao.play_action(clip, 1.0, 0.06, 0.14)
+	# clip "rest" takes the baseline without any swing, so attack-only artifacts can be told apart.
+	var rest_only := clip == "rest"
+	if not rest_only:
+		ao.play_action(clip, 1.0, 0.06, 0.14)
 	var length: float = ao.anim_length
-	var moments := {"windup": 0.25, "strike": 0.45}
+	var moments := {"rest": 0.0} if rest_only else {"windup": 0.25, "strike": 0.45}
 	for moment in moments:
-		ao.anim_time = length * float(moments[moment])
-		ao.blend_weight = 1.0
+		if not rest_only:
+			ao.anim_time = length * float(moments[moment])
+			ao.blend_weight = 1.0
 		for view_name in views:
 			cam.global_position = mecha.global_position + views[view_name]
 			cam.look_at(mecha.global_position + Vector3(0.0, 3.0, 0.0), Vector3.UP)
 			cam.make_current()
-			ao.apply_to_joints(anim._build_joints_dict(), 1.0, false)
+			if not rest_only:
+				ao.apply_to_joints(anim._build_joints_dict(), 1.0, false)
 			for i in range(4):
 				await get_tree().process_frame
 			var img := get_viewport().get_texture().get_image()

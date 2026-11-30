@@ -286,12 +286,8 @@ func _build_catalog_body() -> void:
 
 	# Extra bulk for heavy grunts so the silhouette reads at a glance (true scale 4.725m base).
 	# Scale the root so collision, hitboxes, and visuals scale uniformly. Keep within realistic 4.7m - 5.2m band.
-	if archetype == 2:
-		scale = Vector3(1.10, 1.10, 1.10) # Heavy Titan: 5.20m
-	elif archetype == 3:
-		scale = Vector3(1.03, 1.03, 1.03) # Support: 4.86m
-	else:
-		scale = Vector3(1.0, 1.0, 1.0) # Rusher / Ranged / Shield: 4.725m (identical base to player)
+	var body_scale := MechBlueprint.enemy_body_scale(archetype)
+	scale = Vector3(body_scale, body_scale, body_scale) # Rusher/Ranged/Shield 1.0 = 4.725m, same base as player
 
 	var loadout := _enemy_loadout()
 	pmm.refresh_from_loadout(loadout)
@@ -366,127 +362,13 @@ func _ensure_slot_nodes() -> void:
 # that loadout is the single source of truth (WYSIWYG) and is returned directly.
 func _enemy_loadout() -> Dictionary:
 	if not pilot_data.is_empty() and pilot_data.has("mech_loadout") and pilot_data["mech_loadout"] is Dictionary and not (pilot_data["mech_loadout"] as Dictionary).is_empty():
-		var stored: Dictionary = pilot_data["mech_loadout"] as Dictionary
-		# Heal Colors that were JSON-serialized as {r,g,b,a} dicts during save.
-		var healed: Dictionary = {}
-		for slot in stored:
-			var entry = stored[slot]
-			if not (entry is Dictionary):
-				healed[slot] = entry
-				continue
-			var dup: Dictionary = (entry as Dictionary).duplicate(true)
-			for sub in ["frame", "armor"]:
-				var part = dup.get(sub, null)
-				if part is Dictionary and part.get("color") is Dictionary:
-					var cd: Dictionary = part["color"]
-					part["color"] = Color(float(cd.get("r", 0.5)), float(cd.get("g", 0.5)), float(cd.get("b", 0.5)), float(cd.get("a", 1.0)))
-			healed[slot] = dup
-		# Ensure every expected slot exists (heal missing slots for older saves)
+		return MechFactory.heal_stored_loadout(pilot_data["mech_loadout"] as Dictionary)
+	var generated := MechFactory.generate_mech_loadout(archetype, faction_paint, squad_role)
+	if generated.is_empty():
+		# Catalogs not loaded: keep one empty entry per slot so callers still iterate.
 		for slot in GlobalData.MECHA_SLOTS:
-			if not healed.has(slot):
-				healed[slot] = {"frame": {}, "armor": {}}
-		return healed
-	var palette := _archetype_palette()
-	var wants_heavy := archetype == 2
-	var loadout: Dictionary = {}
-	for slot in GlobalData.MECHA_SLOTS:
-		var frame_entry: Dictionary = {}
-		var frames = GlobalData.frame_catalog.get(slot, [])
-		var eligible_frames: Array = []
-		if frames is Array:
-			for entry in frames:
-				if entry is Dictionary and not _is_blueprint_frame(entry):
-					eligible_frames.append(entry)
-		if eligible_frames.size() > 0:
-			var f_idx: int = clampi(_archetype_frame_index(), 0, eligible_frames.size() - 1)
-			frame_entry = (eligible_frames[f_idx] as Dictionary).duplicate(true)
-
-		var armor_entry: Dictionary = {}
-		var eligible: Array = []
-		var armors = GlobalData.armor_catalog.get(slot, [])
-		if armors is Array:
-			for entry in armors:
-				if not entry.get("blueprint_only", false):
-					eligible.append(entry as Dictionary)
-		if eligible.size() > 0:
-			# Heaviest grunt wears the most durable plate; faster archetypes the
-			# lightest. Picking by HP is safer than by index (catalog order isn't
-			# always worst->best, e.g. head_002 is a light recon helmet).
-			armor_entry = _pick_armor_by_tier(eligible, wants_heavy).duplicate(true)
-		if not armor_entry.is_empty():
-			armor_entry["equipped"] = true
-			armor_entry["color"] = palette.get(slot, palette.get("default", Color(0.7, 0.15, 0.15)))
-
-		loadout[slot] = {"frame": frame_entry, "armor": armor_entry}
-	return loadout
-
-
-# Blueprint-only catalog entries (Valkyrion tier) must never be worn by grunts.
-# Armor carries an explicit `blueprint_only` flag; frames mark the tier via the
-# `type` field instead, so detect it by name.
-func _is_blueprint_frame(entry: Dictionary) -> bool:
-	return str(entry.get("type", "")).contains("Valkyrion")
-
-
-# Frame durability tier per archetype. frame_catalog[slot] is ordered
-# [standard, valkyrion, medium, heavy]; the Valkyrion tier is filtered out above,
-# leaving [standard, medium, heavy] to index into.
-func _archetype_frame_index() -> int:
-	match archetype:
-		1:
-			return 1  # Ranged: medium (slightly sturdier than a Rusher)
-		2:
-			return 2  # Heavy: heaviest non-blueprint frame
-		3:
-			return 1  # Support: medium
-		4, 5:
-			return 1  # Shield melee/ranged: medium (they carry extra gear)
-		_:
-			return 0  # Rusher: lightest
-
-
-# Returns the armor entry with the greatest (heavy) or smallest (light) HP
-# among the non-blueprint plates a slot has available.
-func _pick_armor_by_tier(eligible: Array, heaviest: bool) -> Dictionary:
-	var best := eligible[0] as Dictionary
-	for entry in eligible:
-		var hp: float = float(entry.get("hp", 0.0))
-		var best_hp: float = float(best.get("hp", 0.0))
-		if heaviest and hp > best_hp:
-			best = entry
-		elif not heaviest and hp < best_hp:
-			best = entry
-	return best
-
-
-func _archetype_palette() -> Dictionary:
-	# Faction paint from the run theme wins when present. A squad commander keeps
-	# the base color everywhere except its head visor and shoulder plates, which
-	# flare with the accent (e.g. a red-shouldered officer).
-	if not faction_paint.is_empty():
-		var base: Color = faction_paint.get("base", Color(0.6, 0.6, 0.6))
-		var accent: Color = faction_paint.get("accent", base)
-		var trim: Color = faction_paint.get("trim", base)
-		var is_commander := squad_role == "commander"
-		return {
-			"default": base,
-			"head": accent if is_commander else trim,
-			"arm_left": accent if is_commander else base,
-			"arm_right": accent if is_commander else base,
-		}
-	match archetype:
-		1:
-			return {"default": Color(0.25, 0.55, 0.8), "head": Color(0.2, 0.5, 0.75)}
-		2:
-			return {"default": Color(0.65, 0.15, 0.2), "head": Color(0.75, 0.2, 0.15)}
-		3:
-			return {"default": Color(0.75, 0.65, 0.2), "head": Color(0.8, 0.7, 0.25)}
-		4:
-			return {"default": Color(0.25, 0.35, 0.55), "head": Color(0.3, 0.5, 0.8)}   # Shield melee: steel knight
-		5:
-			return {"default": Color(0.6, 0.4, 0.2), "head": Color(0.85, 0.6, 0.25)}    # Shield ranged: bronze gunner
-		_:
-			return {"default": Color(0.75, 0.2, 0.2), "head": Color(0.85, 0.25, 0.25)}
+			generated[slot] = {"frame": {}, "armor": {}}
+	return generated
 
 
 # Attaches the SAME animation script the player's mech uses (mecha_animation.gd)

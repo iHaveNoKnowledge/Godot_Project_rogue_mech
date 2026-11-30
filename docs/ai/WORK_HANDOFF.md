@@ -425,3 +425,13 @@
 - **Evidence:** `campaign_c5_turf_combat_bridge_verify.tscn` 33/33 (new, registered in `run_tests.sh`); `campaign_c5_territory_ui_verify` 16/16 (assertion updated: SEND MECHA is now enabled when eligible); `campaign_c5_mecha_combat_bridge_verify` 20/20; `campaign_c5_turf_auto_battle_verify` 19/19; `campaign_c5_turf_war_lifecycle_verify` 20/20; `campaign_c5_end_to_end_acceptance_verify` 28/28; `campaign_c5_persistence_verify` 21/21; `campaign_base_defense_verify`, `campaign_attack_action_verify`, `campaign_strategic_node_map_ui_verify` exit 0.
 - **Open / not verified:** a real tactical fight launched from the node map and returned to the node map has NOT been playtested. The result mapping is verified only through the hooks (`_on_turf_combat_ended` etc.), not through a live scene. See OPEN_ISSUES C5-14.
 - **Uncommitted note:** `docs/ai/C5_CAMPAIGN_TERRITORY_TURFWAR_PLAN.md` has a pre-existing one-line whitespace change (leading blank line) that is not part of this work and was left alone.
+
+---
+
+## 22. Session Note (2026-11-30): Mech Blueprint / Factory Migration
+
+- **Slices shipped:** (1) enemy energy profile (`ec240a9f`); (2) grunt loadout + body scale + palette, consolidated from `pilot_generator.gd` and `enemy_dummy.gd` into `MechFactory`, with data in `MechBlueprint`.
+- **Verification:** `mech_factory_loadout_verify` 16/16, `mech_factory_enemy_profile_verify` 10/10, full `run_tests.sh` exit 0 with 0 SCRIPT ERROR.
+- **Remaining:** see OPEN_ISSUES §5. Next slices in order: weapon/attack profile, ally and backup spawners, frame family, player roster.
+- **Error log:** OPEN_ISSUES §5, "Errors found during the migration". Most important: the missing gitignored `Mech_00_Anim.fbx` blocks `enemy_melee_anim_verify`.
+

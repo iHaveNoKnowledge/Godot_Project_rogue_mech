@@ -35,6 +35,7 @@ fi
 "$GODOT_EXE" --headless "res://test/unit/campaign_c5_territory_schema_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/campaign_c5_turf_combat_bridge_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/mech_factory_enemy_profile_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/mech_factory_loadout_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/mech_load_rules_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/repair_sell_price_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/ps2_snap_shader_verify.tscn"

@@ -73,3 +73,47 @@ static func enemy_energy_profile(archetype: int) -> Dictionary:
 	if not ENEMY_ENERGY_PROFILES.has(archetype):
 		return {}
 	return (ENEMY_ENERGY_PROFILES[archetype] as Dictionary).duplicate(true)
+
+
+## Frame durability tier per archetype. frame_catalog[slot] is ordered
+## [standard, valkyrion, medium, heavy]; Valkyrion tier is filtered out first,
+## so the index points into [standard, medium, heavy].
+const ENEMY_FRAME_TIER := {
+	0: 0,  # Rusher: lightest
+	1: 1,  # Ranged: medium
+	2: 2,  # Heavy: heaviest non-blueprint
+	3: 1,  # Support: medium
+	4: 1,  # Shield melee: medium
+	5: 1,  # Shield ranged: medium
+}
+
+## Base faction-less paint per archetype (used when the run has no faction paint).
+const ENEMY_PALETTES := {
+	1: {"default": Color(0.25, 0.55, 0.8), "head": Color(0.2, 0.5, 0.75)},
+	2: {"default": Color(0.65, 0.15, 0.2), "head": Color(0.75, 0.2, 0.15)},
+	3: {"default": Color(0.75, 0.65, 0.2), "head": Color(0.8, 0.7, 0.25)},
+	4: {"default": Color(0.25, 0.35, 0.55), "head": Color(0.3, 0.5, 0.8)},
+	5: {"default": Color(0.6, 0.4, 0.2), "head": Color(0.85, 0.6, 0.25)},
+}
+const ENEMY_PALETTE_DEFAULT := {"default": Color(0.75, 0.2, 0.2), "head": Color(0.85, 0.25, 0.25)}
+
+## Uniform root scale per archetype (heavy titans are bulkier on screen).
+const ENEMY_BODY_SCALE := {
+	2: 1.10,  # Heavy Titan: 5.20m
+	3: 1.03,  # Support: 4.86m
+}
+
+
+static func enemy_frame_tier(archetype: int) -> int:
+	return int(ENEMY_FRAME_TIER.get(archetype, 0))
+
+
+static func enemy_palette(archetype: int) -> Dictionary:
+	if ENEMY_PALETTES.has(archetype):
+		return (ENEMY_PALETTES[archetype] as Dictionary).duplicate(true)
+	return ENEMY_PALETTE_DEFAULT.duplicate(true)
+
+
+static func enemy_body_scale(archetype: int) -> float:
+	return float(ENEMY_BODY_SCALE.get(archetype, 1.0))
+

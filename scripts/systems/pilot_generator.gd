@@ -345,65 +345,6 @@ const TACTICAL_ROLES: Array[String] = [
 # armor_catalog / frame_catalog the player uses (GDD §2 WYSIWYG).
 # ---------------------------------------------------------------------------
 
-static func _is_blueprint_frame(entry: Dictionary) -> bool:
-	return str(entry.get("type", "")).contains("Valkyrion")
-
-static func _archetype_frame_index(archetype: int) -> int:
-	match archetype:
-		1: return 1  # Ranged: medium
-		2: return 2  # Heavy: heaviest
-		3: return 1  # Support: medium
-		4, 5: return 1 # Shield: medium
-		_: return 0  # Rusher: lightest
-
-static func _pick_armor_by_tier(eligible: Array, heaviest: bool) -> Dictionary:
-	var best := eligible[0] as Dictionary
-	for entry in eligible:
-		var hp: float = float(entry.get("hp", 0.0))
-		var best_hp: float = float(best.get("hp", 0.0))
-		if heaviest and hp > best_hp:
-			best = entry
-		elif not heaviest and hp < best_hp:
-			best = entry
-	return best
-
-static func _pick_armor_by_faction_tier(eligible: Array, faction_tier: int) -> Dictionary:
-	if eligible.is_empty():
-		return {}
-	# Sort by HP (light -> heavy)
-	var sorted := eligible.duplicate()
-	sorted.sort_custom(func(a, b): return float(a.get("hp", 0.0)) < float(b.get("hp", 0.0)))
-	# Tier 1: lightest 33%, Tier 2: middle 33%, Tier 3: heaviest 33%
-	var idx: int = 0
-	if faction_tier == 1:
-		idx = 0
-	elif faction_tier == 2:
-		idx = int(sorted.size() * 0.5)
-	else:
-		idx = sorted.size() - 1
-	idx = clampi(idx, 0, sorted.size() - 1)
-	return sorted[idx] as Dictionary
-
-static func _archetype_palette_for(archetype: int, faction_paint: Dictionary = {}, squad_role: String = "") -> Dictionary:
-	if not faction_paint.is_empty():
-		var base: Color = faction_paint.get("base", Color(0.6, 0.6, 0.6))
-		var accent: Color = faction_paint.get("accent", base)
-		var trim: Color = faction_paint.get("trim", base)
-		var is_commander := squad_role == "commander"
-		return {
-			"default": base,
-			"head": accent if is_commander else trim,
-			"arm_left": accent if is_commander else base,
-			"arm_right": accent if is_commander else base,
-		}
-	match archetype:
-		1: return {"default": Color(0.25, 0.55, 0.8), "head": Color(0.2, 0.5, 0.75)}
-		2: return {"default": Color(0.65, 0.15, 0.2), "head": Color(0.75, 0.2, 0.15)}
-		3: return {"default": Color(0.75, 0.65, 0.2), "head": Color(0.8, 0.7, 0.25)}
-		4: return {"default": Color(0.25, 0.35, 0.55), "head": Color(0.3, 0.5, 0.8)}
-		5: return {"default": Color(0.6, 0.4, 0.2), "head": Color(0.85, 0.6, 0.25)}
-		_: return {"default": Color(0.75, 0.2, 0.2), "head": Color(0.85, 0.25, 0.25)}
-
 static func _scene_type_for_archetype(archetype: int, is_commander: bool) -> String:
 	# Map pilot archetype -> enemy scene type. Commanders field full-rig variant.
 	match archetype:
@@ -415,60 +356,10 @@ static func _scene_type_for_archetype(archetype: int, is_commander: bool) -> Str
 		5: return "shieldranged_full"
 		_: return "rusher_simple"
 
-## Generates a per-pilot mech loadout from GlobalData catalogs.
-## Returns { slot: {"frame":{}, "armor":{}} } mirroring enemy_dummy._enemy_loadout()
-## If FactionSystem is available, picks armor by faction tier (1=light, 3=heavy) otherwise heaviest/lightest.
+## Generates a per-pilot mech loadout. The rules live in MechFactory so enemies
+## and pilots share one implementation; this stays as the public entry point.
 static func generate_mech_loadout(archetype: int, faction_paint: Dictionary = {}, squad_role: String = "", faction_id: String = "") -> Dictionary:
-	var has_global := false
-	var armor_cat: Dictionary = {}
-	var frame_cat: Dictionary = {}
-	var gd_inst = Engine.get_singleton("GlobalData") if Engine.has_singleton("GlobalData") else (Engine.get_main_loop().root.get_node_or_null("GlobalData") if is_instance_valid(Engine.get_main_loop()) and Engine.get_main_loop().root else null)
-	if gd_inst and gd_inst.armor_catalog.size() > 0:
-		armor_cat = gd_inst.armor_catalog
-		frame_cat = gd_inst.frame_catalog
-		has_global = true
-	if not has_global:
-		return {}
-	var palette := _archetype_palette_for(archetype, faction_paint, squad_role)
-	var wants_heavy := archetype == 2
-	# Try faction tier pick first (real time + event driven), fallback to archetype heaviest
-	var faction_tier: int = 0
-	if faction_id != "" and ResourceLoader.exists("res://scripts/systems/faction_system.gd"):
-		var FS = load("res://scripts/systems/faction_system.gd")
-		faction_tier = FS.get_tier(faction_id) if faction_id != "outland" else FS.get_tier("federation") # outland mixed, use federation as base then randomize below
-		if faction_id == "outland":
-			# Outland wanderers use random tier outside both factions (scrap mix)
-			faction_tier = randi_range(1, 3) if FS.get_time_days() >= 15 else randi_range(1, 2)
-	var loadout: Dictionary = {}
-	var slots: Array = ["body", "arm_left", "arm_right", "leg"]
-	for slot in slots:
-		var frame_entry: Dictionary = {}
-		var frames = frame_cat.get(slot, [])
-		var eligible_frames: Array = []
-		if frames is Array:
-			for entry in frames:
-				if entry is Dictionary and not _is_blueprint_frame(entry):
-					eligible_frames.append(entry)
-		if eligible_frames.size() > 0:
-			var f_idx: int = clampi(_archetype_frame_index(archetype), 0, eligible_frames.size() - 1)
-			frame_entry = (eligible_frames[f_idx] as Dictionary).duplicate(true)
-		var armor_entry: Dictionary = {}
-		var eligible: Array = []
-		var armors = armor_cat.get(slot, [])
-		if armors is Array:
-			for entry in armors:
-				if not entry.get("blueprint_only", false):
-					eligible.append(entry as Dictionary)
-		if eligible.size() > 0:
-			if faction_tier >= 1 and faction_tier <= 3:
-				armor_entry = _pick_armor_by_faction_tier(eligible, faction_tier).duplicate(true)
-			else:
-				armor_entry = _pick_armor_by_tier(eligible, wants_heavy).duplicate(true)
-		if not armor_entry.is_empty():
-			armor_entry["equipped"] = true
-			armor_entry["color"] = palette.get(slot, palette.get("default", Color(0.7, 0.15, 0.15)))
-		loadout[slot] = {"frame": frame_entry, "armor": armor_entry}
-	return loadout
+	return MechFactory.generate_mech_loadout(archetype, faction_paint, squad_role, faction_id)
 
 ## Generates a complete Enemy Fleet / Squad of procedural pilots with assigned tactical roles
 ## Each pilot now also carries a catalog-based mech_loadout and scene_type.

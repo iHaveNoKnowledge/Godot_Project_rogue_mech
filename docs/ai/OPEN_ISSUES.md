@@ -206,3 +206,30 @@ Source design: `docs/ai/C5_CAMPAIGN_TERRITORY_TURFWAR_PLAN.md` (Section 4.3 and 
 - **C5-14 (live combat wiring): CODE WIRED, PLAYTEST PENDING.** See the C5-14 entry above.
 - **C5-16 (auto-battle UI): RESOLVED.** The AUTO-RESOLVE button is wired in the Turf War panel (C5-UI, `campaign_c5_territory_ui_verify` 16/16).
 - **C5-5 (heat on withdrawal): RESOLVED.** Withdrawal, escape, and abandon add `withdraw_heat` at the territory's first member node through `CampaignTurfCombatBridge`.
+
+---
+
+## 5. Mech Blueprint / Factory Migration (2026-11-30)
+
+Goal: one source of truth for mech construction. Enemies first, then allies, backup mechs, and the player roster.
+
+### Done
+- Energy profile per archetype: `MechBlueprint.ENEMY_ENERGY_PROFILES` + `MechFactory.apply_enemy_energy_profile()`.
+- Grunt loadout (frame tier, armour pick, faction paint, heal of stored loadouts): `MechFactory.generate_mech_loadout()` / `heal_stored_loadout()`. `enemy_dummy._enemy_loadout()` and `PilotGenerator.generate_mech_loadout()` both delegate to it. The duplicate copy in `pilot_generator.gd` was removed.
+- Body scale per archetype: `MechBlueprint.enemy_body_scale()`.
+
+### Still open (not yet migrated)
+- `ally_dummy.apply_mech_loadout()` and `backup_mech_spawner.gd` still build bodies with their own code paths.
+- Weapon/attack profile per archetype (`EnemyAttackTemplates`, `_build_fire_core`, `_mount_visual_loadout`) lives in `enemy_dummy.gd`.
+- Frame family (Valkren / Valkyrie) is only a `frame_variant` string handled by `FrameVariantResolver`; there is no blueprint type yet.
+- Player roster mechs (`GlobalData` roster + `mecha_base.tscn`) do not go through the factory.
+- `patrol_system._build_faction_paint` fallback table is a different mapping (fleet archetype strings), not the enemy palette. Its comment that it "mirrors enemy_dummy._archetype_palette" is stale.
+
+### Errors found during the migration (status)
+1. **Stale global class cache** (`.godot/global_script_class_cache.cfg`): `save_game_io.gd` failed to parse and broke many suites. Fixed by `Godot --headless --import`. Run it after adding any `class_name` script.
+2. **Static `reset_state()` in the turf bridge did not clear state** in headless runs (body never executed). Renamed to `clear_live_state()`. Cause not identified.
+3. **Duplicate grunt loadout logic** in `pilot_generator.gd` and `enemy_dummy.gd` had drifted (faction-tier pick existed only in the pilot path). Fixed by consolidation.
+4. **Enemy dash/energy** (regen during cooldown): fixed in `39f9d43d`.
+5. **`tests/enemy_melee_anim_verify.tscn` fails 10/10 (environmental, not code).** `Mech_00_Anim.fbx` lives under `download/`, which is gitignored, and is not present in this checkout. `MechaActionAnimator` then returns false and the test fails. Fix: copy `download/Mech_00/Char_Anim/Mech_00_Anim.fbx` from the machine that has it. This suite is not in `run_tests.sh`.
+6. **`clip_retarget_verify` format-string leak** (`mean=%.1f` printed raw): not reproducible in the current file; the format is applied correctly. Marked resolved.
+

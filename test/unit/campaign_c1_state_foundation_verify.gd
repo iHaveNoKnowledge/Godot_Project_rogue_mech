@@ -1,5 +1,7 @@
 extends Node
 
+const FrontierFixture = preload("res://test/unit/support/frontier_fixture.gd")
+
 ## ---------------------------------------------------------------------------
 ## VALKREN CAMPAIGN V2 — C1: CAMPAIGN STATE FOUNDATION VERIFICATION
 ##
@@ -86,7 +88,7 @@ func _run_all_tests() -> void:
 func _test_campaign_identity_creation() -> void:
 	print("\n--- Test: Campaign Instance Identity & Scenario Separation ---")
 	_clear_all_state()
-	var res1 = RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	var res1 = RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 	_check(res1.get("ok", false), "Run 1 starts successfully")
 	var id1: String = RunStartSystem.get_current_campaign_id()
 	var scen1: String = RunStartSystem.get_current_campaign_scenario_id()
@@ -95,7 +97,7 @@ func _test_campaign_identity_creation() -> void:
 	_check(id1.begins_with("camp_frontier_skirmish_"), "Run 1 campaign_id follows standard naming")
 
 	# Start Run 2 of same scenario
-	var res2 = RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	var res2 = RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 	_check(res2.get("ok", false), "Run 2 starts successfully")
 	var id2: String = RunStartSystem.get_current_campaign_id()
 	_check(id2 != "", "Run 2 has non-empty campaign_id")
@@ -105,7 +107,7 @@ func _test_campaign_identity_creation() -> void:
 func _test_pilot_run_mecha_separation() -> void:
 	print("\n--- Test: Pilot / Run Contract (PILOT = RUN, MECHA != RUN) ---")
 	_clear_all_state()
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 
 	# Verify initial pilot state
 	_check(not PilotSystem.is_dead(), "Pilot is alive at start")
@@ -125,7 +127,7 @@ func _test_pilot_run_mecha_separation() -> void:
 func _test_mecha_replacement_compatibility() -> void:
 	print("\n--- Test: Mecha Replacement Compatibility ---")
 	_clear_all_state()
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 	GlobalData.weapons._ensure_default_frames()
 	HangarManager.ensure_roster()
 
@@ -147,7 +149,7 @@ func _test_campaign_isolation_a_vs_b() -> void:
 	print("\n--- Test: Campaign Isolation (A != B) ---")
 	_clear_all_state()
 	# Start Campaign A
-	var res_a = RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	var res_a = RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 	_check(res_a.get("ok", false), "Campaign A starts")
 	var id_a: String = RunStartSystem.get_current_campaign_id()
 
@@ -159,7 +161,7 @@ func _test_campaign_isolation_a_vs_b() -> void:
 	PilotSystem.take_damage(20.0)
 
 	# Start Campaign B (same scenario)
-	var res_b = RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	var res_b = RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 	_check(res_b.get("ok", false), "Campaign B starts")
 	var id_b: String = RunStartSystem.get_current_campaign_id()
 	_check(id_a != id_b, "Campaign B has new instance identity")
@@ -172,7 +174,7 @@ func _test_campaign_isolation_a_vs_b() -> void:
 func _test_save_load_identity_roundtrip() -> void:
 	print("\n--- Test: Save / Load Identity Round-Trip ---")
 	_clear_all_state()
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 	GlobalData.weapons._ensure_default_frames()
 	HangarManager.ensure_roster()
 	var orig_camp_id: String = RunStartSystem.get_current_campaign_id()

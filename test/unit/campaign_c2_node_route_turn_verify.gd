@@ -1,5 +1,7 @@
 extends Node
 
+const FrontierFixture = preload("res://test/unit/support/frontier_fixture.gd")
+
 ## ---------------------------------------------------------------------------
 ## VALKREN CAMPAIGN V2 — C2: NODE / ROUTE / TURN PROGRESSION VERIFICATION
 ##
@@ -248,7 +250,7 @@ func _test_force_movement_isolation() -> void:
 func _test_save_load_position_fidelity() -> void:
 	print("\n--- Test: Save / Load Position Fidelity ---")
 	_clear_all_state()
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 	GlobalData.weapons._ensure_default_frames()
 
 	# Connect safehouse and city, and place player at safehouse (1, 1)

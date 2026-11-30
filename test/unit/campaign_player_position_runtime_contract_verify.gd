@@ -1,5 +1,7 @@
 extends Node
 
+const FrontierFixture = preload("res://test/unit/support/frontier_fixture.gd")
+
 ## ---------------------------------------------------------------------------
 ## CAMPAIGN STRATEGIC PLAYER POSITION RUNTIME CONTRACT VERIFICATION
 ## Phase 5AI Contract Verification Suite
@@ -262,7 +264,7 @@ func _test_h_route_separation_no_implicit_player_movement() -> void:
 func _test_i_initialization_and_determinism() -> void:
 	_reset_campaign_runtime()
 
-	var res := RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	var res := RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 	_check(bool(res.get("ok", false)), "I1: Canonical scenario start succeeded")
 	_check(GlobalData.current_campaign_scenario_id == "frontier_skirmish", "I2: Scenario ID published")
 
@@ -272,7 +274,7 @@ func _test_i_initialization_and_determinism() -> void:
 
 	# Repeat start on a fresh state to test determinism
 	_reset_campaign_runtime()
-	var res2 := RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	var res2 := RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 	_check(bool(res2.get("ok", false)), "I4: Second start succeeded")
 	var tile2: Vector2i = GlobalData.board.current_tile
 
@@ -312,7 +314,7 @@ func _test_k_reset_atomicity_and_isolation() -> void:
 	_reset_campaign_runtime()
 
 	# Start scenario and simulate player movement
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 	GlobalData.board.current_tile = Vector2i(7, 4) # at outpost
 	_check(GlobalData.board.current_tile == Vector2i(7, 4), "K1: Player moved to (7, 4)")
 
@@ -322,7 +324,7 @@ func _test_k_reset_atomicity_and_isolation() -> void:
 	_check(GlobalData.current_campaign_scenario_id == "", "K3: Scenario ID reset to empty")
 
 	# Fresh start does not carry over old tile (7, 4)
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 	_check(GlobalData.board.current_tile != Vector2i(7, 4) or Vector2i(7, 4) == Vector2i.ZERO,
 		"K4: Fresh run does not leak previous run's mutated player position")
 
@@ -331,7 +333,7 @@ func _test_k_reset_atomicity_and_isolation() -> void:
 func _test_l_save_load_persistence() -> void:
 	_reset_campaign_runtime()
 
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 	GlobalData.board.current_tile = Vector2i(3, 2) # at city node_frontier_city
 	GlobalData.board.current_sector = 1
 
@@ -367,7 +369,7 @@ func _test_m_scenario_definition_immutability() -> void:
 	var rules_before := scenario.get_strategic_rules()
 
 	# Start scenario and mutate player position
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 	GlobalData.board.current_tile = Vector2i(5, 3)
 
 	# Check scenario definition properties remain completely unmutated
@@ -403,7 +405,7 @@ func _test_n_physical_board_vs_strategic_node_separation() -> void:
 func _test_o_canonical_scenario_frontier_skirmish_semantics() -> void:
 	_reset_campaign_runtime()
 
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 
 	# Canonical facts verified:
 	# 1. Sector Beta is controlled by Zeon

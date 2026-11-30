@@ -1,5 +1,7 @@
 extends Node
 
+const FrontierFixture = preload("res://test/unit/support/frontier_fixture.gd")
+
 ## ---------------------------------------------------------------------------
 ## CAMPAIGN RUNTIME STATE INITIALIZATION & MUTATION BOUNDARY VERIFICATION
 ## Phase 5AF Contract Verification Suite
@@ -88,7 +90,7 @@ func _clear_all_state() -> void:
 func _test_a_scenario_runtime_materialization() -> void:
 	_clear_all_state()
 
-	var receipt: Dictionary = RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	var receipt: Dictionary = RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 	_check(receipt.get("ok", false) == true, "A1: start_campaign_scenario returns ok=true")
 	_check(receipt.get("started", false) == true, "A2: start_campaign_scenario returns started=true")
 
@@ -133,7 +135,7 @@ func _test_a_scenario_runtime_materialization() -> void:
 # B. Runtime mutation does not mutate ScenarioDefinition
 func _test_b_runtime_mutation_does_not_mutate_scenario_definition() -> void:
 	_clear_all_state()
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 
 	var scenario: ScenarioDefinition = load(CANONICAL_SCENARIO_PATH) as ScenarioDefinition
 	var orig_forces := scenario.get_initial_force_specs()
@@ -186,7 +188,7 @@ func _test_b_runtime_mutation_does_not_mutate_scenario_definition() -> void:
 # C. Reset isolation
 func _test_c_reset_isolation() -> void:
 	_clear_all_state()
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 
 	# Heavy runtime mutation
 	CampaignForce.set_composition("force_s1_fed_vanguard", 0, 0)
@@ -201,7 +203,7 @@ func _test_c_reset_isolation() -> void:
 	zeon_eco["funds"] = 99999
 
 	# Restart scenario
-	var restart_receipt := RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	var restart_receipt := RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 	_check(restart_receipt.get("ok", false) == true, "C1: Restart scenario succeeds")
 
 	# Verify all mutated runtime state is wiped and restored to authored specs
@@ -228,7 +230,7 @@ func _test_d_scenario_identity() -> void:
 	_check(GlobalData.current_campaign_scenario_id == "", "D1: Initial scenario_id is empty")
 	_check(RunStartSystem.get_current_campaign_scenario_id() == "", "D2: RunStartSystem reports empty scenario_id")
 
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 	_check(GlobalData.current_campaign_scenario_id == "frontier_skirmish", "D3: GlobalData.current_campaign_scenario_id set to frontier_skirmish")
 	_check(RunStartSystem.get_current_campaign_scenario_id() == "frontier_skirmish", "D4: RunStartSystem reports active scenario_id")
 
@@ -242,7 +244,7 @@ func _test_e_board_seed_separation() -> void:
 	_clear_all_state()
 	GlobalData.board.board_seed = 424242
 
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 	_check(GlobalData.board.board_seed == 424242, "E1: board_seed preserved across scenario start")
 
 	GlobalData.board.board_seed = 848484
@@ -256,14 +258,14 @@ func _test_f_run_theme_separation() -> void:
 	_clear_all_state()
 	GlobalData.narrative.theme_id = "test_custom_theme"
 
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 	_check(GlobalData.narrative.theme_id == "test_custom_theme", "F1: start_campaign_scenario does not overwrite narrative.theme_id")
 
 
 # G. Turn separation
 func _test_g_turn_separation() -> void:
 	_clear_all_state()
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 
 	var scenario: ScenarioDefinition = load(CANONICAL_SCENARIO_PATH) as ScenarioDefinition
 	var authored_limit: int = int(scenario.get_strategic_rules().get("turn_limit", 0))
@@ -280,7 +282,7 @@ func _test_g_turn_separation() -> void:
 # H. Relationship separation
 func _test_h_relationship_separation() -> void:
 	_clear_all_state()
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 
 	var scenario: ScenarioDefinition = load(CANONICAL_SCENARIO_PATH) as ScenarioDefinition
 	_check(int(scenario.get_initial_relationships().get("federation:zeon", -1)) == 0, "H1: Authored fed:zeon relationship is 0")
@@ -293,7 +295,7 @@ func _test_h_relationship_separation() -> void:
 # I. Force runtime independence
 func _test_i_force_runtime_independence() -> void:
 	_clear_all_state()
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 
 	var scenario: ScenarioDefinition = load(CANONICAL_SCENARIO_PATH) as ScenarioDefinition
 	var fid := "force_s1_zeon_raiders"
@@ -325,7 +327,7 @@ func _test_i_force_runtime_independence() -> void:
 # J. Territory runtime independence
 func _test_j_territory_runtime_independence() -> void:
 	_clear_all_state()
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 
 	var scenario: ScenarioDefinition = load(CANONICAL_SCENARIO_PATH) as ScenarioDefinition
 	var tid := "terr_frontier_sector_alpha"
@@ -343,7 +345,7 @@ func _test_j_territory_runtime_independence() -> void:
 # K. Base runtime independence
 func _test_k_base_runtime_independence() -> void:
 	_clear_all_state()
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 
 	var scenario: ScenarioDefinition = load(CANONICAL_SCENARIO_PATH) as ScenarioDefinition
 	var bid := "base_frontier_stronghold"
@@ -366,7 +368,7 @@ func _test_k_base_runtime_independence() -> void:
 # L. Player invariant
 func _test_l_player_invariant() -> void:
 	_clear_all_state()
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 
 	var forces := CampaignForce.get_forces()
 	_check(forces.size() == 3, "L1: Exactly 3 forces registered")
@@ -425,7 +427,7 @@ func _test_n_startup_order_and_active_boundary() -> void:
 	_clear_all_state()
 
 	# Start scenario successfully
-	var res := RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	var res := RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 	_check(res.get("started", false) == true, "N1: Scenario started successfully")
 	_check(GlobalData.current_campaign_scenario_id == "frontier_skirmish", "N2: Active scenario identity published")
 

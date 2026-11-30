@@ -1,4 +1,6 @@
 extends Node
+
+const FrontierFixture = preload("res://test/unit/support/frontier_fixture.gd")
 ## ---------------------------------------------------------------------------
 ## AUTO-BATTLE FORMULA & TUNED BALANCE VERIFY — Phase C8-D.
 ##
@@ -120,7 +122,7 @@ func _test_tuned_constants() -> void:
 
 func _test_real_playthrough() -> void:
 	GlobalData.reset_run_data()
-	var start := RunStartSystem.start_campaign_scenario(SCENARIO_ID)
+	var start := RunStartSystem.start_campaign_scenario(SCENARIO_ID, FrontierFixture.catalog())
 	_check(bool(start.get("ok", false)), "canonical scenario starts for the balance check")
 	var player_base := {}
 	for base in CampaignBase.get_bases():

@@ -3,7 +3,7 @@ extends Node
 ## CANONICAL SCENARIO PURITY VERIFICATION — Phase 5AD.
 ##
 ## Proves the 5AD contract on the REAL canonical scenario
-## (res://resources/data/scenarios/frontier_skirmish.tres) and its catalog:
+## (res://resources/data/scenarios/block_frontier.tres) and its catalog:
 ##   1. Exactly one canonical scenario exists, deterministically loadable.
 ##   2. Repeated validation yields byte-identical results.
 ##   3. Validation is pure: registries, relations, turn counter, C4 Heat /
@@ -20,7 +20,7 @@ const ScenarioDefScript = preload("res://resources/data/scenario_definition.gd")
 const ScenarioCatalogScript = preload("res://resources/data/scenario_catalog_data.gd")
 const ScenarioSchemaValidatorScript = preload("res://scripts/systems/scenario_schema_validator.gd")
 
-const CANONICAL_SCENARIO_PATH := "res://resources/data/scenarios/frontier_skirmish.tres"
+const CANONICAL_SCENARIO_PATH := "res://resources/data/scenarios/block_frontier.tres"
 const CANONICAL_CATALOG_PATH := "res://resources/data/scenario_definition_catalog.tres"
 
 var _checks_passed := 0
@@ -79,12 +79,12 @@ func _test_singularity_and_loading() -> void:
 	var s2 = load(CANONICAL_SCENARIO_PATH)
 	_check(s1 != null and s2 != null, "A2: Canonical scenario loads repeatedly")
 	_check(s1.get_script() == ScenarioDefScript, "A3: Resource script is ScenarioDefinition")
-	_check(str(s1.get("scenario_id")) == "frontier_skirmish", "A4: Stable canonical id on every load")
+	_check(str(s1.get("scenario_id")) == "block_frontier", "A4: Stable canonical id on every load")
 	_check(ResourceLoader.exists(CANONICAL_CATALOG_PATH), "A5: Catalog resource exists")
 	var c1 = load(CANONICAL_CATALOG_PATH)
 	var c2 = load(CANONICAL_CATALOG_PATH)
 	_check(c1.get_scenario_count() == 1 and c2.get_scenario_count() == 1, "A6: Catalog holds exactly one scenario on every load")
-	_check(str(c1.get_scenario("frontier_skirmish").get("scenario_id")) == "frontier_skirmish", "A7: Single entry resolves to the canonical id")
+	_check(str(c1.get_scenario("block_frontier").get("scenario_id")) == "block_frontier", "A7: Single entry resolves to the canonical id")
 
 
 func _test_repeated_validation_determinism() -> void:

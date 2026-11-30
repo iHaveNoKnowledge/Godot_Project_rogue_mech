@@ -1,6 +1,8 @@
 class_name CampaignPlayabilityAcceptanceAuditVerify
 extends Control
 
+const FrontierFixture = preload("res://test/unit/support/frontier_fixture.gd")
+
 ## =============================================================================
 ## CAMPAIGN PLAYABILITY ACCEPTANCE AUDIT VERIFICATION (Phase C2.8)
 ## =============================================================================
@@ -71,7 +73,7 @@ func _audit_main_menu_to_campaign_initialization() -> void:
 	_reset_global_campaign_state()
 
 	# Simulate Main Menu 'CAMPAIGN // STRATEGIC MAP' click
-	var init_res: Dictionary = RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	var init_res: Dictionary = RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 	_assert_true(bool(init_res.get("ok", false)), "RunStartSystem.start_campaign_scenario succeeded")
 	_assert_eq(GlobalData.current_campaign_scenario_id, "frontier_skirmish", "Scenario ID set to frontier_skirmish")
 	_assert_eq(CampaignPlayerMovement.get_current_node_id(), "node_frontier_safehouse", "Player positioned at authored starting node_frontier_safehouse")
@@ -98,7 +100,7 @@ func _audit_main_menu_to_campaign_initialization() -> void:
 func _audit_node_map_playability_and_interaction() -> void:
 	print("\n--- Audit 2: Strategic Node Map Playability & Interaction ---")
 	_reset_global_campaign_state()
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 
 	var node_map = CampaignNodeMapScene.instantiate()
 	add_child(node_map)
@@ -134,7 +136,7 @@ func _audit_node_map_playability_and_interaction() -> void:
 func _audit_strategic_travel_flow() -> void:
 	print("\n--- Audit 3: Strategic Route-Hop Travel & Rejection Safety ---")
 	_reset_global_campaign_state()
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 
 	var node_map = CampaignNodeMapScene.instantiate()
 	add_child(node_map)
@@ -175,7 +177,7 @@ func _audit_strategic_travel_flow() -> void:
 func _audit_action_dispatch_matrix() -> void:
 	print("\n--- Audit 4: Contextual Action Dispatching Matrix ---")
 	_reset_global_campaign_state()
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 
 	var node_map = CampaignNodeMapScene.instantiate()
 	add_child(node_map)
@@ -212,7 +214,7 @@ func _audit_action_dispatch_matrix() -> void:
 func _audit_scene_transitions_and_continuity() -> void:
 	print("\n--- Audit 5: Scene Transitions & Continuity ---")
 	_reset_global_campaign_state()
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 
 	# Move player to city
 	CampaignPlayerMovement.move_player_to_node("node_frontier_city")
@@ -247,7 +249,7 @@ func _audit_scene_transitions_and_continuity() -> void:
 func _audit_repeated_lifecycle_isolation() -> void:
 	print("\n--- Audit 6: Lifecycle Isolation & Repeated Openings ---")
 	_reset_global_campaign_state()
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 
 	# Open instance 1
 	var map1 = CampaignNodeMapScene.instantiate()

@@ -1,5 +1,7 @@
 extends Node
 
+const FrontierFixture = preload("res://test/unit/support/frontier_fixture.gd")
+
 ## ---------------------------------------------------------------------------
 ## CAMPAIGN INVESTIGATE ACTION DOMAIN CONTRACT VERIFICATION
 ## Phase 5AN Contract Verification Suite
@@ -335,7 +337,7 @@ func _test_k_side_effect_safety() -> void:
 func _test_l_canonical_scenario_investigate() -> void:
 	_reset_campaign_runtime()
 
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 	# Place player at depot
 	GlobalData.board.current_tile = Vector2i(5, 3)
 	CampaignPlayerMovement.set_current_node_id("node_frontier_depot") # strategic presence is authoritative; tile fallback pins on first read

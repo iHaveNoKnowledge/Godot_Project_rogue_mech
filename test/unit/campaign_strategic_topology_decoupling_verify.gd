@@ -1,5 +1,7 @@
 extends Node
 
+const FrontierFixture = preload("res://test/unit/support/frontier_fixture.gd")
+
 ## ---------------------------------------------------------------------------
 ## CAMPAIGN STRATEGIC TOPOLOGY DECOUPLING VERIFICATION (Phase C2.6)
 ##
@@ -270,7 +272,7 @@ func _test_authored_topology_survives_board_rebuild() -> void:
 func _test_save_load_roundtrip_and_legacy_fallback() -> void:
 	print("\n--- Test 9: Save/load round-trip and legacy fallback ---")
 	RunStartSystem._clear_campaign_runtime_state()
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 	GlobalData.weapons._ensure_default_frames()
 
 	# Place player at node_frontier_city

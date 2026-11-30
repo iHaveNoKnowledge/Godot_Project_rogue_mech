@@ -1,5 +1,7 @@
 extends Node
 
+const FrontierFixture = preload("res://test/unit/support/frontier_fixture.gd")
+
 ## ---------------------------------------------------------------------------
 ## VALKREN CAMPAIGN V2 — C3: FACTION / RELATIONSHIP FOUNDATION VERIFICATION
 ##
@@ -158,7 +160,7 @@ func _test_player_faction_context() -> void:
 func _test_ownership_separation() -> void:
 	print("\n--- Test: Ownership Separation (Faction != Base != Territory != Force) ---")
 	_clear_all_state()
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 
 	# In frontier_skirmish: base_frontier_garrison controller is federation
 	var base := CampaignBase.get_base("base_frontier_garrison")
@@ -182,7 +184,7 @@ func _test_ownership_separation() -> void:
 func _test_action_caller_compatibility() -> void:
 	print("\n--- Test: Action Caller Compatibility with Player Faction ---")
 	_clear_all_state()
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 
 	# When player faction is federation (default):
 	_check(FactionSystem.get_player_faction() == "federation", "Player faction is federation")
@@ -217,7 +219,7 @@ func _test_action_caller_compatibility() -> void:
 func _test_faction_persistence_and_isolation() -> void:
 	print("\n--- Test: Faction Persistence & Isolation ---")
 	_clear_all_state()
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 
 	# Explicitly set player faction to outland and relations
 	FactionSystem.set_player_faction("outland")

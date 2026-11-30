@@ -1,5 +1,7 @@
 extends Node
 
+const FrontierFixture = preload("res://test/unit/support/frontier_fixture.gd")
+
 ## ---------------------------------------------------------------------------
 ## CAMPAIGN NODE INTERACTION & ENCOUNTER BOUNDARY CONTRACT VERIFICATION
 ## Phase 5AJ Contract Verification Suite
@@ -339,7 +341,7 @@ func _test_l_scenario_definition_immutability() -> void:
 	var bases_before := scenario.get_initial_base_specs()
 
 	# Start scenario, query nodes, move player
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 	GlobalData.board.current_tile = Vector2i(5, 3) # at depot
 	var _node := CampaignNodeRegistry.get_node_at(1, GlobalData.board.current_tile)
 
@@ -353,7 +355,7 @@ func _test_l_scenario_definition_immutability() -> void:
 func _test_m_canonical_scenario_frontier_skirmish_semantics() -> void:
 	_reset_campaign_runtime()
 
-	var res := RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	var res := RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 	_check(bool(res.get("ok", false)), "M1: Scenario started successfully")
 
 	# Fact 1: Sector Beta is controlled by Zeon
@@ -385,7 +387,7 @@ func _test_m_canonical_scenario_frontier_skirmish_semantics() -> void:
 func _test_n_inspection_panel_read_only_purity() -> void:
 	_reset_campaign_runtime()
 
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 
 	var panel: Control = InspectionPanelScript.new()
 	add_child(panel)

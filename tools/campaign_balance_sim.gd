@@ -67,7 +67,11 @@ func _print_ratio_sweep() -> void:
 func _run_real_playthrough() -> void:
 	print("--- REAL PLAYTHROUGH: %s ---" % SCENARIO_ID)
 	GlobalData.reset_run_data()
-	var start := RunStartSystem.start_campaign_scenario(SCENARIO_ID)
+	# frontier_skirmish is no longer the canonical catalog entry (block_frontier is),
+	# but this tool's tuning is calibrated on its forces, so it uses a private catalog.
+	var cat: Resource = load("res://resources/data/scenario_catalog_data.gd").new()
+	cat.set("scenarios", [load("res://resources/data/scenarios/frontier_skirmish.tres")])
+	var start := RunStartSystem.start_campaign_scenario(SCENARIO_ID, cat)
 	print("start ok=%s node=%s" % [
 		str(start.get("ok", false)), str(start.get("player_node_id", ""))])
 	var player_base := _first_player_base()

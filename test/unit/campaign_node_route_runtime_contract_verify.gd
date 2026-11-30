@@ -1,5 +1,7 @@
 extends Node
 
+const FrontierFixture = preload("res://test/unit/support/frontier_fixture.gd")
+
 ## ---------------------------------------------------------------------------
 ## CAMPAIGN NODE & ROUTE RUNTIME CONTRACT VERIFICATION
 ## Phase 5AH Contract Verification Suite
@@ -261,7 +263,7 @@ func _test_f_force_placement() -> void:
 # =============================================================================
 func _test_g_player_separation() -> void:
 	_clear_all_state()
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 
 	# Player position is stored in GlobalData.board.current_tile, not CampaignForce
 	_check(GlobalData.board.current_tile is Vector2i, "G1: Player position is Vector2i on board")
@@ -368,7 +370,7 @@ func _test_k_deterministic_topology() -> void:
 # =============================================================================
 func _test_l_scenario_immutability() -> void:
 	_clear_all_state()
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 
 	var scenario: ScenarioDefinition = load(CANONICAL_SCENARIO_PATH) as ScenarioDefinition
 	var node_specs_before: Array = scenario.get_initial_node_specs().duplicate(true)
@@ -390,7 +392,7 @@ func _test_l_scenario_immutability() -> void:
 # =============================================================================
 func _test_m_canonical_scenario_semantics() -> void:
 	_clear_all_state()
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 
 	# Canonical scenario nodes
 	_check(CampaignNodeRegistry.has_node("node_frontier_safehouse"), "M1: Safehouse node registered")

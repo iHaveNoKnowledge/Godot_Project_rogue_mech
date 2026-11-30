@@ -1,5 +1,7 @@
 extends Node
 
+const FrontierFixture = preload("res://test/unit/support/frontier_fixture.gd")
+
 ## ---------------------------------------------------------------------------
 ## CAMPAIGN STRATEGIC NODE MAP UI & NAVIGATION VERIFICATION — Phase C2.7
 ## ---------------------------------------------------------------------------
@@ -100,7 +102,7 @@ func _setup_canonical_frontier_environment() -> void:
 		if GlobalData.weapons != null:
 			GlobalData.weapons._ensure_default_frames()
 
-	var res := RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	var res := RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 	if not res.get("ok", false):
 		printerr("FATAL: Failed to start canonical scenario frontier_skirmish: %s" % str(res))
 

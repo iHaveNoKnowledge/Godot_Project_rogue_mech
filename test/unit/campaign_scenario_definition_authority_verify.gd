@@ -118,7 +118,7 @@ func _test_empty_no_scenario_behavior() -> void:
 	_check(catalog != null, "C2: Canonical scenario catalog loads successfully")
 	_check(catalog.get_script() == ScenarioCatalogScript, "C3: Catalog is instance of ScenarioCatalogData")
 	_check(catalog.get_scenario_count() == 1, "C4: Catalog contains exactly one canonical scenario")
-	_check(catalog.has_scenario("frontier_skirmish"), "C5: Catalog contains 'frontier_skirmish'")
+	_check(catalog.has_scenario("block_frontier"), "C5: Catalog contains 'block_frontier'")
 	_check(catalog.get_scenario("non_existent") == null, "C6: Requesting unauthored scenario returns null")
 	_check(catalog.get_data_classification() == "CANONICAL", "C7: Catalog classification is CANONICAL")
 

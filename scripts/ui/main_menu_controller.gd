@@ -291,7 +291,7 @@ func _on_theme_chosen(theme_id: String) -> void:
 	# Phase 5AE: route the canonical scenario through the selection
 	# contract (validate-then-start). Only a successfully started
 	# campaign enters the node map; anything else stays in the menu.
-	var selected := CampaignScenarioSelection.select_scenario("frontier_skirmish")
+	var selected := CampaignScenarioSelection.select_scenario("block_frontier")
 	if not bool(selected.get("ok", false)):
 		printerr("Campaign start refused at selection: %s" % str(selected.get("reason", "")))
 		return

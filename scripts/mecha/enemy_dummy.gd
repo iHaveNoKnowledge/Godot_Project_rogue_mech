@@ -215,6 +215,10 @@ var piloted: bool = true
 var _ragdoll_tween: Tween = null
 
 
+# Enemy opt-in for decoupled legs (see MechaAnimation._legs_decoupled_active).
+# Off by default: the enemy root still faces its movement direction.
+@export var enemy_legs_decoupled: bool = false
+
 func _ready() -> void:
 	add_to_group("enemy")
 	floor_snap_length = 0.3

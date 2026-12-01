@@ -139,8 +139,8 @@ func _physics_process(delta: float) -> void:
 		if "strafe_mode" in mecha:
 			mecha.strafe_mode = true
 		var aim_dir = _aim_from_camera()
-		var target_angle = atan2(-aim_dir.x, -aim_dir.z)
-		mecha.rotation.y = lerp_angle(mecha.rotation.y, target_angle, 12.0 * delta)
+		var target_angle = MechFacing.yaw_toward(aim_dir)
+		MechFacing.turn_toward(mecha, target_angle, 12.0 * delta)
 
 
 func _aim_from_camera() -> Vector3:

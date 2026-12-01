@@ -142,6 +142,11 @@ func _physics_process(delta: float) -> void:
 # player's decoupled mech does this; AI pilots and undecoupled mechs keep
 # legs at aim (yaw 0) exactly as before.
 func _legs_decoupled_active() -> bool:
+	# Enemy dummies opt in with enemy_legs_decoupled (off by default: turning it on
+	# changes combat facing and needs a playtest). Player MechaControllers use
+	# decoupled_legs while they are player-driven.
+	if mecha.get("enemy_legs_decoupled") == true:
+		return true
 	return mecha.get("decoupled_legs") == true and mecha.get("is_player_driven") == true
 
 

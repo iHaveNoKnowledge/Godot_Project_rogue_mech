@@ -32,8 +32,10 @@ func _scope_files() -> Array[String]:
 		for f in d.get_files():
 			if f.ends_with(".gd"):
 				out.append(dir_path + "/" + f)
-	for f in ["enemy_dummy.gd", "enemy_pilot.gd", "enemy_tank.gd", "ally_dummy.gd"]:
+	for f in ["enemy_dummy.gd", "enemy_pilot.gd", "enemy_tank.gd", "ally_dummy.gd", "mecha_controller.gd", "mecha_combat.gd", "weapon_manager.gd"]:
 		out.append("res://scripts/mecha/" + f)
+	for f in ["war_pilot_agent.gd"]:
+		out.append("res://scripts/war/" + f)
 	return out
 
 

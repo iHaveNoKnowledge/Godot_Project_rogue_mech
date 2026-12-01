@@ -1447,7 +1447,7 @@ func _try_fire(slot: String, weapon: WeaponPart) -> void:
 		var cam_fwd = -cam.global_transform.basis.z
 		cam_fwd.y = 0.0
 		if cam_fwd.length() > 0.01:
-			mecha.rotation.y = atan2(-cam_fwd.x, -cam_fwd.z)
+			mecha.rotation.y = MechFacing.yaw_toward(cam_fwd)
 
 	var spawn_pos = get_muzzle_world_pos(slot)
 	if spawn_pos == Vector3.INF:
@@ -1714,7 +1714,7 @@ func _melee_attack(hand: String, weapon: WeaponPart, is_loaded_blast: bool = tru
 		dir.y = 0.0
 	dir = dir.normalized()
 	if dir.length() > 0.01:
-		var target_angle = atan2(-dir.x, -dir.z)
+		var target_angle = MechFacing.yaw_toward(dir)
 		mecha.rotation.y = target_angle
 
 	var is_pile := weapon != null and weapon.weapon_name.to_lower().contains("pile")

@@ -309,48 +309,7 @@ func _build_catalog_body() -> void:
 # The PartMeshManager assembles meshes inside Head/Body/ArmLeft/... nodes.
 # Sockets mirror mecha_base.tscn upper and lower pivots at true world scale (4.725m tall).
 func _ensure_slot_nodes() -> void:
-	var slot_positions := {
-		"Head": Vector3(0, 4.681, -0.0672),
-		"Body": Vector3(0, 3.841, 0),
-		"ArmLeft": Vector3(-1.1424, 4.261, 0),
-		"ArmRight": Vector3(1.1424, 4.261, 0),
-		"LegLeft": Vector3(-0.6384, 3.001, 0),
-		"LegRight": Vector3(0.6384, 3.001, 0),
-	}
-	for name in slot_positions:
-		if get_node_or_null(name) != null:
-			continue
-		var slot_node := Node3D.new()
-		slot_node.name = name
-		slot_node.position = slot_positions[name]
-		add_child(slot_node)
-
-	# Lower-joint containers (Forearm/Shin) must exist too or the catalog
-	# builder has nowhere to mount the elbow/knee segments.
-	var lower_parent_names: Array[String] = [
-		"ArmLeft/ForearmLeft",
-		"ArmRight/ForearmRight",
-		"LegLeft/ShinLeft",
-		"LegRight/ShinRight",
-		"LegLeft/ShinLeft/FootLeft",
-		"LegRight/ShinRight/FootRight",
-	]
-	var lower_offsets := {
-		"ArmLeft/ForearmLeft": Vector3(0, -0.6384, 0),
-		"ArmRight/ForearmRight": Vector3(0, -0.6384, 0),
-		"LegLeft/ShinLeft": Vector3(0, -1.34, 0),
-		"LegRight/ShinRight": Vector3(0, -1.34, 0),
-		"LegLeft/ShinLeft/FootLeft": Vector3(0, -1.291, 0),
-		"LegRight/ShinRight/FootRight": Vector3(0, -1.291, 0),
-	}
-	for node_path in lower_parent_names:
-		if get_node_or_null(node_path) != null:
-			continue
-		var parts_path: PackedStringArray = node_path.split("/")
-		var lower := Node3D.new()
-		lower.name = parts_path[parts_path.size() - 1]
-		lower.position = lower_offsets[node_path]
-		get_node("/".join(parts_path.slice(0, parts_path.size() - 1))).add_child(lower)
+	MechFactory.ensure_socket_nodes(self)
 
 
 # Picks a per-slot frame + armor entry from the catalogs and applies the

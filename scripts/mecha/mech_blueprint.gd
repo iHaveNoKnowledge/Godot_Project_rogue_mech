@@ -268,3 +268,10 @@ static func enemy_hp(archetype: int, is_full: bool = false) -> Dictionary:
 			else:
 				return {"armor": 20.0, "frame": 30.0}
 	return {}
+
+## Dummy (enemy/ally) socket overrides on top of FrameVariantData.STANDARD_REST.
+## Head sits higher than the production tscn pivot (4.681 vs 4.377) and this is
+## pinned by tests/mecha_combat_refinements_verify.gd. Change it here only.
+const DUMMY_SOCKET_OVERRIDES := {
+	"Head": Vector3(0, 4.681, -0.0672),
+}

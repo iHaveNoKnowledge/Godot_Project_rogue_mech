@@ -44,3 +44,4 @@ fi
 "$GODOT_EXE" --headless "res://test/unit/cockpit_dark_metal_matte_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/legs_facing_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/legs_yaw_apply_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/mech_socket_single_source_verify.tscn"

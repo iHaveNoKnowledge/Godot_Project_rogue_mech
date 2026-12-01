@@ -194,3 +194,23 @@ static func apply_enemy_base_stats(enemy: Object, archetype: int, is_full: bool 
 	enemy.set("attack_cooldown", float(stats["attack_cooldown"]))
 	return true
 
+
+
+## Builds the socket node tree (Head, Body, Arms, Legs and their forearm/shin/
+## foot containers) that PartMeshManager mounts meshes into. Rest positions come
+## from FrameVariantData.STANDARD_REST with MechBlueprint.DUMMY_SOCKET_OVERRIDES
+## on top. STANDARD_REST lists parents before children, so parents always exist
+## when a child is added. Idempotent: existing nodes are kept.
+static func ensure_socket_nodes(root: Node3D) -> void:
+	for path in FrameVariantData.STANDARD_REST.keys():
+		if root.get_node_or_null(NodePath(path)) != null:
+			continue
+		var rest_pos: Vector3 = MechBlueprint.DUMMY_SOCKET_OVERRIDES.get(path, FrameVariantData.STANDARD_REST[path])
+		var parts: PackedStringArray = (path as String).split("/")
+		var node := Node3D.new()
+		node.name = parts[parts.size() - 1]
+		node.position = rest_pos
+		var parent: Node = root
+		if parts.size() > 1:
+			parent = root.get_node(NodePath("/".join(parts.slice(0, parts.size() - 1))))
+		parent.add_child(node)

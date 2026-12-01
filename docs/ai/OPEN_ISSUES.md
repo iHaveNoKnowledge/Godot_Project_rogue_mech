@@ -217,6 +217,7 @@ Goal: one source of truth for mech construction. Enemies first, then allies, bac
 - Energy profile per archetype: `MechBlueprint.ENEMY_ENERGY_PROFILES` + `MechFactory.apply_enemy_energy_profile()`.
 - Grunt loadout (frame tier, armour pick, faction paint, heal of stored loadouts): `MechFactory.generate_mech_loadout()` / `heal_stored_loadout()`. `enemy_dummy._enemy_loadout()` and `PilotGenerator.generate_mech_loadout()` both delegate to it. The duplicate copy in `pilot_generator.gd` was removed.
 - Body scale per archetype: `MechBlueprint.enemy_body_scale()`.
+- Socket tree (Head/Body/Arms/Legs + forearm/shin/foot containers): `MechFactory.ensure_socket_nodes()` builds it from `FrameVariantData.STANDARD_REST` plus `MechBlueprint.DUMMY_SOCKET_OVERRIDES`. `enemy_dummy` and `ally_dummy` delegate; their duplicate tables were removed. Verified by `mech_socket_single_source_verify` 7/7. Head 4.681 stays an explicit override because `mecha_combat_refinements_verify` pins it.
 
 ### Still open (not yet migrated)
 - `ally_dummy.apply_mech_loadout()` and `backup_mech_spawner.gd` still build bodies with their own code paths.

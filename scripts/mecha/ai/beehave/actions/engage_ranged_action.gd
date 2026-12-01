@@ -27,8 +27,8 @@ func tick(actor: Node, blackboard: Blackboard) -> int:
 	
 	# Turn toward target smoothly
 	if diff.length_squared() > 0.01:
-		var target_yaw: float = atan2(-diff.x, -diff.z)
-		(actor as Node3D).rotation.y = lerp_angle((actor as Node3D).rotation.y, target_yaw, 0.15)
+		var target_yaw: float = MechFacing.yaw_toward(diff)
+		MechFacing.turn_toward(actor as Node3D, target_yaw, 0.15)
 	
 	# Movement positioning (Tactical Flanking & Boid Separation)
 	var move_speed: float = float(actor.get("move_speed")) if actor.get("move_speed") != null else 4.0

@@ -185,8 +185,8 @@ func _process_melee_pacing(delta: float, distance: float) -> void:
 	var to_target_norm: Vector3 = to_target.normalized() if to_target.length_squared() > 0.01 else -enemy.global_transform.basis.z
 
 	# Turn smoothly to face target
-	var target_yaw := atan2(-to_target_norm.x, -to_target_norm.z)
-	enemy.rotation.y = lerp_angle(enemy.rotation.y, target_yaw, 8.0 * delta)
+	var target_yaw := MechFacing.yaw_toward(to_target_norm)
+	MechFacing.turn_toward(enemy, target_yaw, 8.0 * delta)
 
 	# Circle-strafe & distance control
 	strafe_timer += delta
@@ -298,8 +298,8 @@ func _process_melee_windup(delta: float) -> void:
 			dir.y = 0.0
 			if dir.length_squared() > 0.01:
 				_melee_swing_dir = dir.normalized()
-				var target_yaw := atan2(-_melee_swing_dir.x, -_melee_swing_dir.z)
-				enemy.rotation.y = lerp_angle(enemy.rotation.y, target_yaw, 12.0 * delta)
+				var target_yaw := MechFacing.yaw_toward(_melee_swing_dir)
+				MechFacing.turn_toward(enemy, target_yaw, 12.0 * delta)
 		if ground_telegraph:
 			ground_telegraph.update_orientation(enemy.global_position, _melee_swing_dir)
 	else:
@@ -323,7 +323,7 @@ func _start_melee_lunge() -> void:
 
 	# Ensure forward facing along committed swing vector
 	if _melee_swing_dir.length_squared() > 0.01:
-		enemy.rotation.y = atan2(-_melee_swing_dir.x, -_melee_swing_dir.z)
+		enemy.rotation.y = MechFacing.yaw_toward(_melee_swing_dir)
 
 
 func _process_melee_lunge(delta: float) -> void:
@@ -471,7 +471,7 @@ func _process_ranged_combat(delta: float, distance: float) -> void:
 	var direction: Vector3 = (enemy.target.global_position - enemy.global_position).normalized()
 	direction.y = 0.0
 	if direction.length() > 0.1:
-		enemy.rotation.y = lerp_angle(enemy.rotation.y, atan2(-direction.x, -direction.z), 8.0 * delta)
+		MechFacing.turn_toward(enemy, MechFacing.yaw_toward(direction), 8.0 * delta)
 
 	# Slight strafe while attacking
 	strafe_timer += delta
@@ -593,7 +593,7 @@ func _perform_melee() -> void:
 		dir.y = 0.0
 		dir = dir.normalized() if dir.length() > 0.01 else -enemy.global_transform.basis.z
 
-	enemy.rotation.y = atan2(-dir.x, -dir.z)
+	enemy.rotation.y = MechFacing.yaw_toward(dir)
 	if AudioManager:
 		AudioManager.play_enemy_melee_swing(enemy.global_position)
 	EffectManager.spawn_melee_trail(enemy.global_position, dir, Color(1.0, 0.35, 0.2), Color(1.0, 0.3, 0.1))

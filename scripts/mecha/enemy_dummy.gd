@@ -626,7 +626,7 @@ func _process_crawl(delta: float) -> void:
 		dir = dir.normalized()
 		velocity.x = dir.x * crawl_speed
 		velocity.z = dir.z * crawl_speed
-		rotation.y = lerp_angle(rotation.y, atan2(-dir.x, -dir.z), 5.0 * delta)
+		MechFacing.turn_toward(self, MechFacing.yaw_toward(dir), 5.0 * delta)
 	else:
 		velocity.x = 0.0
 		velocity.z = 0.0
@@ -704,8 +704,8 @@ func set_drive_commands(world_dir: Vector3, aim_pt: Vector3, _fire_l: bool = fal
 	if world_dir.length_squared() > 0.01:
 		velocity.x = world_dir.normalized().x * cur_speed
 		velocity.z = world_dir.normalized().z * cur_speed
-		var target_angle := atan2(-world_dir.x, -world_dir.z)
-		rotation.y = lerp_angle(rotation.y, target_angle, 0.15)
+		var target_angle := MechFacing.yaw_toward(world_dir)
+		MechFacing.turn_toward(self, target_angle, 0.15)
 	else:
 		velocity.x = 0.0
 		velocity.z = 0.0
@@ -714,8 +714,8 @@ func set_drive_commands(world_dir: Vector3, aim_pt: Vector3, _fire_l: bool = fal
 		var aim_dir := (aim_pt - global_position)
 		aim_dir.y = 0.0
 		if aim_dir.length_squared() > 0.01:
-			var target_angle := atan2(-aim_dir.x, -aim_dir.z)
-			rotation.y = lerp_angle(rotation.y, target_angle, 0.2)
+			var target_angle := MechFacing.yaw_toward(aim_dir)
+			MechFacing.turn_toward(self, target_angle, 0.2)
 
 	if (_fire_l or _fire_r) and can_attack():
 		if fire_core and fire_core.can_fire():
@@ -973,7 +973,7 @@ func _physics_process(delta: float) -> void:
 		velocity.y = -10.0
 		move_and_slide()
 		if dash_direction.length() > 0.1:
-			rotation.y = lerp_angle(rotation.y, atan2(-dash_direction.x, -dash_direction.z), 10.0 * delta)
+			MechFacing.turn_toward(self, MechFacing.yaw_toward(dash_direction), 10.0 * delta)
 		if dash_timer <= 0.0:
 			is_dashing = false
 		return

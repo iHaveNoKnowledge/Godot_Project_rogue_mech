@@ -22,7 +22,7 @@ var is_reverse: bool = false
 ## Travel yaw of a horizontal velocity, in the controller's convention
 ## (forward is -Z, so yaw 0 faces -Z).
 static func travel_yaw(h_velocity: Vector3) -> float:
-	return atan2(-h_velocity.x, -h_velocity.z)
+	return MechFacing.yaw_toward(h_velocity)
 
 
 ## Splits travel relative to aim into the legs' target yaw and a reverse flag.

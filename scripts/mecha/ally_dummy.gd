@@ -505,14 +505,14 @@ func _move_toward_target(delta: float) -> void:
 	velocity.y = -10.0
 	move_and_slide()
 	if direction.length() > 0.1:
-		rotation.y = lerp_angle(rotation.y, atan2(-direction.x, -direction.z), 5.0 * delta)
+		MechFacing.turn_toward(self, MechFacing.yaw_toward(direction), 5.0 * delta)
 
 
 func _strafe_and_attack(delta: float, use_melee: bool) -> void:
 	var direction = (target.global_position - global_position).normalized()
 	direction.y = 0.0
 	if direction.length() > 0.1:
-		rotation.y = lerp_angle(rotation.y, atan2(-direction.x, -direction.z), 8.0 * delta)
+		MechFacing.turn_toward(self, MechFacing.yaw_toward(direction), 8.0 * delta)
 
 	strafe_timer += delta
 	if strafe_timer > 2.0:
@@ -580,7 +580,7 @@ func _perform_melee() -> void:
 	if dir.length() < 0.01:
 		return
 	dir = dir.normalized()
-	rotation.y = atan2(-dir.x, -dir.z)
+	rotation.y = MechFacing.yaw_toward(dir)
 	# Positional swing voice (blade slash) so ally melee reads at range.
 	if AudioManager:
 		AudioManager.play_ally_melee_swing(global_position)
@@ -643,7 +643,7 @@ func _go_to_ammo_pickup(delta: float) -> bool:
 	velocity.y = -10.0
 	move_and_slide()
 	if direction.length() > 0.1:
-		rotation.y = lerp_angle(rotation.y, atan2(-direction.x, -direction.z), 5.0 * delta)
+		MechFacing.turn_toward(self, MechFacing.yaw_toward(direction), 5.0 * delta)
 	return true
 
 

@@ -163,7 +163,7 @@ func _follow_path(delta: float) -> void:
 					_stuck_time = 0.0
 			_last_pos = enemy.global_position
 
-		enemy.rotation.y = lerp_angle(enemy.rotation.y, atan2(-direction.x, -direction.z), 8.0 * delta)
+		MechFacing.turn_toward(enemy, MechFacing.yaw_toward(direction), 8.0 * delta)
 
 
 func _direct_move(delta: float) -> void:
@@ -195,7 +195,7 @@ func _direct_move(delta: float) -> void:
 			enemy.velocity = _NavAvoidance.slide_along_wall(enemy.velocity, enemy)
 
 	if direction.length() > 0.1:
-		enemy.rotation.y = lerp_angle(enemy.rotation.y, atan2(-direction.x, -direction.z), 8.0 * delta)
+		MechFacing.turn_toward(enemy, MechFacing.yaw_toward(direction), 8.0 * delta)
 
 
 func _is_low_hp() -> bool:

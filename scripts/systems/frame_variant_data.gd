@@ -20,6 +20,11 @@ extends RefCounted
 const STANDARD_ID := "standard"
 const HEAVY_ID := "heavy"
 const EXTENDED_ID := "extended"
+## Valkyrion: apex type inside the Valkren family (family "valkren", type "valkyrion").
+## Its rest pose is NOT designed yet, so it reuses STANDARD_REST and is marked
+## rest_status "placeholder". Replace VALKYRION_REST when the numbers exist.
+const VALKYRION_ID := "valkyrion"
+const VALKYRION_REST := STANDARD_REST
 
 ## Production Standard rest (mecha_base.tscn pivot transforms, verbatim).
 const STANDARD_REST := {
@@ -100,6 +105,17 @@ static func get_variant(vid: String) -> Dictionary:
 				{"natural_speed": 9.5, "bob_scale": 1.1, "lift_scale": 1.1},
 				{"spacing": 0.40, "ray_height": 2.7, "ray_length": 3.6},
 				{"capsule_h": 6.1, "capsule_r": 1.05, "head_collar": Vector3(0, 0.536, -0.16)})
+		VALKYRION_ID:
+			var vk := _variant(VALKYRION_ID, "Valkyrion Frame",
+				VALKYRION_REST,
+				{"hand": Vector3(0, -0.72, 0), "shoulder": Vector3(0, 0.25, 0)},
+				{"natural_speed": 8.5, "bob_scale": 1.0, "lift_scale": 1.0},
+				{"spacing": 0.38, "ray_height": 2.4, "ray_length": 3.3},
+				{"capsule_h": 5.5, "capsule_r": 1.05, "head_collar": Vector3(0, 0.536, -0.16)})
+			vk["family"] = "valkren"
+			vk["type"] = "valkyrion"
+			vk["rest_status"] = "placeholder"
+			return vk
 		_:
 			return _variant(STANDARD_ID, "Standard Frame",
 				STANDARD_REST,
@@ -110,4 +126,4 @@ static func get_variant(vid: String) -> Dictionary:
 
 
 static func variant_ids() -> Array[String]:
-	return [STANDARD_ID, HEAVY_ID, EXTENDED_ID]
+	return [STANDARD_ID, HEAVY_ID, EXTENDED_ID, VALKYRION_ID]

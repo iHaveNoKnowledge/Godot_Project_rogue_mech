@@ -109,3 +109,11 @@ _Avoid_: Torso yaw (as a separate node)
 **Lower Body Facing (Legs Facing)**:
 The hip yaw of the legs relative to the upper body. It follows travel direction but never exceeds 90 deg from aim. Travel behind aim is backward locomotion.
 _Avoid_: Leg rotation (ambiguous with gait pitch)
+
+**Valkren**:
+The mass-produced mech family and the main combat unit class. Built on mass-production lines, with stats close to each other across generations. Sits below Valkyrion in the hierarchy.
+_Avoid_: Mobile suit (in code)
+
+**Valkyrion**:
+The apex type inside the Valkren family (`family "valkren"`, `type "valkyrion"`). Uses rare technology and materials, so it is expensive to maintain and repair, and hard to replicate. Its stats are far above a standard Valkren, and it receives new technology and modules before standard Valkren of the same generation (for example an efficient reactor core). Its rest pose is not designed yet. Until it is, `FrameVariantData` marks it `rest_status "placeholder"`.
+_Avoid_: Valkyrie (spelling in code and docs)

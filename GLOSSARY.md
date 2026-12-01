@@ -115,5 +115,5 @@ The mass-produced mech family and the main combat unit class. Built on mass-prod
 _Avoid_: Mobile suit (in code)
 
 **Valkyrion**:
-The apex type inside the Valkren family (`family "valkren"`, `type "valkyrion"`). Uses rare technology and materials, so it is expensive to maintain and repair, and hard to replicate. Its stats are far above a standard Valkren, and it receives new technology and modules before standard Valkren of the same generation (for example an efficient reactor core). Its rest pose is not designed yet. Until it is, `FrameVariantData` marks it `rest_status "placeholder"`.
+The apex type inside the Valkren family (`family "valkren"`, `type "valkyrion"`). Uses rare technology and materials, so it is expensive to maintain and repair, and hard to replicate. Its stats are far above a standard Valkren, and it receives new technology and modules before standard Valkren of the same generation (for example an efficient reactor core). Its rest pose is not designed yet. Until it is, `FrameVariantData` marks it `rest_status "placeholder"`. Repair cost is tied to SUPPLY with a x2 multiplier over a standard Valkren (decided, not yet wired: `RepairSystem.get_professional_repair_supply_cost` takes only a slot today).
 _Avoid_: Valkyrie (spelling in code and docs)

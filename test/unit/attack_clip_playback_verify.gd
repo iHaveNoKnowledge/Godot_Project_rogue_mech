@@ -106,6 +106,33 @@ func _ready() -> void:
 	_check(not disp.is_showing(), "display hides when the swing ends")
 	_check(absf(AttackRigDisplayScript.DISPLAY_SCALE - 0.75) < 0.001, "display uses the measured 0.75 fit")
 
+	# --- Visibility regression: a swing that ends while the mech kneels must restore its sockets ---
+	var room_scene := load("res://scenes/training/training_room.tscn") as PackedScene
+	if room_scene != null:
+		var room := room_scene.instantiate()
+		add_child(room)
+		var mecha: Node3D = room.player_mecha
+		var mech_anim = mecha.get_node_or_null("MechaAnimation")
+		var body := mecha.get_node_or_null("Body") as Node3D
+		if mech_anim != null and body != null and mech_anim.attack_display != null:
+			var ao = mech_anim.action_animator
+			MechaActionAnimatorScript.use_retargeted_attack = true
+			ao.play_action("Mech_Attack1_L", 1.0, 0.06, 0.14)
+			ao.anim_time = ao.anim_length * 0.45
+			ao.blend_weight = 1.0
+			mech_anim._sync_attack_visuals()
+			_check(not body.visible and mech_anim.attack_display.is_showing(),
+				"swing hides the armor sockets and shows the skinned rig")
+			# The swing ends while the mech is kneeling: the kneel branch never reaches the pose path,
+			# so only the per-frame sync can bring the sockets back.
+			ao.is_active = false
+			mech_anim.is_kneeling = true
+			mech_anim._physics_process(0.016)
+			_check(body.visible and not mech_anim.attack_display.is_showing(),
+				"swing that ends while kneeling restores the sockets")
+			mech_anim.is_kneeling = false
+		room.queue_free()
+
 	print("ATTACK_CLIP SUMMARY: %d checks, %d failed" % [_checks, _fails])
 	print("ATTACK_CLIP PASS" if _fails == 0 else "ATTACK_CLIP FAIL")
 	get_tree().quit(0 if _fails == 0 else 1)

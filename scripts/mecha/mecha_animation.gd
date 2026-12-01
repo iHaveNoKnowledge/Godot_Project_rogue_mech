@@ -132,6 +132,13 @@ func set_stance_mode(mode: String) -> void:
 @export var use_clip_animation: bool = true
 
 func _physics_process(delta: float) -> void:
+	_animate_pose(delta)
+	_sync_attack_visuals()
+
+
+## Writes this frame's pose. Attack-display visibility is NOT set here: several branches return early
+## (kneel, core breach, dash), so visibility is synced once per frame in _sync_attack_visuals().
+func _animate_pose(delta: float) -> void:
 	if mecha == null:
 		return
 	_refresh_node_refs()
@@ -1083,17 +1090,29 @@ func play_recoil() -> void:
 
 ## Action pose for this frame. During a Mech_Attack swing the skinned innerframe model carries the
 ## pose and the armor/frame sockets are hidden; otherwise the pivot pose is written as before.
+var _display_carries_pose: bool = false
+
 func _apply_action_pose(joints: Dictionary, is_stationary: bool) -> void:
 	if action_animator == null:
 		return
-	if action_animator.clip_attack_active() and attack_display != null \
-			and attack_display.show_clip(action_animator.current_anim_name, action_animator.anim_time):
-		_set_sockets_visible(false)
+	# While the skinned display carries the swing, the pivot pose is not needed on screen.
+	if _display_carries_pose:
 		return
-	_set_sockets_visible(true)
-	if attack_display != null:
-		attack_display.hide_rig()
 	action_animator.apply_to_joints(joints, 1.0, is_stationary)
+
+
+## Single owner of attack-display visibility, run once per physics frame after the pose. While a
+## Mech_Attack swing plays, the skinned display shows the pose and the armor/frame sockets are
+## hidden; otherwise the display is hidden and the sockets are visible. Idempotent, so a branch that
+## skipped the pose can never leave the sockets hidden.
+func _sync_attack_visuals() -> void:
+	var on := false
+	if action_animator != null and attack_display != null and action_animator.clip_attack_active():
+		on = attack_display.show_clip(action_animator.current_anim_name, action_animator.anim_time)
+	if attack_display != null and not on:
+		attack_display.hide_rig()
+	_set_sockets_visible(not on)
+	_display_carries_pose = on
 
 
 ## Armor/frame sockets of the mech. Hiding a socket hides its plates and frame, nothing else.

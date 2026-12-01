@@ -34,6 +34,13 @@ const DATA_CLASSIFICATION := "CANONICAL"
 ##   { "slug": String, "force_type": String, "faction": String, "node_id": String, "strength": int, ... }
 @export var initial_force_specs: Array = []
 
+## NPC squads that enter the map later, on a given campaign turn (C5 squad
+## tokens step 3). Loaded into CampaignArrivals at scenario start.
+## Shape per arrival spec:
+##   { "slug": String, "turn": int (>= 1), "faction": String, "force_type": String,
+##     "node_id": String, "unit_count": int (> 0), "strength": int (>= 0) }
+@export var scheduled_arrival_specs: Array = []
+
 ## Starting strategic nodes authored specifically for this scenario (if overriding procedural nodes).
 @export var initial_node_specs: Array = []
 
@@ -78,6 +85,11 @@ func get_initial_force_specs() -> Array:
 		else:
 			out.append(spec)
 	return out
+
+
+## Returns a deep copy of the scheduled arrival specs.
+func get_scheduled_arrival_specs() -> Array:
+	return scheduled_arrival_specs.duplicate(true)
 
 
 ## Returns a deep copy of faction setup.

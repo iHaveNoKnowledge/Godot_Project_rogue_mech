@@ -34,7 +34,8 @@ const _DICT_FIELDS := [
 	"campaign_strategic_heat", "campaign_strategic_detection",
 	"campaign_assaults", "campaign_supply", "campaign_player_forces",
 	"campaign_territory_income", "campaign_claim_receipts", "campaign_player_manpower",
-	"campaign_turf_wars", "campaign_missions",
+	"campaign_turf_wars", "campaign_missions", "campaign_move_ledger",
+	"campaign_arrivals",
 ]
 
 ## Root fields that must be Arrays when present (restore iterates them).
@@ -170,6 +171,10 @@ static func save_run() -> bool:
 		"campaign_player_manpower": CampaignPlayerManpowerPool.serialize(),
 		"campaign_turf_wars": CampaignTurfWarManager.serialize(),
 		"campaign_missions": CampaignMissionRegistry.serialize(),
+		# C5 squad tokens: moves used this turn and the pending arrival
+		# schedule. Missing keys (old saves) restore empty, so no schema bump.
+		"campaign_move_ledger": CampaignMoveLedger.serialize(),
+		"campaign_arrivals": CampaignArrivals.serialize(),
 		# Phase 5AE / C1 / C3 / C2.6 (Campaign V2): active scenario, campaign instance, player faction, and strategic node.
 		"scenario_id": GlobalData.current_campaign_scenario_id,
 		"campaign_id": GlobalData.current_campaign_id,
@@ -391,6 +396,10 @@ static func restore_from_dict(data: Dictionary) -> void:
 	CampaignPlayerManpowerPool.deserialize(data.get("campaign_player_manpower", {}))
 	CampaignTurfWarManager.deserialize(data.get("campaign_turf_wars", {}))
 	CampaignMissionRegistry.deserialize(data.get("campaign_missions", {}))
+	# C5 squad tokens: restored after the campaign turn (the ledger compares
+	# record turns with it). Each resets itself first.
+	CampaignMoveLedger.deserialize(data.get("campaign_move_ledger", {}))
+	CampaignArrivals.deserialize(data.get("campaign_arrivals", {}))
 	# Phase 5AE / C1 / C3 / C2.6 (Campaign V2): active scenario, campaign instance, player faction, & player node.
 	GlobalData.current_campaign_scenario_id = str(data.get("scenario_id", ""))
 	GlobalData.current_campaign_id = str(data.get("campaign_id", ""))

@@ -227,7 +227,8 @@ func execute_move() -> Dictionary:
 		_last_result = {"ok": false, "reason": "no_selection"}
 		refresh()
 		return _last_result.duplicate(true)
-	_last_result = CampaignPlayerForceAction.move_player_detachment(
+	# The player-facing order: one hop per campaign turn (CampaignMoveLedger).
+	_last_result = CampaignPlayerForceAction.order_move(
 		_selected_force_id, _selected_destination_node_id)
 	if bool(_last_result.get("ok", false)):
 		_selected_destination_node_id = ""
@@ -311,8 +312,11 @@ func _refresh_widgets() -> void:
 		_station_button.disabled = true
 		_unstation_button.disabled = true
 	else:
+		var can_move := CampaignPlayerForceAction.get_moves_left(_selected_force_id) > 0
 		_info_label.text = CampaignPlayerForceAction.describe_detachment(_selected_force_id)
-		_move_button.disabled = _selected_destination_node_id == ""
+		if not can_move:
+			_info_label.text += "  - moved this turn"
+		_move_button.disabled = _selected_destination_node_id == "" or not can_move
 		_attack_button.disabled = _selected_attack_target_id == "" \
 			or not CampaignPlayerForce.is_active(_selected_force_id)
 		_station_button.disabled = _stationable_base(_selected_force_id).is_empty()

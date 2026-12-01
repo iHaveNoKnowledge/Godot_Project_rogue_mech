@@ -6,7 +6,7 @@ extends SceneTree
 ## Each block is its own territory. Starting ownership: federation holds the
 ## safehouse block, zeon holds the far block, and outland owns nothing (its
 ## squads arrive later as tokens). Each side starts with one squad on its home
-## block (see START_FORCES). Run with:
+## block (see START_FORCES); Outland squads arrive later (see ARRIVALS). Run with:
 ##   Godot --headless -s res://tools/gen_block_scenario.gd
 
 const CampaignMapBlocks = preload("res://scripts/systems/campaign_map_blocks.gd")
@@ -21,6 +21,17 @@ const START_NODE_TYPE := {"blk_01": "safehouse"}
 const START_FORCES := [
 	{"slug": "zeon_vanguard", "faction": "zeon", "force_type": "PATROL",
 		"node_id": "blk_24", "unit_count": 2, "strength": 20},
+]
+## Outland owns no block and starts with no squad: its squads enter the map
+## from the east edge on a set campaign turn (CampaignArrivals). blk_03 is the
+## top-right block and blk_10 the bottom-right one, the two blocks furthest
+## from both starting sides (federation blk_01 bottom-centre, zeon blk_24
+## top-left). Same size as the starting squads. PROVISIONAL values.
+const ARRIVALS := [
+	{"slug": "outland_raiders_north", "turn": 3, "faction": "outland",
+		"force_type": "PATROL", "node_id": "blk_03", "unit_count": 2, "strength": 20},
+	{"slug": "outland_raiders_south", "turn": 6, "faction": "outland",
+		"force_type": "PATROL", "node_id": "blk_10", "unit_count": 2, "strength": 20},
 ]
 const COLS := 6
 
@@ -71,13 +82,14 @@ static func build_definition() -> Resource:
 	var scn: Resource = load("res://resources/data/scenario_definition.gd").new()
 	scn.scenario_id = CampaignMapBlocks.BLOCK_SCENARIO_ID
 	scn.display_name = "Block Frontier"
-	scn.description = "Federation and Zeon start with one block and one squad each; Outland arrives later. Blocks are the strategic map: streets are routes."
+	scn.description = "Federation and Zeon start with one block and one squad each; Outland squads enter from the east on turns 3 and 6. Blocks are the strategic map: streets are routes."
 	scn.faction_setup = ["federation", "zeon", "outland"]
 	scn.initial_node_specs = nodes
 	scn.initial_route_specs = routes
 	scn.initial_territory_specs = territories
 	scn.initial_base_specs = []
 	scn.initial_force_specs = START_FORCES.duplicate(true)
+	scn.scheduled_arrival_specs = ARRIVALS.duplicate(true)
 	scn.initial_relationships = {"federation:outland": 1, "federation:zeon": 0, "zeon:outland": 1}
 	return scn
 

@@ -60,7 +60,13 @@ func _ready() -> void:
 	add_child(action_animator)
 	attack_display = AttackRigDisplayScript.new()
 	attack_display.name = "AttackRig"
-	add_child(attack_display)
+	# Parent the display to the mech root, not to this Node: a Node3D under a plain Node does not
+	# inherit the transform, so it would be drawn at the world origin. Deferred because the mech is
+	# still building its children during _ready.
+	if mecha != null:
+		mecha.call_deferred("add_child", attack_display)
+	else:
+		add_child(attack_display)
 	clip_retarget = MechaClipRetarget.new()
 	clip_retarget.name = "ClipRetarget"
 	add_child(clip_retarget)

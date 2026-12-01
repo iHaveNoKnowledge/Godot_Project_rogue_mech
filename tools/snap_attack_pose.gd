@@ -36,7 +36,7 @@ func _ready() -> void:
 		for slot in GlobalData.MECHA_SLOTS:
 			room.set_armor_choice(slot, 0)
 		await get_tree().process_frame
-	# Retargeted path is off by default in combat; this tool exists to look at it.
+	# The skinned attack display is the combat default; set explicitly so the tool never depends on it.
 	MechaActionAnimatorScript.use_retargeted_attack = true
 
 	var cam := Camera3D.new()

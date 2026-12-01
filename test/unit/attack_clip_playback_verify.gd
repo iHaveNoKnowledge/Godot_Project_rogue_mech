@@ -78,10 +78,11 @@ func _ready() -> void:
 
 	var anim := MechaActionAnimatorScript.new()
 	anim.clip_source = rt
-	# The retargeted path is off by default in combat; check that, then enable it for this test.
-	_check(not MechaActionAnimatorScript.use_retargeted_attack, "retargeted attack path is OFF by default")
-	_check(not anim.clip_attack_active() if anim.play_action("Mech_Attack1_L", 1.0, 0.06, 0.14) else true,
-		"default-off: a swing does not drive the retargeted source")
+	# The retargeted path is on by default in combat; check that, then check the off state.
+	_check(MechaActionAnimatorScript.use_retargeted_attack, "retargeted attack path is ON by default")
+	MechaActionAnimatorScript.use_retargeted_attack = false
+	_check(anim.play_action("Mech_Attack1_L", 1.0, 0.06, 0.14), "animator starts an attack with the path off")
+	_check(not anim.clip_attack_active(), "switched off: a swing does not drive the retargeted source")
 	MechaActionAnimatorScript.use_retargeted_attack = true
 	_check(anim.play_action("Mech_Attack1_L", 1.0, 0.06, 0.14), "animator starts the attack clip")
 	_check(anim.strike_times.size() >= 1, "attack has at least one strike moment")

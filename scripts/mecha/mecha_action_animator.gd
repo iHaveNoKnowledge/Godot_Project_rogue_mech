@@ -60,9 +60,9 @@ var _completed_pending: bool = false
 # current Mech_Attack clip, the pose comes from its skeleton; timing stays in this class.
 var clip_source: MechaClipRetarget = null
 const ATTACK_CLIP_PATH := "res://scenes/mecha/animations/innerframe_attack_clips.glb"
-# Off by default: the retargeted attack pose still shows armor plates detaching at the strike
-# (see tools/snap_attack_pose.gd). Turn on for testing; combat keeps the legacy path until fixed.
-static var use_retargeted_attack: bool = false
+# On: a swing is shown on the skinned innerframe model (AttackRigDisplay) while the pivot armor is
+# hidden. The pivot path remains for every other pose and for turning this off for comparison.
+static var use_retargeted_attack: bool = true
 
 # ── Melee retarget mode ────────────────────────────────────────────────────
 # Source clips (UE-mannequin AF takes, Rigify Mech_00 takes) rest in a

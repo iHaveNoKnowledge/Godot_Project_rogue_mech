@@ -57,11 +57,29 @@ The project has a strategic campaign spec (`docs/ai/CAMPAIGN_DESIGN_V2_MASTER_SP
 - Blueprints unlock parts and skip the research line. A blueprint appears as an event on the node map: the player hears that a block holds one. It is carried by a neutral NPC convoy or sits on that block. Rival factions can hunt for it too.
 - Each run guarantees at least one reachable blueprint path.
 
+## Existing Implementation Context
+Documentation review (`docs/ai/PHASE_STATUS.md`, `docs/ai/ARCHITECTURE_AUTHORITY_MAP.md`, `PLAN.md`). Code was not re-verified in this review.
+
+Already built and CLOSED, so this ADR extends them and does not redefine them:
+- Block-city campaign: `block_frontier` with 24 blocks and 41 routes is the canonical scenario (C5-MAP).
+- Territory control, adjacency, claims, passive income, and map visualization (C5-A to C5-D).
+- Grunt manpower pool, grunt-led rounds, Turf War lifecycle, and auto-resolve (C5-E to C5-G, C5-11).
+- Player detachments, base defence, and assault (C8-A to C8-D).
+- Supply ledger with `SUPPLY`, `MATERIALS`, and `SALVAGE`, +4 per turn from base production, and base upkeep (C6-A, C6-B).
+
+Points where this ADR differs from closed behaviour. Each needs a decision before implementation:
+1. **Salvage as currency:** closed `CampaignSupply` treats `SALVAGE` as a ledger resource. This ADR treats it as a source only. Either keep the closed ledger and document salvage as a currency, or reopen C6-A with a reason.
+2. **Supply income:** closed income is a fixed +4 per turn from base production. This ADR adds income from held forward bases, territory, and ambushes. Adding sources is an extension; replacing the fixed income would reopen C6-A.
+3. **Crisis enforcement:** closed ledger only sets a crisis flag and leaves enforcement to consumers. This ADR defines the restricted actions. Enforcement is not yet wired in the consumers.
+4. **Move limits:** closed behaviour allows unlimited moves per turn, recorded as a rule gap in OPEN_ISSUES C5-17. The daily action-point model in this ADR closes that gap.
+5. **Claims:** closed claims take no turn time. This ADR says events cost time. Claims need an explicit rule: free or costing action points.
+6. **Two existing modes:** `PLAN.md` describes the original Campaign (Board) on a 25x25 Convoy board, and a planned War Mode on a 2000x2000 open world. Neither matches the block-city design. Each must be kept as a legacy mode or replaced by an explicit decision and its own ADR.
+
 ## Consequences
 - The campaign spec's Base section ("not a management simulator") must be updated to match the capability-hub model above.
 - The spec's Starting State section must be updated to the archetype model.
-- Existing systems that overlap with this design need a review before implementation (see Open Questions).
-- Non-Reopening invariant: the existing board (Convoy 25x25) and any CLOSED phases in `docs/ai/PHASE_STATUS.md` must be checked. If the block-city campaign replaces them, that needs an explicit decision and its own ADR.
+- Closed phases are not reopened by this ADR. Points 1–6 above need decisions first.
+- Non-Reopening invariant applies to every CLOSED phase listed above.
 
 ## Open Questions
 - Is the blueprint guarantee a fixed path (for example after a research threshold) or a required event? Currently: at least one path per run, exact form not chosen.

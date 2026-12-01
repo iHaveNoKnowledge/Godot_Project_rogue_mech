@@ -42,19 +42,18 @@ static func build_layout(blocks: Array, territories: Array, assignments: Diction
 	for b in blocks:
 		var block: Dictionary = b
 		var bid := str(block.get("id", ""))
-		var rect: Rect2 = block.get("rect", Rect2())
 		var tid := str(assignments.get(bid, ""))
 		var territory: Dictionary = by_id.get(tid, {})
 		if territory.is_empty():
 			unassigned.append(bid)
 			var neutral := {"fill": NEUTRAL_FILL, "border": NEUTRAL_BORDER}
-			entries.append(_entry(bid, "", CampaignTerritory.ControlState.UNCONTROLLED, "", CampaignMapBlocks.block_polygon(rect), neutral))
+			entries.append(_entry(bid, "", CampaignTerritory.ControlState.UNCONTROLLED, "", block.get("polygon", PackedVector2Array()), neutral))
 			continue
 		var style := style_for(territory)
 		entries.append(_entry(bid, tid,
 			int(territory.get("control", CampaignTerritory.ControlState.UNCONTROLLED)),
 			str(territory.get("controller", "")),
-			CampaignMapBlocks.block_polygon(rect), style))
+			block.get("polygon", PackedVector2Array()), style))
 	return {"ok": true, "errors": [], "entries": entries, "unassigned": unassigned}
 
 

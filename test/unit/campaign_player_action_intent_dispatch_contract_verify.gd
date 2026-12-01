@@ -1,5 +1,7 @@
 extends Node
 
+const FrontierFixture = preload("res://test/unit/support/frontier_fixture.gd")
+
 ## ---------------------------------------------------------------------------
 ## CAMPAIGN PLAYER ACTION INTENT & DISPATCH BOUNDARY CONTRACT VERIFICATION
 ## Phase 5AM Contract Verification Suite
@@ -375,7 +377,7 @@ func _test_p_repeated_dispatch_no_state_drift() -> void:
 func _test_q_canonical_depot_coexistence_intact() -> void:
 	_reset_campaign_runtime()
 
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 	GlobalData.board.current_tile = Vector2i(5, 3) # at depot
 	CampaignPlayerMovement.set_current_node_id("node_frontier_depot") # strategic presence is authoritative; tile alone does not position the player
 

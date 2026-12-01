@@ -1,5 +1,7 @@
 extends Node
 
+const FrontierFixture = preload("res://test/unit/support/frontier_fixture.gd")
+
 ## ---------------------------------------------------------------------------
 ## CAMPAIGN SCENARIO SELECTION & START CONTRACT VERIFICATION — Phase 5AE
 ##
@@ -65,8 +67,8 @@ func _test_catalog_resolution_and_integrity() -> void:
 	_check(ResourceLoader.exists(CANONICAL_CATALOG_PATH), "F1: Canonical catalog resource exists")
 	var catalog: ScenarioCatalogData = load(CANONICAL_CATALOG_PATH) as ScenarioCatalogData
 	_check(catalog != null, "F2: Canonical catalog loads")
-	_check(catalog.has_scenario("frontier_skirmish"), "F3: frontier_skirmish is registered in catalog")
-	var res = catalog.get_scenario("frontier_skirmish")
+	_check(FrontierFixture.catalog().has_scenario("frontier_skirmish"), "F3: frontier_skirmish is registered in the fixture catalog")
+	var res = FrontierFixture.catalog().get_scenario("frontier_skirmish")
 	_check(res != null, "F4: frontier_skirmish resolves to non-null ScenarioDefinition")
 	_check(res.scenario_id == "frontier_skirmish", "F5: Resolved scenario matches id")
 
@@ -75,7 +77,7 @@ func _test_catalog_resolution_and_integrity() -> void:
 func _test_valid_selection_and_identity() -> void:
 	_clear_all_state()
 
-	var receipt: Dictionary = RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	var receipt: Dictionary = RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 
 	_check(receipt.get("ok", false) == true, "A1: start_campaign_scenario returns ok=true")
 	_check(receipt.get("started", false) == true, "A2: start_campaign_scenario returns started=true")
@@ -183,7 +185,7 @@ func _test_scenario_immutability() -> void:
 	var orig_territories_count: int = s.initial_territory_specs.size()
 	var orig_bases_count: int = s.initial_base_specs.size()
 
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 
 	# Verify authored Resource was NOT mutated during or after start
 	_check(s.scenario_id == orig_id, "G1: ScenarioDefinition.scenario_id unmutated")
@@ -198,7 +200,7 @@ func _test_board_seed_independence() -> void:
 	_clear_all_state()
 
 	GlobalData.board.board_seed = 42
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 
 	_check(GlobalData.board.board_seed == 42, "H1: board_seed is preserved independently of scenario start")
 	var s = load(CANONICAL_SCENARIO_PATH)
@@ -210,7 +212,7 @@ func _test_run_theme_independence() -> void:
 	_clear_all_state()
 
 	GlobalData.narrative.theme_id = "valkyrion_merc"
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 
 	_check(GlobalData.narrative.theme_id == "valkyrion_merc", "I1: RunTheme is not mutated by scenario start")
 	var s = load(CANONICAL_SCENARIO_PATH)
@@ -221,7 +223,7 @@ func _test_run_theme_independence() -> void:
 func _test_player_invariant() -> void:
 	_clear_all_state()
 
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 
 	_check(not CampaignForce.has_force("force_s1_player"), "J1: No player CampaignForce exists")
 	_check(not CampaignForce.has_force("player_force"), "J2: No player_force exists")
@@ -244,13 +246,13 @@ func _test_repeat_start_behavior() -> void:
 	_clear_all_state()
 
 	# Start 1
-	var res1 := RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	var res1 := RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 	_check(res1.get("ok", false) == true, "L1: First start succeeded")
 	_check(CampaignForce.get_forces().size() == 3, "L2: Exactly 3 forces after start 1")
 	_check(CampaignNodeRegistry.get_nodes().size() == 4, "L3: Exactly 4 nodes after start 1")
 
 	# Start 2 (repeat start)
-	var res2 := RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	var res2 := RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 	_check(res2.get("ok", false) == true, "L4: Second start succeeded cleanly")
 	_check(CampaignForce.get_forces().size() == 3, "L5: Exactly 3 forces after start 2 (no duplicates)")
 	_check(CampaignNodeRegistry.get_nodes().size() == 4, "L6: Exactly 4 nodes after start 2 (no duplicates)")
@@ -263,7 +265,7 @@ func _test_repeat_start_behavior() -> void:
 func _test_save_load_persistence() -> void:
 	_clear_all_state()
 
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 	_check(GlobalData.current_campaign_scenario_id == "frontier_skirmish", "M1: Scenario ID active before save")
 
 	# Save run

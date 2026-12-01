@@ -207,12 +207,16 @@ static func get_professional_repair_cost(slot: String) -> int:
 # Campaign-supply price of the same rebuild (Phase C6-B). Mecha recovery is a
 # campaign-resource operation, not only a credit purchase; the cost scales with
 # the size of the part being rebuilt (a 50+50 HP slot quotes 2 SUPPLY).
-static func get_professional_repair_supply_cost(slot: String) -> int:
+## frame_type is the mech's FrameVariantData id; its SUPPLY multiplier applies
+## (Valkyrion x2). Defaults to standard, which is x1.
+static func get_professional_repair_supply_cost(slot: String, frame_type: String = "standard") -> int:
 	if slot not in GlobalData.MECHA_SLOTS:
 		return 0
 	var armor_max_hp: float = float(GlobalData.weapons.part_stat(GlobalData.weapons.equipped_parts.get(slot), "max_hp", 50.0))
 	var frame_max_hp: float = float(GlobalData.weapons.part_stat(GlobalData.weapons.equipped_frames.get(slot), "max_hp", 50.0))
-	return maxi(1, int(roundf((armor_max_hp + frame_max_hp) / 50.0)))
+	var base := maxi(1, int(roundf((armor_max_hp + frame_max_hp) / 50.0)))
+	var multiplier := FrameVariantData.repair_supply_multiplier(frame_type)
+	return maxi(1, int(ceil(float(base) * multiplier)))
 
 
 # The mechanic rebuilds the slot: removes any scrap patch, clears all damage and

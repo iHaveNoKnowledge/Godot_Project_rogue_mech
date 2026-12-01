@@ -173,6 +173,8 @@ func return_to_board() -> void:
 	var _abandoned_attack := CampaignAttackBridge.get_pending_attack_battle_id()
 	if _abandoned_attack != "":
 		CampaignAttackBridge.clear_attack_pending(_abandoned_attack)
+	# C5-H: an abandoned Turf War Mecha engagement is a withdrawal (heat, no re-entry).
+	CampaignTurfCombatBridge.abandon_engagement()
 	is_boss_combat = false
 	HangarManager.save_active()
 	GlobalData.save_run()
@@ -188,6 +190,7 @@ func return_to_board() -> void:
 
 
 func return_to_node_map() -> void:
+	CampaignTurfCombatBridge.abandon_engagement()
 	is_boss_combat = false
 	HangarManager.save_active()
 	GlobalData.save_run()
@@ -254,6 +257,7 @@ func game_over() -> void:
 	var _abandoned_attack := CampaignAttackBridge.get_pending_attack_battle_id()
 	if _abandoned_attack != "":
 		CampaignAttackBridge.clear_attack_pending(_abandoned_attack)
+	CampaignTurfCombatBridge.abandon_engagement()
 	if not suppress_scene_change:
 		get_tree().call_deferred("change_scene_to_file", "res://scenes/main_menu/main_menu.tscn")
 	transition_to(State.MENU)

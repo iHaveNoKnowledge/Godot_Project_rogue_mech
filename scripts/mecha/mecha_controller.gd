@@ -9,6 +9,10 @@ var total_weight: float = 0.0
 var current_speed: float = 0.0
 var turn_rate: float = 0.0
 var strafe_mode: bool = false
+# Player-only: the upper body (this root) always faces the aim/camera, and the
+# legs follow travel via MechaLegsFacing (MechaAnimation). AI pilots are not
+# affected by this flag.
+@export var decoupled_legs: bool = true
 var input_dir: Vector2 = Vector2.ZERO
 
 const GRAVITY := 20.0
@@ -536,16 +540,16 @@ func _apply_movement(delta: float) -> void:
 			if wm.get("fire_left_holding") or wm.get("fire_right_holding") or (wm.get("_pending_fire") != null and str(wm.get("_pending_fire")) != ""):
 				is_attacking = true
 
-		if is_attacking or strafe_mode:
-			var target_angle = atan2(-forward.x, -forward.z)
+		if decoupled_legs or is_attacking or strafe_mode:
+			var target_angle = MechFacing.yaw_toward(forward)
 			var effective_turn = maxf(turn_rate * 2.5, 16.0)
 			var lerp_weight = clampf(effective_turn * delta, 0.0, 1.0)
-			rotation.y = lerp_angle(rotation.y, target_angle, lerp_weight)
+			MechFacing.turn_toward(self, target_angle, lerp_weight)
 		elif desired_velocity.length() > 0.1:
-			var target_angle = atan2(-desired_velocity.x, -desired_velocity.z)
+			var target_angle = MechFacing.yaw_toward(desired_velocity)
 			var effective_turn = turn_rate * (1.5 if is_roller_dashing else 1.0)
 			var lerp_weight = clampf(effective_turn * delta, 0.0, 1.0)
-			rotation.y = lerp_angle(rotation.y, target_angle, lerp_weight)
+			MechFacing.turn_toward(self, target_angle, lerp_weight)
 	else:
 		# AI Pilot driving: cmd_world_direction and cmd_aim_point
 		if cmd_world_direction.length_squared() > 0.01:
@@ -560,18 +564,18 @@ func _apply_movement(delta: float) -> void:
 			aim_dir.y = 0.0
 			if aim_dir.length_squared() > 0.01:
 				aim_dir = aim_dir.normalized()
-				var target_angle = atan2(-aim_dir.x, -aim_dir.z)
-				rotation.y = lerp_angle(rotation.y, target_angle, clampf(turn_rate * 2.5 * delta, 0.0, 1.0))
+				var target_angle = MechFacing.yaw_toward(aim_dir)
+				MechFacing.turn_toward(self, target_angle, clampf(turn_rate * 2.5 * delta, 0.0, 1.0))
 		elif desired_velocity.length() > 0.1:
-			var target_angle = atan2(-desired_velocity.x, -desired_velocity.z)
-			rotation.y = lerp_angle(rotation.y, target_angle, clampf(turn_rate * 2.0 * delta, 0.0, 1.0))
+			var target_angle = MechFacing.yaw_toward(desired_velocity)
+			MechFacing.turn_toward(self, target_angle, clampf(turn_rate * 2.0 * delta, 0.0, 1.0))
 		elif cmd_aim_point != Vector3.ZERO:
 			var aim_dir = (cmd_aim_point - global_position)
 			aim_dir.y = 0.0
 			if aim_dir.length_squared() > 0.01:
 				aim_dir = aim_dir.normalized()
-				var target_angle = atan2(-aim_dir.x, -aim_dir.z)
-				rotation.y = lerp_angle(rotation.y, target_angle, clampf(turn_rate * 2.0 * delta, 0.0, 1.0))
+				var target_angle = MechFacing.yaw_toward(aim_dir)
+				MechFacing.turn_toward(self, target_angle, clampf(turn_rate * 2.0 * delta, 0.0, 1.0))
 
 		# AI weapon trigger handshake
 		var wm_ai = get_node_or_null("WeaponManager")

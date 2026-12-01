@@ -5,6 +5,7 @@ const CampaignPlayerManpowerPool = preload("res://scripts/systems/campaign_playe
 const CampaignTerritory = preload("res://scripts/systems/campaign_territory.gd")
 const FactionSystem = preload("res://scripts/systems/faction_system.gd")
 const CampaignStrategicHeat = preload("res://scripts/systems/campaign_strategic_heat.gd")
+const CampaignAutoBattle = preload("res://scripts/systems/campaign_auto_battle.gd")
 
 ## ---------------------------------------------------------------------------
 ## TURF WAR LIFECYCLE OWNER — Phase C5-F (plan §4.3).
@@ -37,6 +38,23 @@ static var _next_id: int = 1
 static func reset() -> void:
 	_wars.clear()
 	_next_id = 1
+
+
+## Read-only precheck for starting a war on `territory_id` (no state change).
+## Returns {ok, reason}. Mirrors start_war's prerequisites.
+static func can_start_war(territory_id: String) -> Dictionary:
+	var tid := territory_id.strip_edges()
+	if tid == "" or not CampaignTerritory.has_territory(tid):
+		return {"ok": false, "reason": "unknown_territory"}
+	var player := FactionSystem.get_player_faction()
+	var defender := CampaignTerritory.get_controller(tid)
+	if CampaignTerritory.get_control_state(tid) == CampaignTerritory.ControlState.CONTESTED:
+		return {"ok": false, "reason": "already_contested"}
+	if defender == "" or defender == player:
+		return {"ok": false, "reason": "not_enemy_controlled"}
+	if not _adjacent_to_player(tid, player):
+		return {"ok": false, "reason": "not_adjacent"}
+	return {"ok": true, "reason": ""}
 
 
 ## Starts a Turf War against `territory_id` with `defender_units` defenders.
@@ -384,3 +402,64 @@ static func _apply_withdraw_heat(territory_id: String, amount: int) -> int:
 	var node_id := str(members[0])
 	var r := CampaignStrategicHeat.add_node_heat(node_id, amount)
 	return amount if bool(r.get("ok", false)) else 0
+
+
+## Fully delegated Turf War (plan §4.4 Mode 3, C5-11). The player hands the
+## engagement to the authoritative auto-battle formula instead of fighting it.
+## Uses only Grunts that have arrived. A deployed Mecha blocks auto-resolution.
+## config: {"ratio": float in (0, 1], "max_rounds": int >= 1} (configuration).
+##
+## Outcomes: attacker win = victory (territory transfers), defender win = defeat,
+## mutual destruction = empty territory, stalemate = war stays active with the
+## surviving counts carried into the next resolution.
+static func auto_resolve(war_id: String, config: Dictionary) -> Dictionary:
+	if not _wars.has(war_id):
+		return {"ok": false, "reason": "unknown_war"}
+	var w: Dictionary = _wars[war_id]
+	if str(w.get("state", "")) != STATE_ACTIVE:
+		return {"ok": false, "reason": "war_not_active"}
+	if str(w.get("mecha_status", "none")) == "deployed":
+		return {"ok": false, "reason": "mecha_engaged"}
+	var attackers := int(w.get("attacker_units", 0))
+	var defenders := int(w.get("defender_units", 0))
+	if attackers <= 0:
+		return {"ok": false, "reason": "no_attackers"}
+	if defenders <= 0:
+		return {"ok": false, "reason": "no_defenders"}
+	var ratio := float(config.get("ratio", 0.0))
+	if ratio <= 0.0 or ratio > 1.0:
+		return {"ok": false, "reason": "invalid_ratio"}
+	var max_rounds := int(config.get("max_rounds", 0))
+	if max_rounds < 1:
+		return {"ok": false, "reason": "invalid_max_rounds"}
+
+	var sim := CampaignAutoBattle.simulate(defenders, attackers, ratio, max_rounds)
+	var winner := str(sim.get("winner", "stalemate"))
+	var att_left := int(sim.get("attacker_remaining", 0))
+	var def_left := int(sim.get("defender_remaining", 0))
+	var tid := str(w.get("territory_id", ""))
+	w["attacker_units"] = att_left
+	w["defender_units"] = def_left
+	w["rounds"] = int(w.get("rounds", 0)) + int(sim.get("rounds", 0))
+
+	var outcome := "stalemate"
+	match winner:
+		"attacker":
+			outcome = "victory"
+			CampaignTerritory.set_controlled(tid, str(w.get("attacker_faction", "")))
+			_finish(w, STATE_RESOLVED_WON, att_left)
+		"defender":
+			outcome = "defeat"
+			CampaignTerritory.set_controlled(tid, str(w.get("defender_faction", "")))
+			_finish(w, STATE_RESOLVED_LOST, 0)
+		"mutual_destruction":
+			outcome = "mutual"
+			CampaignTerritory.set_uncontrolled(tid)
+			_finish(w, STATE_RESOLVED_MUTUAL, 0)
+	return {
+		"ok": true, "reason": "", "outcome": outcome, "winner": winner,
+		"rounds": int(sim.get("rounds", 0)),
+		"attacker_remaining": att_left, "defender_remaining": def_left,
+		"attacker_loss": int(sim.get("attacker_loss", 0)),
+		"defender_loss": int(sim.get("defender_loss", 0)),
+	}

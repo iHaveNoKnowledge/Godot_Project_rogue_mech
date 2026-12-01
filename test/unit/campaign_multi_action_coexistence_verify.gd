@@ -1,5 +1,7 @@
 extends Node
 
+const FrontierFixture = preload("res://test/unit/support/frontier_fixture.gd")
+
 ## ---------------------------------------------------------------------------
 ## CAMPAIGN MULTI-ACTION COEXISTENCE & ACTION-LAYER HARDENING VERIFICATION
 ## Phase 5AP Contract Verification Suite
@@ -380,7 +382,7 @@ func _test_i_comprehensive_side_effect_firewall() -> void:
 func _test_j_canonical_scenario_multi_action_coexistence() -> void:
 	_reset_campaign_runtime()
 
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 	# Place player at depot
 	GlobalData.board.current_tile = Vector2i(5, 3)
 	CampaignPlayerMovement.set_current_node_id("node_frontier_depot") # strategic presence is authoritative; start pins safehouse

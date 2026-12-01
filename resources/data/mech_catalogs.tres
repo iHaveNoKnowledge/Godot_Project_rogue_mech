@@ -1059,6 +1059,13 @@ chassis_catalog = {
 "name": "VANGUARD STRIKER-09 (High-Mobility Recon)",
 "power": 8.0,
 "speed": 18.0
+},
+"valkyrion": {
+"color": Color(0.85, 0.7, 0.2, 1),
+"max_weight": 120.0,
+"name": "VALKYRION PRIME-00 (Apex Secret Frame) [PROVISIONAL]",
+"power": 24.0,
+"speed": 20.0
 }
 }
 frame_catalog = {

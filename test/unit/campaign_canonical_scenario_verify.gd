@@ -85,11 +85,11 @@ func _test_catalog_registration() -> void:
 	_check(cat != null, "D2: Canonical catalog loads successfully")
 	_check(cat.get_script() == ScenarioCatalogScript, "D3: Catalog is instance of ScenarioCatalogData")
 	_check(cat.get_scenario_count() == 1, "D4: Catalog contains exactly one canonical scenario")
-	_check(cat.has_scenario("frontier_skirmish"), "D5: Catalog contains 'frontier_skirmish'")
+	_check(cat.has_scenario("block_frontier"), "D5: Catalog contains 'block_frontier'")
 
-	var retrieved = cat.get_scenario("frontier_skirmish")
+	var retrieved = cat.get_scenario("block_frontier")
 	_check(retrieved != null, "D6: Scenario retrieved from catalog is non-null")
-	_check(retrieved.scenario_id == "frontier_skirmish", "D7: Retrieved scenario matches identity")
+	_check(retrieved.scenario_id == "block_frontier", "D7: Retrieved scenario matches identity")
 
 	var cat_validation := ScenarioSchemaValidatorScript.validate_catalog(cat)
 	_check(cat_validation.get("valid", false) == true, "D8: ScenarioSchemaValidator validates catalog as valid")

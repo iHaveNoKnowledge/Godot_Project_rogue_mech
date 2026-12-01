@@ -1444,11 +1444,13 @@ func _try_fire(slot: String, weapon: WeaponPart) -> void:
 
 	# Align mech facing immediately towards the aim direction so the mech faces
 	# where it shoots, even if backpedaling or moving in another direction.
+	# Facing uses the aim authority's direction (single source of truth), written through
+	# MechFacing so the yaw formula lives in one place.
 	if aim.has("direction"):
 		var aim_fwd: Vector3 = aim["direction"]
 		aim_fwd.y = 0.0
 		if aim_fwd.length() > 0.01:
-			mecha.rotation.y = atan2(-aim_fwd.x, -aim_fwd.z)
+			mecha.rotation.y = MechFacing.yaw_toward(aim_fwd)
 
 	var spawn_pos = get_muzzle_world_pos(slot)
 	if spawn_pos == Vector3.INF:
@@ -1690,7 +1692,7 @@ func _melee_attack(hand: String, weapon: WeaponPart, is_loaded_blast: bool = tru
 		dir.y = 0.0
 	dir = dir.normalized()
 	if dir.length() > 0.01:
-		var target_angle = atan2(-dir.x, -dir.z)
+		var target_angle = MechFacing.yaw_toward(dir)
 		mecha.rotation.y = target_angle
 
 	var is_pile := weapon != null and weapon.weapon_name.to_lower().contains("pile")

@@ -1,5 +1,7 @@
 extends Node
 
+const FrontierFixture = preload("res://test/unit/support/frontier_fixture.gd")
+
 ## ---------------------------------------------------------------------------
 ## CAMPAIGN NODE SITUATION / STRATEGIC INSPECTION CONTRACT VERIFICATION
 ## Phase 5AL Contract Verification Suite
@@ -255,7 +257,7 @@ func _test_i_player_absence_on_other_nodes() -> void:
 func _test_j_canonical_depot_coexistence() -> void:
 	_reset_campaign_runtime()
 
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 	GlobalData.board.current_tile = Vector2i(5, 3) # at depot
 
 	var result := CampaignNodeInspection.inspect_node("node_frontier_depot")
@@ -284,7 +286,7 @@ func _test_j_canonical_depot_coexistence() -> void:
 func _test_k_no_territory_mutation() -> void:
 	_reset_campaign_runtime()
 
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 	var terr_before := CampaignTerritory.serialize()
 
 	for nid in ["node_frontier_safehouse", "node_frontier_city", "node_frontier_depot", "node_frontier_outpost"]:
@@ -298,7 +300,7 @@ func _test_k_no_territory_mutation() -> void:
 func _test_l_no_base_mutation() -> void:
 	_reset_campaign_runtime()
 
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 	var bases_before := CampaignBase.get_bases()
 
 	for nid in ["node_frontier_safehouse", "node_frontier_city", "node_frontier_depot", "node_frontier_outpost"]:
@@ -312,7 +314,7 @@ func _test_l_no_base_mutation() -> void:
 func _test_m_no_force_mutation() -> void:
 	_reset_campaign_runtime()
 
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 	var forces_before := CampaignForce.get_forces()
 
 	for nid in ["node_frontier_safehouse", "node_frontier_city", "node_frontier_depot", "node_frontier_outpost"]:
@@ -326,7 +328,7 @@ func _test_m_no_force_mutation() -> void:
 func _test_n_no_player_movement() -> void:
 	_reset_campaign_runtime()
 
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 	var pos_before: Vector2i = GlobalData.board.current_tile
 	var sec_before: int = GlobalData.board.current_sector
 
@@ -341,7 +343,7 @@ func _test_n_no_player_movement() -> void:
 func _test_o_no_turn_mutation() -> void:
 	_reset_campaign_runtime()
 
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 	var turn_before := CampaignTurnExecutive.get_turn()
 
 	for i in range(5):
@@ -354,7 +356,7 @@ func _test_o_no_turn_mutation() -> void:
 func _test_p_no_heat_wanted_mutation() -> void:
 	_reset_campaign_runtime()
 
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 	var heat_before := GlobalData.board.heat
 	var wanted_before := GlobalData.board.wanted_level
 
@@ -368,7 +370,7 @@ func _test_p_no_heat_wanted_mutation() -> void:
 func _test_q_no_faction_mutation() -> void:
 	_reset_campaign_runtime()
 
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 	var rel_before := FactionSystem.serialize_relations()
 
 	var _res := CampaignNodeInspection.inspect_node("node_frontier_depot")
@@ -381,7 +383,7 @@ func _test_q_no_faction_mutation() -> void:
 func _test_r_no_battle_creation() -> void:
 	_reset_campaign_runtime()
 
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 	var battles_before := CampaignBattle.get_battles()
 
 	var _res := CampaignNodeInspection.inspect_node("node_frontier_depot")
@@ -394,7 +396,7 @@ func _test_r_no_battle_creation() -> void:
 func _test_s_repeated_inspection_idempotence() -> void:
 	_reset_campaign_runtime()
 
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 	var res1 := CampaignNodeInspection.inspect_node("node_frontier_city")
 	var res2 := CampaignNodeInspection.inspect_node("node_frontier_city")
 	var res3 := CampaignNodeInspection.inspect_node("node_frontier_city")
@@ -407,11 +409,11 @@ func _test_s_repeated_inspection_idempotence() -> void:
 func _test_t_determinism() -> void:
 	_reset_campaign_runtime()
 
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 	var snap1 := JSON.stringify(CampaignNodeInspection.inspect_node("node_frontier_depot"))
 
 	_reset_campaign_runtime()
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 	var snap2 := JSON.stringify(CampaignNodeInspection.inspect_node("node_frontier_depot"))
 
 	_check(snap1 == snap2, "T1: Re-initialized scenario produces bit-identical projection")
@@ -421,7 +423,7 @@ func _test_t_determinism() -> void:
 func _test_u_save_load_consistency() -> void:
 	_reset_campaign_runtime()
 
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 	var proj_before := CampaignNodeInspection.inspect_node("node_frontier_city")
 
 	_check(SaveGameIO.save_run(), "U1: Save run succeeds")

@@ -58,6 +58,16 @@ var flee_reason: String = ""
 # patrolling). Movement is applied here in _physics_process so the state
 # machine is paused for the burst's duration.
 var is_dashing: bool = false
+# Energy pacing (mirrors the player's Flash Burn and regen rules). Regen pauses
+# after any spend, and consecutive dashes inside DASH_SPAM_WINDOW cost more, so
+# a rusher can burst a few dashes and must then rest. Without this the regen
+# during the dash cooldown outpaced the cost and the pool never ran dry.
+const ENERGY_REGEN_DELAY := 1.5
+const DASH_SPAM_WINDOW := 4.0
+const DASH_SPAM_COST_STEP := 0.5
+var _energy_regen_block: float = 0.0
+var _dash_spam_window: float = 0.0
+var _dash_spam_count: int = 0
 var dash_speed: float = 20.0
 var dash_duration: float = 0.3
 var dash_cooldown: float = 3.2
@@ -205,6 +215,10 @@ var piloted: bool = true
 var _ragdoll_tween: Tween = null
 
 
+# Enemy opt-in for decoupled legs (see MechaAnimation._legs_decoupled_active).
+# Off by default: the enemy root still faces its movement direction.
+@export var enemy_legs_decoupled: bool = false
+
 func _ready() -> void:
 	add_to_group("enemy")
 	floor_snap_length = 0.3
@@ -276,12 +290,8 @@ func _build_catalog_body() -> void:
 
 	# Extra bulk for heavy grunts so the silhouette reads at a glance (true scale 4.725m base).
 	# Scale the root so collision, hitboxes, and visuals scale uniformly. Keep within realistic 4.7m - 5.2m band.
-	if archetype == 2:
-		scale = Vector3(1.10, 1.10, 1.10) # Heavy Titan: 5.20m
-	elif archetype == 3:
-		scale = Vector3(1.03, 1.03, 1.03) # Support: 4.86m
-	else:
-		scale = Vector3(1.0, 1.0, 1.0) # Rusher / Ranged / Shield: 4.725m (identical base to player)
+	var body_scale := MechBlueprint.enemy_body_scale(archetype)
+	scale = Vector3(body_scale, body_scale, body_scale) # Rusher/Ranged/Shield 1.0 = 4.725m, same base as player
 
 	var loadout := _enemy_loadout()
 	pmm.refresh_from_loadout(loadout)
@@ -303,48 +313,7 @@ func _build_catalog_body() -> void:
 # The PartMeshManager assembles meshes inside Head/Body/ArmLeft/... nodes.
 # Sockets mirror mecha_base.tscn upper and lower pivots at true world scale (4.725m tall).
 func _ensure_slot_nodes() -> void:
-	var slot_positions := {
-		"Head": Vector3(0, 4.681, -0.0672),
-		"Body": Vector3(0, 3.841, 0),
-		"ArmLeft": Vector3(-1.1424, 4.261, 0),
-		"ArmRight": Vector3(1.1424, 4.261, 0),
-		"LegLeft": Vector3(-0.6384, 3.001, 0),
-		"LegRight": Vector3(0.6384, 3.001, 0),
-	}
-	for name in slot_positions:
-		if get_node_or_null(name) != null:
-			continue
-		var slot_node := Node3D.new()
-		slot_node.name = name
-		slot_node.position = slot_positions[name]
-		add_child(slot_node)
-
-	# Lower-joint containers (Forearm/Shin) must exist too or the catalog
-	# builder has nowhere to mount the elbow/knee segments.
-	var lower_parent_names: Array[String] = [
-		"ArmLeft/ForearmLeft",
-		"ArmRight/ForearmRight",
-		"LegLeft/ShinLeft",
-		"LegRight/ShinRight",
-		"LegLeft/ShinLeft/FootLeft",
-		"LegRight/ShinRight/FootRight",
-	]
-	var lower_offsets := {
-		"ArmLeft/ForearmLeft": Vector3(0, -0.6384, 0),
-		"ArmRight/ForearmRight": Vector3(0, -0.6384, 0),
-		"LegLeft/ShinLeft": Vector3(0, -1.34, 0),
-		"LegRight/ShinRight": Vector3(0, -1.34, 0),
-		"LegLeft/ShinLeft/FootLeft": Vector3(0, -1.291, 0),
-		"LegRight/ShinRight/FootRight": Vector3(0, -1.291, 0),
-	}
-	for node_path in lower_parent_names:
-		if get_node_or_null(node_path) != null:
-			continue
-		var parts_path: PackedStringArray = node_path.split("/")
-		var lower := Node3D.new()
-		lower.name = parts_path[parts_path.size() - 1]
-		lower.position = lower_offsets[node_path]
-		get_node("/".join(parts_path.slice(0, parts_path.size() - 1))).add_child(lower)
+	MechFactory.ensure_socket_nodes(self)
 
 
 # Picks a per-slot frame + armor entry from the catalogs and applies the
@@ -356,127 +325,13 @@ func _ensure_slot_nodes() -> void:
 # that loadout is the single source of truth (WYSIWYG) and is returned directly.
 func _enemy_loadout() -> Dictionary:
 	if not pilot_data.is_empty() and pilot_data.has("mech_loadout") and pilot_data["mech_loadout"] is Dictionary and not (pilot_data["mech_loadout"] as Dictionary).is_empty():
-		var stored: Dictionary = pilot_data["mech_loadout"] as Dictionary
-		# Heal Colors that were JSON-serialized as {r,g,b,a} dicts during save.
-		var healed: Dictionary = {}
-		for slot in stored:
-			var entry = stored[slot]
-			if not (entry is Dictionary):
-				healed[slot] = entry
-				continue
-			var dup: Dictionary = (entry as Dictionary).duplicate(true)
-			for sub in ["frame", "armor"]:
-				var part = dup.get(sub, null)
-				if part is Dictionary and part.get("color") is Dictionary:
-					var cd: Dictionary = part["color"]
-					part["color"] = Color(float(cd.get("r", 0.5)), float(cd.get("g", 0.5)), float(cd.get("b", 0.5)), float(cd.get("a", 1.0)))
-			healed[slot] = dup
-		# Ensure every expected slot exists (heal missing slots for older saves)
+		return MechFactory.heal_stored_loadout(pilot_data["mech_loadout"] as Dictionary)
+	var generated := MechFactory.generate_mech_loadout(archetype, faction_paint, squad_role)
+	if generated.is_empty():
+		# Catalogs not loaded: keep one empty entry per slot so callers still iterate.
 		for slot in GlobalData.MECHA_SLOTS:
-			if not healed.has(slot):
-				healed[slot] = {"frame": {}, "armor": {}}
-		return healed
-	var palette := _archetype_palette()
-	var wants_heavy := archetype == 2
-	var loadout: Dictionary = {}
-	for slot in GlobalData.MECHA_SLOTS:
-		var frame_entry: Dictionary = {}
-		var frames = GlobalData.frame_catalog.get(slot, [])
-		var eligible_frames: Array = []
-		if frames is Array:
-			for entry in frames:
-				if entry is Dictionary and not _is_blueprint_frame(entry):
-					eligible_frames.append(entry)
-		if eligible_frames.size() > 0:
-			var f_idx: int = clampi(_archetype_frame_index(), 0, eligible_frames.size() - 1)
-			frame_entry = (eligible_frames[f_idx] as Dictionary).duplicate(true)
-
-		var armor_entry: Dictionary = {}
-		var eligible: Array = []
-		var armors = GlobalData.armor_catalog.get(slot, [])
-		if armors is Array:
-			for entry in armors:
-				if not entry.get("blueprint_only", false):
-					eligible.append(entry as Dictionary)
-		if eligible.size() > 0:
-			# Heaviest grunt wears the most durable plate; faster archetypes the
-			# lightest. Picking by HP is safer than by index (catalog order isn't
-			# always worst->best, e.g. head_002 is a light recon helmet).
-			armor_entry = _pick_armor_by_tier(eligible, wants_heavy).duplicate(true)
-		if not armor_entry.is_empty():
-			armor_entry["equipped"] = true
-			armor_entry["color"] = palette.get(slot, palette.get("default", Color(0.7, 0.15, 0.15)))
-
-		loadout[slot] = {"frame": frame_entry, "armor": armor_entry}
-	return loadout
-
-
-# Blueprint-only catalog entries (Valkyrion tier) must never be worn by grunts.
-# Armor carries an explicit `blueprint_only` flag; frames mark the tier via the
-# `type` field instead, so detect it by name.
-func _is_blueprint_frame(entry: Dictionary) -> bool:
-	return str(entry.get("type", "")).contains("Valkyrion")
-
-
-# Frame durability tier per archetype. frame_catalog[slot] is ordered
-# [standard, valkyrion, medium, heavy]; the Valkyrion tier is filtered out above,
-# leaving [standard, medium, heavy] to index into.
-func _archetype_frame_index() -> int:
-	match archetype:
-		1:
-			return 1  # Ranged: medium (slightly sturdier than a Rusher)
-		2:
-			return 2  # Heavy: heaviest non-blueprint frame
-		3:
-			return 1  # Support: medium
-		4, 5:
-			return 1  # Shield melee/ranged: medium (they carry extra gear)
-		_:
-			return 0  # Rusher: lightest
-
-
-# Returns the armor entry with the greatest (heavy) or smallest (light) HP
-# among the non-blueprint plates a slot has available.
-func _pick_armor_by_tier(eligible: Array, heaviest: bool) -> Dictionary:
-	var best := eligible[0] as Dictionary
-	for entry in eligible:
-		var hp: float = float(entry.get("hp", 0.0))
-		var best_hp: float = float(best.get("hp", 0.0))
-		if heaviest and hp > best_hp:
-			best = entry
-		elif not heaviest and hp < best_hp:
-			best = entry
-	return best
-
-
-func _archetype_palette() -> Dictionary:
-	# Faction paint from the run theme wins when present. A squad commander keeps
-	# the base color everywhere except its head visor and shoulder plates, which
-	# flare with the accent (e.g. a red-shouldered officer).
-	if not faction_paint.is_empty():
-		var base: Color = faction_paint.get("base", Color(0.6, 0.6, 0.6))
-		var accent: Color = faction_paint.get("accent", base)
-		var trim: Color = faction_paint.get("trim", base)
-		var is_commander := squad_role == "commander"
-		return {
-			"default": base,
-			"head": accent if is_commander else trim,
-			"arm_left": accent if is_commander else base,
-			"arm_right": accent if is_commander else base,
-		}
-	match archetype:
-		1:
-			return {"default": Color(0.25, 0.55, 0.8), "head": Color(0.2, 0.5, 0.75)}
-		2:
-			return {"default": Color(0.65, 0.15, 0.2), "head": Color(0.75, 0.2, 0.15)}
-		3:
-			return {"default": Color(0.75, 0.65, 0.2), "head": Color(0.8, 0.7, 0.25)}
-		4:
-			return {"default": Color(0.25, 0.35, 0.55), "head": Color(0.3, 0.5, 0.8)}   # Shield melee: steel knight
-		5:
-			return {"default": Color(0.6, 0.4, 0.2), "head": Color(0.85, 0.6, 0.25)}    # Shield ranged: bronze gunner
-		_:
-			return {"default": Color(0.75, 0.2, 0.2), "head": Color(0.85, 0.25, 0.25)}
+			generated[slot] = {"frame": {}, "armor": {}}
+	return generated
 
 
 # Attaches the SAME animation script the player's mech uses (mecha_animation.gd)
@@ -537,37 +392,14 @@ func _setup_state_machine() -> void:
 
 
 func _apply_archetype_stats() -> void:
-	var stats = EnemyAttackTemplates.get_stats(archetype)
-	if stats.is_empty():
+	if not MechFactory.apply_enemy_base_stats(self, archetype):
 		return
-	move_speed = stats["move_speed"]
-	roller_speed = float(stats.get("roller_speed", 14.0))
-	attack_range = stats["attack_range"]
-	attack_damage = stats["attack_damage"]
-	attack_cooldown = stats["attack_cooldown"]
 
 	var is_boss: bool = (squad_role == "commander") or (pilot_data.get("is_boss", false))
 	var is_ace: bool = int(pilot_data.get("tier", 1)) >= 3 or pilot_trait in ["Aggressive", "Tactical"]
 
-	# Set finite magazine & reserve ammo per tier and archetype
-	if archetype == 1:  # RANGED
-		max_ammo = 25
-		reload_time = 3.0
-		var mag_mult: int = 8 if is_boss else (4 if is_ace else 3)
-		reserve_ammo = max_ammo * mag_mult
-	elif archetype == 2:  # HEAVY (cannon / charge)
-		max_ammo = 6
-		reload_time = 4.0
-		var mag_mult: int = 6 if is_boss else (3 if is_ace else 2)
-		reserve_ammo = max_ammo * mag_mult
-	elif archetype == 5:  # SHIELD_RANGED (shield + gun)
-		max_ammo = 25
-		reload_time = 3.0
-		var mag_mult: int = 6 if is_boss else (3 if is_ace else 2)
-		reserve_ammo = max_ammo * mag_mult
-	else:
-		max_ammo = 0
-		reserve_ammo = -1 # Melee / Support archetypes stay ammo-free
+	# Finite magazine and reserve per archetype and rank (blueprint table).
+	MechFactory.apply_enemy_ammo_profile(self, archetype, is_boss, is_ace)
 
 	_build_fire_core()
 
@@ -598,20 +430,10 @@ func switch_to_melee_fallback() -> void:
 # paced by the AI state machine (attack_timer), so the core's own cooldown is
 # disabled (fire_interval = 0) — it owns ammo/reload/heat + projectile spawning.
 func _build_fire_core() -> void:
-	var color := Color(1.0, 0.35, 0.2)
-	match archetype:
-		0: color = Color(1.0, 0.55, 0.2)   # Rusher: orange
-		2: color = Color(0.9, 0.25, 0.25)  # Heavy: red
-		3: color = Color(0.6, 0.85, 0.35)  # Support: lime
-		4: color = Color(0.35, 0.6, 1.0)   # Shield melee: steel blue
-		5: color = Color(1.0, 0.6, 0.2)    # Shield ranged: amber
-	# Each ranged archetype fires one of the three attack types (heat/pierce/
-	# blunt) so the type minigame applies to enemy fire too — pierce bullets,
-	# blunt cannon shells, heat missiles.
-	var attack_type := "pierce"
-	match archetype:
-		2: attack_type = "blunt"
-		3: attack_type = "heat"
+	# Tracer colour and damage type come from the blueprint (heat/pierce/blunt).
+	var style := MechBlueprint.enemy_fire_style(archetype)
+	var color: Color = style["color"]
+	var attack_type: String = style["damage_type"]
 	fire_core = WeaponCore.from_stats({
 		"attack_damage": attack_damage,
 		"attack_cooldown": attack_cooldown,
@@ -630,9 +452,14 @@ func _process(delta: float) -> void:
 		fire_core.tick(delta)
 		if not is_melee_fallback_active and is_out_of_ammo():
 			switch_to_melee_fallback()
-	# Recharge the pool whenever the enemy isn't mid-dash. The cost is charged
-	# up front in start_dash(), so an enemy that never boosts stays topped up.
-	if not is_dashing:
+	_energy_regen_block = maxf(_energy_regen_block - delta, 0.0)
+	_dash_spam_window = maxf(_dash_spam_window - delta, 0.0)
+	if _dash_spam_window <= 0.0:
+		_dash_spam_count = 0
+	# Recharge the pool when the enemy isn't mid-dash and no spend was made
+	# within ENERGY_REGEN_DELAY. The cost is charged up front by spend_energy(),
+	# so an enemy that never spends stays topped up.
+	if not is_dashing and _energy_regen_block <= 0.0:
 		energy = minf(energy + energy_regen_rate * delta, max_energy)
 	# Physical shield plates never regenerate — a damaged plate stays damaged.
 
@@ -643,21 +470,7 @@ func _process(delta: float) -> void:
 # is a safe no-op for non-shield enemies. Plates never regenerate — HP shown
 # here is all they get for the fight.
 func _apply_shield_stats() -> void:
-	match archetype:
-		4:  # SHIELD_MELEE — heavy anti-blunt slab (soaks the player's swings)
-			shield_max_hp = 180.0
-			shield_current_hp = shield_max_hp
-			shield_type = "blunt"
-		5:  # SHIELD_RANGED — lighter anti-pierce field plate
-			shield_max_hp = 120.0
-			shield_current_hp = shield_max_hp
-			shield_type = "pierce"
-		_:
-			shield_max_hp = 0.0
-			shield_current_hp = 0.0
-			shield_type = ""
-	if shield_max_hp > 0.0:
-		shield_active = true
+	MechFactory.apply_enemy_shield_profile(self, archetype)
 
 
 func set_shield_up(on: bool) -> void:
@@ -817,7 +630,7 @@ func _process_crawl(delta: float) -> void:
 		dir = dir.normalized()
 		velocity.x = dir.x * crawl_speed
 		velocity.z = dir.z * crawl_speed
-		rotation.y = lerp_angle(rotation.y, atan2(-dir.x, -dir.z), 5.0 * delta)
+		MechFacing.turn_toward(self, MechFacing.yaw_toward(dir), 5.0 * delta)
 	else:
 		velocity.x = 0.0
 		velocity.z = 0.0
@@ -889,14 +702,14 @@ func set_drive_commands(world_dir: Vector3, aim_pt: Vector3, _fire_l: bool = fal
 	if not is_on_floor():
 		velocity.y -= 19.6 * get_physics_process_delta_time()
 
-	if _dash and not is_dashing and dash_cooldown_timer <= 0.0 and energy >= dash_energy_cost:
+	if _dash and not is_dashing and dash_cooldown_timer <= 0.0 and energy >= current_dash_cost():
 		start_dash(world_dir)
 
 	if world_dir.length_squared() > 0.01:
 		velocity.x = world_dir.normalized().x * cur_speed
 		velocity.z = world_dir.normalized().z * cur_speed
-		var target_angle := atan2(-world_dir.x, -world_dir.z)
-		rotation.y = lerp_angle(rotation.y, target_angle, 0.15)
+		var target_angle := MechFacing.yaw_toward(world_dir)
+		MechFacing.turn_toward(self, target_angle, 0.15)
 	else:
 		velocity.x = 0.0
 		velocity.z = 0.0
@@ -905,8 +718,8 @@ func set_drive_commands(world_dir: Vector3, aim_pt: Vector3, _fire_l: bool = fal
 		var aim_dir := (aim_pt - global_position)
 		aim_dir.y = 0.0
 		if aim_dir.length_squared() > 0.01:
-			var target_angle := atan2(-aim_dir.x, -aim_dir.z)
-			rotation.y = lerp_angle(rotation.y, target_angle, 0.2)
+			var target_angle := MechFacing.yaw_toward(aim_dir)
+			MechFacing.turn_toward(self, target_angle, 0.2)
 
 	if (_fire_l or _fire_r) and can_attack():
 		if fire_core and fire_core.can_fire():
@@ -1164,7 +977,7 @@ func _physics_process(delta: float) -> void:
 		velocity.y = -10.0
 		move_and_slide()
 		if dash_direction.length() > 0.1:
-			rotation.y = lerp_angle(rotation.y, atan2(-dash_direction.x, -dash_direction.z), 10.0 * delta)
+			MechFacing.turn_toward(self, MechFacing.yaw_toward(dash_direction), 10.0 * delta)
 		if dash_timer <= 0.0:
 			is_dashing = false
 		return
@@ -1181,54 +994,7 @@ func _physics_process(delta: float) -> void:
 # Applies the per-archetype energy economy after archetype stats land (so the
 # costs/drains match how each enemy fights). See the tuning table above.
 func _apply_energy_tuning() -> void:
-	match archetype:
-		0:  # RUSHER — aggressive brawler: dashes + swings are pricey, regen fast,
-			# short withdrawals, sprints away and comes right back.
-			dash_energy_cost = 20.0
-			attack_energy_cost = 6.0
-			energy_regen_rate = 12.0
-			low_energy_threshold = 15.0
-			recharged_energy = 50.0
-			flee_speed_mult = 1.5
-		1:  # RANGED — sustained fire outpaces regen (6/shot @ 0.6s > 8/s), pulls
-			# out early to keep distance and returns only when fully recharged.
-			dash_energy_cost = 18.0
-			attack_energy_cost = 6.0
-			energy_regen_rate = 8.0
-			low_energy_threshold = 25.0
-			recharged_energy = 70.0
-			flee_speed_mult = 1.1
-		2:  # HEAVY — near-efficient: the charge is the only real drain, so it
-			# rarely runs dry; a fleeing heavy is SLOW (easy to punish).
-			dash_energy_cost = 18.0
-			attack_energy_cost = 5.0
-			charge_energy_cost = 5.0
-			energy_regen_rate = 7.0
-			low_energy_threshold = 15.0
-			recharged_energy = 40.0
-			flee_speed_mult = 0.9
-		3:  # SUPPORT — heals are cheap (5 per 1s cycle < 9/s regen), stays in
-			# the fight and retreats at a normal pace.
-			dash_energy_cost = 18.0
-			attack_energy_cost = 5.0
-			energy_regen_rate = 9.0
-			low_energy_threshold = 20.0
-			recharged_energy = 60.0
-			flee_speed_mult = 1.2
-		4:  # SHIELD MELEE — deliberate brawler: slow-ish regen, fights long.
-			dash_energy_cost = 18.0
-			attack_energy_cost = 6.0
-			energy_regen_rate = 8.0
-			low_energy_threshold = 15.0
-			recharged_energy = 45.0
-			flee_speed_mult = 1.1
-		5:  # SHIELD RANGED — sustained fire drains it like a regular ranged unit.
-			dash_energy_cost = 18.0
-			attack_energy_cost = 6.0
-			energy_regen_rate = 8.0
-			low_energy_threshold = 25.0
-			recharged_energy = 70.0
-			flee_speed_mult = 1.1
+	MechFactory.apply_enemy_energy_profile(self, archetype)
 
 
 # --- Rusher dash ------------------------------------------------------------
@@ -1238,7 +1004,8 @@ func _apply_energy_tuning() -> void:
 func start_dash(dir: Vector3) -> bool:
 	if archetype != 0:
 		return false
-	if energy < dash_energy_cost or dash_cooldown_timer > 0.0 or is_dashing:
+	var cost := current_dash_cost()
+	if energy < cost or dash_cooldown_timer > 0.0 or is_dashing:
 		return false
 	dash_direction = dir.normalized()
 	dash_direction.y = 0.0
@@ -1247,10 +1014,25 @@ func start_dash(dir: Vector3) -> bool:
 	is_dashing = true
 	dash_timer = dash_duration
 	dash_cooldown_timer = dash_cooldown
-	energy = maxf(energy - dash_energy_cost, 0.0)
+	spend_energy(cost)
+	_dash_spam_count += 1
+	_dash_spam_window = DASH_SPAM_WINDOW
 	if AudioManager:
 		AudioManager.play_dash(global_position)
 	return true
+
+
+# Cost of the next dash. Each dash already made inside DASH_SPAM_WINDOW adds
+# DASH_SPAM_COST_STEP of the base cost, so bursts get expensive.
+func current_dash_cost() -> float:
+	return dash_energy_cost * (1.0 + float(_dash_spam_count) * DASH_SPAM_COST_STEP)
+
+
+# Single entry for every energy spend (dash, melee swing, charge). Pauses regen
+# for ENERGY_REGEN_DELAY so the pool only refills during a real lull.
+func spend_energy(amount: float) -> void:
+	energy = maxf(energy - amount, 0.0)
+	_energy_regen_block = ENERGY_REGEN_DELAY
 
 
 # True when the pool is too drained to keep fighting — the enemy should break

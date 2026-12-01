@@ -1,5 +1,7 @@
 extends Node
 
+const FrontierFixture = preload("res://test/unit/support/frontier_fixture.gd")
+
 ## ---------------------------------------------------------------------------
 ## CAMPAIGN TURN RUNTIME CONTRACT VERIFICATION
 ## Phase 5AG Contract Verification Suite
@@ -151,7 +153,7 @@ func _test_a_single_authority() -> void:
 func _test_b_initial_turn() -> void:
 	_clear_all_state()
 
-	var res: Dictionary = RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	var res: Dictionary = RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 	_check(res.get("ok", false) == true, "B1: Scenario start succeeded")
 	_check(CampaignTurnExecutive.get_turn() == 0, "B2: Authoritative campaign turn is exactly 0 upon successful start")
 	_check(not CampaignTurnExecutive.is_executing(), "B3: Turn executive is not in executing state after start")
@@ -162,7 +164,7 @@ func _test_b_initial_turn() -> void:
 # =============================================================================
 func _test_c_exactly_one_increment() -> void:
 	_clear_all_state()
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 
 	var initial_turn: int = CampaignTurnExecutive.get_turn()
 	var receipt: Dictionary = CampaignTurnExecutive.advance_campaign_turn("test_single_advance")
@@ -177,7 +179,7 @@ func _test_c_exactly_one_increment() -> void:
 # =============================================================================
 func _test_d_repeated_advancement() -> void:
 	_clear_all_state()
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 
 	var N: int = 7
 	for i in range(N):
@@ -220,7 +222,7 @@ func _test_e_failed_start_isolation() -> void:
 # =============================================================================
 func _test_f_reset_isolation() -> void:
 	_clear_all_state()
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 
 	# Advance run 1 to turn 4
 	for i in range(4):
@@ -228,7 +230,7 @@ func _test_f_reset_isolation() -> void:
 	_check(CampaignTurnExecutive.get_turn() == 4, "F1: Run 1 reached turn 4")
 
 	# Start a fresh campaign
-	var res2: Dictionary = RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	var res2: Dictionary = RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 	_check(res2.get("ok", false) == true, "F2: Fresh campaign start succeeded")
 	_check(CampaignTurnExecutive.get_turn() == 0, "F3: Fresh campaign start reset turn to 0, no turn leak")
 
@@ -238,7 +240,7 @@ func _test_f_reset_isolation() -> void:
 # =============================================================================
 func _test_g_save_load() -> void:
 	_clear_all_state()
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 
 	# Advance to turn 5
 	for i in range(5):
@@ -272,7 +274,7 @@ func _test_g_save_load() -> void:
 # =============================================================================
 func _test_h_no_scenario_definition_mutation() -> void:
 	_clear_all_state()
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 
 	var scenario: ScenarioDefinition = load(CANONICAL_SCENARIO_PATH) as ScenarioDefinition
 	var authored_rules_before: Dictionary = scenario.get_strategic_rules().duplicate(true)
@@ -294,7 +296,7 @@ func _test_h_no_scenario_definition_mutation() -> void:
 # =============================================================================
 func _test_i_no_implicit_strategic_simulation() -> void:
 	_clear_all_state()
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 
 	# Snapshot all runtime domain state before advance
 	var forces_snap := {}
@@ -371,7 +373,7 @@ func _test_i_no_implicit_strategic_simulation() -> void:
 # =============================================================================
 func _test_j_player_separation() -> void:
 	_clear_all_state()
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 
 	_check(not CampaignForce.has_force("player"), "J1: Player is not in CampaignForce registry")
 	for f in CampaignForce.get_forces():
@@ -391,7 +393,7 @@ func _test_k_determinism() -> void:
 	_clear_all_state()
 
 	# Run 1 sequence
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 	var seq_1: Array[int] = [CampaignTurnExecutive.get_turn()]
 	for i in range(3):
 		CampaignTurnExecutive.advance_campaign_turn("det_step_%d" % i)
@@ -400,7 +402,7 @@ func _test_k_determinism() -> void:
 	_clear_all_state()
 
 	# Run 2 sequence under identical initial condition
-	RunStartSystem.start_campaign_scenario("frontier_skirmish")
+	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 	var seq_2: Array[int] = [CampaignTurnExecutive.get_turn()]
 	for i in range(3):
 		CampaignTurnExecutive.advance_campaign_turn("det_step_%d" % i)

@@ -72,6 +72,10 @@ static func get_pending_attack_battle_id() -> String:
 ## ACTIVE) are evicted first so dead state can never block a fresh entry.
 ## False otherwise, leaving any live pending session untouched.
 static func record_attack_engagement(battle_id: String, targets: Array) -> bool:
+	# Mutual exclusion with a live Turf War Mecha engagement (C5-H): a second
+	# result slot must never race the one tactical result.
+	if CampaignTurfCombatBridge.get_pending_war_id() != "":
+		return false
 	if battle_id == "" or not CampaignBattle.has_battle(battle_id):
 		return false
 	if not CampaignBattle.is_active(battle_id):

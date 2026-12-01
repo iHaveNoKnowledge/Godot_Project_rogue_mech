@@ -37,11 +37,20 @@ func _ready() -> void:
 
 	await get_tree().process_frame
 
-	# 1. Test Moving Backward without attacking: mech turns towards backward direction
+	# 1. Decoupled (player default): backward travel keeps the upper body on camera aim.
+	# The legs follow travel instead (MechLegsFacing), so the root must not turn.
 	mecha.input_dir = Vector2(0, 1) # S key (move_back)
 	mecha._apply_movement(0.5)
 	var angle_back = mecha.rotation.y
-	_check(absf(angle_back) > 0.5, "Moving backwards without attack turns mech towards movement direction (angle=%.2f)" % angle_back)
+	_check(absf(angle_back) < 0.35, "Moving backwards keeps upper body on camera aim while decoupled (angle=%.2f)" % angle_back)
+
+	# 1b. Legacy coupled path: with decoupling off, backward travel turns the whole mech.
+	mecha.decoupled_legs = false
+	mecha.rotation.y = 0.0
+	mecha._apply_movement(0.5)
+	var angle_coupled = mecha.rotation.y
+	mecha.decoupled_legs = true
+	_check(absf(angle_coupled) > 0.5, "Moving backwards with decoupling off turns mech towards movement (angle=%.2f)" % angle_coupled)
 
 	# 2. Test Moving Backward WHILE attacking (e.g. holding fire / Input action):
 	# Camera forward is -Z (angle 0). When strafe_mode or attack is active, mech aligns with camera forward.

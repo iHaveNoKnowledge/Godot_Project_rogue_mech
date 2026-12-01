@@ -1123,8 +1123,8 @@ func apply_professional_repair(slot: String) -> bool:
 	return RepairSystem.apply_professional_repair(slot)
 
 
-func get_professional_repair_supply_cost(slot: String) -> int:
-	return RepairSystem.get_professional_repair_supply_cost(slot)
+func get_professional_repair_supply_cost(slot: String, frame_type: String = "standard") -> int:
+	return RepairSystem.get_professional_repair_supply_cost(slot, frame_type)
 
 func scrap_primitive_pos(primitive: Dictionary) -> Vector3:
 	return RepairSystem.scrap_primitive_pos(primitive)
@@ -1188,6 +1188,8 @@ func reset_run_data() -> void:
 	# reason (no ACTIVE battle survives the clear above, so no live session
 	# can survive either). Clears only bridge-owned statics; safe when empty.
 	CampaignAttackBridge.reset_attack_state()
+	# C5-H: a pending Turf War Mecha engagement is run state too.
+	CampaignTurfCombatBridge.clear_live_state()
 	# Phase 5AF (Campaign V2): faction economies are run state.
 	FactionEconomySystem.reset()
 	# Phase C4-B1 (Campaign V2): strategic node operational heat traces are run state.

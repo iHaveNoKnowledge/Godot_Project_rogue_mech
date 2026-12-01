@@ -144,7 +144,7 @@ func _process_seeking_vehicle(delta: float) -> void:
 		move_and_slide()
 		# Face move direction
 		if dir.length_squared() > 0.01:
-			rotation.y = lerp_angle(rotation.y, atan2(-dir.x, -dir.z), 10.0 * delta)
+			MechFacing.turn_toward(self, MechFacing.yaw_toward(dir), 10.0 * delta)
 	else:
 		# Reached Hangar: claim vehicle and board
 		_claim_and_board_vehicle()

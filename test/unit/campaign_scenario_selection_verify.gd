@@ -1,4 +1,6 @@
 extends Node
+
+const FrontierFixture = preload("res://test/unit/support/frontier_fixture.gd")
 ## ---------------------------------------------------------------------------
 ## CAMPAIGN SCENARIO SELECTION VERIFICATION — Phase 5AE.
 ##
@@ -101,8 +103,8 @@ func _test_catalog_enumeration() -> void:
 	var listed: Array = SelectionScript.list_selectable_scenarios()
 	_check(listed.size() == 1, "1.1: Canonical catalog lists exactly one scenario")
 	var entry: Dictionary = listed[0]
-	_check(str(entry.get("scenario_id", "")) == CANONICAL_ID, "1.2: Entry keyed by stable ID")
-	_check(str(entry.get("display_name", "")) == "Frontier Skirmish", "1.3: Display metadata surfaced")
+	_check(str(entry.get("scenario_id", "")) == "block_frontier", "1.2: Entry keyed by stable ID")
+	_check(str(entry.get("display_name", "")) == "Block Frontier", "1.3: Display metadata surfaced")
 	_check(bool(entry.get("valid", false)) == true, "1.4: Canonical entry flagged valid")
 	# Multi-entry catalog stays ordered and per-entry validated.
 	var cat = _make_catalog([load("res://resources/data/scenarios/frontier_skirmish.tres"), _make_second_scenario(), _make_invalid_scenario()])
@@ -116,12 +118,12 @@ func _test_catalog_enumeration() -> void:
 # 2-3. Valid selection resolves the intended definition.
 func _test_valid_selection() -> void:
 	_clear_world()
-	var r: Dictionary = SelectionScript.select_scenario(CANONICAL_ID)
+	var r: Dictionary = SelectionScript.select_scenario(CANONICAL_ID, FrontierFixture.catalog())
 	_check(bool(r.get("ok", false)) == true, "2.1: Valid scenario selects")
 	_check(str(r.get("scenario_id", "")) == CANONICAL_ID, "2.2: Selection echoes stable ID")
 	_check(SelectionScript.get_pending_scenario_id() == CANONICAL_ID, "2.3: Pending ID stored")
-	var disp: Dictionary = SelectionScript.get_scenario_display(CANONICAL_ID)
-	_check(str(disp.get("display_name", "")) == "Frontier Skirmish", "2.4: Display lookup uses existing metadata")
+	var disp: Dictionary = SelectionScript.get_scenario_display("block_frontier")
+	_check(str(disp.get("display_name", "")) == "Block Frontier", "2.4: Display lookup uses existing metadata")
 	SelectionScript.clear_selection()
 
 
@@ -152,11 +154,11 @@ func _test_empty_catalog() -> void:
 func _test_cancellation_purity() -> void:
 	_clear_world()
 	var before := _snap_world()
-	_check(bool(SelectionScript.select_scenario(CANONICAL_ID).get("ok", false)), "7.1: Selection succeeds first")
+	_check(bool(SelectionScript.select_scenario(CANONICAL_ID, FrontierFixture.catalog()).get("ok", false)), "7.1: Selection succeeds first")
 	SelectionScript.clear_selection()
 	_check(SelectionScript.get_pending_scenario_id() == "", "7.2: Pending cleared")
 	_check(_snap_world() == before, "7.3: Cancel leaves all campaign state unchanged")
-	var r: Dictionary = SelectionScript.confirm_selection()
+	var r: Dictionary = SelectionScript.confirm_selection(FrontierFixture.catalog())
 	_check(bool(r.get("ok", true)) == false and str(r.get("reason", "")) == "missing_selection", "7.4: Confirm with nothing pending rejected")
 
 
@@ -173,17 +175,17 @@ func _test_preview_purity() -> void:
 # 9. Deterministic repeat selection; no duplicate runtime state.
 func _test_repeated_selection_determinism() -> void:
 	_clear_world()
-	var r1: Dictionary = SelectionScript.select_scenario(CANONICAL_ID)
-	var r2: Dictionary = SelectionScript.select_scenario(CANONICAL_ID)
+	var r1: Dictionary = SelectionScript.select_scenario(CANONICAL_ID, FrontierFixture.catalog())
+	var r2: Dictionary = SelectionScript.select_scenario(CANONICAL_ID, FrontierFixture.catalog())
 	_check(JSON.stringify(r1) == JSON.stringify(r2), "9.1: Repeated selection is deterministic")
-	var c1: Dictionary = SelectionScript.confirm_selection()
+	var c1: Dictionary = SelectionScript.confirm_selection(FrontierFixture.catalog())
 	_check(bool(c1.get("started", false)) == true, "9.2: First confirm starts")
 	_check(CampaignForce.get_forces().size() == 3, "9.3: Exactly 3 forces after start")
 	_check(SelectionScript.get_pending_scenario_id() == "", "9.4: Pending cleared on successful start")
-	var c2: Dictionary = SelectionScript.confirm_selection()
+	var c2: Dictionary = SelectionScript.confirm_selection(FrontierFixture.catalog())
 	_check(bool(c2.get("ok", true)) == false, "9.5: Second confirm without selection rejected (no double start)")
-	SelectionScript.select_scenario(CANONICAL_ID)
-	var c3: Dictionary = SelectionScript.confirm_selection()
+	SelectionScript.select_scenario(CANONICAL_ID, FrontierFixture.catalog())
+	var c3: Dictionary = SelectionScript.confirm_selection(FrontierFixture.catalog())
 	_check(bool(c3.get("started", false)) == true, "9.6: Reselect + confirm restarts cleanly")
 	_check(CampaignForce.get_forces().size() == 3, "9.7: No duplicate forces across restarts")
 
@@ -193,7 +195,7 @@ func _test_turn_and_c4_neutrality() -> void:
 	_clear_world()
 	CampaignStrategicHeat.set_node_heat("node_probe", 4)
 	CampaignStrategicDetection.report_location("federation", "node_probe", 2, "combat")
-	SelectionScript.select_scenario(CANONICAL_ID)
+	SelectionScript.select_scenario(CANONICAL_ID, FrontierFixture.catalog())
 	_check(CampaignTurnExecutive.get_turn() == 0, "10.1: Selection advances no turn")
 	_check(CampaignStrategicHeat.get_node_heat("node_probe") == 4, "10.2: Selection mutates no heat")
 	_check(CampaignStrategicDetection.is_located("federation"), "10.3: Selection mutates no intel")
@@ -203,8 +205,8 @@ func _test_turn_and_c4_neutrality() -> void:
 # 11. C4 + save neutrality across a full successful start.
 func _test_c4_save_neutrality() -> void:
 	_clear_world()
-	SelectionScript.select_scenario(CANONICAL_ID)
-	SelectionScript.confirm_selection()
+	SelectionScript.select_scenario(CANONICAL_ID, FrontierFixture.catalog())
+	SelectionScript.confirm_selection(FrontierFixture.catalog())
 	_check(CampaignStrategicHeat.get_all_heats().is_empty(), "11.1: Start creates no heat")
 	_check(CampaignStrategicDetection.get_all_intelligence().is_empty(), "11.2: Start creates no intel")
 	_check(SaveGameIO.save_run(), "11.3: Save succeeds after start")
@@ -215,12 +217,12 @@ func _test_c4_save_neutrality() -> void:
 # 12. Hand-off carries the validated ID into the entry contract.
 func _test_confirm_handoff() -> void:
 	_clear_world()
-	SelectionScript.select_scenario(CANONICAL_ID)
-	var r: Dictionary = SelectionScript.confirm_selection()
+	SelectionScript.select_scenario(CANONICAL_ID, FrontierFixture.catalog())
+	var r: Dictionary = SelectionScript.confirm_selection(FrontierFixture.catalog())
 	_check(str(r.get("scenario_id", "")) == CANONICAL_ID, "12.1: Entry receipt carries the selected ID")
 	_check(str(GlobalData.current_campaign_scenario_id) == CANONICAL_ID, "12.2: Run identity publishes the selected ID")
 	# Confirm against an emptied catalog keeps pending and starts nothing.
-	SelectionScript.select_scenario(CANONICAL_ID)
+	SelectionScript.select_scenario(CANONICAL_ID, FrontierFixture.catalog())
 	var bad: Dictionary = SelectionScript.confirm_selection(_make_catalog([]))
 	_check(bool(bad.get("ok", true)) == false and str(bad.get("reason", "")) == "unknown_scenario", "12.3: Confirm re-validates against the given catalog")
 	_check(SelectionScript.get_pending_scenario_id() == CANONICAL_ID, "12.4: Failed confirm keeps pending for retry")
@@ -232,7 +234,7 @@ func _test_no_parallel_registry() -> void:
 	_clear_world()
 	_check(SelectionScript.get_pending_scenario_id() == "", "13.1: No selection stored at rest")
 	var listed: Array = SelectionScript.list_selectable_scenarios()
-	_check(listed.size() == 1 and str(listed[0].get("scenario_id", "")) == CANONICAL_ID, "13.2: Single source of truth is the catalog")
+	_check(listed.size() == 1 and str(listed[0].get("scenario_id", "")) == "block_frontier", "13.2: Single source of truth is the catalog")
 	var code := _read_source("res://scripts/systems/campaign_scenario_selection.gd")
 	_check(not code.contains("apply_scenario("), "13.3: Selection never initializes runtime directly")
 	_check(code.contains("start_campaign_scenario("), "13.4: Entry flows through the existing contract")

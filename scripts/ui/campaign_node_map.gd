@@ -12,6 +12,10 @@ extends Control
 ##   - CampaignPlayerDispatch: action intent validation & routing
 ##   - CampaignTurnExecutive: sole campaign-turn authority
 ##   - FactionSystem, CampaignTerritory, CampaignBase, CampaignForce
+##   - CampaignPlayerForce (read-only, for squad tokens)
+##
+## Block map: a node whose id is a city block has no button; the block is
+## clicked instead and squads are drawn on it as tokens (CampaignSquadTokens).
 ##   - SaveGameIO / GlobalData: persistence & run state
 ##
 ## Zero duplicate authorities. Zero tactical grid traversal.
@@ -24,7 +28,12 @@ const CampaignPlayerDispatch = preload("res://scripts/systems/campaign_player_di
 const CampaignTurnExecutive = preload("res://scripts/systems/campaign_turn_executive.gd")
 const CampaignTerritory = preload("res://scripts/systems/campaign_territory.gd")
 const CampaignTerritoryVisualizer = preload("res://scripts/ui/campaign_territory_visualizer.gd")
+const CampaignSquadTokens = preload("res://scripts/ui/campaign_squad_tokens.gd")
 const CampaignMapBlocks = preload("res://scripts/systems/campaign_map_blocks.gd")
+const CampaignTurfWarManager = preload("res://scripts/systems/campaign_turf_war_manager.gd")
+const CampaignPlayerManpowerPool = preload("res://scripts/systems/campaign_player_manpower_pool.gd")
+const CampaignC5Balance = preload("res://scripts/data/campaign_c5_balance.gd")
+const FactionSystem = preload("res://scripts/systems/faction_system.gd")
 const CampaignTerritoryClaimAction = preload("res://scripts/systems/campaign_territory_claim_action.gd")
 const CampaignBase = preload("res://scripts/systems/campaign_base.gd")
 const CampaignResupplyAction = preload("res://scripts/systems/campaign_resupply_action.gd")
@@ -78,8 +87,22 @@ var _end_turn_button: Button
 var _turn_status_label: Label
 var _player_force_panel: CampaignPlayerForcePanel
 
+# Territory block selection and Turf War panel (C5 UI)
+var _selected_block_id: String = ""
+var _blocks_cache: Array = []
+var _block_id_set: Dictionary = {}
+## Token picked for a move (a detachment id, CONVOY_TOKEN_ID, or ""). UI only.
+var _picked_token_id: String = ""
+const CONVOY_TOKEN_ID := CampaignSquadTokens.CONVOY_ID
+var _territory_title: Label
+var _territory_info: Label
+var _territory_buttons: VBoxContainer
+
 
 func _ready() -> void:
+	# C5-H: a fresh scene with no live engagement cannot own a "deployed" war,
+	# so any such war is a stranded Mecha from an exit that skipped the funnels.
+	CampaignTurfCombatBridge.recover_stranded()
 	_create_ui_structure()
 	refresh_map()
 	# Auto-select player's current node if available
@@ -191,6 +214,7 @@ func _create_ui_structure() -> void:
 	_map_canvas.custom_minimum_size = CampaignMapBlocks.MAP_SIZE
 	_map_canvas.mouse_filter = Control.MOUSE_FILTER_PASS
 	_map_canvas.draw.connect(_on_map_canvas_draw)
+	_map_canvas.gui_input.connect(_on_map_canvas_gui_input)
 	_map_scroll.add_child(_map_canvas)
 
 	_map_nodes_container = Control.new()
@@ -254,6 +278,8 @@ func _create_ui_structure() -> void:
 	_info_details_label.add_theme_font_override("font", FONT_REGULAR)
 	_info_details_label.add_theme_font_size_override("font_size", 11)
 	_info_details_label.add_theme_color_override("font_color", COLOR_TEXT_MAIN)
+	# Wrap: a long territory line widened the sidebar past its scroll area.
+	_info_details_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sidebar_vbox.add_child(_info_details_label)
 
 	_info_forces_label = Label.new()
@@ -289,6 +315,7 @@ func _create_ui_structure() -> void:
 	_feedback_label.add_theme_color_override("font_color", COLOR_TEXT_MUTED)
 	_feedback_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sidebar_vbox.add_child(_feedback_label)
+	sidebar_vbox.add_child(_build_territory_panel())
 
 	sidebar_vbox.add_child(_create_separator())
 
@@ -303,6 +330,8 @@ func _create_ui_structure() -> void:
 	_player_force_panel = CampaignPlayerForcePanel.new()
 	_player_force_panel.name = "PlayerForcePanel"
 	sidebar_vbox.add_child(_player_force_panel)
+	# A squad moved from the panel's own buttons must move its token too.
+	_player_force_panel.refreshed.connect(_on_player_force_panel_refreshed)
 
 	# --- Sidebar Section 3: Campaign Turn Progression ---
 	var sec3_label := Label.new()
@@ -395,6 +424,11 @@ func _rebuild_node_widgets() -> void:
 			"position": pos,
 			"data": node_data,
 		}
+
+		# A node that is a city block is shown and clicked through the block
+		# itself (and its squads as tokens); only block-less nodes keep a button.
+		if _is_block_node(node_id):
+			continue
 
 		# Create node UI button
 		var btn := _create_node_button(node_id, _rendered_nodes[node_id], player_node_id)
@@ -541,6 +575,74 @@ func _on_map_canvas_draw() -> void:
 		var mid := (pos_a + pos_b) * 0.5
 		_map_canvas.draw_circle(mid, 3.0, line_color)
 
+	# With a token picked, outline where it can move (green); otherwise outline
+	# the blocks one route away from the convoy (where TRAVEL can go, cyan).
+	var targets := get_move_targets()
+	for b in _map_blocks():
+		var bid := str((b as Dictionary).get("id", ""))
+		if bid == _selected_block_id:
+			continue
+		if _picked_token_id != "":
+			if targets.has(bid):
+				_draw_block_outline(b, Color(COLOR_SUCCESS.r, COLOR_SUCCESS.g, COLOR_SUCCESS.b, 0.95), 3.0)
+		elif is_node_reachable(bid):
+			_draw_block_outline(b, Color(COLOR_REACHABLE.r, COLOR_REACHABLE.g, COLOR_REACHABLE.b, 0.85), 2.0)
+
+	# Highlight the selected territory block
+	if _selected_block_id != "":
+		for b in _map_blocks():
+			if str((b as Dictionary).get("id", "")) == _selected_block_id:
+				_draw_block_outline(b, Color(1.0, 1.0, 1.0, 0.95), 4.0)
+
+	# Squad tokens and the convoy marker sit on top of everything
+	var tokens := get_squad_tokens()
+	for t in tokens:
+		if str(t.get("id", "")) == _picked_token_id:
+			var r := float(t.get("radius", CampaignSquadTokens.RADIUS)) + 6.0
+			_map_canvas.draw_arc(t["position"], r, 0.0, TAU, 40, COLOR_SUCCESS, 3.0, true)
+	CampaignSquadTokens.draw(_map_canvas, tokens, FONT_SEMIBOLD)
+
+
+func _draw_block_outline(block: Dictionary, color: Color, width: float) -> void:
+	var outline: PackedVector2Array = block["polygon"]
+	var closed := outline.duplicate()
+	closed.append(outline[0])
+	_map_canvas.draw_polyline(closed, color, width, true)
+
+
+## Current squad tokens (player detachments, NPC squads, convoy marker),
+## built fresh from the owners each call. Read-only.
+func get_squad_tokens() -> Array:
+	return CampaignSquadTokens.build_tokens(
+		_token_positions(),
+		CampaignForce.get_forces(),
+		CampaignPlayerForce.get_detachments(),
+		FactionSystem.get_player_faction(),
+		CampaignPlayerMovement.get_current_node_id())
+
+
+## Where a squad on each node is drawn: the block centre, or just under the
+## button for a block-less node so the token does not hide the button text.
+func _token_positions() -> Dictionary:
+	var out := {}
+	for nid in _rendered_nodes.keys():
+		var pos: Vector2 = _rendered_nodes[nid]["position"]
+		out[nid] = pos if _is_block_node(str(nid)) else pos + Vector2(0, 38)
+	return out
+
+
+func _map_blocks() -> Array:
+	if _blocks_cache.is_empty():
+		_blocks_cache = CampaignMapBlocks.get_blocks()
+		for b in _blocks_cache:
+			_block_id_set[str((b as Dictionary).get("id", ""))] = true
+	return _blocks_cache
+
+
+func _is_block_node(node_id: String) -> bool:
+	_map_blocks()
+	return _block_id_set.has(node_id)
+
 
 # -----------------------------------------------------------------------------
 # SELECTION, INSPECTION & INFORMATION DOCK
@@ -549,6 +651,11 @@ func select_node(node_id: String) -> void:
 	if node_id == "" or not CampaignNodeRegistry.has_node(node_id):
 		return
 	_selected_node_id = node_id
+	# A block node and its block are one place: keep both selections together.
+	if _is_block_node(node_id) and _selected_block_id != node_id:
+		_selected_block_id = node_id
+		if _territory_buttons != null:
+			_refresh_territory_panel()
 	_rebuild_node_widgets()
 	if _map_canvas:
 		_map_canvas.queue_redraw()
@@ -1057,3 +1164,288 @@ func _create_separator() -> HSeparator:
 	s.border_color = Color(0.18, 0.20, 0.22, 1.0)
 	sep.add_theme_stylebox_override("separator", s)
 	return sep
+
+
+# -----------------------------------------------------------------------------
+# TERRITORY BLOCKS & TURF WAR PANEL
+# -----------------------------------------------------------------------------
+func _build_territory_panel() -> Control:
+	var box := VBoxContainer.new()
+	_territory_title = Label.new()
+	box.add_child(_territory_title)
+	_territory_info = Label.new()
+	_territory_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(_territory_info)
+	_territory_buttons = VBoxContainer.new()
+	box.add_child(_territory_buttons)
+	_refresh_territory_panel()
+	return box
+
+
+func _on_map_canvas_gui_input(event: InputEvent) -> void:
+	if not (event is InputEventMouseButton and event.pressed):
+		return
+	if event.button_index == MOUSE_BUTTON_RIGHT:
+		cancel_token_pick()
+	elif event.button_index == MOUSE_BUTTON_LEFT:
+		handle_map_click(event.position)
+
+
+## One left click on the map, G-Gen / SRW style:
+##   - on your squad or the convoy: pick it (click it again to drop it)
+##   - with a token picked, on a green block: move it there
+##   - anywhere else: drop the pick and select the block under the click
+## Returns what happened: {"action": "picked"|"unpicked"|"moved"|"move_failed"|
+## "selected"|"none", ...}. Moves go through the existing actions only
+## (CampaignPlayerForceAction via the detachment panel, CampaignPlayerMovement
+## via travel_to_node); the map never moves a squad itself.
+func handle_map_click(pos: Vector2) -> Dictionary:
+	var tok := CampaignSquadTokens.token_at(pos, get_squad_tokens())
+	var kind := str(tok.get("kind", ""))
+	if kind == CampaignSquadTokens.KIND_PLAYER or kind == CampaignSquadTokens.KIND_CONVOY:
+		var tid := str(tok.get("id", ""))
+		if tid == _picked_token_id:
+			cancel_token_pick()
+			return {"action": "unpicked", "token_id": tid}
+		pick_token(tid)
+		return {"action": "picked", "token_id": tid}
+
+	var hit := CampaignMapBlocks.block_at(pos, _map_blocks())
+	var bid := str(hit.get("id", ""))
+	if _picked_token_id != "" and bid != "" and get_move_targets().has(bid):
+		var receipt := move_picked_token(bid)
+		receipt["action"] = "moved" if bool(receipt.get("ok", false)) else "move_failed"
+		return receipt
+
+	cancel_token_pick()
+	if bid == "":
+		return {"action": "none"}
+	select_block(bid)
+	return {"action": "selected", "block_id": bid}
+
+
+## Picks a squad token (detachment id) or the convoy (CONVOY_TOKEN_ID).
+## Picking a detachment also selects it in the detachment panel.
+func pick_token(token_id: String) -> bool:
+	var node_id := _node_of_token(token_id)
+	if node_id == "":
+		return false
+	_picked_token_id = token_id
+	if token_id != CONVOY_TOKEN_ID and _player_force_panel:
+		_player_force_panel.select_detachment(token_id)
+	if _is_block_node(node_id):
+		select_block(node_id)
+	if _map_canvas:
+		_map_canvas.queue_redraw()
+	return true
+
+
+func cancel_token_pick() -> void:
+	if _picked_token_id == "":
+		return
+	_picked_token_id = ""
+	if _map_canvas:
+		_map_canvas.queue_redraw()
+
+
+func get_picked_token_id() -> String:
+	return _picked_token_id
+
+
+## Nodes the picked token can move to now: one route hop from where it is.
+## Empty when nothing is picked or the picked squad cannot move.
+func get_move_targets() -> Array:
+	if _picked_token_id == "":
+		return []
+	if _picked_token_id != CONVOY_TOKEN_ID and not CampaignPlayerForce.is_active(_picked_token_id):
+		return []
+	var node_id := _node_of_token(_picked_token_id)
+	if node_id == "" or not CampaignNodeRegistry.has_node(node_id):
+		return []
+	var out: Array = []
+	for nid in CampaignNodeRegistry.get_connected_node_ids(node_id):
+		out.append(str(nid))
+	out.sort()
+	return out
+
+
+## Moves the picked token one route hop. The convoy travels through
+## travel_to_node; a detachment moves through the detachment panel, which
+## validates through CampaignPlayerForceAction and saves.
+func move_picked_token(destination_node_id: String) -> Dictionary:
+	var tid := _picked_token_id
+	if tid == "":
+		return {"ok": false, "reason": "no_token_picked"}
+	var receipt: Dictionary
+	if tid == CONVOY_TOKEN_ID:
+		receipt = travel_to_node(destination_node_id)
+	elif _player_force_panel == null:
+		receipt = {"ok": false, "reason": "no_detachment_panel"}
+	else:
+		_player_force_panel.select_detachment(tid)
+		if not _player_force_panel.select_destination(destination_node_id):
+			receipt = {"ok": false, "reason": "not_a_destination"}
+		else:
+			receipt = _player_force_panel.execute_move()
+		if _feedback_label:
+			if bool(receipt.get("ok", false)):
+				_feedback_label.text = "Squad %s moved to %s" % [tid, destination_node_id]
+				_feedback_label.add_theme_color_override("font_color", COLOR_SUCCESS)
+			else:
+				_feedback_label.text = "Squad move rejected: %s" % str(receipt.get("reason", "failed"))
+				_feedback_label.add_theme_color_override("font_color", COLOR_DANGER)
+	_picked_token_id = ""
+	if bool(receipt.get("ok", false)) and _is_block_node(destination_node_id):
+		select_block(destination_node_id)
+	if _map_canvas:
+		_map_canvas.queue_redraw()
+	return receipt
+
+
+func _node_of_token(token_id: String) -> String:
+	if token_id == CONVOY_TOKEN_ID:
+		return CampaignPlayerMovement.get_current_node_id()
+	if token_id == "" or not CampaignPlayerForce.has_detachment(token_id):
+		return ""
+	return str(CampaignPlayerForce.get_detachment(token_id).get("node_id", ""))
+
+
+func _on_player_force_panel_refreshed() -> void:
+	if _map_canvas:
+		_map_canvas.queue_redraw()
+
+
+func select_block(block_id: String) -> void:
+	_selected_block_id = block_id
+	_refresh_territory_panel()
+	# One block = one node: clicking the block also selects its node, so the
+	# info panel (TRAVEL and node actions) follows the click.
+	if CampaignNodeRegistry.has_node(block_id) and _selected_node_id != block_id:
+		select_node(block_id)
+	elif _map_canvas:
+		_map_canvas.queue_redraw()
+
+
+func _territory_id_for_selected() -> String:
+	var assign := CampaignMapBlocks.assignments_for_scenario(GlobalData.current_campaign_scenario_id)
+	return str(assign.get(_selected_block_id, ""))
+
+
+func _clear_territory_buttons() -> void:
+	# Detach first so stale buttons are never found or pressed in the same frame.
+	for c in _territory_buttons.get_children():
+		_territory_buttons.remove_child(c)
+		c.queue_free()
+
+
+func _refresh_territory_panel() -> void:
+	if _territory_title == null:
+		return
+	_clear_territory_buttons()
+	if _selected_block_id == "":
+		_territory_title.text = "TERRITORY"
+		_territory_info.text = "คลิกบล็อกบนแผนที่เพื่อดูดินแดน"
+		return
+	var tid := _territory_id_for_selected()
+	if tid == "" or not CampaignTerritory.has_territory(tid):
+		_territory_title.text = "BLOCK %s" % _selected_block_id.to_upper()
+		_territory_info.text = "บล็อกนี้ยังไม่มีดินแดน"
+		return
+	var controller := CampaignTerritory.get_controller(tid)
+	var owner_name := FactionSystem.get_faction_name(controller) if controller != "" else "ไม่มีเจ้าของ"
+	var state := CampaignTerritory.control_to_name(CampaignTerritory.get_control_state(tid))
+	var pool := CampaignPlayerManpowerPool.get_state()
+	_territory_title.text = tid
+	_territory_info.text = "สถานะ: %s\nเจ้าของ: %s\nGrunt ว่าง: %d" % [state, owner_name, int(pool["available"])]
+	var wars := CampaignTurfWarManager.get_war_for_territory(tid)
+	if not wars.is_empty():
+		_build_war_buttons(wars[0])
+	else:
+		_build_idle_buttons(tid)
+
+
+func _build_idle_buttons(tid: String) -> void:
+	var claim := CampaignTerritoryClaimAction.check_claim(tid)
+	if bool(claim.get("ok", false)):
+		var claim_btn := _create_button("CLAIM TERRITORY (%d cr)" % int(claim.get("cost", 0)), false, false, Vector2(0, 32))
+		claim_btn.pressed.connect(_on_territory_claim_pressed.bind(tid))
+		_territory_buttons.add_child(claim_btn)
+	var war := CampaignTurfWarManager.can_start_war(tid)
+	if bool(war.get("ok", false)):
+		var war_btn := _create_button("START TURF WAR", false, false, Vector2(0, 32))
+		war_btn.pressed.connect(_on_start_war_pressed.bind(tid))
+		_territory_buttons.add_child(war_btn)
+
+
+func _build_war_buttons(w: Dictionary) -> void:
+	var wid := str(w.get("id", ""))
+	var balance := CampaignC5Balance.load_default()
+	_territory_info.text += "\nTURF WAR %s: ผู้โจม %d (รอทาง %d) | ผู้ป้องกัน %d | segment %d/%d" % [
+		wid, int(w.get("attacker_units", 0)), int(w.get("pending_grunts", 0)),
+		int(w.get("defender_units", 0)), int(w.get("segment_days_elapsed", 0)), int(w.get("segment_length", 1))]
+	var hire_btn := _create_button("HIRE +5 GRUNTS (%d cr each)" % balance.hire_cost_per_grunt, false, false, Vector2(0, 32))
+	hire_btn.pressed.connect(_on_hire_pressed.bind(5, balance.hire_cost_per_grunt))
+	_territory_buttons.add_child(hire_btn)
+	var commit_btn := _create_button("COMMIT +5 GRUNTS", false, false, Vector2(0, 32))
+	commit_btn.pressed.connect(_on_commit_pressed.bind(wid, 5, balance.grunt_travel_days))
+	_territory_buttons.add_child(commit_btn)
+	var auto_btn := _create_button("AUTO-RESOLVE (ให้ระบบสรุป)", false, false, Vector2(0, 32))
+	auto_btn.pressed.connect(_on_auto_resolve_pressed.bind(wid, balance.auto_config()))
+	_territory_buttons.add_child(auto_btn)
+	var mecha_btn := _create_button("SEND MECHA (ส่งเมคเข้าสู้)", false, false, Vector2(0, 32))
+	mecha_btn.disabled = str(w.get("mecha_status", "none")) != "none" \
+		or CampaignTurfCombatBridge.get_pending_war_id() != ""
+	mecha_btn.pressed.connect(_on_send_mecha_pressed.bind(wid, balance.tactical_config()))
+	_territory_buttons.add_child(mecha_btn)
+
+
+func _set_territory_feedback(text: String, ok: bool) -> void:
+	if _feedback_label:
+		_feedback_label.text = text
+		_feedback_label.add_theme_color_override("font_color", COLOR_SUCCESS if ok else COLOR_DANGER)
+	_refresh_territory_panel()
+	if _map_canvas:
+		_map_canvas.queue_redraw()
+
+
+func _on_territory_claim_pressed(tid: String) -> void:
+	var r := CampaignTerritoryClaimAction.claim(tid)
+	var ok := bool(r.get("ok", false))
+	_set_territory_feedback("Claim %s: %s" % [tid, "ok" if ok else str(r.get("reason", "rejected"))], ok)
+
+
+func _on_start_war_pressed(tid: String) -> void:
+	var balance := CampaignC5Balance.load_default()
+	var r := CampaignTurfWarManager.start_war(tid, balance.default_defender_units, balance.segment_days)
+	var ok := bool(r.get("ok", false))
+	_set_territory_feedback("Turf War %s: %s" % [tid, "started" if ok else str(r.get("reason", "rejected"))], ok)
+
+
+func _on_hire_pressed(count: int, cost_each: int) -> void:
+	var r := CampaignPlayerManpowerPool.hire(count, cost_each)
+	var ok := bool(r.get("ok", false))
+	_set_territory_feedback("Hire %d Grunts: %s" % [count, "ok" if ok else str(r.get("reason", "rejected"))], ok)
+
+
+func _on_commit_pressed(wid: String, count: int, travel_days: int) -> void:
+	var r := CampaignTurfWarManager.commit_grunts(wid, count, travel_days)
+	var ok := bool(r.get("ok", false))
+	_set_territory_feedback("Commit %d Grunts: %s" % [count, "ok" if ok else str(r.get("reason", "rejected"))], ok)
+
+
+## C5-H: deploys the Mecha into the war and enters tactical combat. The bridge
+## records the engagement first; the result returns through combat_ended /
+## combat_escaped / the GameManager exit funnels.
+func _on_send_mecha_pressed(wid: String, config: Dictionary) -> void:
+	var r := CampaignTurfCombatBridge.begin_engagement(wid, config)
+	if not bool(r.get("ok", false)):
+		_set_territory_feedback("Send Mecha: %s" % str(r.get("reason", "rejected")), false)
+		return
+	GameManager.enter_combat("grunt")
+
+
+func _on_auto_resolve_pressed(wid: String, config: Dictionary) -> void:
+	var r := CampaignTurfWarManager.auto_resolve(wid, config)
+	var ok := bool(r.get("ok", false))
+	var detail := str(r.get("outcome", "")) if ok else str(r.get("reason", "rejected"))
+	_set_territory_feedback("Auto-battle: %s" % detail, ok)

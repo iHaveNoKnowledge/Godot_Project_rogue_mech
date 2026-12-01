@@ -1,4 +1,6 @@
 extends Node
+
+const FrontierFixture = preload("res://test/unit/support/frontier_fixture.gd")
 ## ---------------------------------------------------------------------------
 ## CAMPAIGN SCENARIO RUNTIME INIT VERIFICATION — Phase 5AF.
 ##
@@ -74,7 +76,7 @@ func _snap_runtime() -> Dictionary:
 # 1-4. Successful start publishes identity and translates the definition.
 func _test_successful_initialization() -> void:
 	_clear_runtime()
-	var r: Dictionary = RunStartSystem.start_campaign_scenario(CANONICAL_ID)
+	var r: Dictionary = RunStartSystem.start_campaign_scenario(CANONICAL_ID, FrontierFixture.catalog())
 	_check(bool(r.get("ok", false)) == true, "1.1: Valid scenario starts")
 	_check(bool(r.get("started", false)) == true, "1.2: Receipt reports started=true")
 	_check(str(r.get("scenario_id", "")) == CANONICAL_ID, "1.3: Receipt carries the selected ID")
@@ -98,8 +100,8 @@ func _test_successful_initialization() -> void:
 # 5. Repeat init is stable: same entities, no duplicates.
 func _test_repeat_init_stability() -> void:
 	_clear_runtime()
-	var r1: Dictionary = RunStartSystem.start_campaign_scenario(CANONICAL_ID)
-	var r2: Dictionary = RunStartSystem.start_campaign_scenario(CANONICAL_ID)
+	var r1: Dictionary = RunStartSystem.start_campaign_scenario(CANONICAL_ID, FrontierFixture.catalog())
+	var r2: Dictionary = RunStartSystem.start_campaign_scenario(CANONICAL_ID, FrontierFixture.catalog())
 	_check(bool(r2.get("started", false)) == true, "5.1: Repeat start succeeds")
 	_check(CampaignForce.get_forces().size() == 3, "5.2: No duplicate forces across restarts")
 	_check(CampaignBase.get_bases().size() == 2, "5.3: No duplicate bases across restarts")
@@ -135,7 +137,7 @@ func _test_definition_immutability() -> void:
 		"rels": s.get_initial_relationships(),
 		"rules": s.get_strategic_rules(),
 	})
-	RunStartSystem.start_campaign_scenario(CANONICAL_ID)
+	RunStartSystem.start_campaign_scenario(CANONICAL_ID, FrontierFixture.catalog())
 	var after := JSON.stringify({
 		"forces": s.get_initial_force_specs(),
 		"nodes": s.get_initial_node_specs(),
@@ -152,7 +154,7 @@ func _test_definition_immutability() -> void:
 func _test_turn_boundaries() -> void:
 	_clear_runtime()
 	_check(CampaignTurnExecutive.get_turn() == 0, "13.1: Turn starts at 0")
-	RunStartSystem.start_campaign_scenario(CANONICAL_ID)
+	RunStartSystem.start_campaign_scenario(CANONICAL_ID, FrontierFixture.catalog())
 	_check(CampaignTurnExecutive.get_turn() == 0, "13.2: Successful init advances no turn")
 	var r := CampaignTurnExecutive.advance_campaign_turn("runtime_probe", {})
 	_check(bool(r.get("ok", false)) == true, "15.1: Day boundary advances via executive")
@@ -168,11 +170,11 @@ func _test_c4_neutrality() -> void:
 	_clear_runtime()
 	CampaignStrategicHeat.set_node_heat("node_probe", 4)
 	CampaignStrategicDetection.report_location("federation", "node_probe", 0, "combat")
-	RunStartSystem.start_campaign_scenario(CANONICAL_ID)
+	RunStartSystem.start_campaign_scenario(CANONICAL_ID, FrontierFixture.catalog())
 	_check(CampaignStrategicHeat.get_node_heat("node_probe") == 4, "12.1: Start preserves unrelated heat")
 	_check(CampaignStrategicDetection.is_located("federation"), "12.2: Start preserves unrelated intel")
 	_clear_runtime()
-	RunStartSystem.start_campaign_scenario(CANONICAL_ID)
+	RunStartSystem.start_campaign_scenario(CANONICAL_ID, FrontierFixture.catalog())
 	_check(CampaignStrategicHeat.get_all_heats().is_empty(), "18.1: Start creates no heat")
 	_check(CampaignStrategicDetection.get_all_intelligence().is_empty(), "18.2: Start creates no intel")
 
@@ -180,7 +182,7 @@ func _test_c4_neutrality() -> void:
 # 19-20. Save/load preserves identity; menu gates entry on success.
 func _test_save_load_identity() -> void:
 	_clear_runtime()
-	RunStartSystem.start_campaign_scenario(CANONICAL_ID)
+	RunStartSystem.start_campaign_scenario(CANONICAL_ID, FrontierFixture.catalog())
 	_check(SaveGameIO.save_run(), "20.1: Save succeeds after start")
 	CampaignNodeRegistry.clear()
 	CampaignForce.clear()

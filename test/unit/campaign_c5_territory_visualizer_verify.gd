@@ -1,18 +1,19 @@
 extends Node
-## CAMPAIGN C5-B TERRITORY VISUALIZER VERIFY (block-based revision).
+## CAMPAIGN C5-B TERRITORY VISUALIZER VERIFY (random-shaped block revision).
 ##
 ## Proves:
-## 1. The map is 24 non-overlapping city blocks inside the map bounds, with
-##    street gaps between neighbours.
-## 2. A territory fills exactly the blocks assigned to it. Block borders are
-##    exact rectangles, so territories never bleed into streets.
-## 3. CONTROLLED takes the controller's faction colour, CONTESTED takes the
+## 1. The map is 24 city blocks (rectangles, squares, trapezoids) with varied
+##    sizes, inside the map bounds, with no two outlines overlapping.
+## 2. Layout is deterministic for the same seed.
+## 3. A territory fills exactly the blocks assigned to it, using each block's
+##    own outline, so territories never bleed into streets.
+## 4. CONTROLLED takes the controller's faction colour, CONTESTED takes the
 ##    warning amber, UNCONTROLLED stays grey, and an unknown controller falls
 ##    back to neutral.
-## 4. Unassigned blocks and blocks pointing at unknown territories are neutral
+## 5. Unassigned blocks and blocks pointing at unknown territories are neutral
 ##    and reported.
-## 5. Building the layout is read-only (territory state unchanged).
-## 6. draw() runs on a live canvas without errors.
+## 6. Building the layout is read-only (territory state unchanged).
+## 7. draw() runs on a live canvas without errors.
 
 const CampaignTerritory = preload("res://scripts/systems/campaign_territory.gd")
 const CampaignMapBlocks = preload("res://scripts/systems/campaign_map_blocks.gd")
@@ -53,6 +54,44 @@ func _ready() -> void:
 		get_tree().quit(0)
 
 
+func _poly_area(poly: PackedVector2Array) -> float:
+	var area := 0.0
+	for i in range(poly.size()):
+		var p := poly[i]
+		var q := poly[(i + 1) % poly.size()]
+		area += p.x * q.y - q.x * p.y
+	return absf(area) * 0.5
+
+
+func _test_block_geometry() -> void:
+	var blocks := CampaignMapBlocks.get_blocks()
+	_check(blocks.size() == 24 and CampaignMapBlocks.get_block_count() == 24, "map has 24 city blocks")
+	var bounds := Rect2(Vector2.ZERO, CampaignMapBlocks.MAP_SIZE)
+	var inside := true
+	var overlap := false
+	var shapes: Dictionary = {}
+	var smallest := INF
+	var largest := 0.0
+	for i in range(blocks.size()):
+		var poly: PackedVector2Array = blocks[i]["polygon"]
+		shapes[str(blocks[i]["shape"])] = true
+		var area := _poly_area(poly)
+		smallest = minf(smallest, area)
+		largest = maxf(largest, area)
+		for pt in poly:
+			if not bounds.has_point(pt):
+				inside = false
+		for j in range(i + 1, blocks.size()):
+			if not Geometry2D.intersect_polygons(poly, blocks[j]["polygon"]).is_empty():
+				overlap = true
+	_check(inside, "every block outline lies inside the map bounds")
+	_check(not overlap, "no two block outlines overlap")
+	_check(shapes.has("rectangle") and shapes.has("trapezoid"), "blocks include both rectangles and trapezoids")
+	_check(largest / smallest > 2.0, "block sizes vary (largest is more than twice the smallest)")
+	var again := CampaignMapBlocks.get_blocks()
+	_check(again[0]["polygon"] == blocks[0]["polygon"] and again[23]["polygon"] == blocks[23]["polygon"], "the layout is deterministic for the same seed")
+
+
 func _seed() -> void:
 	CampaignTerritory.clear()
 	CampaignTerritory.register_territory("terr_v_alpha", [])
@@ -78,40 +117,15 @@ func _entry(layout: Dictionary, bid: String) -> Dictionary:
 	return {}
 
 
-func _test_block_geometry() -> void:
-	var blocks := CampaignMapBlocks.get_blocks()
-	_check(blocks.size() == 24 and CampaignMapBlocks.get_block_count() == 24, "map has 24 city blocks")
-	var bounds := Rect2(Vector2.ZERO, CampaignMapBlocks.MAP_SIZE)
-	var inside := true
-	var overlap := false
-	for i in range(blocks.size()):
-		var ri: Rect2 = blocks[i]["rect"]
-		if not bounds.encloses(ri):
-			inside = false
-		for j in range(i + 1, blocks.size()):
-			if ri.intersects(blocks[j]["rect"]):
-				overlap = true
-	_check(inside, "every block lies inside the map bounds")
-	_check(not overlap, "no two blocks overlap")
-	var gap: float = (blocks[1]["rect"] as Rect2).position.x - (blocks[0]["rect"] as Rect2).end.x
-	_check(absf(gap - CampaignMapBlocks.STREET) < 0.001, "neighbouring blocks are separated by a street")
-	var poly := CampaignMapBlocks.block_polygon(blocks[0]["rect"])
-	_check(poly.size() == 4, "a block is a four-cornered polygon")
-
-
 func _test_fills_whole_blocks() -> void:
 	var layout := _layout()
 	_check(bool(layout.get("ok", false)) and (layout.get("entries", []) as Array).size() == 24, "layout has one entry per block")
 	var e := _entry(layout, "blk_01")
 	_check(str(e.get("territory_id")) == "terr_v_alpha", "assigned block records its territory")
-	var rect: Rect2 = CampaignMapBlocks.get_blocks()[0]["rect"]
+	var block: Dictionary = CampaignMapBlocks.get_blocks()[0]
 	var poly: PackedVector2Array = e.get("polygon", PackedVector2Array())
-	var area := 0.0
-	for i in range(poly.size()):
-		var p := poly[i]
-		var q := poly[(i + 1) % poly.size()]
-		area += p.x * q.y - q.x * p.y
-	_check(absf(absf(area) * 0.5 - rect.size.x * rect.size.y) < 0.5, "a block polygon covers exactly its rectangle")
+	_check(poly == block["polygon"], "the drawn outline is the block's own outline")
+	_check(_poly_area(poly) > 0.0 and _poly_area(poly) <= (block["rect"] as Rect2).get_area() + 0.5, "a block outline fits inside its bounding box")
 
 
 func _test_styles() -> void:
@@ -146,8 +160,7 @@ func _test_read_only() -> void:
 
 
 func _test_frontier_default_assignment() -> void:
-	var assign := CampaignMapBlocks.assignments_for_scenario("frontier_skirmish")
-	_check(not assign.is_empty(), "frontier_skirmish has a block assignment")
+	_check(not CampaignMapBlocks.assignments_for_scenario("frontier_skirmish").is_empty(), "frontier_skirmish has a block assignment")
 	_check(CampaignMapBlocks.assignments_for_scenario("some_other_scenario").is_empty(), "other scenarios get no assignment until authored")
 
 

@@ -192,7 +192,61 @@ Source design: `docs/ai/C5_CAMPAIGN_TERRITORY_TURFWAR_PLAN.md` (Section 4.3 and 
 - **Status:** Decided by implementation, not confirmed by the user. Simultaneous zero keeps the territory with the defender.
 
 ### Issue C5-14: Live combat bridge not wired
-- **Status:** OPEN. `GameManager.enter_combat` and `EventBus.combat_ended` are not connected to `CampaignTurfWarManager.apply_tactical_result`. Needs an in-game playtest.
+- **Status:** CODE WIRED (2026-11-30), NEEDS IN-GAME PLAYTEST. `CampaignTurfCombatBridge` (`scripts/systems/campaign_turf_combat_bridge.gd`) deploys the Mecha, enters tactical combat as "grunt" from SEND MECHA, and maps `combat_ended` (victory / defeat), `combat_escaped`, and the `GameManager.return_to_board` / `return_to_node_map` / `game_over` exit funnels onto `apply_tactical_result`. Verified headless by `campaign_c5_turf_combat_bridge_verify.tscn` (33/33). Not yet verified: a real tactical fight launched from the node map, and the scene return path.
 
 ### Issue C5-15: Placeholder balance and content
 - **Status:** OPEN (C5-3 extended). Daily mission templates and rewards, the Grunt loss rate, hire prices, withdrawal heat, and claim costs are placeholders. Hire price and loss rate are passed in as configuration.
+
+### Status update (C5-10, C5-13, C5-8, C5-15 after the user decisions)
+- **C5-8 (guard flags the mission file): RESOLVED.** One narrow exception was approved and added for `campaign_mission_registry.gd` and its `.uid`.
+- **C5-10 (segments and travel): RESOLVED.** Battle Segment clock, travelling Grunts, and NPC reinforcements join at segment boundaries. Travelling Grunts return in full if the war is decided first.
+- **C5-13 (tie at zero): RESOLVED by user decision.** Simultaneous zero is a mutual wipe and leaves the territory empty.
+- **C5-15 (placeholder balance): PARTLY RESOLVED.** Values moved to `resources/data/campaign/c5_balance.tres`. All values remain placeholders until tuned.
+- **C5-9 (persistence flake): OPEN, not reproduced** in five consecutive runs.
+- **C5-14 (live combat wiring): CODE WIRED, PLAYTEST PENDING.** See the C5-14 entry above.
+- **C5-16 (auto-battle UI): RESOLVED.** The AUTO-RESOLVE button is wired in the Turf War panel (C5-UI, `campaign_c5_territory_ui_verify` 16/16).
+- **C5-5 (heat on withdrawal): RESOLVED.** Withdrawal, escape, and abandon add `withdraw_heat` at the territory's first member node through `CampaignTurfCombatBridge`.
+
+### Issue C5-17: Squad tokens, steps 2 and 3
+- **Status:** OPEN (step 3 only). Step 1 (tokens shown, C5-TOK1) and step 2 (click to move, C5-TOK2) are done.
+- **Step 2 (move by clicking): RESOLVED (C5-TOK2).** Moves go through the detachment panel to `CampaignPlayerForceAction.move_player_detachment`, and the convoy through `travel_to_node`.
+- **Step 2 rule gap (needs a decision):** a squad or the convoy can move any number of hops in one turn, because neither action limits moves per turn. G-Gen / SRW style play usually gives each unit a move range per turn. Not changed here; it needs a design decision (moves per turn, and whether moving costs anything).
+- **Step 3 (Outland from events):** Outland squads should appear from strategic random events, not owned territory. No strategic event system exists yet (C9 not started). Needs a decision on which owner may create an NPC force during play (today only `CampaignScenarioInitializer`, `CampaignForceInitializer` and `CampaignBaseDefense` call `CampaignForce.register_force`).
+
+### Issue C5-18: Route lines cross other blocks
+- **Status:** OPEN (visual). Routes are drawn centre to centre, so some lines pass over other blocks. A cleaner look would draw each route through the street the two blocks share. Topology is correct; only the drawing is affected.
+
+---
+
+## 5. Mech Blueprint / Factory Migration (2026-11-30)
+
+Goal: one source of truth for mech construction. Enemies first, then allies, backup mechs, and the player roster.
+
+### Done
+- Energy profile per archetype: `MechBlueprint.ENEMY_ENERGY_PROFILES` + `MechFactory.apply_enemy_energy_profile()`.
+- Grunt loadout (frame tier, armour pick, faction paint, heal of stored loadouts): `MechFactory.generate_mech_loadout()` / `heal_stored_loadout()`. `enemy_dummy._enemy_loadout()` and `PilotGenerator.generate_mech_loadout()` both delegate to it. The duplicate copy in `pilot_generator.gd` was removed.
+- Body scale per archetype: `MechBlueprint.enemy_body_scale()`.
+- Socket tree (Head/Body/Arms/Legs + forearm/shin/foot containers): `MechFactory.ensure_socket_nodes()` builds it from `FrameVariantData.STANDARD_REST` plus `MechBlueprint.DUMMY_SOCKET_OVERRIDES`. `enemy_dummy` and `ally_dummy` delegate; their duplicate tables were removed. Verified by `mech_socket_single_source_verify` 7/7. Head 4.681 stays an explicit override because `mecha_combat_refinements_verify` pins it.
+
+### Still open (not yet migrated)
+- `ally_dummy.apply_mech_loadout()` and `backup_mech_spawner.gd` still build bodies with their own code paths.
+- Weapon/attack profile per archetype (`EnemyAttackTemplates`, `_build_fire_core`, `_mount_visual_loadout`) lives in `enemy_dummy.gd`.
+- Frame family (Valkren / Valkyrie) is only a `frame_variant` string handled by `FrameVariantResolver`; there is no blueprint type yet.
+- Player roster mechs (`GlobalData` roster + `mecha_base.tscn`) do not go through the factory.
+- `patrol_system._build_faction_paint` fallback table is a different mapping (fleet archetype strings), not the enemy palette. Its comment that it "mirrors enemy_dummy._archetype_palette" is stale.
+
+### Errors found during the migration (status)
+1. **Stale global class cache** (`.godot/global_script_class_cache.cfg`): `save_game_io.gd` failed to parse and broke many suites. Fixed by `Godot --headless --import`. Run it after adding any `class_name` script.
+2. **Static `reset_state()` in the turf bridge did not clear state** in headless runs (body never executed). Renamed to `clear_live_state()`. Cause not identified.
+3. **Duplicate grunt loadout logic** in `pilot_generator.gd` and `enemy_dummy.gd` had drifted (faction-tier pick existed only in the pilot path). Fixed by consolidation.
+4. **Enemy dash/energy** (regen during cooldown): fixed in `39f9d43d`.
+5. **`tests/enemy_melee_anim_verify.tscn` fails 10/10 (environmental, not code).** `Mech_00_Anim.fbx` lives under `download/`, which is gitignored, and is not present in this checkout. `MechaActionAnimator` then returns false and the test fails. Fix: copy `download/Mech_00/Char_Anim/Mech_00_Anim.fbx` from the machine that has it. This suite is not in `run_tests.sh`.
+6. **`clip_retarget_verify` format-string leak** (`mean=%.1f` printed raw): not reproducible in the current file; the format is applied correctly. Marked resolved.
+7. **`tests/melee_verify.tscn` fails 5/13 (stale, pre-existing).** It expects a rusher `attack_range` of 3.5 and a collision-based swing. R21 (melee pacing) changed the rusher to an 8.5 range with a telegraphed lunge, and the test was not updated. It already failed at HEAD before the migration. It is not in `run_tests.sh`. Fix: rewrite the scenario around the lunge model.
+8. **`tests/test_faction_economy_and_ai.gd` cannot run with `-s`.** Compiling `global_data.gd` needs the `EventBus` autoload, which is not loaded in script mode. Run it as a scene, or drop it. It is not in `run_tests.sh`.
+
+
+### Slice 4: base combat stats (done)
+- `EnemyAttackTemplates` keeps its API as a facade. The numbers moved to `MechBlueprint.enemy_stats()` / `enemy_hp()`, copied from the source with the enum names replaced by integers.
+- `MechFactory.apply_enemy_base_stats()` writes the stats. `enemy_dummy._apply_archetype_stats()` calls it.
+

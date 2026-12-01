@@ -20,6 +20,11 @@ extends Control
 ## canonical state.
 ## ---------------------------------------------------------------------------
 
+## UI notification only: emitted at the end of every refresh() (which runs
+## after each raise / move / attack / station), so the map can redraw its
+## squad tokens. Carries no state and changes nothing.
+signal refreshed
+
 var _selected_force_id := ""
 var _selected_destination_node_id := ""
 var _selected_attack_target_id := ""
@@ -43,10 +48,17 @@ func _ready() -> void:
 	var root := VBoxContainer.new()
 	root.name = "PlayerForceRoot"
 	root.add_theme_constant_override("separation", 6)
+	root.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	add_child(root)
+	# A plain Control does not report its child's height to the sidebar, so the
+	# sidebar placed END CAMPAIGN TURN on top of the buttons below. Report it here.
+	root.minimum_size_changed.connect(_sync_height.bind(root))
+	_sync_height(root)
 
 	_header_label = Label.new()
 	_header_label.name = "HeaderLabel"
+	# Wrap: the credits / raise-cost line is wider than the sidebar.
+	_header_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	root.add_child(_header_label)
 
 	_detachment_option = OptionButton.new()
@@ -105,6 +117,7 @@ func _ready() -> void:
 	root.add_child(_result_label)
 
 	_built = true
+	_sync_height(root)
 	refresh()
 
 
@@ -275,6 +288,11 @@ func get_result_line() -> String:
 
 ## Re-reads canonical state into the widgets (never the reverse).
 func refresh() -> void:
+	_refresh_widgets()
+	refreshed.emit()
+
+
+func _refresh_widgets() -> void:
 	refresh_detachments()
 	if not _built:
 		return
@@ -390,3 +408,11 @@ func _on_station_pressed() -> void:
 
 func _on_unstation_pressed() -> void:
 	unstation()
+
+
+## Keeps this panel as tall as its content so parent containers never overlap it.
+func _sync_height(root: Control) -> void:
+	if root == null:
+		return
+	custom_minimum_size = Vector2(0, root.get_combined_minimum_size().y)
+	size_flags_horizontal = Control.SIZE_FILL

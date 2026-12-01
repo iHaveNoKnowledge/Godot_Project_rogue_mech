@@ -20,6 +20,7 @@ const FactionSystem = preload("res://scripts/systems/faction_system.gd")
 const KIND_PLAYER := "player"
 const KIND_NPC := "npc"
 const KIND_CONVOY := "convoy"
+const CONVOY_ID := "convoy"
 
 const RADIUS := 13.0
 const GAP := 6.0
@@ -68,7 +69,7 @@ static func build_tokens(node_positions: Dictionary, npc_forces: Array, detachme
 
 	if convoy_node_id != "" and node_positions.has(convoy_node_id):
 		out.append({
-			"id": "convoy",
+			"id": CONVOY_ID,
 			"kind": KIND_CONVOY,
 			"node_id": convoy_node_id,
 			"faction": player_faction,

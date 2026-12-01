@@ -20,6 +20,11 @@ extends Control
 ## canonical state.
 ## ---------------------------------------------------------------------------
 
+## UI notification only: emitted at the end of every refresh() (which runs
+## after each raise / move / attack / station), so the map can redraw its
+## squad tokens. Carries no state and changes nothing.
+signal refreshed
+
 var _selected_force_id := ""
 var _selected_destination_node_id := ""
 var _selected_attack_target_id := ""
@@ -52,6 +57,8 @@ func _ready() -> void:
 
 	_header_label = Label.new()
 	_header_label.name = "HeaderLabel"
+	# Wrap: the credits / raise-cost line is wider than the sidebar.
+	_header_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	root.add_child(_header_label)
 
 	_detachment_option = OptionButton.new()
@@ -281,6 +288,11 @@ func get_result_line() -> String:
 
 ## Re-reads canonical state into the widgets (never the reverse).
 func refresh() -> void:
+	_refresh_widgets()
+	refreshed.emit()
+
+
+func _refresh_widgets() -> void:
 	refresh_detachments()
 	if not _built:
 		return

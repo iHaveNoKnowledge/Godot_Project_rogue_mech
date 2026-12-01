@@ -208,8 +208,9 @@ Source design: `docs/ai/C5_CAMPAIGN_TERRITORY_TURFWAR_PLAN.md` (Section 4.3 and 
 - **C5-5 (heat on withdrawal): RESOLVED.** Withdrawal, escape, and abandon add `withdraw_heat` at the territory's first member node through `CampaignTurfCombatBridge`.
 
 ### Issue C5-17: Squad tokens, steps 2 and 3
-- **Status:** OPEN. Step 1 (tokens shown on blocks, C5-TOK1) is done.
-- **Step 2 (move by clicking):** click a player token, highlight the neighbouring blocks, click one to move. Movement must go through the existing `CampaignPlayerForceAction.move_player_detachment` (one route hop); the map must not move squads itself. `CampaignSquadTokens.token_at` is ready for the click test.
+- **Status:** OPEN (step 3 only). Step 1 (tokens shown, C5-TOK1) and step 2 (click to move, C5-TOK2) are done.
+- **Step 2 (move by clicking): RESOLVED (C5-TOK2).** Moves go through the detachment panel to `CampaignPlayerForceAction.move_player_detachment`, and the convoy through `travel_to_node`.
+- **Step 2 rule gap (needs a decision):** a squad or the convoy can move any number of hops in one turn, because neither action limits moves per turn. G-Gen / SRW style play usually gives each unit a move range per turn. Not changed here; it needs a design decision (moves per turn, and whether moving costs anything).
 - **Step 3 (Outland from events):** Outland squads should appear from strategic random events, not owned territory. No strategic event system exists yet (C9 not started). Needs a decision on which owner may create an NPC force during play (today only `CampaignScenarioInitializer`, `CampaignForceInitializer` and `CampaignBaseDefense` call `CampaignForce.register_force`).
 
 ### Issue C5-18: Route lines cross other blocks

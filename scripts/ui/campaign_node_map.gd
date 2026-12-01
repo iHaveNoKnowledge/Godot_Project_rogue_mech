@@ -91,6 +91,9 @@ var _player_force_panel: CampaignPlayerForcePanel
 var _selected_block_id: String = ""
 var _blocks_cache: Array = []
 var _block_id_set: Dictionary = {}
+## Token picked for a move (a detachment id, CONVOY_TOKEN_ID, or ""). UI only.
+var _picked_token_id: String = ""
+const CONVOY_TOKEN_ID := CampaignSquadTokens.CONVOY_ID
 var _territory_title: Label
 var _territory_info: Label
 var _territory_buttons: VBoxContainer
@@ -275,6 +278,8 @@ func _create_ui_structure() -> void:
 	_info_details_label.add_theme_font_override("font", FONT_REGULAR)
 	_info_details_label.add_theme_font_size_override("font_size", 11)
 	_info_details_label.add_theme_color_override("font_color", COLOR_TEXT_MAIN)
+	# Wrap: a long territory line widened the sidebar past its scroll area.
+	_info_details_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sidebar_vbox.add_child(_info_details_label)
 
 	_info_forces_label = Label.new()
@@ -325,6 +330,8 @@ func _create_ui_structure() -> void:
 	_player_force_panel = CampaignPlayerForcePanel.new()
 	_player_force_panel.name = "PlayerForcePanel"
 	sidebar_vbox.add_child(_player_force_panel)
+	# A squad moved from the panel's own buttons must move its token too.
+	_player_force_panel.refreshed.connect(_on_player_force_panel_refreshed)
 
 	# --- Sidebar Section 3: Campaign Turn Progression ---
 	var sec3_label := Label.new()
@@ -568,10 +575,17 @@ func _on_map_canvas_draw() -> void:
 		var mid := (pos_a + pos_b) * 0.5
 		_map_canvas.draw_circle(mid, 3.0, line_color)
 
-	# Blocks one route away from the convoy (where TRAVEL can go)
+	# With a token picked, outline where it can move (green); otherwise outline
+	# the blocks one route away from the convoy (where TRAVEL can go, cyan).
+	var targets := get_move_targets()
 	for b in _map_blocks():
 		var bid := str((b as Dictionary).get("id", ""))
-		if bid != _selected_block_id and is_node_reachable(bid):
+		if bid == _selected_block_id:
+			continue
+		if _picked_token_id != "":
+			if targets.has(bid):
+				_draw_block_outline(b, Color(COLOR_SUCCESS.r, COLOR_SUCCESS.g, COLOR_SUCCESS.b, 0.95), 3.0)
+		elif is_node_reachable(bid):
 			_draw_block_outline(b, Color(COLOR_REACHABLE.r, COLOR_REACHABLE.g, COLOR_REACHABLE.b, 0.85), 2.0)
 
 	# Highlight the selected territory block
@@ -581,7 +595,12 @@ func _on_map_canvas_draw() -> void:
 				_draw_block_outline(b, Color(1.0, 1.0, 1.0, 0.95), 4.0)
 
 	# Squad tokens and the convoy marker sit on top of everything
-	CampaignSquadTokens.draw(_map_canvas, get_squad_tokens(), FONT_SEMIBOLD)
+	var tokens := get_squad_tokens()
+	for t in tokens:
+		if str(t.get("id", "")) == _picked_token_id:
+			var r := float(t.get("radius", CampaignSquadTokens.RADIUS)) + 6.0
+			_map_canvas.draw_arc(t["position"], r, 0.0, TAU, 40, COLOR_SUCCESS, 3.0, true)
+	CampaignSquadTokens.draw(_map_canvas, tokens, FONT_SEMIBOLD)
 
 
 func _draw_block_outline(block: Dictionary, color: Color, width: float) -> void:
@@ -1164,10 +1183,136 @@ func _build_territory_panel() -> Control:
 
 
 func _on_map_canvas_gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		var hit := CampaignMapBlocks.block_at(event.position, _map_blocks())
-		if not hit.is_empty():
-			select_block(str(hit.get("id", "")))
+	if not (event is InputEventMouseButton and event.pressed):
+		return
+	if event.button_index == MOUSE_BUTTON_RIGHT:
+		cancel_token_pick()
+	elif event.button_index == MOUSE_BUTTON_LEFT:
+		handle_map_click(event.position)
+
+
+## One left click on the map, G-Gen / SRW style:
+##   - on your squad or the convoy: pick it (click it again to drop it)
+##   - with a token picked, on a green block: move it there
+##   - anywhere else: drop the pick and select the block under the click
+## Returns what happened: {"action": "picked"|"unpicked"|"moved"|"move_failed"|
+## "selected"|"none", ...}. Moves go through the existing actions only
+## (CampaignPlayerForceAction via the detachment panel, CampaignPlayerMovement
+## via travel_to_node); the map never moves a squad itself.
+func handle_map_click(pos: Vector2) -> Dictionary:
+	var tok := CampaignSquadTokens.token_at(pos, get_squad_tokens())
+	var kind := str(tok.get("kind", ""))
+	if kind == CampaignSquadTokens.KIND_PLAYER or kind == CampaignSquadTokens.KIND_CONVOY:
+		var tid := str(tok.get("id", ""))
+		if tid == _picked_token_id:
+			cancel_token_pick()
+			return {"action": "unpicked", "token_id": tid}
+		pick_token(tid)
+		return {"action": "picked", "token_id": tid}
+
+	var hit := CampaignMapBlocks.block_at(pos, _map_blocks())
+	var bid := str(hit.get("id", ""))
+	if _picked_token_id != "" and bid != "" and get_move_targets().has(bid):
+		var receipt := move_picked_token(bid)
+		receipt["action"] = "moved" if bool(receipt.get("ok", false)) else "move_failed"
+		return receipt
+
+	cancel_token_pick()
+	if bid == "":
+		return {"action": "none"}
+	select_block(bid)
+	return {"action": "selected", "block_id": bid}
+
+
+## Picks a squad token (detachment id) or the convoy (CONVOY_TOKEN_ID).
+## Picking a detachment also selects it in the detachment panel.
+func pick_token(token_id: String) -> bool:
+	var node_id := _node_of_token(token_id)
+	if node_id == "":
+		return false
+	_picked_token_id = token_id
+	if token_id != CONVOY_TOKEN_ID and _player_force_panel:
+		_player_force_panel.select_detachment(token_id)
+	if _is_block_node(node_id):
+		select_block(node_id)
+	if _map_canvas:
+		_map_canvas.queue_redraw()
+	return true
+
+
+func cancel_token_pick() -> void:
+	if _picked_token_id == "":
+		return
+	_picked_token_id = ""
+	if _map_canvas:
+		_map_canvas.queue_redraw()
+
+
+func get_picked_token_id() -> String:
+	return _picked_token_id
+
+
+## Nodes the picked token can move to now: one route hop from where it is.
+## Empty when nothing is picked or the picked squad cannot move.
+func get_move_targets() -> Array:
+	if _picked_token_id == "":
+		return []
+	if _picked_token_id != CONVOY_TOKEN_ID and not CampaignPlayerForce.is_active(_picked_token_id):
+		return []
+	var node_id := _node_of_token(_picked_token_id)
+	if node_id == "" or not CampaignNodeRegistry.has_node(node_id):
+		return []
+	var out: Array = []
+	for nid in CampaignNodeRegistry.get_connected_node_ids(node_id):
+		out.append(str(nid))
+	out.sort()
+	return out
+
+
+## Moves the picked token one route hop. The convoy travels through
+## travel_to_node; a detachment moves through the detachment panel, which
+## validates through CampaignPlayerForceAction and saves.
+func move_picked_token(destination_node_id: String) -> Dictionary:
+	var tid := _picked_token_id
+	if tid == "":
+		return {"ok": false, "reason": "no_token_picked"}
+	var receipt: Dictionary
+	if tid == CONVOY_TOKEN_ID:
+		receipt = travel_to_node(destination_node_id)
+	elif _player_force_panel == null:
+		receipt = {"ok": false, "reason": "no_detachment_panel"}
+	else:
+		_player_force_panel.select_detachment(tid)
+		if not _player_force_panel.select_destination(destination_node_id):
+			receipt = {"ok": false, "reason": "not_a_destination"}
+		else:
+			receipt = _player_force_panel.execute_move()
+		if _feedback_label:
+			if bool(receipt.get("ok", false)):
+				_feedback_label.text = "Squad %s moved to %s" % [tid, destination_node_id]
+				_feedback_label.add_theme_color_override("font_color", COLOR_SUCCESS)
+			else:
+				_feedback_label.text = "Squad move rejected: %s" % str(receipt.get("reason", "failed"))
+				_feedback_label.add_theme_color_override("font_color", COLOR_DANGER)
+	_picked_token_id = ""
+	if bool(receipt.get("ok", false)) and _is_block_node(destination_node_id):
+		select_block(destination_node_id)
+	if _map_canvas:
+		_map_canvas.queue_redraw()
+	return receipt
+
+
+func _node_of_token(token_id: String) -> String:
+	if token_id == CONVOY_TOKEN_ID:
+		return CampaignPlayerMovement.get_current_node_id()
+	if token_id == "" or not CampaignPlayerForce.has_detachment(token_id):
+		return ""
+	return str(CampaignPlayerForce.get_detachment(token_id).get("node_id", ""))
+
+
+func _on_player_force_panel_refreshed() -> void:
+	if _map_canvas:
+		_map_canvas.queue_redraw()
 
 
 func select_block(block_id: String) -> void:

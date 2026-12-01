@@ -115,6 +115,7 @@ static func get_variant(vid: String) -> Dictionary:
 			vk["family"] = "valkren"
 			vk["type"] = "valkyrion"
 			vk["rest_status"] = "placeholder"
+			vk["repair_supply_multiplier"] = 2.0
 			return vk
 		_:
 			return _variant(STANDARD_ID, "Standard Frame",
@@ -123,6 +124,11 @@ static func get_variant(vid: String) -> Dictionary:
 				{"natural_speed": 8.5, "bob_scale": 1.0, "lift_scale": 1.0},
 				{"spacing": 0.38, "ray_height": 2.4, "ray_length": 3.3},
 				{"capsule_h": 5.5, "capsule_r": 1.05, "head_collar": Vector3(0, 0.536, -0.16)})
+
+
+## SUPPLY multiplier for professional repair. Standard and unknown ids are 1.0.
+static func repair_supply_multiplier(vid: String) -> float:
+	return float(get_variant(vid).get("repair_supply_multiplier", 1.0))
 
 
 static func variant_ids() -> Array[String]:

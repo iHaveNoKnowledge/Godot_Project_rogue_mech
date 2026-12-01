@@ -44,5 +44,17 @@ func _ready() -> void:
 	var unknown := FrameVariantData.get_variant("does_not_exist")
 	_check(String(unknown["id"]) == "standard", "unknown id still falls back to standard")
 
+	# Repair SUPPLY: Valkyrion doubles the standard cost; standard is unchanged.
+	_check(is_equal_approx(FrameVariantData.repair_supply_multiplier("valkyrion"), 2.0),
+		"valkyrion repair SUPPLY multiplier is 2.0")
+	_check(is_equal_approx(FrameVariantData.repair_supply_multiplier("standard"), 1.0),
+		"standard repair SUPPLY multiplier is 1.0")
+	var std_cost := RepairSystem.get_professional_repair_supply_cost("leg")
+	var std_explicit := RepairSystem.get_professional_repair_supply_cost("leg", "standard")
+	var vk_cost := RepairSystem.get_professional_repair_supply_cost("leg", "valkyrion")
+	_check(std_cost == std_explicit, "default frame type equals standard cost")
+	_check(vk_cost == maxi(1, int(ceil(float(std_cost) * 2.0))),
+		"valkyrion leg rebuild costs x2 standard (%d vs %d)" % [vk_cost, std_cost])
+
 	print("VALKYRION SUMMARY: %d checks, %d failures" % [_checks, _fails])
 	get_tree().quit(0 if _fails == 0 else 1)

@@ -56,5 +56,27 @@ func _ready() -> void:
 	_check(vk_cost == maxi(1, int(ceil(float(std_cost) * 2.0))),
 		"valkyrion leg rebuild costs x2 standard (%d vs %d)" % [vk_cost, std_cost])
 
+	# Chassis catalog: the valkyrion model is the apex of the list on every stat.
+	var cat = load("res://resources/data/mech_catalogs.tres")
+	var chassis: Dictionary = cat.chassis_catalog
+	_check(chassis.has("valkyrion"), "chassis catalog lists valkyrion")
+	var vk_c: Dictionary = chassis.get("valkyrion", {})
+	var top_speed := true
+	var top_power := true
+	var top_weight := true
+	for key in chassis:
+		if key == "valkyrion":
+			continue
+		var c: Dictionary = chassis[key]
+		if float(c.get("speed", 0.0)) >= float(vk_c.get("speed", 0.0)):
+			top_speed = false
+		if float(c.get("power", 0.0)) >= float(vk_c.get("power", 0.0)):
+			top_power = false
+		if float(c.get("max_weight", 0.0)) >= float(vk_c.get("max_weight", 0.0)):
+			top_weight = false
+	_check(top_speed, "valkyrion has the highest speed in the chassis catalog")
+	_check(top_power, "valkyrion has the highest power in the chassis catalog")
+	_check(top_weight, "valkyrion has the highest max_weight in the chassis catalog")
+
 	print("VALKYRION SUMMARY: %d checks, %d failures" % [_checks, _fails])
 	get_tree().quit(0 if _fails == 0 else 1)

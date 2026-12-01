@@ -22,6 +22,8 @@ Core fantasy: Pilot → Mecha → Build → Small Force → Base → Technology 
 - Part พังได้ / เปลี่ยนได้ / Salvage ได้. Weapon พัง-หาย-เปลี่ยนได้.
 - Design rule: การเสีย Mecha ต้องสร้าง "การเปลี่ยนแปลง" ไม่ใช่ "Game Over" (Heavy destroyed → ไม่มี replacement → Pilot ใช้ Light → playstyle เปลี่ยนทั้งรัน). นี่คือ feature ไม่ใช่ punishment อย่างเดียว.
 
+- ADR 0003 (Roguelite): ฐานและการอัปเกรดข้าม run ได้. perk ของนักบินยังไม่ข้าม run ในเวอร์ชันแรก. ทุก run มีฐานอย่างน้อยหนึ่งฐาน. ถ้าฐานหลักถูกทำลาย run ถัดไปเริ่มด้วยฐานขั้นต่ำที่สร้างใหม่ และการอัปเกรดเดิมยังอยู่. หน่วยเวลาหลักคือวัน มี action point จำกัดต่อวัน.
+
 ## 2. Campaign Core Loop
 
 PLAN → MOVE → OBSERVE → DECIDE → ACT → CONSEQUENCE → WORLD ADVANCES → REPEAT.
@@ -54,25 +56,26 @@ Combat/world events รองรับมากกว่า 2 forces (PLAYER vs 
 
 Faction ไม่รอผู้เล่น: ย้ายกำลัง, โจมตี base, ส่ง convoy, ยึด node, ถอนกำลัง, ช่วยพันธมิตร, โจมตี faction อื่น, เปลี่ยนเป้าหมาย.
 
-## 9. Player Faction Starting State (PROPOSED — ยังต้องล็อก)
+## 9. Player Faction Starting State (LOCKED — ADR 0003)
 
-A — Lone Pilot (pilot+mecha+small supply, ไม่มี base/force → survivors → camp → forward base → small force → faction). B — Small Resistance (pilot+mecha+small force+small base+low supply). Recommendation: A (ทำให้การสร้างฝ่ายของเราเป็นส่วนหนึ่งของ run) แต่ต้อง audit กับ opening/progression ที่มีอยู่ก่อนล็อก.
+ผู้เล่นเลือก archetype หรือ "สุ่ม" ตอนเริ่ม run. Archetype กำหนด pilot, หุ่นเริ่มต้น, supply เริ่มต้น, พรรคพวกเริ่มต้น, ความสัมพันธ์กับฝ่ายต่างๆ และภารกิจแรก. กฎหลักไม่เปลี่ยนตาม archetype.
+Default lone-pilot: นักบิน 1 คน หุ่น 1 ตัว supply เล็กน้อย พรรคพวก 1 คนที่มีชื่อและบทบาทชัด และฐานขั้นต่ำ 1 ฐาน (ทุก run มีฐานเสมอ). ลูกน้องเริ่มต้นตาม archetype.
 
 ## 10. Supply (LOCKED DIRECTION)
 
-Supply เป็น campaign resource สำหรับ mecha recovery, force readiness, base operation, reinforcement, logistics, campaign operations. เบื้องต้น: SUPPLY / MATERIALS / DATA / SALVAGE (ไม่บวมเป็น 15 types).
+Supply เป็น campaign resource สำหรับ mecha recovery, force readiness, base operation, reinforcement, logistics, campaign operations. สกุลเงินและทรัพยากร (ADR 0003): CREDIT (สกุลหลัก ซื้อลูกน้อง อุปกรณ์ อัปเกรดฐาน), SUPPLY (ปฏิบัติการและตัววัดวิกฤต), MATERIALS (ผลิตชิ้นส่วนจากซากที่แปรรูปแล้ว), DATA (วิจัยและข่าวกรอง). SALVAGE เป็นแหล่งที่มา ไม่ใช่สกุลเงิน. ไม่บวมเป็น 15 types.
 
-## 11. Supply Overtime (PROPOSED → ควรล็อก)
+## 11. Supply Overtime (LOCKED — ADR 0003)
 
-ฐานผลิต supply/turn (เช่น 42/100, +4/turn) จาก base production, supply depot, convoy, captured facilities, faction support, logistics, salvage processing. Supply 0 ≠ Game Over → Supply Crisis (replacement/reinforcement ลด, repair จำกัด, บาง ops ทำไม่ได้, base defense อ่อน) แต่ Split ออกไปหา supplyเพิ่มได้.
+Supply เข้ามาทุกวันจาก forward base ที่ถืออยู่, พื้นที่ที่ยึดได้, และการดักศัตรูเอา supply. Supply 0 ≠ Game Over → Supply Crisis เข้าที่ 0 และออกเมื่อถึงประมาณ 1/5 ของความจุสูงสุด (ค่าปรับได้). ระหว่างวิกฤตจำกัดเฉพาะ action ที่ใช้ supply (ซ่อม, เติมกองกำลัง, ผลิต). การเดินทางและการรบไม่ถูกจำกัด.
 
 ## 12. Base — Capability Hub (ไม่ใช่ management simulator)
 
-Core: Supply/Logistics, Arsenal, Factory/Mecha Recovery, Intelligence, Research, Force Capacity. ไม่ควรมีอาคาร 30 ชนิด.
+Capability hub (ADR 0003): ทุกฐานให้บริการเดียวกัน ได้แก่ ซ่อม, ซื้ออุปกรณ์, เติม supply, และความจุลูกน้อง. ความจุลูกน้องนับรวมทุกฐานที่ถืออยู่ และมาจากการอัปเกรดฐาน. ฐานหน้าเพิ่ม perk เล็กๆ ให้เครือข่าย. ไม่มีผังฐานและไม่มีการประจำการคน. ลูกน้องส่วนเกินเมื่อความจุลด จะยังอยู่แต่รับเพิ่มไม่ได้จนกว่าจะอัปเกรด.
 
 ## 13. Base Upgrade — ปลด Capability มากกว่า +5% Damage
 
-Arsenal (weapon pools/advanced/experimental), Factory (archetypes/replacement/production), Logistics (capacity/income/reinforcement/forward ops), Intelligence (unknown → patrol → convoy → faction movement → upcoming ops), Research (advanced tech), Force (capacity).
+Arsenal (weapon pools/advanced/experimental), Factory (archetypes/replacement/production), Logistics (capacity/income/reinforcement/forward ops), Intelligence (unknown → patrol → convoy → faction movement → upcoming ops), Research (advanced tech), Force (capacity). ADR 0003: อัปเกรดฐานปลดลูกน้องรุ่นกลาง (อาวุธ เกราะ เฟรม) ได้ แต่ชิ้นส่วนระดับ valkyrion ต้องใช้ blueprint เท่านั้น.
 
 ## 14. Base Attack (OWNED → UNDER ATTACK → CRITICAL → CAPTURED)
 

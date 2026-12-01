@@ -207,6 +207,14 @@ Source design: `docs/ai/C5_CAMPAIGN_TERRITORY_TURFWAR_PLAN.md` (Section 4.3 and 
 - **C5-16 (auto-battle UI): RESOLVED.** The AUTO-RESOLVE button is wired in the Turf War panel (C5-UI, `campaign_c5_territory_ui_verify` 16/16).
 - **C5-5 (heat on withdrawal): RESOLVED.** Withdrawal, escape, and abandon add `withdraw_heat` at the territory's first member node through `CampaignTurfCombatBridge`.
 
+### Issue C5-17: Squad tokens, steps 2 and 3
+- **Status:** OPEN. Step 1 (tokens shown on blocks, C5-TOK1) is done.
+- **Step 2 (move by clicking):** click a player token, highlight the neighbouring blocks, click one to move. Movement must go through the existing `CampaignPlayerForceAction.move_player_detachment` (one route hop); the map must not move squads itself. `CampaignSquadTokens.token_at` is ready for the click test.
+- **Step 3 (Outland from events):** Outland squads should appear from strategic random events, not owned territory. No strategic event system exists yet (C9 not started). Needs a decision on which owner may create an NPC force during play (today only `CampaignScenarioInitializer`, `CampaignForceInitializer` and `CampaignBaseDefense` call `CampaignForce.register_force`).
+
+### Issue C5-18: Route lines cross other blocks
+- **Status:** OPEN (visual). Routes are drawn centre to centre, so some lines pass over other blocks. A cleaner look would draw each route through the street the two blocks share. Topology is correct; only the drawing is affected.
+
 ---
 
 ## 5. Mech Blueprint / Factory Migration (2026-11-30)

@@ -4,7 +4,8 @@ extends Node
 ## Proves: the generated block_frontier scenario validates and applies; each of
 ## the 24 blocks is one node and one territory; routes match street adjacency
 ## exactly; the graph is connected; territory neighbours are symmetric; the
-## starting ownership is one block per faction; and the saved file matches a
+## starting ownership is one block per faction; zeon's one starting squad is
+## authored on its block; and the saved file matches a
 ## fresh generation (no drift between the layout and the data).
 
 const CampaignMapBlocks = preload("res://scripts/systems/campaign_map_blocks.gd")
@@ -15,6 +16,7 @@ const CampaignNodeRegistry = preload("res://scripts/systems/campaign_node_regist
 const CampaignTerritory = preload("res://scripts/systems/campaign_territory.gd")
 const CampaignTurnExecutive = preload("res://scripts/systems/campaign_turn_executive.gd")
 const FactionSystem = preload("res://scripts/systems/faction_system.gd")
+const CampaignForce = preload("res://scripts/systems/campaign_force.gd")
 
 const SCENARIO_PATH := "res://resources/data/scenarios/block_frontier.tres"
 
@@ -44,6 +46,7 @@ func _ready() -> void:
 
 	CampaignNodeRegistry.clear()
 	CampaignTerritory.clear()
+	CampaignForce.clear()
 	CampaignTurnExecutive.reset()
 	var res := CampaignScenarioInitializer.apply_scenario(scn)
 	_check(bool(res.get("applied", false)), "block_frontier applies to a fresh world")
@@ -78,6 +81,8 @@ func _ready() -> void:
 			owned += 1
 	_check(owned == 2, "only the two faction starting blocks are owned; outland owns none")
 	_check(CampaignTerritory.validate().is_empty(), "the starting territory registry validates")
+	var forces := CampaignForce.get_forces()
+	_check(forces.size() == 1 and str(forces[0].get("faction")) == "zeon" and str(forces[0].get("node_id")) == "blk_24", "the scenario authors one zeon squad on blk_24 (the player squad comes from the run start)")
 
 	var assign := CampaignMapBlocks.assignments_for_scenario(CampaignMapBlocks.BLOCK_SCENARIO_ID)
 	_check(assign.size() == 24 and str(assign.get("blk_07")) == "terr_blk_07", "every block maps to its own territory")
@@ -85,6 +90,7 @@ func _ready() -> void:
 
 	CampaignNodeRegistry.clear()
 	CampaignTerritory.clear()
+	CampaignForce.clear()
 	CampaignTurnExecutive.reset()
 	print("CAMPAIGN_C5_BLOCK_SCENARIO_VERIFY: checks=%d fails=%d" % [_checks, _fails])
 	if _fails > 0:

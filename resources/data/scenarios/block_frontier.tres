@@ -6,8 +6,16 @@
 script = ExtResource("1_xx8rd")
 scenario_id = "block_frontier"
 display_name = "Block Frontier"
-description = "Three factions, one block each. Blocks are the strategic map: streets are routes."
+description = "Federation and Zeon start with one block and one squad each; Outland arrives later. Blocks are the strategic map: streets are routes."
 faction_setup = ["federation", "zeon", "outland"]
+initial_force_specs = [{
+"faction": "zeon",
+"force_type": "PATROL",
+"node_id": "blk_24",
+"slug": "zeon_vanguard",
+"strength": 20,
+"unit_count": 2
+}]
 initial_node_specs = [{
 "id": "blk_01",
 "map_position": Vector2(573.0436, 765.669),

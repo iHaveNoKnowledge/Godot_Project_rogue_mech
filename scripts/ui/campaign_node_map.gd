@@ -12,6 +12,10 @@ extends Control
 ##   - CampaignPlayerDispatch: action intent validation & routing
 ##   - CampaignTurnExecutive: sole campaign-turn authority
 ##   - FactionSystem, CampaignTerritory, CampaignBase, CampaignForce
+##   - CampaignPlayerForce (read-only, for squad tokens)
+##
+## Block map: a node whose id is a city block has no button; the block is
+## clicked instead and squads are drawn on it as tokens (CampaignSquadTokens).
 ##   - SaveGameIO / GlobalData: persistence & run state
 ##
 ## Zero duplicate authorities. Zero tactical grid traversal.
@@ -24,6 +28,7 @@ const CampaignPlayerDispatch = preload("res://scripts/systems/campaign_player_di
 const CampaignTurnExecutive = preload("res://scripts/systems/campaign_turn_executive.gd")
 const CampaignTerritory = preload("res://scripts/systems/campaign_territory.gd")
 const CampaignTerritoryVisualizer = preload("res://scripts/ui/campaign_territory_visualizer.gd")
+const CampaignSquadTokens = preload("res://scripts/ui/campaign_squad_tokens.gd")
 const CampaignMapBlocks = preload("res://scripts/systems/campaign_map_blocks.gd")
 const CampaignTurfWarManager = preload("res://scripts/systems/campaign_turf_war_manager.gd")
 const CampaignPlayerManpowerPool = preload("res://scripts/systems/campaign_player_manpower_pool.gd")
@@ -84,6 +89,8 @@ var _player_force_panel: CampaignPlayerForcePanel
 
 # Territory block selection and Turf War panel (C5 UI)
 var _selected_block_id: String = ""
+var _blocks_cache: Array = []
+var _block_id_set: Dictionary = {}
 var _territory_title: Label
 var _territory_info: Label
 var _territory_buttons: VBoxContainer
@@ -411,6 +418,11 @@ func _rebuild_node_widgets() -> void:
 			"data": node_data,
 		}
 
+		# A node that is a city block is shown and clicked through the block
+		# itself (and its squads as tokens); only block-less nodes keep a button.
+		if _is_block_node(node_id):
+			continue
+
 		# Create node UI button
 		var btn := _create_node_button(node_id, _rendered_nodes[node_id], player_node_id)
 		btn.position = pos - btn.custom_minimum_size * 0.5
@@ -556,14 +568,61 @@ func _on_map_canvas_draw() -> void:
 		var mid := (pos_a + pos_b) * 0.5
 		_map_canvas.draw_circle(mid, 3.0, line_color)
 
+	# Blocks one route away from the convoy (where TRAVEL can go)
+	for b in _map_blocks():
+		var bid := str((b as Dictionary).get("id", ""))
+		if bid != _selected_block_id and is_node_reachable(bid):
+			_draw_block_outline(b, Color(COLOR_REACHABLE.r, COLOR_REACHABLE.g, COLOR_REACHABLE.b, 0.85), 2.0)
+
 	# Highlight the selected territory block
 	if _selected_block_id != "":
-		for b in CampaignMapBlocks.get_blocks():
+		for b in _map_blocks():
 			if str((b as Dictionary).get("id", "")) == _selected_block_id:
-				var outline: PackedVector2Array = (b as Dictionary)["polygon"]
-				var closed := outline.duplicate()
-				closed.append(outline[0])
-				_map_canvas.draw_polyline(closed, Color(1.0, 1.0, 1.0, 0.95), 4.0, true)
+				_draw_block_outline(b, Color(1.0, 1.0, 1.0, 0.95), 4.0)
+
+	# Squad tokens and the convoy marker sit on top of everything
+	CampaignSquadTokens.draw(_map_canvas, get_squad_tokens(), FONT_SEMIBOLD)
+
+
+func _draw_block_outline(block: Dictionary, color: Color, width: float) -> void:
+	var outline: PackedVector2Array = block["polygon"]
+	var closed := outline.duplicate()
+	closed.append(outline[0])
+	_map_canvas.draw_polyline(closed, color, width, true)
+
+
+## Current squad tokens (player detachments, NPC squads, convoy marker),
+## built fresh from the owners each call. Read-only.
+func get_squad_tokens() -> Array:
+	return CampaignSquadTokens.build_tokens(
+		_token_positions(),
+		CampaignForce.get_forces(),
+		CampaignPlayerForce.get_detachments(),
+		FactionSystem.get_player_faction(),
+		CampaignPlayerMovement.get_current_node_id())
+
+
+## Where a squad on each node is drawn: the block centre, or just under the
+## button for a block-less node so the token does not hide the button text.
+func _token_positions() -> Dictionary:
+	var out := {}
+	for nid in _rendered_nodes.keys():
+		var pos: Vector2 = _rendered_nodes[nid]["position"]
+		out[nid] = pos if _is_block_node(str(nid)) else pos + Vector2(0, 38)
+	return out
+
+
+func _map_blocks() -> Array:
+	if _blocks_cache.is_empty():
+		_blocks_cache = CampaignMapBlocks.get_blocks()
+		for b in _blocks_cache:
+			_block_id_set[str((b as Dictionary).get("id", ""))] = true
+	return _blocks_cache
+
+
+func _is_block_node(node_id: String) -> bool:
+	_map_blocks()
+	return _block_id_set.has(node_id)
 
 
 # -----------------------------------------------------------------------------
@@ -573,6 +632,11 @@ func select_node(node_id: String) -> void:
 	if node_id == "" or not CampaignNodeRegistry.has_node(node_id):
 		return
 	_selected_node_id = node_id
+	# A block node and its block are one place: keep both selections together.
+	if _is_block_node(node_id) and _selected_block_id != node_id:
+		_selected_block_id = node_id
+		if _territory_buttons != null:
+			_refresh_territory_panel()
 	_rebuild_node_widgets()
 	if _map_canvas:
 		_map_canvas.queue_redraw()
@@ -1101,7 +1165,7 @@ func _build_territory_panel() -> Control:
 
 func _on_map_canvas_gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		var hit := CampaignMapBlocks.block_at(event.position, CampaignMapBlocks.get_blocks())
+		var hit := CampaignMapBlocks.block_at(event.position, _map_blocks())
 		if not hit.is_empty():
 			select_block(str(hit.get("id", "")))
 
@@ -1109,7 +1173,11 @@ func _on_map_canvas_gui_input(event: InputEvent) -> void:
 func select_block(block_id: String) -> void:
 	_selected_block_id = block_id
 	_refresh_territory_panel()
-	if _map_canvas:
+	# One block = one node: clicking the block also selects its node, so the
+	# info panel (TRAVEL and node actions) follows the click.
+	if CampaignNodeRegistry.has_node(block_id) and _selected_node_id != block_id:
+		select_node(block_id)
+	elif _map_canvas:
 		_map_canvas.queue_redraw()
 
 

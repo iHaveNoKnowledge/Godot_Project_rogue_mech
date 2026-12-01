@@ -5,13 +5,23 @@ extends SceneTree
 ## Adjacent blocks (shared street edge) = explicit routes and neighbours.
 ## Each block is its own territory. Starting ownership: federation holds the
 ## safehouse block, zeon holds the far block, and outland owns nothing (its
-## squads arrive later as tokens). Run with:
+## squads arrive later as tokens). Each side starts with one squad on its home
+## block (see START_FORCES). Run with:
 ##   Godot --headless -s res://tools/gen_block_scenario.gd
 
 const CampaignMapBlocks = preload("res://scripts/systems/campaign_map_blocks.gd")
 const OUT_PATH := "res://resources/data/scenarios/block_frontier.tres"
 const START_CONTROL := {"blk_01": "federation", "blk_24": "zeon"}
 const START_NODE_TYPE := {"blk_01": "safehouse"}
+## One starting squad per side. The player's side (federation) already gets its
+## squad from RunStartSystem.seed_player_garrison (player_force_home_garrison,
+## 2 units / 20 strength on the start block), so only the NPC side is authored
+## here, mirroring that size. Outland has none: it arrives later from events.
+## PROVISIONAL values.
+const START_FORCES := [
+	{"slug": "zeon_vanguard", "faction": "zeon", "force_type": "PATROL",
+		"node_id": "blk_24", "unit_count": 2, "strength": 20},
+]
 const COLS := 6
 
 
@@ -61,13 +71,13 @@ static func build_definition() -> Resource:
 	var scn: Resource = load("res://resources/data/scenario_definition.gd").new()
 	scn.scenario_id = CampaignMapBlocks.BLOCK_SCENARIO_ID
 	scn.display_name = "Block Frontier"
-	scn.description = "Three factions, one block each. Blocks are the strategic map: streets are routes."
+	scn.description = "Federation and Zeon start with one block and one squad each; Outland arrives later. Blocks are the strategic map: streets are routes."
 	scn.faction_setup = ["federation", "zeon", "outland"]
 	scn.initial_node_specs = nodes
 	scn.initial_route_specs = routes
 	scn.initial_territory_specs = territories
 	scn.initial_base_specs = []
-	scn.initial_force_specs = []
+	scn.initial_force_specs = START_FORCES.duplicate(true)
 	scn.initial_relationships = {"federation:outland": 1, "federation:zeon": 0, "zeon:outland": 1}
 	return scn
 

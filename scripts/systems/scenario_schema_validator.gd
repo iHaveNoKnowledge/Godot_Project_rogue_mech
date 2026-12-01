@@ -114,6 +114,9 @@ static func validate_scenario(scenario: Resource, catalog_context: Resource = nu
 	# 6. Initial Forces & Cross-References
 	_validate_initial_forces(scenario, authored_node_ids, authored_base_ids, errors, warnings)
 
+	# 6.5 Scheduled Arrivals (squads that enter on a later turn)
+	_validate_scheduled_arrivals(scenario, authored_node_ids, errors, warnings)
+
 	# 7. Initial Relationships
 	_validate_initial_relationships(scenario, errors, warnings)
 
@@ -681,6 +684,69 @@ static func _validate_initial_forces(scenario: Resource, authored_node_ids: Dict
 				if authored_base_ids.size() > 0 and not authored_base_ids.has(bid) and not CampaignBase.has_base(bid):
 					_add_error(errors, "DANGLING_BASE_REFERENCE", "initial_force_specs[%d].base_id" % i,
 						"Base '%s' referenced by force does not exist in scenario bases." % bid)
+
+
+## Scheduled arrivals use the force spec rules plus a `turn` (integer >= 1).
+## They never carry a base: an arriving squad enters the map, not a base.
+## Slugs must not collide with initial force slugs (same force id space).
+static func _validate_scheduled_arrivals(scenario: Resource, authored_node_ids: Dictionary, errors: Array[Dictionary], _warnings: Array[Dictionary]) -> void:
+	if not ("scheduled_arrival_specs" in scenario):
+		return
+	var specs_val = scenario.get("scheduled_arrival_specs")
+	if not (specs_val is Array):
+		_add_error(errors, "INVALID_FIELD_TYPE", "scheduled_arrival_specs", "scheduled_arrival_specs must be an Array.")
+		return
+	var taken := {}
+	var forces_val = scenario.get("initial_force_specs")
+	if forces_val is Array:
+		for f in forces_val:
+			if f is Dictionary:
+				taken[str((f as Dictionary).get("slug", "")).strip_edges()] = true
+	for i in range(specs_val.size()):
+		var field := "scheduled_arrival_specs[%d]" % i
+		var spec = specs_val[i]
+		if not (spec is Dictionary):
+			_add_error(errors, "INVALID_ARRIVAL_SPEC", field, "Arrival specification must be a Dictionary.")
+			continue
+		for k in FORBIDDEN_FORCE_RUNTIME_FIELDS:
+			if spec.has(k):
+				_add_error(errors, "FORBIDDEN_RUNTIME_FIELD", "%s.%s" % [field, k],
+					"Arrival specification must not contain runtime field '%s'." % k)
+		if spec.has("base_id"):
+			_add_error(errors, "FORBIDDEN_RUNTIME_FIELD", field + ".base_id",
+				"An arriving squad enters the map; it cannot start in a base.")
+		var slug: String = str(spec.get("slug", "")).strip_edges()
+		if slug.is_empty():
+			_add_error(errors, "MISSING_FORCE_SLUG", field + ".slug", "Arrival slug cannot be empty.")
+		elif taken.has(slug):
+			_add_error(errors, "DUPLICATE_FORCE_SLUG", field + ".slug", "Duplicate force slug '%s'." % slug)
+		else:
+			taken[slug] = true
+		var t = spec.get("turn", null)
+		if not ((t is int) or (t is float and t == floor(t))) or int(t) < 1:
+			_add_error(errors, "INVALID_ARRIVAL_TURN", field + ".turn", "turn must be an integer of at least 1.")
+		var ftype: String = str(spec.get("force_type", "")).strip_edges()
+		if ftype.is_empty() or not CampaignForce.is_valid_type(ftype.to_upper()):
+			_add_error(errors, "INVALID_FORCE_TYPE", field + ".force_type",
+				"Force type '%s' is not recognized by CampaignForce." % ftype)
+		var faction: String = str(spec.get("faction", "")).strip_edges()
+		if faction.is_empty() or not FactionSystem.has_faction(faction):
+			_add_error(errors, "INVALID_FACTION_ID", field + ".faction",
+				"Faction '%s' does not exist in FactionSystem." % faction)
+		var nid: String = str(spec.get("node_id", "")).strip_edges()
+		if nid.is_empty():
+			_add_error(errors, "INVALID_NODE_ID", field + ".node_id", "Arrival node_id cannot be empty.")
+		elif authored_node_ids.size() > 0 and not authored_node_ids.has(nid) and not CampaignNodeRegistry.has_node(nid):
+			_add_error(errors, "DANGLING_NODE_REFERENCE", field + ".node_id",
+				"Arrival node_id '%s' does not exist in authored or registered nodes." % nid)
+		var uc = spec.get("unit_count", null)
+		if not ((uc is int) or (uc is float and uc == floor(uc))) or int(uc) <= 0:
+			_add_error(errors, "INVALID_FORCE_UNIT_COUNT", field + ".unit_count",
+				"unit_count must be an integer greater than 0.")
+		var st = spec.get("strength", null)
+		if not ((st is int) or (st is float and st == floor(st))) or int(st) < 0:
+			_add_error(errors, "INVALID_FORCE_STRENGTH", field + ".strength",
+				"strength must be a non-negative integer.")
 
 
 static func _validate_initial_relationships(scenario: Resource, errors: Array[Dictionary], _warnings: Array[Dictionary]) -> void:

@@ -12,7 +12,8 @@ extends RefCounted
 ##   - CampaignPlayerMovement node     -> the convoy marker (gold diamond)
 ## build_tokens() is pure (arrays in, layout out) so it is testable headless;
 ## draw() only paints. Nothing here moves, creates or changes a squad: movement
-## stays with CampaignPlayerForceAction / CampaignForceMovement.
+## stays with CampaignPlayerForceAction / CampaignForceMovement. A unit that
+## already moved this turn (CampaignMoveLedger) is drawn greyed out.
 ## ---------------------------------------------------------------------------
 
 const FactionSystem = preload("res://scripts/systems/faction_system.gd")
@@ -30,6 +31,8 @@ const CONVOY_SIZE := 10.0
 const COLOR_CONVOY := Color(0.95, 0.78, 0.25, 1.0)
 const COLOR_UNATTRIBUTED := Color(0.55, 0.58, 0.62, 1.0)
 const ACTIVE_STATE := 0 # ACTIVE in both CampaignForce and CampaignPlayerForce
+## How far a spent token's colour is pulled towards grey (0 = none, 1 = grey).
+const SPENT_GREY := 0.6
 
 
 ## node_positions: {node_id: Vector2} (where a squad on that node is drawn).
@@ -37,8 +40,10 @@ const ACTIVE_STATE := 0 # ACTIVE in both CampaignForce and CampaignPlayerForce
 ## .get_detachments(). Only ACTIVE squads on known nodes become tokens.
 ## Squads sharing a node are laid out in rows of PER_ROW, centred on the node,
 ## player squads first, each group sorted by id so the layout is stable.
+## spent: {token_id: true} for units that used their move this turn (the
+## convoy as CONVOY_ID); those tokens get "spent": true and are drawn dimmed.
 static func build_tokens(node_positions: Dictionary, npc_forces: Array, detachments: Array,
-		player_faction: String, convoy_node_id: String) -> Array:
+		player_faction: String, convoy_node_id: String, spent: Dictionary = {}) -> Array:
 	var per_node := {}
 	for d in detachments:
 		var t := _squad_token(d, KIND_PLAYER, player_faction, node_positions)
@@ -65,6 +70,7 @@ static func build_tokens(node_positions: Dictionary, npc_forces: Array, detachme
 			var y := float(row) * step
 			var t: Dictionary = group[i]
 			t["position"] = centre + Vector2(x, y)
+			t["spent"] = spent.has(str(t["id"]))
 			out.append(t)
 
 	if convoy_node_id != "" and node_positions.has(convoy_node_id):
@@ -77,6 +83,7 @@ static func build_tokens(node_positions: Dictionary, npc_forces: Array, detachme
 			"color": COLOR_CONVOY,
 			"label": "",
 			"radius": CONVOY_SIZE,
+			"spent": spent.has(CONVOY_ID),
 		})
 	return out
 
@@ -110,6 +117,9 @@ static func draw(canvas: CanvasItem, tokens: Array, font: Font) -> void:
 		var pos: Vector2 = t["position"]
 		var col: Color = t["color"]
 		var r := float(t.get("radius", RADIUS))
+		if bool(t.get("spent", false)):
+			# Used its move this turn: greyed out, like a unit that has acted.
+			col = col.lerp(Color(0.35, 0.36, 0.38, 1.0), SPENT_GREY)
 		if str(t.get("kind", "")) == KIND_CONVOY:
 			var diamond := PackedVector2Array([
 				pos + Vector2(0, -r), pos + Vector2(r, 0), pos + Vector2(0, r), pos + Vector2(-r, 0)])

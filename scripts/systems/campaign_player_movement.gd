@@ -15,6 +15,10 @@ extends RefCounted
 ##   - Legacy Physical Position Compatibility:
 ##     Synchronizes GlobalData.board.current_tile / current_sector when nodes have
 ##     valid physical anchors, but does NOT require grid adjacency or physical walking.
+##   - Per-turn limit (C5 squad tokens):
+##     order_move() is the player-facing order and allows one hop per campaign
+##     turn through CampaignMoveLedger. move_player_to_node() stays the
+##     unlimited one-hop primitive.
 ##   - Separation of Concerns:
 ##     Does NOT advance CampaignTurnExecutive.
 ##     Does NOT trigger combat, encounters, supply consumption, or event resolution.
@@ -131,6 +135,26 @@ static func move_player_to_node(destination_node_id: String) -> Dictionary:
 		"to_node_id": destination_node_id,
 		"reason": "moved",
 	}
+
+
+## Player-facing convoy move ORDER: one route hop, at most
+## CampaignMoveLedger.MOVES_PER_TURN per campaign turn (moving costs nothing).
+## The hop is validated first, so a bad destination keeps its own reason
+## (unknown_destination / no_route / same_node). Then the per-turn allowance
+## is checked ("already_moved_this_turn"). A valid hop moves through
+## move_player_to_node and is recorded in the ledger. A rejected or same-node
+## order records nothing. move_player_to_node itself stays unlimited.
+static func order_move(destination_node_id: String) -> Dictionary:
+	var validation := can_move_to_node(destination_node_id)
+	if not bool(validation.get("ok", false)) or not bool(validation.get("changed", false)):
+		return validation
+	var source := str(validation.get("from_node_id", ""))
+	if not CampaignMoveLedger.can_move(CampaignMoveLedger.CONVOY_ID):
+		return _fail(source, destination_node_id, "already_moved_this_turn")
+	var receipt := move_player_to_node(destination_node_id)
+	if bool(receipt.get("ok", false)) and bool(receipt.get("changed", false)):
+		CampaignMoveLedger.record_move(CampaignMoveLedger.CONVOY_ID)
+	return receipt
 
 
 static func _fail(source: String, destination_node_id: String, reason: String) -> Dictionary:

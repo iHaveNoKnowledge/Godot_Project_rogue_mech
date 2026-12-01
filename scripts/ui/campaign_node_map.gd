@@ -94,6 +94,8 @@ var _block_id_set: Dictionary = {}
 ## Token picked for a move (a detachment id, CONVOY_TOKEN_ID, or ""). UI only.
 var _picked_token_id: String = ""
 const CONVOY_TOKEN_ID := CampaignSquadTokens.CONVOY_ID
+## Shown when a unit that already moved this turn is picked or ordered.
+const MOVED_THIS_TURN_TEXT := "%s has already moved this turn. End the turn to move again."
 var _territory_title: Label
 var _territory_info: Label
 var _territory_buttons: VBoxContainer
@@ -381,6 +383,9 @@ func _update_header() -> void:
 		_header_scenario_label.text = "SCENARIO: %s" % (s_id.to_upper() if s_id != "" else "TACTICAL CAMPAIGN")
 	if _header_turn_label:
 		_header_turn_label.text = "TURN: %d" % CampaignTurnExecutive.get_turn()
+	# The sidebar turn line was set once to "Turn: 1" and never updated.
+	if _turn_label:
+		_turn_label.text = "Turn: %d" % CampaignTurnExecutive.get_turn()
 	if _header_faction_label:
 		var f_id := GlobalData.current_campaign_faction_id if GlobalData else ""
 		_header_faction_label.text = "FACTION: %s" % (f_id.to_upper() if f_id != "" else "FEDERATION")
@@ -537,6 +542,9 @@ func _on_map_canvas_draw() -> void:
 		return
 
 	var player_node_id := CampaignPlayerMovement.get_current_node_id()
+	# Routes out of the convoy's block are drawn cyan ("you can travel here")
+	# only while the convoy still has its move this turn.
+	var convoy_can_move := CampaignMoveLedger.can_move(CampaignMoveLedger.CONVOY_ID)
 
 	# Draw block-based territory layer (read-only; beneath routes)
 	var district_layout := CampaignTerritoryVisualizer.build_layout(
@@ -556,7 +564,7 @@ func _on_map_canvas_draw() -> void:
 		var pos_a: Vector2 = _rendered_nodes[a_id]["position"]
 		var pos_b: Vector2 = _rendered_nodes[b_id]["position"]
 
-		var is_connected_to_player := (a_id == player_node_id or b_id == player_node_id)
+		var is_connected_to_player := convoy_can_move and (a_id == player_node_id or b_id == player_node_id)
 		var is_selected_route := (is_connected_to_player and (a_id == _selected_node_id or b_id == _selected_node_id))
 
 		var line_color := Color(0.20, 0.23, 0.28, 0.8)
@@ -576,7 +584,8 @@ func _on_map_canvas_draw() -> void:
 		_map_canvas.draw_circle(mid, 3.0, line_color)
 
 	# With a token picked, outline where it can move (green); otherwise outline
-	# the blocks one route away from the convoy (where TRAVEL can go, cyan).
+	# the blocks one route away from the convoy (where TRAVEL can go, cyan),
+	# but only while the convoy still has its move this turn.
 	var targets := get_move_targets()
 	for b in _map_blocks():
 		var bid := str((b as Dictionary).get("id", ""))
@@ -585,7 +594,7 @@ func _on_map_canvas_draw() -> void:
 		if _picked_token_id != "":
 			if targets.has(bid):
 				_draw_block_outline(b, Color(COLOR_SUCCESS.r, COLOR_SUCCESS.g, COLOR_SUCCESS.b, 0.95), 3.0)
-		elif is_node_reachable(bid):
+		elif convoy_can_move and is_node_reachable(bid):
 			_draw_block_outline(b, Color(COLOR_REACHABLE.r, COLOR_REACHABLE.g, COLOR_REACHABLE.b, 0.85), 2.0)
 
 	# Highlight the selected territory block
@@ -611,14 +620,20 @@ func _draw_block_outline(block: Dictionary, color: Color, width: float) -> void:
 
 
 ## Current squad tokens (player detachments, NPC squads, convoy marker),
-## built fresh from the owners each call. Read-only.
+## built fresh from the owners each call. Units that used their move this
+## turn are marked spent (drawn dimmed). Read-only.
 func get_squad_tokens() -> Array:
+	var spent := {}
+	for mid in CampaignMoveLedger.get_spent_ids():
+		var token_id := CONVOY_TOKEN_ID if str(mid) == CampaignMoveLedger.CONVOY_ID else str(mid)
+		spent[token_id] = true
 	return CampaignSquadTokens.build_tokens(
 		_token_positions(),
 		CampaignForce.get_forces(),
 		CampaignPlayerForce.get_detachments(),
 		FactionSystem.get_player_faction(),
-		CampaignPlayerMovement.get_current_node_id())
+		CampaignPlayerMovement.get_current_node_id(),
+		spent)
 
 
 ## Where a squad on each node is drawn: the block centre, or just under the
@@ -898,7 +913,8 @@ func travel_to_node(destination_node_id: String) -> Dictionary:
 			_feedback_label.add_theme_color_override("font_color", COLOR_TEXT_MUTED)
 		return fail_res
 
-	var receipt := CampaignPlayerMovement.move_player_to_node(destination_node_id)
+	# The player-facing order: one hop per campaign turn (CampaignMoveLedger).
+	var receipt := CampaignPlayerMovement.order_move(destination_node_id)
 	if bool(receipt.get("ok", false)) and bool(receipt.get("changed", false)):
 		if _feedback_label:
 			_feedback_label.text = "Traveled to %s" % destination_node_id
@@ -911,7 +927,10 @@ func travel_to_node(destination_node_id: String) -> Dictionary:
 	else:
 		var reason := str(receipt.get("reason", "failed"))
 		if _feedback_label:
-			_feedback_label.text = "Travel rejected: %s" % reason
+			if reason == "already_moved_this_turn":
+				_feedback_label.text = MOVED_THIS_TURN_TEXT % "The convoy"
+			else:
+				_feedback_label.text = "Travel rejected: %s" % reason
 			_feedback_label.add_theme_color_override("font_color", COLOR_DANGER)
 		return {
 			"ok": false,
@@ -951,6 +970,13 @@ static func build_turn_consequence_lines(receipt: Dictionary) -> Array:
 	var lines: Array = []
 	if not bool(receipt.get("ok", false)):
 		return lines
+	var arrivals: Dictionary = receipt.get("arrivals", {})
+	for entry in Array(arrivals.get("arrived", [])):
+		var e: Dictionary = entry
+		lines.append("%s squad (%d units) entered the map at %s." % [
+			str(e.get("faction", "Unknown")).capitalize(),
+			int(e.get("unit_count", 0)),
+			str(e.get("node_id", "?"))])
 	var spy: Dictionary = receipt.get("spy_event", {})
 	if not spy.is_empty() and str(spy.get("name", "")) != "":
 		lines.append("%s: %s" % [str(spy.get("name", "")), str(spy.get("desc", ""))])
@@ -1208,7 +1234,12 @@ func handle_map_click(pos: Vector2) -> Dictionary:
 			cancel_token_pick()
 			return {"action": "unpicked", "token_id": tid}
 		pick_token(tid)
-		return {"action": "picked", "token_id": tid}
+		var left := CampaignMoveLedger.moves_left(_ledger_id(tid))
+		if left <= 0 and _feedback_label:
+			var who := "The convoy" if tid == CONVOY_TOKEN_ID else "Squad %s" % tid
+			_feedback_label.text = MOVED_THIS_TURN_TEXT % who
+			_feedback_label.add_theme_color_override("font_color", COLOR_TEXT_MUTED)
+		return {"action": "picked", "token_id": tid, "moves_left": left}
 
 	var hit := CampaignMapBlocks.block_at(pos, _map_blocks())
 	var bid := str(hit.get("id", ""))
@@ -1253,11 +1284,14 @@ func get_picked_token_id() -> String:
 
 
 ## Nodes the picked token can move to now: one route hop from where it is.
-## Empty when nothing is picked or the picked squad cannot move.
+## Empty when nothing is picked, the picked squad cannot move, or it already
+## used its move this turn (CampaignMoveLedger).
 func get_move_targets() -> Array:
 	if _picked_token_id == "":
 		return []
 	if _picked_token_id != CONVOY_TOKEN_ID and not CampaignPlayerForce.is_active(_picked_token_id):
+		return []
+	if not CampaignMoveLedger.can_move(_ledger_id(_picked_token_id)):
 		return []
 	var node_id := _node_of_token(_picked_token_id)
 	if node_id == "" or not CampaignNodeRegistry.has_node(node_id):
@@ -1291,6 +1325,9 @@ func move_picked_token(destination_node_id: String) -> Dictionary:
 			if bool(receipt.get("ok", false)):
 				_feedback_label.text = "Squad %s moved to %s" % [tid, destination_node_id]
 				_feedback_label.add_theme_color_override("font_color", COLOR_SUCCESS)
+			elif str(receipt.get("reason", "")) == "already_moved_this_turn":
+				_feedback_label.text = MOVED_THIS_TURN_TEXT % ("Squad %s" % tid)
+				_feedback_label.add_theme_color_override("font_color", COLOR_DANGER)
 			else:
 				_feedback_label.text = "Squad move rejected: %s" % str(receipt.get("reason", "failed"))
 				_feedback_label.add_theme_color_override("font_color", COLOR_DANGER)
@@ -1300,6 +1337,11 @@ func move_picked_token(destination_node_id: String) -> Dictionary:
 	if _map_canvas:
 		_map_canvas.queue_redraw()
 	return receipt
+
+
+## Map token id -> CampaignMoveLedger unit id (only the convoy differs).
+func _ledger_id(token_id: String) -> String:
+	return CampaignMoveLedger.CONVOY_ID if token_id == CONVOY_TOKEN_ID else token_id
 
 
 func _node_of_token(token_id: String) -> String:

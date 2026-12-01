@@ -8,7 +8,10 @@ extends Node
 ##    refused (the click just selects that block) and nothing moves.
 ## 3. Clicking a green block moves the squad there through the existing
 ##    detachment action; its token follows; the pick is cleared.
-## 4. The convoy marker works the same way and travels through travel_to_node.
+##    One move per unit per turn: the squad is then spent (greyed out, no
+##    green blocks, the order refuses) until END TURN frees it again.
+## 4. The convoy marker works the same way and travels through travel_to_node,
+##    also once per turn.
 ## 5. Clicking a Zeon token never picks it.
 ## 6. A move from the detachment panel's own buttons notifies the map.
 ## 7. With a squad picked, the sidebar still fits without horizontal scroll.
@@ -21,6 +24,8 @@ const CampaignNodeRegistry = preload("res://scripts/systems/campaign_node_regist
 const CampaignForce = preload("res://scripts/systems/campaign_force.gd")
 const CampaignPlayerMovement = preload("res://scripts/systems/campaign_player_movement.gd")
 const FactionSystem = preload("res://scripts/systems/faction_system.gd")
+const CampaignPlayerForceAction = preload("res://scripts/systems/campaign_player_force_action.gd")
+const CampaignTurnExecutive = preload("res://scripts/systems/campaign_turn_executive.gd")
 
 const GARRISON := "player_force_home_garrison"
 
@@ -154,10 +159,22 @@ func _test_move_squad(map) -> void:
 	var receipt: Dictionary = map._player_force_panel.get_last_result()
 	_check(str(receipt.get("reason")) == "detachment_moved", "the move went through CampaignPlayerForceAction (detachment_moved)")
 
-	var back: Dictionary = {}
+	# One move per turn: the squad that just moved is spent until END TURN.
+	_check(_token_spent(map, GARRISON), "the squad that moved is marked spent (drawn greyed out)")
+	var again: Dictionary = map.handle_map_click(_token_pos(map, GARRISON))
+	_check(str(again.get("action")) == "picked" and int(again.get("moves_left", -1)) == 0, "a spent squad can still be picked (it has 0 moves left)")
+	_check(map.get_move_targets().is_empty(), "a spent squad has no green blocks")
+	_check(map._feedback_label.text.contains("already moved this turn"), "picking a spent squad says it already moved this turn")
+	var refused: Dictionary = map.handle_map_click(_node_pos("blk_01"))
+	_check(str(refused.get("action")) == "selected" and str(CampaignPlayerForce.get_detachment(GARRISON).get("node_id", "")) == dest, "a spent squad cannot move again this turn")
+	var direct: Dictionary = CampaignPlayerForceAction.order_move(GARRISON, "blk_01")
+	_check(str(direct.get("reason")) == "already_moved_this_turn", "the order itself refuses a second move this turn (already_moved_this_turn)")
+
+	map.advance_turn()
+	_check(not _token_spent(map, GARRISON), "after END TURN the squad is no longer spent")
 	map.handle_map_click(_token_pos(map, GARRISON))
-	back = map.handle_map_click(_node_pos("blk_01"))
-	_check(str(back.get("action")) == "moved" and str(CampaignPlayerForce.get_detachment(GARRISON).get("node_id", "")) == "blk_01", "the squad can move back the same way")
+	var back: Dictionary = map.handle_map_click(_node_pos("blk_01"))
+	_check(str(back.get("action")) == "moved" and str(CampaignPlayerForce.get_detachment(GARRISON).get("node_id", "")) == "blk_01", "after END TURN the squad can move back")
 
 
 func _test_convoy(map) -> void:
@@ -172,6 +189,10 @@ func _test_convoy(map) -> void:
 	_check(str(mv.get("action")) == "moved" and CampaignPlayerMovement.get_current_node_id() == dest, "clicking a green block moves the convoy there (%s)" % dest)
 	_check(_token_pos(map, CampaignSquadTokens.CONVOY_ID).is_equal_approx(_node_pos(dest) + CampaignSquadTokens.CONVOY_OFFSET), "the convoy marker follows the convoy")
 	_check(map.get_selected_node_id() == dest, "the convoy's new block is selected")
+	_check(_token_spent(map, CampaignSquadTokens.CONVOY_ID), "the convoy that moved is marked spent")
+	var second: Dictionary = map.travel_to_node("blk_01")
+	_check(str(second.get("reason")) == "already_moved_this_turn" and CampaignPlayerMovement.get_current_node_id() == dest, "the convoy cannot travel twice in one turn")
+	_check(map._feedback_label.text.contains("already moved this turn"), "the refused travel says the convoy already moved this turn")
 
 
 func _test_enemy_token(map) -> void:
@@ -187,6 +208,8 @@ func _test_enemy_token(map) -> void:
 
 
 func _test_panel_notifies(map) -> void:
+	map.advance_turn() # the garrison moved last turn; give it a fresh move
+	_check(CampaignTurnExecutive.get_turn() == 2 and map._turn_label.text == "Turn: 2", "the sidebar turn line follows the campaign turn (was stuck on Turn: 1)")
 	map._player_force_panel.refreshed.connect(func() -> void: _refreshed += 1)
 	var panel = map._player_force_panel
 	panel.select_detachment(GARRISON)
@@ -196,3 +219,14 @@ func _test_panel_notifies(map) -> void:
 	var r: Dictionary = panel.execute_move()
 	_check(bool(r.get("ok", false)) and _refreshed > 0, "a move from the panel's own button notifies the map (refreshed)")
 	_check(_token_pos(map, GARRISON).is_equal_approx(_node_pos(dest)), "the token follows a move made from the panel")
+	_check(panel._move_button.disabled and panel._info_label.text.contains("moved this turn"), "after its move the panel disables MOVE and says the squad moved this turn")
+	panel.select_destination(str(panel.get_destinations()[0]))
+	var r2: Dictionary = panel.execute_move()
+	_check(str(r2.get("reason")) == "already_moved_this_turn", "the panel cannot move the same squad twice in one turn")
+
+
+func _token_spent(map, token_id: String) -> bool:
+	for t in map.get_squad_tokens():
+		if str(t["id"]) == token_id:
+			return bool(t.get("spent", false))
+	return false

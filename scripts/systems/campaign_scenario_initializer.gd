@@ -193,9 +193,16 @@ static func apply_scenario(scenario: Resource, sector: int = 1) -> Dictionary:
 		if res_id != "":
 			forces_created.append(res_id)
 
+	# 5. Load the authored arrival schedule (squads that enter on a later turn).
+	# Nothing is registered now: CampaignArrivals registers each squad when its
+	# turn comes. Always reloaded, so no schedule leaks from a previous run.
+	var arrival_specs: Array = scenario.get_scheduled_arrival_specs() if scenario.has_method("get_scheduled_arrival_specs") else []
+	var arrivals := CampaignArrivals.load_schedule(arrival_specs, sector)
+
 	var sc_id: String = str(scenario.get("scenario_id")) if "scenario_id" in scenario else ""
 
 	return {
+		"arrivals_scheduled": arrivals.get("accepted", []),
 		"ok": true,
 		"applied": true,
 		"reason": "success",

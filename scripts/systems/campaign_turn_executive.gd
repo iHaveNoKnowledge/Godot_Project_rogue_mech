@@ -147,6 +147,9 @@ static func advance_campaign_turn(reason: String = "", opts: Dictionary = {}) ->
 		CampaignTurfWarManager.advance_day()
 		# Node missions rotate at the day boundary (C5-I). Rewards never touch income.
 		CampaignMissionRegistry.rotate_daily(_campaign_turn)
+		# Scheduled squads enter the map at the start of their turn (C5 squad
+		# tokens step 3). The owner registers them; the turn only asks it to.
+		receipt["arrivals"] = CampaignArrivals.process_turn(_campaign_turn)
 		_count_phase(PHASE_FACTION_ECONOMY)
 		phases.append(PHASE_FACTION_ECONOMY)
 	else:

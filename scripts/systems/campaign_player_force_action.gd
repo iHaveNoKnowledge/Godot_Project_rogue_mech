@@ -14,6 +14,8 @@ extends RefCounted
 ##     flows already spend credits the same way.
 ##   - Move is ONE strategic route hop, mirroring `CampaignForceMovement`
 ##     (routes only; BoardTile adjacency is never consulted).
+##   - order_move() is the player-facing move: one hop per campaign turn per
+##     detachment, counted in CampaignMoveLedger (C5 squad tokens).
 ##
 ## Pricing/strength are PROVISIONAL balance values (spec §44).
 ##
@@ -96,21 +98,12 @@ static func raise_player_detachment(slug: String, node_id: String = "") -> Dicti
 
 
 ## Moves one detachment across a single registered strategic route.
+## Unlimited one-hop primitive; the player-facing order is order_move().
 static func move_player_detachment(force_id: String, destination_node_id: String) -> Dictionary:
-	if force_id == "" or not CampaignPlayerForce.has_detachment(force_id):
-		return _move_fail(force_id, "", destination_node_id, "unknown_detachment")
-	if not CampaignPlayerForce.is_active(force_id):
-		return _move_fail(force_id, _node_of(force_id), destination_node_id, "detachment_not_active")
+	var invalid := _check_move(force_id, destination_node_id)
+	if not invalid.is_empty():
+		return invalid
 	var source := _node_of(force_id)
-	if source == "" or not CampaignNodeRegistry.has_node(source):
-		return _move_fail(force_id, source, destination_node_id, "no_source_node")
-	if destination_node_id == "" or not CampaignNodeRegistry.has_node(destination_node_id):
-		return _move_fail(force_id, source, destination_node_id, "unknown_destination")
-	if source == destination_node_id:
-		return _move_fail(force_id, source, destination_node_id, "same_node")
-	var route_id := CampaignNodeRegistry.make_route_id(source, destination_node_id)
-	if not CampaignNodeRegistry.has_route(route_id):
-		return _move_fail(force_id, source, destination_node_id, "no_route")
 	if not CampaignPlayerForce.set_node(force_id, destination_node_id):
 		return _move_fail(force_id, source, destination_node_id, "move_rejected")
 	return {
@@ -120,6 +113,29 @@ static func move_player_detachment(force_id: String, destination_node_id: String
 		"from_node_id": source,
 		"to_node_id": destination_node_id,
 	}
+
+
+## Player-facing detachment move ORDER: one route hop, at most
+## CampaignMoveLedger.MOVES_PER_TURN per campaign turn (moving costs nothing).
+## The hop is validated first, so a bad order keeps its own reason; then the
+## per-turn allowance is checked ("already_moved_this_turn"). A valid hop moves
+## through move_player_detachment and is recorded in the ledger. A rejected
+## order records nothing.
+static func order_move(force_id: String, destination_node_id: String) -> Dictionary:
+	var invalid := _check_move(force_id, destination_node_id)
+	if not invalid.is_empty():
+		return invalid
+	if not CampaignMoveLedger.can_move(force_id):
+		return _move_fail(force_id, _node_of(force_id), destination_node_id, "already_moved_this_turn")
+	var receipt := move_player_detachment(force_id, destination_node_id)
+	if bool(receipt.get("ok", false)):
+		CampaignMoveLedger.record_move(force_id)
+	return receipt
+
+
+## Moves this detachment may still make in the current campaign turn.
+static func get_moves_left(force_id: String) -> int:
+	return CampaignMoveLedger.moves_left(force_id)
 
 
 ## Binds a detachment to a player-owned base at the same node.
@@ -173,6 +189,26 @@ static func _node_of(force_id: String) -> String:
 	if not CampaignPlayerForce.has_detachment(force_id):
 		return ""
 	return str(CampaignPlayerForce.get_detachment(force_id).get("node_id", ""))
+
+
+## Hop validation shared by move_player_detachment and order_move. Returns {}
+## when the hop is valid, otherwise the failure receipt. Mutates nothing.
+static func _check_move(force_id: String, destination_node_id: String) -> Dictionary:
+	if force_id == "" or not CampaignPlayerForce.has_detachment(force_id):
+		return _move_fail(force_id, "", destination_node_id, "unknown_detachment")
+	if not CampaignPlayerForce.is_active(force_id):
+		return _move_fail(force_id, _node_of(force_id), destination_node_id, "detachment_not_active")
+	var source := _node_of(force_id)
+	if source == "" or not CampaignNodeRegistry.has_node(source):
+		return _move_fail(force_id, source, destination_node_id, "no_source_node")
+	if destination_node_id == "" or not CampaignNodeRegistry.has_node(destination_node_id):
+		return _move_fail(force_id, source, destination_node_id, "unknown_destination")
+	if source == destination_node_id:
+		return _move_fail(force_id, source, destination_node_id, "same_node")
+	var route_id := CampaignNodeRegistry.make_route_id(source, destination_node_id)
+	if not CampaignNodeRegistry.has_route(route_id):
+		return _move_fail(force_id, source, destination_node_id, "no_route")
+	return {}
 
 
 static func _move_fail(force_id: String, source: String, destination: String, reason: String) -> Dictionary:

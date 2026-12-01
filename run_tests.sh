@@ -42,3 +42,5 @@ fi
 "$GODOT_EXE" --headless "res://test/unit/repair_sell_price_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/ps2_snap_shader_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/cockpit_dark_metal_matte_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/legs_facing_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/legs_yaw_apply_verify.tscn"

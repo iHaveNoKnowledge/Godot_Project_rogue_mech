@@ -101,3 +101,11 @@ _Avoid_: Legs (as a slot name), leg_left/leg_right (as slots)
 **Body**:
 The torso slot of a Mecha. Includes the head: head effects (spread, lock-on, HUD, pilot light) are driven by Body wear.
 _Avoid_: Torso (in new code), Head (as a separate part)
+
+**Upper Body Facing**:
+The mech root's yaw. For the player it always follows camera aim, so torso, arms and weapons aim together.
+_Avoid_: Torso yaw (as a separate node)
+
+**Lower Body Facing (Legs Facing)**:
+The hip yaw of the legs relative to the upper body. It follows travel direction but never exceeds 90 deg from aim. Travel behind aim is backward locomotion.
+_Avoid_: Leg rotation (ambiguous with gait pitch)

@@ -9,6 +9,10 @@ var total_weight: float = 0.0
 var current_speed: float = 0.0
 var turn_rate: float = 0.0
 var strafe_mode: bool = false
+# Player-only: the upper body (this root) always faces the aim/camera, and the
+# legs follow travel via MechaLegsFacing (MechaAnimation). AI pilots are not
+# affected by this flag.
+@export var decoupled_legs: bool = true
 var input_dir: Vector2 = Vector2.ZERO
 
 const GRAVITY := 20.0
@@ -536,7 +540,7 @@ func _apply_movement(delta: float) -> void:
 			if wm.get("fire_left_holding") or wm.get("fire_right_holding") or (wm.get("_pending_fire") != null and str(wm.get("_pending_fire")) != ""):
 				is_attacking = true
 
-		if is_attacking or strafe_mode:
+		if decoupled_legs or is_attacking or strafe_mode:
 			var target_angle = atan2(-forward.x, -forward.z)
 			var effective_turn = maxf(turn_rate * 2.5, 16.0)
 			var lerp_weight = clampf(effective_turn * delta, 0.0, 1.0)

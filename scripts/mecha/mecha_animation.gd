@@ -46,6 +46,12 @@ var _original_arm_left_pos: Vector3
 var _original_arm_right_pos: Vector3
 var _original_leg_left_pos: Vector3
 var _original_leg_right_pos: Vector3
+
+# Lower-body facing (see MechaLegsFacing). _applied_leg_yaw is the offset last
+# added to each hip; _written_leg_yaw is the exact value last written per hip.
+var legs_facing := MechaLegsFacing.new()
+var _applied_leg_yaw: float = 0.0
+var _written_leg_yaw: Array = [0.0, 0.0]
 func _ready() -> void:
 	mecha = get_parent()
 	if mecha and mecha.is_in_group("player") and "selected_stance_mode" in GlobalData:
@@ -124,11 +130,44 @@ func _physics_process(delta: float) -> void:
 		return
 	_refresh_node_refs()
 
+	var leg_yaw := _update_legs_facing(delta)
 	if use_clip_animation:
 		_update_clip_animation(delta)
-		return
+	else:
+		_run_procedural(delta)
+	_apply_leg_yaw(leg_yaw)
 
-	_run_procedural(delta)
+
+# Lower body follows travel while the root (upper body) follows aim. Only the
+# player's decoupled mech does this; AI pilots and undecoupled mechs keep
+# legs at aim (yaw 0) exactly as before.
+func _legs_decoupled_active() -> bool:
+	return mecha.get("decoupled_legs") == true and mecha.get("is_player_driven") == true
+
+
+func _update_legs_facing(delta: float) -> float:
+	if not _legs_decoupled_active():
+		legs_facing.reset()
+		return 0.0
+	var h_velocity := Vector3(mecha.velocity.x, 0.0, mecha.velocity.z)
+	return legs_facing.step(delta, mecha.rotation.y, h_velocity)
+
+
+# Adds the hip yaw on top of whatever gait wrote this frame. Gait writes leg
+# yaw absolutely, so the previous offset is removed only when the gait did not
+# touch the joint (value still equals what we last wrote).
+func _apply_leg_yaw(yaw: float) -> void:
+	var legs: Array = [leg_left, leg_right]
+	for i in range(legs.size()):
+		var leg := legs[i] as Node3D
+		if leg == null:
+			continue
+		var base := leg.rotation.y
+		if is_equal_approx(base, _written_leg_yaw[i]):
+			base -= _applied_leg_yaw
+		leg.rotation.y = base + yaw
+		_written_leg_yaw[i] = leg.rotation.y
+	_applied_leg_yaw = yaw
 # Clip-driven entry point. The retargeted run clip owns grounded locomotion
 # (legs, arms, torso, hip bob); aim/shield overlays still apply on top so
 # guns and guard poses keep tracking. FootIK is skipped while the clip
@@ -169,13 +208,15 @@ func _update_clip_animation(delta: float) -> void:
 		debug_branch = "procedural_idle"
 		_run_procedural(delta)
 		return
-	# Hand-authored run (Blender CLIP_RUN) is primary; fall back to Kimodo sprint or AI clip if missing.
+	# Backward travel has no authored clip yet: the procedural gait owns it
+	# until a real backward clip is registered beside CLIP_RUN.
+	if legs_facing.is_reverse:
+		debug_branch = "procedural_reverse"
+		_run_procedural(delta)
+		return
+	# Single source of truth: the one authored run clip. No substitute clips;
+	# a missing run clip means procedural, never a different animation.
 	var clip_name := MechaRig.CLIP_RUN
-	if not clip_retarget.has_clip(clip_name):
-		if clip_retarget.has_clip(MechaRig.CLIP_SPRINT_KIMODO):
-			clip_name = MechaRig.CLIP_SPRINT_KIMODO
-		elif clip_retarget.has_clip(MechaRig.CLIP_AI_RUN):
-			clip_name = MechaRig.CLIP_AI_RUN
 	if not clip_retarget.has_clip(clip_name):
 		debug_branch = "procedural_noclip"
 		_run_procedural(delta)
@@ -188,7 +229,10 @@ func _update_clip_animation(delta: float) -> void:
 	clip_retarget.advance_and_apply(delta * MechaClipRetarget.rate_for_variant(h_speed, FrameVariantResolver.natural_speed_for(mecha)), joints, _original_body_pos.y)
 	var step_events: Array = clip_retarget.poll_step_events()
 	_update_clip_footsteps(step_events, clip_retarget.poll_lift_events())
-	_update_clip_strafe_overlay(h_speed, joints, step_events)
+	# Decoupled legs already turn the stride toward sideways travel, so the
+	# strafe overlay would double it.
+	if not _legs_decoupled_active():
+		_update_clip_strafe_overlay(h_speed, joints, step_events)
 	_update_weapon_handling(delta)
 	_update_aim_arms(delta)
 	_update_shield_arm(delta)

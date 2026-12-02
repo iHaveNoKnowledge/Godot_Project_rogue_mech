@@ -44,6 +44,8 @@ const PIVOT_BONES: Array = [
 	["LegRight/ShinRight/FootRight", ["Bone_Ankle_R", "Bone_Foot_R"]],
 ]
 const HIP_BONE := "Bone_Hip"
+# Bones the hip bridge meshes are skinned to; the thighs hang from Bone.003.*. Rotated about the hip.
+const SWING_BONES: Array = ["Bone.003.L", "Bone.003.R", "Bone.008.L", "Bone.008.R", "Bone.004.R"]
 
 # Weapon mounts on the arm pivots (WeaponVisualFactory node names) and the bone they follow.
 const MOUNT_PREFIXES: Array = ["Weapon", "Shoulder", "EnemyWeapon", "AllyWeapon"]
@@ -163,6 +165,15 @@ func show_pivot_pose(mecha: Node3D, joints: Dictionary) -> bool:
 	var skel_basis := sk.global_transform.basis.orthonormalized()
 	var skel_inv := skel_basis.inverse()
 	var mech_inv := mech_basis.inverse()
+	# Hip bob / kneel drop: the body pivot's offset from its rest moves the hip root.
+	var hip := sk.find_bone(HIP_BONE)
+	var body := mecha.get_node_or_null("Body") as Node3D
+	if hip >= 0 and body != null and joints.has("original_body_pos"):
+		var d_mech: Vector3 = body.position - (joints["original_body_pos"] as Vector3)
+		var to_skel: Basis = sk.global_transform.basis.inverse() * mecha.global_transform.basis
+		sk.set_bone_pose_position(hip, sk.get_bone_rest(hip).origin + to_skel * d_mech)
+	# Waist swing first (children such as the thighs then compensate in their own pose copy).
+	_swing_lower_body(mecha, joints)
 	for entry in PIVOT_BONES:
 		var pivot := mecha.get_node_or_null(String(entry[0])) as Node3D
 		if pivot == null:
@@ -176,31 +187,44 @@ func show_pivot_pose(mecha: Node3D, joints: Dictionary) -> bool:
 				continue
 			var rest_global: Basis = sk.get_bone_global_rest(idx).basis.orthonormalized()
 			_set_bone_global_rotation(sk, idx, d_skel * rest_global)
-	# Hip bob / kneel drop: the body pivot's offset from its rest moves the hip root.
-	var hip := sk.find_bone(HIP_BONE)
-	var body := mecha.get_node_or_null("Body") as Node3D
-	if hip >= 0 and body != null and joints.has("original_body_pos"):
-		var d_mech: Vector3 = body.position - (joints["original_body_pos"] as Vector3)
-		var to_skel: Basis = sk.global_transform.basis.inverse() * mecha.global_transform.basis
-		sk.set_bone_pose_position(hip, sk.get_bone_rest(hip).origin + to_skel * d_mech)
-	# Waist swing: a leg pivot that moved sideways (x/z) away from its rest drags its thigh along, so a
-	# sideways run moves the drawn legs and does not just turn them in place.
-	for leg in [["LegLeft", "original_leg_left_pos", "Bone_Thigh_L"], ["LegRight", "original_leg_right_pos", "Bone_Thigh_R"]]:
-		var leg_pivot := mecha.get_node_or_null(String(leg[0])) as Node3D
-		var thigh := sk.find_bone(String(leg[2]))
-		if leg_pivot == null or thigh < 0 or not joints.has(String(leg[1])):
-			continue
-		var rest_pos: Vector3 = joints[String(leg[1])]
-		var d_leg := Vector3(leg_pivot.position.x - rest_pos.x, 0.0, leg_pivot.position.z - rest_pos.z)
-		if d_leg.is_zero_approx():
-			continue
-		var parent := sk.get_bone_parent(thigh)
-		var parent_basis := Basis.IDENTITY
-		if parent >= 0:
-			parent_basis = sk.get_bone_global_pose(parent).basis.orthonormalized()
-		var d_skel: Vector3 = sk.global_transform.basis.inverse() * mecha.global_transform.basis * d_leg
-		sk.set_bone_pose_position(thigh, sk.get_bone_pose_position(thigh) + parent_basis.inverse() * d_skel)
 	return true
+
+
+## Waist swing: when MechaAnimation yaws the legs around the waist (the leg pivots' x/z turn about their
+## midpoint), the whole lower body turns as ONE rigid unit about the rig's own waist, the hip bone. The
+## hip bridge bones (Bone.003.*, Bone.008.*, Bone.004.R) rotate by that yaw about the hip, and the thighs
+## hang from them, so no skinned bridge mesh is left behind. The yaw is read from how the leg pivots'
+## left-to-right span turned away from its rest, about the mech's up axis.
+func _swing_lower_body(mecha: Node3D, joints: Dictionary) -> void:
+	var sk := _skeleton
+	var hip := sk.find_bone(HIP_BONE)
+	var left := mecha.get_node_or_null("LegLeft") as Node3D
+	var right := mecha.get_node_or_null("LegRight") as Node3D
+	if hip < 0 or left == null or right == null 			or not joints.has("original_leg_left_pos") or not joints.has("original_leg_right_pos"):
+		return
+	var rest_span: Vector3 = (joints["original_leg_left_pos"] as Vector3) - (joints["original_leg_right_pos"] as Vector3)
+	var span: Vector3 = left.position - right.position
+	if Vector2(rest_span.x, rest_span.z).length() < 0.001 or Vector2(span.x, span.z).length() < 0.001:
+		return
+	var yaw := atan2(rest_span.z * span.x - rest_span.x * span.z, rest_span.x * span.x + rest_span.z * span.z)
+	if absf(yaw) < 0.0001:
+		return
+	var up_skel: Vector3 = (sk.global_transform.basis.orthonormalized().inverse() * mecha.global_transform.basis.orthonormalized() * Vector3.UP).normalized()
+	var swing := Basis(up_skel, yaw)
+	var hip_pose: Transform3D = sk.get_bone_global_pose(hip)
+	var hip_basis: Basis = hip_pose.basis.orthonormalized()
+	for bone_name in SWING_BONES:
+		var idx := sk.find_bone(String(bone_name))
+		if idx < 0:
+			continue
+		var rest_global: Transform3D = sk.get_bone_global_rest(idx)
+		# Rotate the bone's rest pose about the hip origin (skeleton space), then express it locally.
+		var g := Transform3D(swing * rest_global.basis, hip_pose.origin + swing * (rest_global.origin - sk.get_bone_global_rest(hip).origin))
+		var parent := sk.get_bone_parent(idx)
+		var parent_pose := sk.get_bone_global_pose(parent) if parent >= 0 else Transform3D.IDENTITY
+		var local := parent_pose.affine_inverse() * g
+		sk.set_bone_pose_position(idx, local.origin)
+		sk.set_bone_pose_rotation(idx, local.basis.orthonormalized().get_rotation_quaternion())
 
 
 ## Moves every weapon mount on the arm pivots onto the skinned arm, so held and shoulder weapons sit

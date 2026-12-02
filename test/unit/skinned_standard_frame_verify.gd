@@ -127,19 +127,44 @@ func _ready() -> void:
 	var thigh_r0: Vector3 = _bone_world(sk, "Bone_Thigh_R")
 	anim._apply_leg_yaw(deg_to_rad(90.0))
 	display.show_pivot_pose(mecha, joints)
-	var want_l: Vector3 = mecha.global_transform.basis * Vector3(
-		(pivots["LegLeft"] as Node3D).position.x - rest_l.x, 0.0, (pivots["LegLeft"] as Node3D).position.z - rest_l.z)
-	var want_r: Vector3 = mecha.global_transform.basis * Vector3(
-		(pivots["LegRight"] as Node3D).position.x - rest_r.x, 0.0, (pivots["LegRight"] as Node3D).position.z - rest_r.z)
-	_check(want_l.length() > 0.1, "setup: a 90 degree waist swing moves the left leg pivot")
-	_check((_bone_world(sk, "Bone_Thigh_L") - thigh_l0).distance_to(want_l) < 0.01,
-		"left thigh bone moves with its pivot's x/z swing")
-	_check((_bone_world(sk, "Bone_Thigh_R") - thigh_r0).distance_to(want_r) < 0.01,
-		"right thigh bone moves with its pivot's x/z swing")
+	_check((pivots["LegLeft"] as Node3D).position.distance_to(rest_l) > 0.1, "setup: a 90 degree waist swing moves the left leg pivot")
+	# The lower body swings as ONE rigid unit about the rig's own waist (the hip bone): the thighs and the
+	# hip bridge bones they hang from (Bone.003.*, Bone.008.*) all rotate by the same yaw about the hip.
+	var bridges := ["Bone.003.L", "Bone.003.R", "Bone.008.L", "Bone.008.R", "Bone_Thigh_L", "Bone_Thigh_R"]
+	var swung := {}
+	for b in bridges:
+		swung[b] = _bone_world(sk, b)
 	anim._apply_leg_yaw(0.0)
 	display.show_pivot_pose(mecha, joints)
-	_check(_bone_world(sk, "Bone_Thigh_L").distance_to(thigh_l0) < 0.01
-		and _bone_world(sk, "Bone_Thigh_R").distance_to(thigh_r0) < 0.01, "zero yaw returns the thighs to rest")
+	var rest_w := {}
+	for b in bridges:
+		rest_w[b] = _bone_world(sk, b)
+	var waist_w: Vector3 = _bone_world(sk, "Bone_Hip")
+	var yaw_w := Basis(mech_basis * Vector3.UP, deg_to_rad(90.0))
+	for b in bridges:
+		var want: Vector3 = waist_w + yaw_w * ((rest_w[b] as Vector3) - waist_w)
+		_check((swung[b] as Vector3).distance_to(want) < 0.02,
+			"%s swings rigidly about the rig waist (err %.3f)" % [b, (swung[b] as Vector3).distance_to(want)])
+	# The thigh still sits at the far end of its hip bridge bone (no gap between bridge and hip ball).
+	anim._apply_leg_yaw(deg_to_rad(90.0))
+	display.show_pivot_pose(mecha, joints)
+	for pair in [["Bone.003.R", "Bone_Thigh_L"], ["Bone.003.L", "Bone_Thigh_R"]]:
+		var br: int = sk.find_bone(pair[0])
+		var th: int = sk.find_bone(pair[1])
+		var far: Vector3 = (sk.get_bone_global_rest(br).affine_inverse() * sk.get_bone_global_rest(th)).origin
+		var at_end: Vector3 = (sk.global_transform * sk.get_bone_global_pose(br) * Transform3D(Basis.IDENTITY, far)).origin
+		_check(at_end.distance_to(_bone_world(sk, pair[1])) < 0.02,
+			"%s thigh sits at the far end of %s (gap %.3f)" % [pair[1], pair[0], at_end.distance_to(_bone_world(sk, pair[1]))])
+	var span0: Vector3 = (rest_w["Bone_Thigh_L"] as Vector3) - (rest_w["Bone_Thigh_R"] as Vector3)
+	var span1: Vector3 = _bone_world(sk, "Bone_Thigh_L") - _bone_world(sk, "Bone_Thigh_R")
+	_check(absf(span0.angle_to(span1) - deg_to_rad(90.0)) < 0.02, "lower body turns the full 90 degrees (%.1f)" % rad_to_deg(span0.angle_to(span1)))
+	anim._apply_leg_yaw(0.0)
+	display.show_pivot_pose(mecha, joints)
+	var back_ok := true
+	for b in bridges:
+		back_ok = back_ok and _bone_world(sk, b).distance_to(rest_w[b]) < 0.01
+	_check(back_ok and _bone_world(sk, "Bone_Thigh_L").distance_to(thigh_l0) < 0.01
+		and _bone_world(sk, "Bone_Thigh_R").distance_to(thigh_r0) < 0.01, "zero yaw returns thighs and bridge bones to rest")
 	anim.free()
 
 	# 5. Weapon mount follows the skinned hand.

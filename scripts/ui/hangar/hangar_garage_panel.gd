@@ -20,6 +20,8 @@ var garage_cam: Camera3D
 var mecha_3d_root: Node3D
 var turntable_node: Node3D
 var selection_highlight: MeshInstance3D
+# Skinned frame model on the showroom mech (see sync_showroom_frame).
+var _skin_display: AttackRigDisplay = null
 var cam_target_pos: Vector3 = MechaScaleSystem.HANGAR_CAM["initial_pos"]
 var cam_look_target: Vector3 = MechaScaleSystem.HANGAR_CAM["initial_look"]
 var current_cam_pos: Vector3 = MechaScaleSystem.HANGAR_CAM["initial_pos"]
@@ -191,6 +193,11 @@ func build_garage() -> void:
 		child.set_physics_process(false)
 	apply_tactical_idle_pose(scene_base)
 	mecha_3d_root.add_child(scene_base)
+	# Skinned frame model (Standard Frame today): the showroom draws the same model as battle. With
+	# MechaAnimation removed above, process() drives it from the posed pivots instead.
+	_skin_display = AttackRigDisplay.new()
+	_skin_display.name = "AttackRig"
+	scene_base.add_child(_skin_display)
 
 	var mecha_scale: float = scene_base.scale.x
 	cam_target_pos = MechaScaleSystem.HANGAR_CAM["initial_pos"] * mecha_scale
@@ -483,6 +490,7 @@ func apply_tactical_idle_pose(mecha_node: Node3D) -> void:
 # Called every frame by the controller's _process: smooth camera follow + the
 # selection-tab blink pulse.
 func process(delta: float) -> void:
+	sync_showroom_frame()
 	current_cam_pos = current_cam_pos.lerp(cam_target_pos, 5.0 * delta)
 	current_look_pos = current_look_pos.lerp(cam_look_target, 5.0 * delta)
 	if garage_cam and is_instance_valid(garage_cam):
@@ -495,6 +503,19 @@ func process(delta: float) -> void:
 			_blink_timer = 0.0
 			_blink_on = not _blink_on
 			apply_tab_blink(_blink_on)
+
+
+## Draws the showroom mech with its frame's skinned model (same as battle) when it has one. The
+## realtime garage shows the live battle mech, whose MechaAnimation already does this.
+func sync_showroom_frame() -> bool:
+	if is_realtime_world or _skin_display == null or not is_instance_valid(_skin_display):
+		return false
+	var mecha := _skin_display.get_parent() as Node3D
+	if mecha == null:
+		return false
+	var rest: Dictionary = FrameVariantResolver.get_variant_for(mecha).get("rest", {})
+	var joints := {"original_body_pos": rest.get("Body", FrameVariantData.STANDARD_REST["Body"])}
+	return _skin_display.sync_skinned_frame(mecha, joints, false)
 
 
 # Mouse drag: rotate the turntable, or drag the selected attachment on the mech

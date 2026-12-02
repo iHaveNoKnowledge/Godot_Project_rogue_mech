@@ -83,6 +83,45 @@ var _model_path: String = ATTACK_GLB
 var _hidden_sections: Dictionary = {}
 
 
+var _skin_mode: bool = false
+
+
+## Skinned frame model of `mecha` from its PartMeshManager, or "" when the pivots draw it.
+static func skinned_frame_model_of(mecha: Node) -> String:
+	if mecha == null:
+		return ""
+	var pmm := mecha.get_node_or_null("PartMeshManager")
+	if pmm == null or not pmm.has_method("skinned_frame_model"):
+		return ""
+	return String(pmm.skinned_frame_model())
+
+
+## One frame of skinned-frame drawing for `mecha`, shared by the battle mech (MechaAnimation) and the
+## hangar showroom: pick the model, pose it (a playing clip already posed it when `clip_on`), hide
+## lost sections, carry the weapon mounts, hide the pivot frame/armor meshes. Returns false when the
+## mech is not on a skinned frame (or the model is missing); the mounts go back to their pivots once.
+func sync_skinned_frame(mecha: Node3D, joints: Dictionary, clip_on: bool) -> bool:
+	var model := skinned_frame_model_of(mecha)
+	var shown := false
+	if model != "":
+		use_model(model)
+		shown = clip_on or show_pivot_pose(mecha, joints)
+	if not shown:
+		if _skin_mode:
+			_skin_mode = false
+			release_mounts(mecha)
+		if not clip_on:
+			hide_rig()
+		return false
+	_skin_mode = true
+	var pmm := mecha.get_node_or_null("PartMeshManager")
+	if pmm != null and pmm.has_method("is_section_hidden"):
+		sync_sections(Callable(pmm, "is_section_hidden"))
+	follow_mounts(mecha)
+	hide_pivot_visuals(mecha)
+	return true
+
+
 ## Switches the model this display draws. Frees the current instance when the path changes.
 func use_model(path: String) -> void:
 	if path == "" or path == _model_path:

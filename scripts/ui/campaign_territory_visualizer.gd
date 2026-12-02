@@ -19,6 +19,7 @@ extends RefCounted
 const CampaignTerritory = preload("res://scripts/systems/campaign_territory.gd")
 const CampaignMapBlocks = preload("res://scripts/systems/campaign_map_blocks.gd")
 const FactionSystem = preload("res://scripts/systems/faction_system.gd")
+const CampaignMapColors = preload("res://scripts/ui/campaign_map_colors.gd")
 
 const NEUTRAL_BORDER := Color(0.45, 0.48, 0.52, 0.55)
 const NEUTRAL_FILL := Color(0.45, 0.48, 0.52, 0.08)
@@ -76,7 +77,8 @@ static func style_for(territory: Dictionary) -> Dictionary:
 	if control == CampaignTerritory.ControlState.CONTROLLED:
 		var controller := str(territory.get("controller", ""))
 		if FactionSystem.has_faction(controller):
-			var base: Color = FactionSystem.get_faction_paint(controller)["base"]
+			# Map slot colour (player blue, then red/green/yellow), not battle paint.
+			var base: Color = CampaignMapColors.color_for(controller)
 			return {
 				"fill": Color(base.r, base.g, base.b, CONTROLLED_FILL_ALPHA),
 				"border": Color(base.r, base.g, base.b, CONTROLLED_BORDER_ALPHA),

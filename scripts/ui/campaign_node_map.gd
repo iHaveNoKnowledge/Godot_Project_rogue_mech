@@ -561,8 +561,7 @@ func _on_map_canvas_draw() -> void:
 		if not _rendered_nodes.has(a_id) or not _rendered_nodes.has(b_id):
 			continue
 
-		var pos_a: Vector2 = _rendered_nodes[a_id]["position"]
-		var pos_b: Vector2 = _rendered_nodes[b_id]["position"]
+		var path := get_route_path(a_id, b_id)
 
 		var is_connected_to_player := convoy_can_move and (a_id == player_node_id or b_id == player_node_id)
 		var is_selected_route := (is_connected_to_player and (a_id == _selected_node_id or b_id == _selected_node_id))
@@ -577,10 +576,10 @@ func _on_map_canvas_draw() -> void:
 			line_color = COLOR_REACHABLE
 			line_width = 3.0
 
-		_map_canvas.draw_line(pos_a, pos_b, line_color, line_width, true)
+		_map_canvas.draw_polyline(path, line_color, line_width, true)
 
-		# Midpoint waypoint indicator
-		var mid := (pos_a + pos_b) * 0.5
+		# Waypoint indicator: the street crossing (or the midpoint of a straight line)
+		var mid := (path[1] + path[2]) * 0.5 if path.size() == 4 else (path[0] + path[path.size() - 1]) * 0.5
 		_map_canvas.draw_circle(mid, 3.0, line_color)
 
 	# With a token picked, outline where it can move (green); otherwise outline
@@ -610,6 +609,26 @@ func _on_map_canvas_draw() -> void:
 			var r := float(t.get("radius", CampaignSquadTokens.RADIUS)) + 6.0
 			_map_canvas.draw_arc(t["position"], r, 0.0, TAU, 40, COLOR_SUCCESS, 3.0, true)
 	CampaignSquadTokens.draw(_map_canvas, tokens, FONT_SEMIBOLD)
+
+
+## Points used to draw the route between two rendered nodes. Two blocks of the
+## block map get a path through their shared street (C5-18), so the line never
+## crosses a third block; anything else is a straight line between the nodes.
+func get_route_path(a_id: String, b_id: String) -> PackedVector2Array:
+	if _is_block_node(a_id) and _is_block_node(b_id):
+		var ba := {}
+		var bb := {}
+		for b in _map_blocks():
+			var bid := str((b as Dictionary).get("id", ""))
+			if bid == a_id:
+				ba = b
+			elif bid == b_id:
+				bb = b
+		if not ba.is_empty() and not bb.is_empty():
+			return CampaignMapBlocks.route_path(ba, bb)
+	if not _rendered_nodes.has(a_id) or not _rendered_nodes.has(b_id):
+		return PackedVector2Array()
+	return PackedVector2Array([_rendered_nodes[a_id]["position"], _rendered_nodes[b_id]["position"]])
 
 
 func _draw_block_outline(block: Dictionary, color: Color, width: float) -> void:
@@ -1197,9 +1216,16 @@ func _create_separator() -> HSeparator:
 # -----------------------------------------------------------------------------
 func _build_territory_panel() -> Control:
 	var box := VBoxContainer.new()
+	# Same fonts and sizes as the rest of the sidebar (title 14, details 11).
 	_territory_title = Label.new()
+	_territory_title.add_theme_font_override("font", FONT_SEMIBOLD)
+	_territory_title.add_theme_font_size_override("font_size", 14)
+	_territory_title.add_theme_color_override("font_color", COLOR_TEXT_MAIN)
 	box.add_child(_territory_title)
 	_territory_info = Label.new()
+	_territory_info.add_theme_font_override("font", FONT_REGULAR)
+	_territory_info.add_theme_font_size_override("font_size", 11)
+	_territory_info.add_theme_color_override("font_color", COLOR_TEXT_MAIN)
 	_territory_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(_territory_info)
 	_territory_buttons = VBoxContainer.new()

@@ -213,13 +213,18 @@ Source design: `docs/ai/C5_CAMPAIGN_TERRITORY_TURFWAR_PLAN.md` (Section 4.3 and 
 - **Move limit: RESOLVED (C5-TOK3).** User decision 2026-12-02: each squad and the convoy move one block per campaign turn, and moving costs nothing. `CampaignMoveLedger` counts moves per turn; the player orders `CampaignPlayerForceAction.order_move` and `CampaignPlayerMovement.order_move` enforce it. The one-hop primitives stay unlimited for internal callers; a guard test keeps player UI on the orders.
 - **Step 3 (Outland arrivals): RESOLVED (C5-TOK4).** User decision 2026-12-02: a small owner may create NPC squads during play. `CampaignArrivals` holds the scenario's arrival schedule (`ScenarioDefinition.scheduled_arrival_specs`) and registers each squad through `CampaignForce.register_force` when its turn begins. block_frontier: Outland enters at blk_03 on turn 3 and at blk_10 on turn 6 (2 units, 20 strength each, PROVISIONAL). This is a fixed schedule, not random events: a strategic event system is still C9.
 - **Decision made (ADR 0004, 2026-12-02):** the pilot gets 4 action points per turn, and squads keep one hop per turn without spending them. The convoy's one move per turn (C5-TOK3) will be replaced by action points. The earlier conflict note follows. ADR 0003 (Proposed, written in parallel the same day) describes a different time model: a shared pool of about 3 to 4 action points per day, where moving one block costs one point. Its point 4 still says moves are unlimited, which C5-TOK3 has since changed. The design owner must choose: per-unit moves (built) or a shared daily action-point pool. All player moves go through the two `order_move` functions, so either model only changes `CampaignMoveLedger` and those two orders.
-- **Follow-ups (not started):** arrived squads do not move (NPC squads have no AI yet); Outland is NEUTRAL to everyone in block_frontier, so the player cannot attack it; Outland's yellow is close to the convoy's gold on the map (the shapes differ).
+- **Follow-ups:**
+  - Arrived squads do not move yet. NPC squads have no AI; this is ADR 0004 step 6.
+  - **Resolved 2026-12-02 (C5-MAPREAD):** Outland is now hostile to every faction in block_frontier.
+  - **Resolved 2026-12-02 (C5-MAPREAD):** map colours follow faction slots (the player is always blue, then red, green, yellow), so the convoy and Outland no longer look alike.
+  - Recorded for the battle scene (not started): mass-production mechs keep their default paint, custom mechs may use custom paint, and a squad leader gets red (or another standout colour) shoulder armour.
 
 ### Issue C5-19: ADR 0004 not implemented yet
 - **Status:** OPEN (design accepted 2026-12-02, no code yet). ADR 0004 sets the turn phases (War, Pilot, Squad, Enemy), the pilot's 4 action points, hiring Grunts at bases, forming Squads, Readiness and Relief, Supply Lines, and bases on `block_frontier`. It lists a six-step build order. It replaces C5-TOK3 (convoy move), C5-10 (Battle Segments), the HIRE/COMMIT buttons in the Turf War panel, and RAISE DETACHMENT (C8-B). Each replaced behaviour needs a regression test when it changes.
 
 ### Issue C5-18: Route lines cross other blocks
-- **Status:** OPEN (visual). Routes are drawn centre to centre, so some lines pass over other blocks. A cleaner look would draw each route through the street the two blocks share. Topology is correct; only the drawing is affected.
+- **Status:** RESOLVED 2026-12-02 (C5-MAPREAD). An exact geometry check on the current map found no centre-to-centre line actually crossing a third block's outline. The lines did cut diagonally across street corners, so it was hard to see which street linked two blocks. Each route now runs from the block centre to its edge, crosses the shared street straight across, and runs on to the other centre (`CampaignMapBlocks.route_path`). `campaign_map_readability_verify` checks every route and finds no crossings.
+- **Remaining:** the Detachments panel still uses its own large fonts. ADR 0004 step 1 rebuilds it as squad management.
 
 ---
 

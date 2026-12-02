@@ -82,7 +82,7 @@ static func build_definition() -> Resource:
 	var scn: Resource = load("res://resources/data/scenario_definition.gd").new()
 	scn.scenario_id = CampaignMapBlocks.BLOCK_SCENARIO_ID
 	scn.display_name = "Block Frontier"
-	scn.description = "Federation and Zeon start with one block and one squad each; Outland squads enter from the east on turns 3 and 6. Blocks are the strategic map: streets are routes."
+	scn.description = "Federation and Zeon start with one block and one squad each; Outland squads, hostile to everyone, enter from the east on turns 3 and 6. Blocks are the strategic map: streets are routes."
 	scn.faction_setup = ["federation", "zeon", "outland"]
 	scn.initial_node_specs = nodes
 	scn.initial_route_specs = routes
@@ -90,7 +90,8 @@ static func build_definition() -> Resource:
 	scn.initial_base_specs = []
 	scn.initial_force_specs = START_FORCES.duplicate(true)
 	scn.scheduled_arrival_specs = ARRIVALS.duplicate(true)
-	scn.initial_relationships = {"federation:outland": 1, "federation:zeon": 0, "zeon:outland": 1}
+	# Outland is hostile to everyone (user decision 2026-12-02). 0 = HOSTILE.
+	scn.initial_relationships = {"federation:outland": 0, "federation:zeon": 0, "zeon:outland": 0}
 	return scn
 
 

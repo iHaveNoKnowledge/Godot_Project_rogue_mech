@@ -212,6 +212,9 @@ func _test_action_caller_compatibility() -> void:
 	var battle_id: String = str(def_res.get("battle_id", ""))
 	GlobalData.board.current_sector = 1
 	GlobalData.board.current_tile = Vector2i(3, 2) # node_frontier_city
+	# The strategic node id is the player position authority (C2.6); the board
+	# tile alone is only a fallback when no node id is set.
+	CampaignPlayerMovement.set_current_node_id("node_frontier_city")
 	var int_check = CampaignBaseDefense.can_intervene(battle_id)
 	_check(int_check.get("ok", false), "Player can intervene using canonical player faction")
 	_check(int_check.get("player_faction") == "federation", "Intervention receipt reports canonical player faction")

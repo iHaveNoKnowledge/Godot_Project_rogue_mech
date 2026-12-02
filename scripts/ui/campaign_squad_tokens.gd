@@ -6,10 +6,13 @@ extends RefCounted
 ##
 ## Squads appear as tokens on the block they stand on, G-Gen / SRW style.
 ## Read-only view over existing owners; it owns no state of its own:
-##   - CampaignPlayerForce detachments -> the player's tokens (player faction
-##     colour, white ring so they read as "yours")
+##   - CampaignPlayerForce detachments -> the player's tokens (player colour,
+##     white ring so they read as "yours")
 ##   - CampaignForce (NPC squads)      -> faction-coloured tokens
-##   - CampaignPlayerMovement node     -> the convoy marker (gold diamond)
+##   - CampaignPlayerMovement node     -> the convoy marker (player-colour diamond)
+## Colours come from CampaignMapColors (map slot colours: the player is always
+## blue). Every token has a drop shadow and a dark outline so it never blends
+## into the tint of the block under it.
 ## build_tokens() is pure (arrays in, layout out) so it is testable headless;
 ## draw() only paints. Nothing here moves, creates or changes a squad: movement
 ## stays with CampaignPlayerForceAction / CampaignForceMovement. A unit that
@@ -17,6 +20,7 @@ extends RefCounted
 ## ---------------------------------------------------------------------------
 
 const FactionSystem = preload("res://scripts/systems/faction_system.gd")
+const CampaignMapColors = preload("res://scripts/ui/campaign_map_colors.gd")
 
 const KIND_PLAYER := "player"
 const KIND_NPC := "npc"
@@ -28,8 +32,10 @@ const GAP := 6.0
 const PER_ROW := 4
 const CONVOY_OFFSET := Vector2(0, -30)
 const CONVOY_SIZE := 10.0
-const COLOR_CONVOY := Color(0.95, 0.78, 0.25, 1.0)
-const COLOR_UNATTRIBUTED := Color(0.55, 0.58, 0.62, 1.0)
+const COLOR_UNATTRIBUTED := CampaignMapColors.COLOR_UNKNOWN
+const COLOR_SHADOW := Color(0, 0, 0, 0.5)
+const COLOR_OUTLINE := Color(0.03, 0.03, 0.04, 0.95)
+const SHADOW_OFFSET := Vector2(2.0, 2.5)
 const ACTIVE_STATE := 0 # ACTIVE in both CampaignForce and CampaignPlayerForce
 ## How far a spent token's colour is pulled towards grey (0 = none, 1 = grey).
 const SPENT_GREY := 0.6
@@ -80,7 +86,7 @@ static func build_tokens(node_positions: Dictionary, npc_forces: Array, detachme
 			"node_id": convoy_node_id,
 			"faction": player_faction,
 			"position": (node_positions[convoy_node_id] as Vector2) + CONVOY_OFFSET,
-			"color": COLOR_CONVOY,
+			"color": color_for_faction(player_faction),
 			"label": "",
 			"radius": CONVOY_SIZE,
 			"spent": spent.has(CONVOY_ID),
@@ -106,10 +112,9 @@ static func tokens_on_node(tokens: Array, node_id: String) -> Array:
 	return out
 
 
+## Map colour of a faction (slot colours; battle paint is not used here).
 static func color_for_faction(faction_id: String) -> Color:
-	if faction_id != "" and FactionSystem.has_faction(faction_id):
-		return FactionSystem.get_faction_paint(faction_id)["base"]
-	return COLOR_UNATTRIBUTED
+	return CampaignMapColors.color_for(faction_id)
 
 
 static func draw(canvas: CanvasItem, tokens: Array, font: Font) -> void:
@@ -121,16 +126,17 @@ static func draw(canvas: CanvasItem, tokens: Array, font: Font) -> void:
 			# Used its move this turn: greyed out, like a unit that has acted.
 			col = col.lerp(Color(0.35, 0.36, 0.38, 1.0), SPENT_GREY)
 		if str(t.get("kind", "")) == KIND_CONVOY:
-			var diamond := PackedVector2Array([
-				pos + Vector2(0, -r), pos + Vector2(r, 0), pos + Vector2(0, r), pos + Vector2(-r, 0)])
+			# The convoy is yours: player colour, white edge, dark outline, shadow.
+			var diamond := _diamond(pos, r)
+			canvas.draw_colored_polygon(_diamond(pos + SHADOW_OFFSET, r), COLOR_SHADOW)
+			canvas.draw_polyline(_closed(_diamond(pos, r + 1.5)), COLOR_OUTLINE, 3.0, true)
 			canvas.draw_colored_polygon(diamond, col)
-			var outline := diamond.duplicate()
-			outline.append(diamond[0])
-			canvas.draw_polyline(outline, Color(0.1, 0.08, 0.02, 1.0), 2.0, true)
+			canvas.draw_polyline(_closed(diamond), Color(1, 1, 1, 0.95), 2.0, true)
 			continue
-		canvas.draw_circle(pos + Vector2(1.5, 2.0), r, Color(0, 0, 0, 0.45))
+		canvas.draw_circle(pos + SHADOW_OFFSET, r + 1.5, COLOR_SHADOW)
+		canvas.draw_circle(pos, r + 2.5, COLOR_OUTLINE)
 		canvas.draw_circle(pos, r, col)
-		var ring := Color(1, 1, 1, 0.95) if str(t.get("kind", "")) == KIND_PLAYER else Color(0.05, 0.05, 0.06, 0.95)
+		var ring := Color(1, 1, 1, 0.95) if str(t.get("kind", "")) == KIND_PLAYER else COLOR_OUTLINE
 		canvas.draw_arc(pos, r, 0.0, TAU, 32, ring, 2.5, true)
 		var label := str(t.get("label", ""))
 		if font != null and label != "":
@@ -138,6 +144,16 @@ static func draw(canvas: CanvasItem, tokens: Array, font: Font) -> void:
 			var w := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 			canvas.draw_string(font, pos + Vector2(-w * 0.5, fs * 0.35), label,
 				HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, 1))
+
+
+static func _diamond(pos: Vector2, r: float) -> PackedVector2Array:
+	return PackedVector2Array([pos + Vector2(0, -r), pos + Vector2(r, 0), pos + Vector2(0, r), pos + Vector2(-r, 0)])
+
+
+static func _closed(points: PackedVector2Array) -> PackedVector2Array:
+	var out := points.duplicate()
+	out.append(points[0])
+	return out
 
 
 static func _squad_token(rec: Variant, kind: String, faction_id: String, node_positions: Dictionary) -> Dictionary:

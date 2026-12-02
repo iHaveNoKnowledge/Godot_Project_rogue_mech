@@ -172,5 +172,28 @@ static func adjacency_pairs(blocks: Array) -> Array:
 	return pairs
 
 
+## Drawing path for a route between two blocks (C5-18): from block A's centre
+## straight to its edge, across the street the two blocks share (at the middle
+## of the shared stretch), then to block B's centre. Each leg stays inside A, the
+## street, or B, so the line never crosses a third block. Blocks that do not
+## share a street fall back to a straight centre-to-centre line. Pure geometry.
+static func route_path(a: Dictionary, b: Dictionary) -> PackedVector2Array:
+	var ra: Rect2 = a["rect"]
+	var rb: Rect2 = b["rect"]
+	var ca := ra.get_center()
+	var cb := rb.get_center()
+	var my := (maxf(ra.position.y, rb.position.y) + minf(ra.end.y, rb.end.y)) * 0.5
+	var mx := (maxf(ra.position.x, rb.position.x) + minf(ra.end.x, rb.end.x)) * 0.5
+	if absf(ra.end.x + STREET - rb.position.x) < 0.5:
+		return PackedVector2Array([ca, Vector2(ra.end.x, my), Vector2(rb.position.x, my), cb])
+	if absf(rb.end.x + STREET - ra.position.x) < 0.5:
+		return PackedVector2Array([ca, Vector2(ra.position.x, my), Vector2(rb.end.x, my), cb])
+	if absf(ra.end.y + STREET - rb.position.y) < 0.5:
+		return PackedVector2Array([ca, Vector2(mx, ra.end.y), Vector2(mx, rb.position.y), cb])
+	if absf(rb.end.y + STREET - ra.position.y) < 0.5:
+		return PackedVector2Array([ca, Vector2(mx, ra.position.y), Vector2(mx, rb.end.y), cb])
+	return PackedVector2Array([ca, cb])
+
+
 static func _overlap(a0: float, a1: float, b0: float, b1: float) -> float:
 	return maxf(0.0, minf(a1, b1) - maxf(a0, b0))

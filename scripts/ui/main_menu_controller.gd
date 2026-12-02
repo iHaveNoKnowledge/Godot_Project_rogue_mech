@@ -91,6 +91,11 @@ func _create_ui() -> void:
 	war_btn.pressed.connect(_on_war_mode_pressed)
 	vbox.add_child(war_btn)
 
+	# Training Room — scaffold only (no combat sim yet)
+	var training_btn = _make_button("TRAINING  //  ROOM", false)
+	training_btn.pressed.connect(_on_training_room_pressed)
+	vbox.add_child(training_btn)
+
 	# Continue — secondary
 	var continue_btn = _make_button("CONTINUE", false)
 	continue_btn.pressed.connect(_on_continue)
@@ -305,6 +310,10 @@ func _on_theme_chosen(theme_id: String) -> void:
 func _on_war_mode_pressed() -> void:
 	GlobalData.reset_run_data()
 	GameManager.enter_war()
+
+
+func _on_training_room_pressed() -> void:
+	GameManager.enter_training_room()
 
 
 func _on_continue() -> void:

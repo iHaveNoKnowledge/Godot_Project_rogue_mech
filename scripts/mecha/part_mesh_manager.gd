@@ -22,9 +22,9 @@ var _ghost_mat: StandardMaterial3D = null
 # also cuts draw-state changes. Armor paint varies by color -> keyed by html.
 static var _shared_armor_mats: Dictionary = {}
 static var _shared_dark_trim_mat: ShaderMaterial = null
-static var _shared_frame_mat: ShaderMaterial = null
-static var _shared_chrome_mat: ShaderMaterial = null
-static var _shared_eye_mat: ShaderMaterial = null
+static var _shared_frame_mat: Material = null
+static var _shared_chrome_mat: Material = null
+static var _shared_eye_mat: Material = null
 static var _shared_holo_mat: StandardMaterial3D = null
 static var _shared_pilot_mat: StandardMaterial3D = null
 static var _shared_visor_mat: StandardMaterial3D = null
@@ -34,7 +34,10 @@ const COCKPIT_BLENDER_GLB := "res://assets/models/mech_cockpit_tub.glb"
 ## Hybrid Blender/procedural switch. true = use Blender .glb/.tscn when the
 ## ArmorPart assigns mesh_scene/inner_frame_scene, otherwise fall back to the
 ## procedural builders. false = force procedural for every slot (debug/art check).
-@export var use_blender_models: bool = true
+## Off for now: the Blender armor GLBs (blue set) were generated as full-body meshes and then
+## cut by AI, so plates float and the chest armor covers the inner frame. Procedural frames and
+## armor render cleanly until the armor meshes are re-authored.
+@export var use_blender_models: bool = false
 var is_cockpit_open: bool = false
 var is_cockpit_pilot_seated: bool = false
 var _cockpit_tween: Tween = null
@@ -1343,41 +1346,34 @@ func _spawn_break_vfx(slot_name: String) -> void:
 # Helper materials for inner frame & armor - REALISTIC PBR VALUES
 # Painted surfaces are dielectric (metallic ~0), brushed metal is ~0.7-0.85, chrome is refined but not mirror
 # All shared class-wide (see _shared_* cache): identical params, never mutated.
-func _get_dark_frame_material() -> ShaderMaterial:
+func _get_dark_frame_material() -> Material:
 	if _shared_frame_mat == null or not is_instance_valid(_shared_frame_mat):
-		var mat = ShaderMaterial.new()
-		mat.shader = MASTER_PBR_SHADER
-		mat.set_shader_parameter("primary_color", Color(0.14, 0.16, 0.20))
-		mat.set_shader_parameter("metallic", 0.35)
-		mat.set_shader_parameter("roughness", 0.62)
-		mat.set_shader_parameter("panel_grid_scale", 0.0)
-		mat.set_shader_parameter("edge_wear", 0.12)
-		mat.set_shader_parameter("rim_strength", 0.05)
-		_apply_polyhaven_pbr(mat, 2.0, 0.6)
+		# Plain PBR material: the procedural arm/leg frames built on the master shader did not draw
+		# in the training room (the mesh is in the tree, but the shader material renders nothing).
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.14, 0.16, 0.20)
+		mat.metallic = 0.35
+		mat.roughness = 0.62
 		_shared_frame_mat = mat
 	return _shared_frame_mat
 
-func _get_chrome_material() -> ShaderMaterial:
+func _get_chrome_material() -> Material:
 	if _shared_chrome_mat == null or not is_instance_valid(_shared_chrome_mat):
-		var mat = ShaderMaterial.new()
-		mat.shader = MASTER_PBR_SHADER
-		mat.set_shader_parameter("primary_color", Color(0.72, 0.74, 0.78))
-		mat.set_shader_parameter("metallic", 0.88)
-		mat.set_shader_parameter("roughness", 0.32)
-		mat.set_shader_parameter("panel_grid_scale", 0.0)
-		mat.set_shader_parameter("edge_wear", 0.04)
-		mat.set_shader_parameter("rim_strength", 0.06)
+		# Plain PBR, same reason as the dark frame material (master shader meshes did not draw).
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.72, 0.74, 0.78)
+		mat.metallic = 0.88
+		mat.roughness = 0.32
 		_shared_chrome_mat = mat
 	return _shared_chrome_mat
 
-func _get_eye_sensor_material() -> ShaderMaterial:
+func _get_eye_sensor_material() -> Material:
 	if _shared_eye_mat == null or not is_instance_valid(_shared_eye_mat):
-		var mat = ShaderMaterial.new()
-		mat.shader = MASTER_PBR_SHADER
-		mat.set_shader_parameter("primary_color", Color(1.0, 0.12, 0.20))
-		mat.set_shader_parameter("emission_color", Color(1.0, 0.15, 0.25))
-		mat.set_shader_parameter("emission_energy", 5.0)
-		mat.set_shader_parameter("pulse_speed", 2.0)
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(1.0, 0.12, 0.20)
+		mat.emission_enabled = true
+		mat.emission = Color(1.0, 0.15, 0.25)
+		mat.emission_energy_multiplier = 5.0
 		_shared_eye_mat = mat
 	return _shared_eye_mat
 

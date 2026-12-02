@@ -56,6 +56,14 @@ var _strike_idx: int = 0
 var _pending_strikes: int = 0
 var _completed_pending: bool = false
 
+# Retargeted attack source (MechaClipRetarget, injected by MechaAnimation). When it can play the
+# current Mech_Attack clip, the pose comes from its skeleton; timing stays in this class.
+var clip_source: MechaClipRetarget = null
+const ATTACK_CLIP_PATH := "res://scenes/mecha/animations/innerframe_attack_clips.glb"
+# On: a swing is shown on the skinned innerframe model (AttackRigDisplay) while the pivot armor is
+# hidden. The pivot path remains for every other pose and for turning this off for comparison.
+static var use_retargeted_attack: bool = true
+
 # ── Melee retarget mode ────────────────────────────────────────────────────
 # Source clips (UE-mannequin AF takes, Rigify Mech_00 takes) rest in a
 # different pose than the game pivots (AF upperarm_r rests at (-62,1,1)deg,
@@ -96,6 +104,26 @@ func _ready() -> void:
 	_ensure_library_cached()
 
 
+## Timing data for the retargeted attack clips (strike moments, length, rest). Their names
+## override any same-named FBX entries, because the retargeted GLB is the intended source.
+static func _load_attack_clip_library() -> void:
+	if not ResourceLoader.exists(ATTACK_CLIP_PATH):
+		return
+	var packed: PackedScene = load(ATTACK_CLIP_PATH)
+	if packed == null or not packed.can_instantiate():
+		return
+	var inst: Node = packed.instantiate()
+	var ap: AnimationPlayer = _find_player_recursive(inst)
+	if ap != null:
+		for anim_name in ap.get_animation_list():
+			if not str(anim_name).begins_with("Mech_Attack"):
+				continue
+			var anim: Animation = ap.get_animation(anim_name)
+			_cached_anim_library[anim_name] = anim
+			_cached_track_maps[anim_name] = _build_track_map(anim)
+	inst.queue_free()
+
+
 static func _ensure_library_cached() -> void:
 	if _initialized_library:
 		# AF clips load lazily on top of the base library so a retry after a
@@ -126,6 +154,7 @@ static func _ensure_library_cached() -> void:
 					_cached_anim_library[anim_name] = anim
 					_cached_track_maps[anim_name] = _build_track_map(anim)
 			inst.queue_free()
+	_load_attack_clip_library()
 	_load_af_clips()
 
 
@@ -969,11 +998,47 @@ func _eval_sword_kinematics(combo_step: int, phase: float, is_left: bool) -> Dic
 
 
 ## Blends keyframe rotations onto the mech's joints dictionary
+## Public: an active swing is currently driven by the retargeted attack clip (owns the whole body).
+func clip_attack_active() -> bool:
+	return is_melee_active() and _uses_clip_attack()
+
+
+## True when the current swing is a Mech_Attack clip that the retargeted source can play.
+func _uses_clip_attack() -> bool:
+	return use_retargeted_attack and clip_source != null \
+		and current_anim_name.begins_with("Mech_Attack") and clip_source.has_clip(current_anim_name)
+
+
+## Full-body attack pose from the retargeted source at this swing's time. Blends against the pose
+## already on the pivots while the swing fades in or out (blend < 1).
+func _apply_clip_attack(joints: Dictionary, blend: float) -> void:
+	var before: Dictionary = {}
+	if blend < 0.999:
+		for key in joints:
+			var node = joints[key]
+			if node is Node3D and is_instance_valid(node):
+				before[key] = (node as Node3D).rotation
+	var body_base_y: float = (joints.get("original_body_pos", Vector3.ZERO) as Vector3).y
+	clip_source.sample_clip_at(current_anim_name, anim_time, joints, body_base_y)
+	if blend < 0.999:
+		for key in before:
+			var node := joints[key] as Node3D
+			if node == null or not is_instance_valid(node):
+				continue
+			var prev: Vector3 = before[key]
+			var target := node.rotation
+			node.rotation = Vector3(lerp_angle(prev.x, target.x, blend),
+				lerp_angle(prev.y, target.y, blend),
+				lerp_angle(prev.z, target.z, blend))
+
+
 func apply_to_joints(joints: Dictionary, master_weight: float = 1.0, apply_legs: bool = false) -> void:
 	# 1. Main action animation (Melee, Die, GetHit, Shoulder)
 	var effective_main := blend_weight * master_weight
 	if effective_main > 0.001:
-		if melee_mode and current_anim_name.begins_with("AF_") and _af_retarget_data.has(current_anim_name):
+		if _uses_clip_attack():
+			_apply_clip_attack(joints, effective_main)
+		elif melee_mode and current_anim_name.begins_with("AF_") and _af_retarget_data.has(current_anim_name):
 			var sword_pose := _sample_vector_retarget(current_anim_name, anim_time, combo_index, melee_hand == "left", apply_legs)
 			for joint_key in sword_pose:
 				var node: Node3D = joints.get(joint_key + "_mesh", null)

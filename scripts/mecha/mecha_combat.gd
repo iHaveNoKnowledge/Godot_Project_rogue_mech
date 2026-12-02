@@ -143,47 +143,129 @@ func _physics_process(delta: float) -> void:
 		MechFacing.turn_toward(mecha, target_angle, 12.0 * delta)
 
 
-func _aim_from_camera() -> Vector3:
-	var cam = get_viewport().get_camera_3d()
+## ---- Aim authority -------------------------------------------------------
+## This is the ONLY place that decides where the mech is aiming. Ranged fire, melee swings,
+## missile launches, facing and the visual aim point all read get_aim_solution(). Nothing else
+## casts its own crosshair ray. Same rules in every mode (campaign, training room, arena).
+
+const AIM_MASK := 1 | 2 | 4 | 8          # ground, solid cover, hitboxes, enemies
+const AIM_RANGE := 500.0                  # crosshair ray length
+const AIM_FALLBACK := 50.0                # no camera / nothing hit: this far along forward
+const CLOSE_ASSIST_RANGE := 6.0           # enemies this close can be assisted onto
+const CLOSE_ASSIST_MIN_DOT := 0.5         # ~60 degrees either side of the camera forward
+const TARGET_CHEST_OFFSET := Vector3(0, 1.0, 0)
+
+
+## Pure: index of the nearest candidate inside `max_range` of `origin` and inside the forward cone
+## (flat, Y ignored). Returns -1 when none qualifies. Used by the close-range assist.
+static func pick_close_target(origin: Vector3, forward: Vector3, candidates: Array, max_range: float, min_dot: float) -> int:
+	var fwd := Vector3(forward.x, 0.0, forward.z)
+	if fwd.length() < 0.001:
+		return -1
+	fwd = fwd.normalized()
+	var best := -1
+	var best_dist := INF
+	for i in candidates.size():
+		var p: Vector3 = candidates[i]
+		var flat := Vector3(p.x - origin.x, 0.0, p.z - origin.z)
+		var dist := flat.length()
+		if dist < 0.01 or dist > max_range:
+			continue
+		if fwd.dot(flat / dist) < min_dot:
+			continue
+		if dist < best_dist:
+			best_dist = dist
+			best = i
+	return best
+
+
+## The single aim solution for this frame:
+##   point     world point the shot / swing / missile is aimed at
+##   direction unit vector from the camera toward that point (facing and missiles use it)
+##   target    the locked or assisted enemy node, or null when aiming at the world
+##   assisted  true when the close-range assist moved the aim onto an enemy
+func get_aim_solution() -> Dictionary:
+	var result := {"point": Vector3.ZERO, "direction": Vector3.FORWARD, "target": null, "assisted": false}
+	if mecha == null:
+		return result
+	var fallback_fwd := -mecha.global_transform.basis.z.normalized()
+	var fallback := {"point": mecha.global_position + fallback_fwd * AIM_FALLBACK,
+		"direction": fallback_fwd, "target": null, "assisted": false}
+
+	var vp := get_viewport() if is_inside_tree() else null
+	var cam: Camera3D = vp.get_camera_3d() if vp else null
 	if cam == null:
-		return -mecha.global_transform.basis.z
-	var ray_origin = cam.global_position
-	var ray_dir = -cam.global_transform.basis.z
-	if lock_on_target and is_instance_valid(lock_on_target):
-		ray_dir = (lock_on_target.global_position + Vector3(0, 1.0, 0) - ray_origin).normalized()
-	return ray_dir
+		return fallback
 
+	var center := vp.get_visible_rect().size / 2.0
+	var ray_origin := cam.project_ray_origin(center)
+	var ray_dir := cam.project_ray_normal(center)
 
-## Resolves where the guns are pointed this frame: a locked target directly,
-## otherwise the crosshair ray against the world (same collision mask the fire
-## path uses), falling back 50 m along the camera when nothing is hit.
-func resolve_aim_point() -> Vector3:
-	if lock_on_target and is_instance_valid(lock_on_target):
-		return lock_on_target.global_position + Vector3(0, 1.0, 0)
-	if not is_inside_tree():
-		return Vector3.ZERO if mecha == null else mecha.global_position
-	var vp := get_viewport()
-	if vp == null:
-		return mecha.global_position + (-mecha.global_transform.basis.z * 50.0) if mecha else Vector3.ZERO
-	var cam := vp.get_camera_3d()
-	if cam == null:
-		return mecha.global_position + (-mecha.global_transform.basis.z * 50.0) if mecha else Vector3.ZERO
-	var ray_origin := cam.project_ray_origin(vp.get_visible_rect().size / 2.0)
-	var ray_dir := cam.project_ray_normal(vp.get_visible_rect().size / 2.0)
-
+	var point := ray_origin + ray_dir * AIM_RANGE
+	var target: Node3D = null
 	var world_3d := vp.get_world_3d()
-	if world_3d == null:
-		return ray_origin + ray_dir * 500.0
-	var space_state := world_3d.direct_space_state
-	if space_state == null:
-		return ray_origin + ray_dir * 500.0
+	if world_3d and world_3d.direct_space_state:
+		var query := PhysicsRayQueryParameters3D.create(ray_origin, point)
+		query.collision_mask = AIM_MASK
+		query.exclude = [mecha.get_rid()]
+		var hit := world_3d.direct_space_state.intersect_ray(query)
+		if hit:
+			point = hit["position"]
 
-	var query := PhysicsRayQueryParameters3D.create(ray_origin, ray_origin + ray_dir * 500.0)
-	query.collision_mask = 10
-	var result := space_state.intersect_ray(query)
-	if result:
-		return result["position"]
-	return ray_origin + ray_dir * 500.0
+	if lock_on_target and is_instance_valid(lock_on_target):
+		target = lock_on_target
+		point = lock_on_target.global_position + TARGET_CHEST_OFFSET
+	else:
+		var assist := _close_assist_enemy(ray_dir, point)
+		if assist != null:
+			target = assist
+			point = assist.global_position + TARGET_CHEST_OFFSET
+			result["assisted"] = true
+
+	result["point"] = point
+	result["target"] = target
+	var dir := point - ray_origin
+	result["direction"] = dir.normalized() if dir.length() > 0.001 else ray_dir
+	return result
+
+
+## Nearest live enemy the crosshair is effectively on, when it is closer than the crosshair hit.
+func _close_assist_enemy(camera_forward: Vector3, crosshair_point: Vector3) -> Node3D:
+	var origin := mecha.global_position
+	var enemies: Array = []
+	for e in get_tree().get_nodes_in_group("enemy"):
+		if e is Node3D and is_instance_valid(e) and _is_live_enemy(e):
+			enemies.append(e)
+	var positions: Array = []
+	for e in enemies:
+		positions.append((e as Node3D).global_position)
+	var idx := pick_close_target(origin, camera_forward, positions, CLOSE_ASSIST_RANGE, CLOSE_ASSIST_MIN_DOT)
+	if idx < 0:
+		return null
+	var enemy_dist := Vector2(positions[idx].x - origin.x, positions[idx].z - origin.z).length()
+	var crosshair_dist := Vector2(crosshair_point.x - origin.x, crosshair_point.z - origin.z).length()
+	if enemy_dist >= crosshair_dist:
+		return null
+	return enemies[idx]
+
+
+func _is_live_enemy(e: Node) -> bool:
+	if bool(e.get("ragdolled")):
+		return false
+	var hs = e.get("health_system")
+	if hs is Node and bool((hs as Node).get("is_destroyed")):
+		return false
+	return true
+
+
+func _aim_from_camera() -> Vector3:
+	var sol := get_aim_solution()
+	return sol.get("direction", -mecha.global_transform.basis.z)
+
+
+## Where the guns are pointed this frame. Thin wrapper over the aim authority.
+func resolve_aim_point() -> Vector3:
+	return get_aim_solution().get("point", Vector3.ZERO)
 
 
 func fire_weapon() -> void:

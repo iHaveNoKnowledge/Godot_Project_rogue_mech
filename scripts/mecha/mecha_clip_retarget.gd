@@ -26,6 +26,17 @@ const CLIP_ALIASES := {
 	MechaRig.CLIP_RUN: "RunCycle",
 }
 
+## Melee attack clips: one GLB skin (same 85-joint innerframe skeleton as the run) carrying
+## the six Mech_Attack* animations, retargeted from the ARP source in Blender. Unlike the run,
+## attacks are NOT looped: MechaActionAnimator owns their timing and drives them through
+## sample_clip_at(), so strike and completion events stay in one place.
+const ATTACK_SOURCE := "res://scenes/mecha/animations/innerframe_attack_clips.glb"
+const ATTACK_CLIPS: Array = [
+	"Mech_Attack1_L", "Mech_Attack1_R",
+	"Mech_Attack2_L", "Mech_Attack2_R",
+	"Mech_Attack3_L", "Mech_Attack3_R",
+]
+
 # The run clip's ground speed, measured from the baked cycle itself:
 # stride x cadence-per-unit-rate. Rebaked clip (grounded stride ~4.85m,
 # cadence/rate ~1.75): rate = h_speed / 8.5 holds sync ~= 1.0 through cruise.
@@ -77,6 +88,12 @@ const HINGE_JOINTS: Dictionary = {
 const BODY_PITCH_SCALE := 0.7
 const THIGH_BOOST := 1.15
 const THIGH_MAX := 1.40 # ~80 deg
+# Melee attack clips (Mech_Attack*) use wider limits: the source swings the thigh ~87 deg at the
+# strike, which the run limit clipped flat. The torso and twist limits keep the attack within the
+# ranges the rig was designed for (R24: yaw ~21.5 deg, roll ~7.5 deg); the run keeps its own values.
+const ATTACK_THIGH_MAX := 1.6 # ~92 deg
+const ATTACK_TORSO_PITCH_MAX := 0.8 # ~46 deg
+const ATTACK_TORSO_TWIST_MAX := 0.25 # ~14 deg (yaw and roll)
 const SHIN_BOOST := 1.1
 const SHIN_MIN := -2.18 # ~-125 deg
 # Ankle clamp: the baked clip carries a strongly asymmetric right foot
@@ -110,6 +127,12 @@ var _rest_flex: Dictionary = {}
 var _rest_hip_y: float = 0.0
 var _orig_body_y: float = 0.0
 var _body_seeded: bool = false
+# Elbow bend direction, held across frames: the sagittal reading is unreliable when an arm points
+# out to the side, so the sign only changes when that reading is clearly defined.
+var _elbow_sign: float = 1.0
+var _elbow_locked: bool = false
+# Rest position of each arm pivot, captured before the first attack moves it.
+var _pivot_rest: Dictionary = {}
 
 
 func _ready() -> void:
@@ -117,7 +140,54 @@ func _ready() -> void:
 		_build_source(clip_name, String(CLIP_SOURCES[clip_name]))
 	if _sources.has(MechaRig.CLIP_RUN):
 		_use_source(MechaRig.CLIP_RUN)
+	_build_attack_sources()
 	register_json_clip(MechaRig.CLIP_SPRINT_KIMODO, SPRINT_JSON_PATH)
+
+
+## One instance of the attack GLB serves every attack clip: the skeleton is shared and each
+## clip is a separate animation on the same AnimationPlayer. Non-looping, manual stepping.
+func _build_attack_sources() -> void:
+	if not ResourceLoader.exists(ATTACK_SOURCE):
+		return
+	var packed: PackedScene = load(ATTACK_SOURCE)
+	if packed == null or not packed.can_instantiate():
+		return
+	var inst: Node = packed.instantiate()
+	add_child(inst)
+	_free_meshes(inst)
+	var skel := _find_skeleton(inst)
+	var pl := _find_player(inst)
+	if skel == null or pl == null:
+		inst.queue_free()
+		return
+	pl.playback_process_mode = AnimationPlayer.ANIMATION_PROCESS_MANUAL
+	for clip_name in ATTACK_CLIPS:
+		if not pl.has_animation(clip_name):
+			continue
+		pl.get_animation(clip_name).loop_mode = Animation.LOOP_NONE
+		_sources[clip_name] = {"skeleton": skel, "player": pl, "anim_name": clip_name}
+
+
+## Pose for an attack clip at an explicit clip time, written onto the pivots like advance_and_apply.
+## Switches the active source if needed and remembers where the run left off. Returns false when
+## the clip is unknown, so the caller can keep its procedural fallback.
+func sample_clip_at(clip_name: String, t: float, joints: Dictionary, body_base_y: float) -> bool:
+	if not _sources.has(clip_name) or _json_clips.has(clip_name):
+		return false
+	if active_clip != clip_name:
+		_use_source(clip_name)
+	if player == null:
+		return false
+	player.seek(clampf(t, 0.0, player.current_animation_length), true)
+	_apply_pose(joints, body_base_y)
+	return true
+
+
+## Remembers the playback position of the source we are leaving, so the run resumes where it was.
+func _store_position() -> void:
+	if active_clip == "" or player == null or not _sources.has(active_clip):
+		return
+	_sources[active_clip]["pos"] = player.current_animation_position
 
 
 ## Registers a transfer-baked JSON clip (MechaJsonClip). No-ops when the
@@ -165,6 +235,10 @@ func _use_source(clip_name: String) -> void:
 	var src: Dictionary = _sources.get(clip_name, {})
 	if src.is_empty():
 		return
+	if active_clip != clip_name:
+		_store_position()
+		if clip_name.begins_with("Mech_Attack"):
+			_elbow_locked = false # a new swing re-reads its elbow bend direction
 	skeleton = src["skeleton"]
 	player = src["player"]
 	active_clip = clip_name
@@ -172,7 +246,11 @@ func _use_source(clip_name: String) -> void:
 	_cache_rest()
 	var anim_name: String = src.get("anim_name", clip_name)
 	player.play(anim_name)
-	player.seek(randf() * player.current_animation_length, true)
+	var resume: float = float(src.get("pos", -1.0))
+	if resume >= 0.0:
+		player.seek(clampf(resume, 0.0, player.current_animation_length), true)
+	else:
+		player.seek(randf() * player.current_animation_length, true)
 
 
 func has_clip(clip_name: String) -> bool:
@@ -295,7 +373,8 @@ func _apply_pose(joints: Dictionary, body_base_y: float) -> void:
 			continue
 		var swing := wrapf(_segment_pitch(_pose_dir(bone, child)) - float(_rest_pitch.get(bone, 0.0)), -PI, PI)
 		if bone == MechaRig.BONE_THIGH_L or bone == MechaRig.BONE_THIGH_R:
-			swing = clampf(swing * THIGH_BOOST, -THIGH_MAX, THIGH_MAX)
+			var thigh_max := ATTACK_THIGH_MAX if _is_attack() else THIGH_MAX
+			swing = clampf(swing * THIGH_BOOST, -thigh_max, thigh_max)
 		pivot.rotation.x = swing
 		pivot.rotation.y = 0.0
 		pivot.rotation.z = 0.0
@@ -305,8 +384,12 @@ func _apply_pose(joints: Dictionary, body_base_y: float) -> void:
 		if pivot == null:
 			continue
 		var pair: Array = HINGE_JOINTS[key]
-		var flex_now := _hinge_angle(_pose_dir(pair[0], pair[1]), pair[0], pair[1], false)
-		var flex := wrapf(flex_now - float(_rest_flex.get(key, 0.0)), -PI, PI)
+		var flex: float
+		if _is_attack() and key.begins_with("forearm"):
+			flex = _elbow_flex_attack(pair[0], pair[1])
+		else:
+			var flex_now := _hinge_angle(_pose_dir(pair[0], pair[1]), pair[0], pair[1], false)
+			flex = wrapf(flex_now - float(_rest_flex.get(key, 0.0)), -PI, PI)
 		if key == "shin_left" or key == "shin_right":
 			flex = maxf(flex * SHIN_BOOST, SHIN_MIN)
 		if key == "foot_left" or key == "foot_right":
@@ -346,6 +429,10 @@ func _apply_torso(pivot: Node3D) -> void:
 	else:
 		pivot.rotation.y = 0.0
 		pivot.rotation.z = 0.0
+	if _is_attack():
+		pivot.rotation.x = clampf(pivot.rotation.x, -ATTACK_TORSO_PITCH_MAX, ATTACK_TORSO_PITCH_MAX)
+		pivot.rotation.y = clampf(pivot.rotation.y, -ATTACK_TORSO_TWIST_MAX, ATTACK_TORSO_TWIST_MAX)
+		pivot.rotation.z = clampf(pivot.rotation.z, -ATTACK_TORSO_TWIST_MAX, ATTACK_TORSO_TWIST_MAX)
 
 
 func _apply_arm(pivot: Node3D, bone: String, child: String) -> void:
@@ -355,6 +442,57 @@ func _apply_arm(pivot: Node3D, bone: String, child: String) -> void:
 		return
 	var q := Quaternion(r_dir, p_dir)
 	pivot.quaternion = q
+	if _is_attack():
+		_follow_shoulder(pivot, bone)
+	else:
+		_restore_pivot_rest(pivot)
+
+
+## True while an attack clip is the active source. Only these clips get the attack limits.
+func _is_attack() -> bool:
+	return active_clip.begins_with("Mech_Attack")
+
+
+## Shoulder follow: the arm pivot moves with its joint, so the shoulder stays attached when the
+## torso bends. Without this the arm pivots (siblings of the body) stay put and the body plates
+## drift away from the shoulders, which reads as floating armor.
+func _follow_shoulder(pivot: Node3D, bone: String) -> void:
+	var idx := _bone_idx(bone)
+	if idx < 0:
+		return
+	var key := pivot.get_instance_id()
+	if not _pivot_rest.has(key):
+		_pivot_rest[key] = pivot.position
+	var rest_p: Vector3 = _pivot_rest[key]
+	var disp: Vector3 = skeleton.get_bone_global_pose(idx).origin - skeleton.get_bone_global_rest(idx).origin
+	pivot.position = rest_p + disp
+
+
+func _restore_pivot_rest(pivot: Node3D) -> void:
+	var key := pivot.get_instance_id()
+	if _pivot_rest.has(key):
+		pivot.position = _pivot_rest[key]
+
+
+## Elbow flexion for attack clips: the bend magnitude (angle between upper arm and forearm, minus
+## rest) with a stable sign. The sign follows the sagittal reading only when that reading is clearly
+## defined; otherwise the last sign is kept, so the elbow never flips across the strike.
+func _elbow_flex_attack(prox: String, mid: String) -> float:
+	var mag := _angle_between(_pose_dir(prox, mid), _pose_dir(mid, _distal_of(mid)))
+	var mag_rest := _angle_between(_rest_dir(prox, mid), _rest_dir(mid, _distal_of(mid)))
+	var sag := wrapf(_segment_pitch(_pose_dir(mid, _distal_of(mid))) - _segment_pitch(_pose_dir(prox, mid)), -PI, PI)
+	var sag_rest := wrapf(_segment_pitch(_rest_dir(mid, _distal_of(mid))) - _segment_pitch(_rest_dir(prox, mid)), -PI, PI)
+	var sag_rel := wrapf(sag - sag_rest, -PI, PI)
+	# A real elbow keeps its bend direction through one swing, so the sign is locked from the first
+	# clearly defined reading and not revised while the swing plays.
+	if not _elbow_locked and absf(sag_rel) > 0.35:
+		_elbow_sign = signf(sag_rel)
+		_elbow_locked = true
+	return _elbow_sign * (mag - mag_rest)
+
+
+static func _angle_between(a: Vector3, b: Vector3) -> float:
+	return acos(clampf(a.dot(b), -1.0, 1.0))
 
 
 func _apply_head(pivot: Node3D) -> void:

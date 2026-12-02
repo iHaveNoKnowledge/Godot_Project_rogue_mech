@@ -1439,15 +1439,18 @@ func _try_fire(slot: String, weapon: WeaponPart) -> void:
 	var mecha = get_parent()
 	if mecha == null:
 		return
-	var cam = get_viewport().get_camera_3d() if get_viewport() else null
+	# Single aim authority (MechaCombat.get_aim_solution). Read once per shot.
+	var aim := _aim_solution()
 
-	# Align mech facing immediately towards camera aim direction so the mech faces
+	# Align mech facing immediately towards the aim direction so the mech faces
 	# where it shoots, even if backpedaling or moving in another direction.
-	if cam != null:
-		var cam_fwd = -cam.global_transform.basis.z
-		cam_fwd.y = 0.0
-		if cam_fwd.length() > 0.01:
-			mecha.rotation.y = MechFacing.yaw_toward(cam_fwd)
+	# Facing uses the aim authority's direction (single source of truth), written through
+	# MechFacing so the yaw formula lives in one place.
+	if aim.has("direction"):
+		var aim_fwd: Vector3 = aim["direction"]
+		aim_fwd.y = 0.0
+		if aim_fwd.length() > 0.01:
+			mecha.rotation.y = MechFacing.yaw_toward(aim_fwd)
 
 	var spawn_pos = get_muzzle_world_pos(slot)
 	if spawn_pos == Vector3.INF:
@@ -1461,27 +1464,10 @@ func _try_fire(slot: String, weapon: WeaponPart) -> void:
 			var fside := "left" if slot == "left" else "right"
 			spawn_pos = mecha.global_position + mecha.global_transform.basis * FrameVariantResolver.hand_fallback_for(mecha, fside)
 
-	var target_point: Vector3
-	if cam != null and get_viewport():
-		var viewport_size = get_viewport().get_visible_rect().size
-		var center = viewport_size / 2.0
-		var ray_origin = cam.project_ray_origin(center)
-		var ray_dir = cam.project_ray_normal(center)
-		target_point = ray_origin + ray_dir * 500.0
-		var vp := get_viewport()
-		if vp and vp.get_world_3d() and vp.get_world_3d().direct_space_state:
-			var space_state := vp.get_world_3d().direct_space_state
-			var query := PhysicsRayQueryParameters3D.create(ray_origin, ray_origin + ray_dir * 500.0)
-			query.collision_mask = 1 | 2 | 4 | 8 # Ground (1), solid obstacles/buildings (2), hitboxes (4), enemies (8)
-			var result := space_state.intersect_ray(query)
-			if result:
-				target_point = result["position"]
-	else:
-		var fwd = -mecha.global_transform.basis.z.normalized()
-		target_point = spawn_pos + fwd * 500.0
+	var target_point: Vector3 = aim.get("point", spawn_pos + (-mecha.global_transform.basis.z.normalized()) * 500.0)
 
-	# Precise crosshair convergence: trajectory points directly from the weapon muzzle
-	# to the exact 3D world collision point targeted by the crosshair center.
+	# Precise convergence: the trajectory runs from the weapon muzzle to the aim point the
+	# authority resolved (crosshair hit, lock-on, or close-range assist).
 	var aim_dir: Vector3 = (target_point - spawn_pos).normalized()
 
 	# Fire through the shared core: it consumes cooldown/ammo/heat and spawns the
@@ -1611,8 +1597,7 @@ func _fire_missile_salvo(slot: String, weapon: WeaponPart, targets_dict: Diction
 	if mecha == null:
 		return
 
-	var cam := get_viewport().get_camera_3d()
-	var aim_dir := -cam.global_transform.basis.z.normalized() if cam else -mecha.global_transform.basis.z.normalized()
+	var aim_dir: Vector3 = _aim_solution().get("direction", -mecha.global_transform.basis.z.normalized())
 
 	# Flatten target queue according to missile count
 	var queue: Array[Node3D] = []
@@ -1678,39 +1663,32 @@ func _fire_missile_salvo(slot: String, weapon: WeaponPart, targets_dict: Diction
 	core.ammo_per_shot = saved_aps
 
 
+## The mech's single aim solution. MechaCombat owns it; weapons never cast their own crosshair ray.
+## Returns {} when the mech has no combat node, so callers fall back explicitly.
+func _aim_solution() -> Dictionary:
+	var mecha := get_parent() as Node3D
+	var combat = mecha.get_node_or_null("MechaCombat") if mecha else null
+	if combat and combat.has_method("get_aim_solution"):
+		return combat.get_aim_solution()
+	return {}
+
+
 func _melee_attack(hand: String, weapon: WeaponPart, is_loaded_blast: bool = true) -> void:
 	var mecha = get_parent()
-	var cam = get_viewport().get_camera_3d()
-	if cam == null or mecha == null:
+	if mecha == null:
 		return
 
-	var viewport_size = get_viewport().get_visible_rect().size
-	var center = viewport_size / 2.0
-	var ray_origin = cam.project_ray_origin(center)
-	var ray_dir = cam.project_ray_normal(center)
-
-	var target_point: Vector3 = ray_origin + ray_dir * 500.0
-	var vp := get_viewport()
-	if vp and vp.get_world_3d() and vp.get_world_3d().direct_space_state:
-		var space_state := vp.get_world_3d().direct_space_state
-		var query := PhysicsRayQueryParameters3D.create(ray_origin, ray_origin + ray_dir * 500.0)
-		query.collision_mask = 1 | 2 | 4 | 8
-		# Never aim at our own hull: without this the center ray clips the
-		# backpack/head on high camera angles, target_point lands on our own
-		# body behind the facing direction, and the mech spins AWAY from the
-		# enemy it is trying to hit.
-		if mecha != null:
-			query.exclude = [mecha.get_rid()]
-		var result := space_state.intersect_ray(query)
-		if result:
-			target_point = result["position"]
-	else:
-		target_point = ray_origin + ray_dir * 500.0
+	# Same aim authority as ranged fire. The authority already excludes our own hull, so the
+	# mech never turns away from the enemy it is swinging at.
+	var aim := _aim_solution()
+	if not aim.has("point"):
+		return
+	var target_point: Vector3 = aim["point"]
 
 	var dir = (target_point - mecha.global_position).normalized()
 	dir.y = 0.0
 	if dir.length() < 0.01:
-		dir = -cam.global_transform.basis.z
+		dir = -mecha.global_transform.basis.z
 		dir.y = 0.0
 	dir = dir.normalized()
 	if dir.length() > 0.01:
@@ -2086,26 +2064,9 @@ func _spawn_melee_trail(mecha: Node3D, direction: Vector3, weapon: WeaponPart = 
 
 
 func _check_melee_hit(mecha: Node3D, direction: Vector3, damage: float, weapon: WeaponPart = null, is_loaded_blast: bool = true) -> void:
-	var cam = get_viewport().get_camera_3d()
-	if cam == null:
-		return
-
-	var viewport_size = get_viewport().get_visible_rect().size
-	var center = viewport_size / 2.0
-	var ray_origin = cam.project_ray_origin(center)
-	var ray_dir = cam.project_ray_normal(center)
-
-	var aim_point: Vector3 = ray_origin + ray_dir * 10.0
-	var vp := get_viewport()
-	if vp and vp.get_world_3d() and vp.get_world_3d().direct_space_state:
-		var space_state := vp.get_world_3d().direct_space_state
-		var query := PhysicsRayQueryParameters3D.create(ray_origin, ray_origin + ray_dir * 10.0)
-		query.collision_mask = 8
-		if mecha != null:
-			query.exclude = [mecha.get_rid()]
-		var result := space_state.intersect_ray(query)
-		if result:
-			aim_point = result["position"]
+	# Hit location comes from the same aim authority as the swing itself.
+	var aim := _aim_solution()
+	var aim_point: Vector3 = aim.get("point", mecha.global_position + (-mecha.global_transform.basis.z) * 10.0)
 
 	var enemies = get_tree().get_nodes_in_group("enemy")
 	var lunge_dist = _melee_lunge_dist(weapon)
@@ -2387,12 +2348,11 @@ func _apply_recoil(weapon: WeaponPart) -> void:
 	if weapon == null:
 		return
 	var mecha = get_parent()
-	var cam = get_viewport().get_camera_3d() if get_viewport() else null
+	var aim := _aim_solution()
 
-	# Pull the mech backward along the camera aim direction if recoil_force configured.
-	if mecha != null and cam != null and weapon.recoil_force > 0.0:
-		var cam_basis = cam.global_transform.basis
-		var backward: Vector3 = cam_basis.z  # +Z faces AWAY from aim
+	# Pull the mech backward along the aim direction (single aim authority) if recoil_force configured.
+	if mecha != null and aim.has("direction") and weapon.recoil_force > 0.0:
+		var backward: Vector3 = -(aim["direction"] as Vector3)  # away from the aim point
 		backward.y = 0.0
 		if backward.length() > 0.01:
 			backward = backward.normalized()

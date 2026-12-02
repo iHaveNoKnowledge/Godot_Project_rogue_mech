@@ -22,3 +22,6 @@ scratch/
 
 # Tankmech preview snapshot artifact
 tools/tankmech_preview*.png
+
+# Python bytecode from tools/*.py
+__pycache__/

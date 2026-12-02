@@ -99,9 +99,23 @@ func _ready() -> void:
 	var heavy := _weapon()
 	heavy.weapon().weight = 100.0
 	var before_count: int = mech.weapons.size()
+	# Hand weapons are gated by the grip rule (arm_load vs arm power), not by carry capacity.
+	var right_power: float = mech.arm_power("right")
+	_check(right_power > 0.0, "right arm has arm power")
 	r = mech.equip_weapon("right", heavy)
-	_check(r["ok"] == false and r["reason"] == Valkren.R_OVERWEIGHT, "overweight hand weapon refused")
-	_check(not mech.weapons.has("right") and mech.weapons.size() == before_count, "overweight hand leaves nothing equipped")
+	_check(r["ok"] == true and r.get("grip") == HandlingResolver.GRIP_ONE_HAND, "heavy but light-on-arm hand weapon is one-hand and accepted")
+	mech.unequip_weapon("right")
+	var overload := _weapon()
+	overload.weapon().arm_load = right_power + 1.0
+	r = mech.equip_weapon("right", overload)
+	_check(r["ok"] == true and r.get("grip") == HandlingResolver.GRIP_TWO_HAND, "one-arm overload is accepted as two-hand")
+	mech.unequip_weapon("right")
+	var too_heavy := _weapon()
+	too_heavy.weapon().arm_load = right_power * 2.0 + 1.0
+	var weights_before: float = mech.carry_weight()
+	r = mech.equip_weapon("right", too_heavy)
+	_check(r["ok"] == false and r["reason"] == Valkren.R_OVERWEIGHT, "arm_load above twice the arm power is refused overweight")
+	_check(not mech.weapons.has("right") and mech.weapons.size() == before_count and mech.carry_weight() == weights_before, "refused overload leaves nothing changed")
 	r = mech.equip_weapon("carry", heavy)
 	_check(r["ok"] == false and r["reason"] == Valkren.R_OVERWEIGHT, "overweight carry weapon refused")
 	_check(mech.carry.is_empty(), "overweight carry leaves carry empty")

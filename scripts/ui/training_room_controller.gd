@@ -93,6 +93,7 @@ var _weapon_options: Array = []
 var _weapon_paths: Array = []
 ## Valkren reason string (or a bad-input code) of the last refused pick; shown in the status label.
 var _last_refusal: String = ""
+var _last_refusal_tech: String = ""
 var _hand_choice: Dictionary = {"left": 0, "right": 0}
 # Picker widgets, so a rejected or dropped pick can be shown back as the Valkren actually is.
 var _armor_pickers: Dictionary = {}
@@ -485,14 +486,16 @@ func set_hand_weapon(hand: String, option_index: int) -> bool:
 	var result: Dictionary = {"ok": false, "reason": Valkren.R_UNKNOWN}
 	if item != null:
 		result = valkren.equip_weapon(hand, item)
-		if str(result["reason"]) == Valkren.R_OVERWEIGHT and _drop_carry_for_hand_pick(hand, item):
-			result = valkren.equip_weapon(hand, item)
 	if not bool(result["ok"]):
 		if previous != null:
 			valkren.equip_weapon(hand, previous)
 		_sync_pickers()
-		return _refuse(str(result["reason"]))
+		return _refuse(str(result["reason"]), item.tech_id() if item != null else "")
 	_hand_choice[hand] = option_index
+	# A two-hand grip (decided by the Valkren's arm power) occupies both hands: holster the other
+	# hand on WeaponManager so the mirror below moves its item into the Valkren carry.
+	if Valkren.is_two_hand_grip(str(result.get("grip", ""))):
+		_holster_other_hand(hand)
 	# Show the new weapon in the hand before the top-up and the two-hand check read WeaponManager.
 	_apply_player_loadout([hand])
 	var weapon: WeaponPart = item.weapon()
@@ -512,26 +515,17 @@ func set_hand_weapon(hand: String, option_index: int) -> bool:
 	return true
 
 
-## Makes room for an overweight hand pick by dropping the oldest carried weapons (Valkren carry order)
-## until `item` fits. Returns true only when the drop makes the pick fit; the drops are planned on a
-## copy first, so a pick that cannot fit (or is refused for another reason) leaves the carry untouched.
-func _drop_carry_for_hand_pick(hand: String, item: WeaponItem) -> bool:
-	var probe: Valkren = valkren.copy()
-	var drop_count := 0
-	var fits := false
-	while drop_count < valkren.carry.size() and not fits:
-		probe.unequip_weapon("carry", 0)
-		drop_count += 1
-		var probe_reason: String = str(probe.equip_weapon(hand, item)["reason"])
-		fits = probe_reason == Valkren.R_OK
-		if not fits and probe_reason != Valkren.R_OVERWEIGHT:
-			return false
-	if not fits:
-		return false
-	for _i in drop_count:
-		var dropped: WeaponItem = valkren.unequip_weapon("carry", 0)["removed"][0] as WeaponItem
-		_forget_holstered(dropped)
-	return true
+## Moves the weapon in the hand opposite `hand` onto WeaponManager's carry list (front), freeing the hand.
+func _holster_other_hand(hand: String) -> void:
+	var other := "right" if hand == "left" else "left"
+	var other_weapon: Variant = weapon_manager.get(other + "_hand")
+	if other_weapon == null:
+		return
+	var holstered: Array = weapon_manager.get("carry")
+	holstered.insert(0, other_weapon)
+	weapon_manager.set(other + "_hand", null)
+	weapon_manager.emit_signal("weapon_switched", other, "Empty")
+	weapon_manager.emit_signal("carry_updated", holstered)
 
 
 ## Removes a carried WeaponItem's WeaponPart from WeaponManager's holster list and announces the change.
@@ -722,7 +716,7 @@ func _on_hand_selected(index: int, hand: String) -> void:
 	if set_hand_weapon(hand, index):
 		_set_status("%s hand updated." % hand.capitalize())
 	else:
-		_set_status("Weapon change rejected: %s" % _last_refusal)
+		_set_status("Weapon change rejected: %s" % _refusal_text())
 
 
 func _on_armor_selected(index: int, slot: String) -> void:
@@ -740,9 +734,18 @@ func _on_frame_selected(index: int, slot: String) -> void:
 
 
 ## Records why a pick was refused (a Valkren reason string, or a bad-input code) and returns false.
-func _refuse(reason: String) -> bool:
+func _refuse(reason: String, tech: String = "") -> bool:
 	_last_refusal = reason
+	_last_refusal_tech = tech
 	return false
+
+
+## Player-facing wording for the last refusal. A tech_unsupported hand pick means the frame lacks the
+## energy module the weapon's technology needs.
+func _refusal_text() -> String:
+	if _last_refusal == Valkren.R_TECH_UNSUPPORTED and _last_refusal_tech != "":
+		return "frame has no energy module for %s" % _last_refusal_tech
+	return _last_refusal
 
 
 func _caption(text: String) -> Label:

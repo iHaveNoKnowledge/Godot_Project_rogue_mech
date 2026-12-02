@@ -166,19 +166,59 @@ func equip_weapon(mount: String, item: WeaponItem, policy: Callable = Callable()
 			return _fail(R_ARM_DESTROYED)
 	if weapons.has(mount):
 		return _fail(R_OCCUPIED)
-	if (is_hand or mount == "carry") and carry_weight() + item.weight() > carry_capacity():
-		return _fail(R_OVERWEIGHT)
+	# Tech is the stricter gate, so it is reported before weight.
 	var tech := item.tech_id()
 	if tech != "":
 		var tech_frame: String = "arm_" + mount if is_hand else "body"
 		var tech_reason := _tech_reason(tech_frame, tech, policy)
 		if tech_reason != R_OK:
 			return _fail(tech_reason)
+	var grip := ""
+	if is_hand:
+		# Hand weapons follow the grip rule, not carry capacity: an arm_load above the arm's power is a
+		# two-hand grip, and above twice that power the weapon cannot be held at all.
+		var power: float = arm_power(mount)
+		if maxf(item.weapon().arm_load, 0.0) > 2.0 * power:
+			return _fail(R_OVERWEIGHT)
+		grip = hand_grip(mount, item)
+	elif mount == "carry" and carry_weight() + item.weight() > carry_capacity():
+		return _fail(R_OVERWEIGHT)
 	if mount == "carry":
 		carry.append(item)
 	else:
 		weapons[mount] = item
-	return _ok()
+	var result := _ok()
+	if grip != "":
+		result["grip"] = grip
+	return result
+
+
+## Arm power of a hand ("left"/"right"): the chassis power plus that arm frame's carry_bonus
+## (the same sum GlobalData.get_arm_power builds for the live mech).
+func arm_power(hand: String) -> float:
+	var chassis: Dictionary = GlobalData.chassis_catalog.get(chassis_id, {}) as Dictionary
+	var power := float(chassis.get("power", 12.0))
+	var arm_slot := "arm_" + hand
+	if frames.has(arm_slot):
+		power += FrameSystem.get_frame_carry_capacity((frames[arm_slot] as FrameItem).definition())
+	return power
+
+
+## HandlingResolver grip for `item` in `hand` on this mech (ONE_HAND, TWO_HAND or BRACED).
+func hand_grip(hand: String, item: WeaponItem) -> String:
+	var powers := {
+		"arm_power": arm_power(hand),
+		"leg_power": 0.0,
+		"mech_power": 0.0,
+		"recoil_resistance": 0.0,
+		"arm_destroyed": false,
+	}
+	return str(HandlingResolver.resolve(item.weapon(), "hand", powers).get("grip_mode", HandlingResolver.GRIP_ONE_HAND))
+
+
+## True when the grip takes both hands.
+static func is_two_hand_grip(grip: String) -> bool:
+	return grip == HandlingResolver.GRIP_TWO_HAND or grip == HandlingResolver.GRIP_BRACED
 
 
 ## Removes a hand or shoulder weapon by mount, or the carry entry at `carry_index`.

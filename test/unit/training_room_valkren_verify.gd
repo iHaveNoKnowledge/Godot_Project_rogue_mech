@@ -220,39 +220,35 @@ func _weapon_option(room: Node, weapon_name: String) -> int:
 	return -1
 
 
-## Holstered weapons fill the carry; a later hand pick that is overweight must drop the oldest
-## carried weapons until it fits, instead of being rejected while the hands alone are light enough.
+## A hand weapon whose arm_load exceeds the arm's power is a two-hand grip: it is accepted, takes both
+## hands (the other hand goes to carry), and only arm_load above twice the arm power is refused.
 func _check_overweight_eviction() -> void:
 	var room := _fresh_room()
 	var valkren: Valkren = room.get("valkren")
 	var wm: Variant = room.get("weapon_manager")
-	var railgun := _weapon_option(room, "Railgun")
-	var minigun := _weapon_option(room, "Minigun")
-	var heavy_mg := _weapon_option(room, "Heavy Machine Gun")
-	var cannon := _weapon_option(room, "Assault Cannon")
-	_check(railgun > 0 and minigun > 0 and heavy_mg > 0 and cannon > 0,
-		"stock list offers the railgun, minigun, heavy MG and assault cannon")
-	if railgun > 0 and minigun > 0 and heavy_mg > 0 and cannon > 0:
-		_check(room.set_hand_weapon("right", railgun), "right hand takes the two-handed railgun")
-		_check(room.set_hand_weapon("left", minigun), "left minigun is accepted and holstered by the grip")
-		_check(room.set_hand_weapon("left", heavy_mg), "left heavy MG is accepted and holstered by the grip")
+	var beam := _weapon_option(room, "Beam Rifle")
+	var other := _weapon_option(room, "Machine Gun")
+	_check(beam > 0 and other > 0, "stock list offers the beam rifle and a second one-hand weapon")
+	if beam > 0 and other > 0:
+		var res: WeaponPart = load("res://resources/mech/stock/weapon_beam_rifle.tres")
+		var power: float = valkren.arm_power("right")
+		var old_load: float = res.arm_load
+		_check(room.set_hand_weapon("left", other), "left hand takes the second weapon")
+		var left_uid: String = (valkren.weapons["left"] as WeaponItem).uid
+		res.arm_load = power + 1.0
+		_check(room.set_hand_weapon("right", beam), "one-arm overload is accepted")
+		_check(wm.get("left_hand") == null and not valkren.weapons.has("left"), "two-hand grip clears the other hand")
+		_check(_carry_has_uid(valkren.carry, left_uid), "the other hand's weapon went to the Valkren carry")
+		_check(valkren.weapons.has("right"), "the overload weapon is in the right hand")
+		res.arm_load = power * 2.0 + 1.0
+		var right_before: WeaponItem = valkren.weapons.get("right", null) as WeaponItem
 		_check(room.set_hand_weapon("right", 0), "right hand emptied")
-		_check(room.set_hand_weapon("left", minigun), "left hand takes the minigun again")
-		_check(valkren.carry.size() == 2, "two holstered weapons sit in the carry before the overweight pick")
-		var oldest: WeaponPart = (valkren.carry[0] as WeaponItem).weapon()
-		var carry_emits: Array = []
-		wm.carry_updated.connect(func(c: Array) -> void: carry_emits.append(c.size()))
-
-		_check(room.set_hand_weapon("right", cannon),
-			"assault cannon pick succeeds by dropping the oldest carried weapon")
-		var cannon_item: WeaponItem = valkren.weapons.get("right", null) as WeaponItem
-		_check(cannon_item != null and wm.get("right_hand") == cannon_item.weapon(),
-			"WeaponManager right hand holds the assault cannon item's weapon()")
-		_check(valkren.carry_weight() <= valkren.carry_capacity(),
-			"carry weight is within capacity after the assault cannon pick")
-		_check(valkren.carry.size() == 1, "only the oldest carried weapon was dropped")
-		_check(not (wm.get("carry") as Array).has(oldest), "dropped weapon is removed from WeaponManager carry")
-		_check(carry_emits.size() > 0, "WeaponManager emits carry_updated when a carried weapon is dropped")
+		_check(room.set_hand_weapon("right", other), "right hand takes a light weapon again")
+		var held: WeaponItem = valkren.weapons["right"] as WeaponItem
+		_check(not room.set_hand_weapon("right", beam), "arm_load above twice the arm power is refused")
+		_check(room.get("_last_refusal") == Valkren.R_OVERWEIGHT, "refusal reason is overweight")
+		_check(valkren.weapons.get("right") == held, "refused pick leaves the previous weapon in place")
+		res.arm_load = old_load
 	room.queue_free()
 	await get_tree().process_frame
 
@@ -267,7 +263,15 @@ func _check_rejection_reason() -> void:
 		_check(not room.set_hand_weapon("right", satellite), "satellite cannon is refused on gen-1 frames")
 		room._on_hand_selected(satellite, "right")
 		_check(status != null and status.text.contains("Weapon change rejected")
-			and status.text.contains("tech_unsupported"),
-			"rejected hand pick shows its reason in the status label")
+			and status.text.contains("frame has no energy module for tech_beam_weaponry")
+			and not status.text.contains("tech_unsupported"),
+			"rejected hand pick says the frame lacks the energy module")
+		# Overweight AND tech-blocked: the stricter tech gate is the reason shown.
+		var sat: WeaponPart = load("res://resources/mech/stock/weapon_satellite_cannon.tres")
+		var sat_load: float = sat.arm_load
+		sat.arm_load = 100000.0
+		_check(not room.set_hand_weapon("right", satellite), "overweight and tech-blocked pick refused")
+		_check(room.get("_last_refusal") == Valkren.R_TECH_UNSUPPORTED, "tech reason is shown before overweight")
+		sat.arm_load = sat_load
 	room.queue_free()
 	await get_tree().process_frame

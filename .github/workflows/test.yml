@@ -31,6 +31,12 @@ jobs:
 
       # Runs the same suite as ./run_tests.sh locally (test/unit). The legacy tests/ set is
       # not run here: 43 of its scenes already fail on main (tracked separately).
+      # A fresh checkout has no .godot/ cache, so class_name scripts (RepairSystem, HangarManager, ...)
+      # do not resolve until the project is imported once. Without this step ~16 scripts fail to parse.
+      - name: Import project (build class cache)
+        run: |
+          /tmp/godot/Godot_v4.6.2-stable_linux.x86_64 --headless --import --path .
+
       - name: Run headless test suite
         run: |
           chmod +x run_tests.sh

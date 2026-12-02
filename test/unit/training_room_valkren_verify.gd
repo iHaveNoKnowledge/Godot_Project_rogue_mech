@@ -200,4 +200,74 @@ func _ready() -> void:
 	_check(room.visible_player_mesh_count() > 0, "dressed player mech still renders meshes")
 
 	room.queue_free()
+	await _check_overweight_eviction()
+	await _check_rejection_reason()
 	_finish()
+
+
+func _fresh_room() -> Node:
+	var room := (load(TRAINING_SCENE) as PackedScene).instantiate()
+	add_child(room)
+	return room
+
+
+## Index (1-based, as set_hand_weapon takes it) of the stock weapon with this WeaponPart name, or -1.
+func _weapon_option(room: Node, weapon_name: String) -> int:
+	var opts: Array = room.get("_weapon_options")
+	for i in opts.size():
+		if (opts[i] as WeaponPart).weapon_name == weapon_name:
+			return i + 1
+	return -1
+
+
+## Holstered weapons fill the carry; a later hand pick that is overweight must drop the oldest
+## carried weapons until it fits, instead of being rejected while the hands alone are light enough.
+func _check_overweight_eviction() -> void:
+	var room := _fresh_room()
+	var valkren: Valkren = room.get("valkren")
+	var wm: Variant = room.get("weapon_manager")
+	var railgun := _weapon_option(room, "Railgun")
+	var minigun := _weapon_option(room, "Minigun")
+	var heavy_mg := _weapon_option(room, "Heavy Machine Gun")
+	var cannon := _weapon_option(room, "Assault Cannon")
+	_check(railgun > 0 and minigun > 0 and heavy_mg > 0 and cannon > 0,
+		"stock list offers the railgun, minigun, heavy MG and assault cannon")
+	if railgun > 0 and minigun > 0 and heavy_mg > 0 and cannon > 0:
+		_check(room.set_hand_weapon("right", railgun), "right hand takes the two-handed railgun")
+		_check(room.set_hand_weapon("left", minigun), "left minigun is accepted and holstered by the grip")
+		_check(room.set_hand_weapon("left", heavy_mg), "left heavy MG is accepted and holstered by the grip")
+		_check(room.set_hand_weapon("right", 0), "right hand emptied")
+		_check(room.set_hand_weapon("left", minigun), "left hand takes the minigun again")
+		_check(valkren.carry.size() == 2, "two holstered weapons sit in the carry before the overweight pick")
+		var oldest: WeaponPart = (valkren.carry[0] as WeaponItem).weapon()
+		var carry_emits: Array = []
+		wm.carry_updated.connect(func(c: Array) -> void: carry_emits.append(c.size()))
+
+		_check(room.set_hand_weapon("right", cannon),
+			"assault cannon pick succeeds by dropping the oldest carried weapon")
+		var cannon_item: WeaponItem = valkren.weapons.get("right", null) as WeaponItem
+		_check(cannon_item != null and wm.get("right_hand") == cannon_item.weapon(),
+			"WeaponManager right hand holds the assault cannon item's weapon()")
+		_check(valkren.carry_weight() <= valkren.carry_capacity(),
+			"carry weight is within capacity after the assault cannon pick")
+		_check(valkren.carry.size() == 1, "only the oldest carried weapon was dropped")
+		_check(not (wm.get("carry") as Array).has(oldest), "dropped weapon is removed from WeaponManager carry")
+		_check(carry_emits.size() > 0, "WeaponManager emits carry_updated when a carried weapon is dropped")
+	room.queue_free()
+	await get_tree().process_frame
+
+
+## A refused hand pick must say why: the status label carries the Valkren reason string.
+func _check_rejection_reason() -> void:
+	var room := _fresh_room()
+	var status: Label = room.get("status_label")
+	var satellite := _weapon_option(room, "Satellite Cannon")
+	_check(satellite > 0, "satellite cannon is offered in the hand picker")
+	if satellite > 0:
+		_check(not room.set_hand_weapon("right", satellite), "satellite cannon is refused on gen-1 frames")
+		room._on_hand_selected(satellite, "right")
+		_check(status != null and status.text.contains("Weapon change rejected")
+			and status.text.contains("tech_unsupported"),
+			"rejected hand pick shows its reason in the status label")
+	room.queue_free()
+	await get_tree().process_frame

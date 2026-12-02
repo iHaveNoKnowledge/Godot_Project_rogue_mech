@@ -91,6 +91,8 @@ var _armor_choice: Dictionary = {}
 var _frame_choice: Dictionary = {}
 var _weapon_options: Array = []
 var _weapon_paths: Array = []
+## Valkren reason string (or a bad-input code) of the last refused pick; shown in the status label.
+var _last_refusal: String = ""
 var _hand_choice: Dictionary = {"left": 0, "right": 0}
 # Picker widgets, so a rejected or dropped pick can be shown back as the Valkren actually is.
 var _armor_pickers: Dictionary = {}
@@ -408,12 +410,12 @@ func _apply_player_loadout(hands: Array = HAND_NAMES) -> bool:
 ## or when the armor cannot be equipped; a rejected pick leaves the previous armor on the mech.
 func set_armor_choice(slot: String, option_index: int) -> bool:
 	if not _armor_options.has(slot):
-		return false
+		return _refuse("invalid_slot")
 	var count: int = (_armor_options[slot] as Array).size()
 	if option_index < 0 or option_index > count:
-		return false
+		return _refuse("invalid_index")
 	if valkren == null:
-		return false
+		return _refuse("no_mech")
 	var previous: ArmorItem = valkren.armor.get(slot, null) as ArmorItem
 	valkren.unequip_armor(slot)
 	if option_index == 0:
@@ -421,29 +423,30 @@ func set_armor_choice(slot: String, option_index: int) -> bool:
 		return _apply_player_loadout(NO_HANDS)
 	var entry: Dictionary = (_armor_options[slot] as Array)[option_index - 1]
 	var item := ArmorItem.from_catalog(str(entry.get("id", "")))
-	if item != null and bool(valkren.equip_armor(slot, item)["ok"]):
+	var result: Dictionary = valkren.equip_armor(slot, item) if item != null else {"ok": false, "reason": Valkren.R_UNKNOWN}
+	if bool(result["ok"]):
 		_armor_choice[slot] = option_index
 		return _apply_player_loadout(NO_HANDS)
 	if previous != null:
 		valkren.equip_armor(slot, previous)
 	_sync_pickers()
-	return false
+	return _refuse(str(result["reason"]))
 
 
 ## Sets the frame pick for a slot. Returns false for an invalid slot or index. The slot's armor
 ## and hand weapon move onto the new frame; one that no longer fits is dropped and its pick reset.
 func set_frame_choice(slot: String, frame_index: int) -> bool:
 	if not _frame_options.has(slot):
-		return false
+		return _refuse("invalid_slot")
 	var count: int = (_frame_options[slot] as Array).size()
 	if frame_index < 0 or frame_index >= count:
-		return false
+		return _refuse("invalid_index")
 	if valkren == null:
-		return false
+		return _refuse("no_mech")
 	var entry: Dictionary = (_frame_options[slot] as Array)[frame_index]
 	var new_frame := FrameItem.from_catalog(str(entry.get("id", "")))
 	if new_frame == null or new_frame.slot != slot:
-		return false
+		return _refuse("unknown_frame")
 	var armor_item: ArmorItem = valkren.armor.get(slot, null) as ArmorItem
 	var hand: String = str(Valkren.ARM_SLOT_MOUNT.get(slot, ""))
 	var hand_item: WeaponItem = valkren.weapons.get(hand, null) as WeaponItem
@@ -466,11 +469,11 @@ func set_frame_choice(slot: String, frame_index: int) -> bool:
 ## the weapon cannot be equipped; a rejected pick leaves the previous weapon in the hand.
 func set_hand_weapon(hand: String, option_index: int) -> bool:
 	if hand != "left" and hand != "right":
-		return false
+		return _refuse("invalid_hand")
 	if option_index < 0 or option_index > _weapon_options.size():
-		return false
+		return _refuse("invalid_index")
 	if weapon_manager == null or valkren == null:
-		return false
+		return _refuse("no_mech")
 	var previous: WeaponItem = valkren.weapons.get(hand, null) as WeaponItem
 	valkren.unequip_weapon(hand)
 	if option_index == 0:
@@ -479,11 +482,16 @@ func set_hand_weapon(hand: String, option_index: int) -> bool:
 		_sync_pickers()
 		return true
 	var item := WeaponItem.from_path(str(_weapon_paths[option_index - 1]))
-	if item == null or not bool(valkren.equip_weapon(hand, item)["ok"]):
+	var result: Dictionary = {"ok": false, "reason": Valkren.R_UNKNOWN}
+	if item != null:
+		result = valkren.equip_weapon(hand, item)
+		if str(result["reason"]) == Valkren.R_OVERWEIGHT and _drop_carry_for_hand_pick(hand, item):
+			result = valkren.equip_weapon(hand, item)
+	if not bool(result["ok"]):
 		if previous != null:
 			valkren.equip_weapon(hand, previous)
 		_sync_pickers()
-		return false
+		return _refuse(str(result["reason"]))
 	_hand_choice[hand] = option_index
 	# Show the new weapon in the hand before the top-up and the two-hand check read WeaponManager.
 	_apply_player_loadout([hand])
@@ -496,11 +504,41 @@ func set_hand_weapon(hand: String, option_index: int) -> bool:
 		weapon_manager.call("_enforce_two_hand_grip")
 	var hands: Array = [hand]
 	hands.append_array(_mirror_holstered_hands())
-	# Final visual state comes from the Valkren: dress rebuilds the picked hand, any holstered hand,
-	# carry and backpack mount. The other hand is left as WeaponManager has it (PLAY-mode draws).
+	# Final visual state comes from the Valkren: dress writes the listed WeaponManager hands, refreshes
+	# the weapon visuals and mounts the Valkren backpack. It does not rebuild carry. The other hand is
+	# left as WeaponManager has it (PLAY-mode draws).
 	_apply_player_loadout(hands)
 	_sync_pickers()
 	return true
+
+
+## Makes room for an overweight hand pick by dropping the oldest carried weapons (Valkren carry order)
+## until `item` fits. Returns true only when the drop makes the pick fit; the drops are planned on a
+## copy first, so a pick that cannot fit (or is refused for another reason) leaves the carry untouched.
+func _drop_carry_for_hand_pick(hand: String, item: WeaponItem) -> bool:
+	var probe: Valkren = valkren.copy()
+	var drop_count := 0
+	var fits := false
+	while drop_count < valkren.carry.size() and not fits:
+		probe.unequip_weapon("carry", 0)
+		drop_count += 1
+		var probe_reason: String = str(probe.equip_weapon(hand, item)["reason"])
+		fits = probe_reason == Valkren.R_OK
+		if not fits and probe_reason != Valkren.R_OVERWEIGHT:
+			return false
+	if not fits:
+		return false
+	for _i in drop_count:
+		var dropped: WeaponItem = valkren.unequip_weapon("carry", 0)["removed"][0] as WeaponItem
+		_forget_holstered(dropped)
+	return true
+
+
+## Removes a carried WeaponItem's WeaponPart from WeaponManager's holster list and announces the change.
+func _forget_holstered(item: WeaponItem) -> void:
+	var holstered: Array = weapon_manager.get("carry")
+	holstered.erase(item.weapon())
+	weapon_manager.emit_signal("carry_updated", holstered)
 
 
 ## WeaponManager's two-hand grip decides which hand is holstered. The Valkren mirrors that: a hand
@@ -517,8 +555,7 @@ func _mirror_holstered_hands() -> Array:
 		_hand_choice[hand] = 0
 		moved.append(hand)
 		if not bool(valkren.equip_weapon("carry", item)["ok"]):
-			var holstered: Array = weapon_manager.get("carry")
-			holstered.erase(item.weapon())
+			_forget_holstered(item)
 	return moved
 
 
@@ -685,21 +722,27 @@ func _on_hand_selected(index: int, hand: String) -> void:
 	if set_hand_weapon(hand, index):
 		_set_status("%s hand updated." % hand.capitalize())
 	else:
-		_set_status("Weapon change rejected.")
+		_set_status("Weapon change rejected: %s" % _last_refusal)
 
 
 func _on_armor_selected(index: int, slot: String) -> void:
 	if set_armor_choice(slot, index):
 		_set_status("%s armor updated." % str(SLOT_LABELS.get(slot, slot)))
 	else:
-		_set_status("Armor change rejected.")
+		_set_status("Armor change rejected: %s" % _last_refusal)
 
 
 func _on_frame_selected(index: int, slot: String) -> void:
 	if set_frame_choice(slot, index):
 		_set_status("%s frame updated." % str(SLOT_LABELS.get(slot, slot)))
 	else:
-		_set_status("Frame change rejected.")
+		_set_status("Frame change rejected: %s" % _last_refusal)
+
+
+## Records why a pick was refused (a Valkren reason string, or a bad-input code) and returns false.
+func _refuse(reason: String) -> bool:
+	_last_refusal = reason
+	return false
 
 
 func _caption(text: String) -> Label:

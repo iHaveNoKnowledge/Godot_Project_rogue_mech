@@ -111,6 +111,8 @@ static func mount_hand(mecha: Node3D, hand: String, weapon: WeaponPart, node_nam
 		child.queue_free()
 	if weapon == null:
 		return mount
+	# A reused mount may have been hidden by an earlier slot-mesh cleanup.
+	mount.visible = true
 	mount.add_child(build(weapon))
 	var dur_ratio: float = _resolve_weapon_durability(weapon)
 	apply_durability_wear_to_node(mount, dur_ratio)

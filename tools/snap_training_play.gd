@@ -25,10 +25,20 @@ func _ready() -> void:
 	var mech0: Node = room.get("player_mecha")
 	if no_skin and mech0 != null and mech0.get_node_or_null("MechaAnimation") != null:
 		mech0.get_node("MechaAnimation").set("skinned_frame_enabled", false)
+	# Third arg "armed": put a rifle in the right hand and a machine gun in the left before PLAY.
+	if args.size() >= 3 and args[2] == "armed":
+		var opts: Array = room.get("_weapon_options")
+		for i in opts.size():
+			var wn: String = (opts[i] as WeaponPart).weapon_name
+			if wn == "Beam Rifle":
+				room.call("set_hand_weapon", "right", i + 1)
+			elif wn == "Machine Gun":
+				room.call("set_hand_weapon", "left", i + 1)
 	room.call("_set_play_mode", true)
 	for i in range(60):
 		await get_tree().physics_frame
 	_list_visible(mech0)
+	_print_weapons(mech0)
 	_print_mounts(mech0)
 	await _snap("idle")
 
@@ -78,6 +88,27 @@ func _print_mounts(mech: Node) -> void:
 		if sk != null and sk.find_bone(bone) >= 0:
 			hand = (sk.global_transform * sk.get_bone_global_pose(sk.find_bone(bone))).origin
 		print("MOUNT %s: mount=%s hand=%s local=%s" % [side, m.global_position if m else Vector3.INF, hand, m.transform.origin if m else Vector3.INF])
+
+
+## Prints every weapon mount: its visibility and the visible meshes under it.
+func _print_weapons(mech: Node) -> void:
+	if mech == null:
+		return
+	var stack: Array = [mech]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if String(n.name).begins_with("WeaponMesh") or String(n.name).begins_with("ShoulderMesh"):
+			var meshes := 0
+			var inner: Array = [n]
+			while not inner.is_empty():
+				var m: Node = inner.pop_back()
+				if m is MeshInstance3D and (m as MeshInstance3D).is_visible_in_tree():
+					meshes += 1
+				for c in m.get_children():
+					inner.append(c)
+			print("WEAPON mount %s visible=%s in_tree=%s children=%d visible_meshes=%d" % [mech.get_path_to(n), (n as Node3D).visible if n is Node3D else "?", (n as Node3D).is_visible_in_tree() if n is Node3D else "?", n.get_child_count(), meshes])
+		for c in n.get_children():
+			stack.append(c)
 
 
 ## Prints every visible mesh on the mech outside the skinned display (what the pivots still draw).

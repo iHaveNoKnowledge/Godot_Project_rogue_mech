@@ -800,7 +800,7 @@ func _hide_legacy_slot_meshes(parent_node: Node3D) -> void:
 			and child.name != "ForearmLeft" and child.name != "ForearmRight" \
 			and child.name != "ShinLeft" and child.name != "ShinRight" \
 			and child.name != "FootLeft" and child.name != "FootRight" \
-			and not child.name.begins_with("WeaponVisual_") \
+			and not child.name.begins_with("WeaponVisual_") 			and not child.name.begins_with("WeaponMesh_") 			and not child.name.begins_with("ShoulderMesh_") \
 			and not child.name.begins_with("Attachment_") \
 			and not child is Light3D:
 			child.visible = false

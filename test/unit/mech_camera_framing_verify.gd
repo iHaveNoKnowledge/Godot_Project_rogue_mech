@@ -3,7 +3,7 @@ extends Node
 ## on screen, and its two definitions agree.
 ##  1. Mech preset spring length is at most 7.5 m (playtest: the mech sat too far away).
 ##  1b. The camera is offset to the mech's left (negative x) so the mech sits right of the crosshair.
-##  2. Close-combat mode (8.0 m) is still closer than the default, so it keeps its punch-in.
+##  2. Close-combat mode (6.2 m) is still closer than the default, so it keeps its punch-in.
 ##  3. camera_rig constants match MechaScaleSystem.COMBAT_CAM (spring, offset x, offset y, fov).
 
 const CameraRigScript := preload("res://scripts/camera/camera_rig.gd")
@@ -25,7 +25,7 @@ func _ready() -> void:
 	var spring: float = CameraRigScript.MECHA_SPRING_LENGTH
 	_check(spring <= 7.5, "mech camera spring is at most 7.5 m (got %.2f)" % spring)
 	_check(CameraRigScript.MECHA_OFFSET_X < 0.0, "camera offset puts the mech right of the crosshair")
-	var close_spring := 6.2 # camera_rig._on_combat_mode_toggled("close_combat")
+	var close_spring := 6.2 # literal: camera_rig._on_combat_mode_toggled("close_combat") has no constant to read
 	_check(close_spring < spring, "close-combat preset stays closer than the default")
 	var cc: Dictionary = MechaScaleSystem.get_combat_cam()
 	_check(is_equal_approx(float(cc["spring"]), spring), "COMBAT_CAM spring matches camera_rig")

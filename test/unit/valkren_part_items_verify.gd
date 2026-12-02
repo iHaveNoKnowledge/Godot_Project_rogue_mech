@@ -38,7 +38,14 @@ func _ready() -> void:
 	var a: ArmorItem = ArmorItem.from_catalog("tankmech_body")
 	_check(a != null and a.slot == "body", "armor slot body")
 	_check(a != null and a.kind() == "armor", "armor kind")
-	_check(a != null and a.tech_id() is String, "armor tech_id string")
+	_check(a != null and a.tech_id() == "", "armor tech_id empty for tankmech_body")
+	if a != null:
+		var d1: Dictionary = a.definition()
+		d1["hp"] = -1
+		_check(a.definition().get("hp", 0) != -1, "armor definition is a copy")
+	var ia := ArmorItem.new()
+	ia.inline_def = {"id": "x_armor", "tech_id": "tech_x"}
+	_check(ia.tech_id() == "tech_x", "inline armor tech_id")
 	_check(ArmorItem.from_catalog("nope") == null, "unknown armor null")
 
 	var m: ModuleItem = ModuleItem.from_id("v8_twin_turbo")

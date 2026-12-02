@@ -22,14 +22,11 @@ static func from_catalog(armor_id: String) -> ArmorItem:
 
 
 func catalog_definition() -> Dictionary:
-	var hit: Dictionary = ValkrenPart.find_in_catalog(GlobalData.armor_catalog, catalog_id)
-	if hit.is_empty():
-		return {}
-	return hit["entry"]
+	return GlobalData.get_armor_catalog_entry(catalog_id)
 
 
 func tech_id() -> String:
-	return str(definition().get("tech_id", ""))
+	return TechnologySystem.resolve_item_technology_id(definition())
 
 
 func to_dict() -> Dictionary:

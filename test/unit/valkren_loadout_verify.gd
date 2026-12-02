@@ -196,5 +196,30 @@ func _ready() -> void:
 	var unpainted_color: Variant = (unpainted["body"]["armor"] as Dictionary).get("color", null)
 	_check(unpainted_color != paint, "no paint means the paint color is not applied")
 
+	# Shoulder and carry weapons have no arm to check: an empty frame slot skips the physical gate
+	# (legacy loadout_system.gd), while the policy check still applies first.
+	var bare_shoulder := Valkren.new()
+	var bare_tech_w := _weapon()
+	bare_tech_w.weapon().tech_id = "tech_x"
+	r = bare_shoulder.equip_weapon("shoulder_left", bare_tech_w)
+	_check(r["ok"] == true and r["reason"] == Valkren.R_OK, "bare Valkren equips a tech_x shoulder weapon without a policy")
+	_check(bare_shoulder.weapons.get("shoulder_left") == bare_tech_w, "bare Valkren keeps the tech_x shoulder weapon")
+	var bare_locked_w := _weapon()
+	bare_locked_w.weapon().tech_id = "tech_x"
+	r = Valkren.new().equip_weapon("shoulder_left", bare_locked_w, deny)
+	_check(r["ok"] == false and r["reason"] == Valkren.R_TECH_LOCKED, "bare Valkren refuses a locked tech_x shoulder weapon")
+
+	var unsupported_mech := _standard_mech()
+	var unsupported_shoulder := _weapon()
+	unsupported_shoulder.weapon().tech_id = "tech_x"
+	r = unsupported_mech.equip_weapon("shoulder_left", unsupported_shoulder)
+	_check(r["ok"] == false and r["reason"] == Valkren.R_TECH_UNSUPPORTED, "standard mech refuses an unsupported tech_x shoulder weapon")
+	_check(unsupported_mech.weapons.is_empty(), "refused tech_x shoulder weapon leaves no shoulder weapon")
+	var unsupported_carry := _weapon()
+	unsupported_carry.weapon().tech_id = "tech_x"
+	r = unsupported_mech.equip_weapon("carry", unsupported_carry)
+	_check(r["ok"] == false and r["reason"] == Valkren.R_TECH_UNSUPPORTED, "standard mech refuses an unsupported tech_x carry weapon")
+	_check(unsupported_mech.carry.is_empty(), "refused tech_x carry weapon leaves carry empty")
+
 	print("VALKREN_LOADOUT SUMMARY: %d checks, %d failures" % [_checks, _fails])
 	get_tree().quit(0 if _fails == 0 else 1)

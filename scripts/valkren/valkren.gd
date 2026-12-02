@@ -3,6 +3,7 @@ extends Resource
 ## One assembled Valkren mech: frames, modules and armor per slot.
 ## Every assembly method returns {"ok": bool, "reason": String, "removed": Array}.
 ## On failure the mech is unchanged and "removed" is empty.
+## Copy with copy(); never Resource.duplicate() — fields are not exported, so duplicate() gives an empty object.
 
 const R_OK := "ok"
 const R_UNKNOWN := "unknown_part"
@@ -291,12 +292,14 @@ func frame_type() -> String:
 
 
 ## Technology rule shared by armor and weapons. `frame_slot` is the frame that
-## carries the part (an arm for hand weapons, the body otherwise).
+## carries the part (an arm for hand weapons, the body otherwise). The policy is checked first. An
+## empty frame slot skips the physical gate (legacy loadout_system.gd does the same); hands and armor
+## check for their frame before they get here, so only shoulder and carry weapons reach that case.
 func _tech_reason(frame_slot: String, tech: String, policy: Callable) -> String:
 	if policy.is_valid() and not bool(policy.call(tech)):
 		return R_TECH_LOCKED
 	if not frames.has(frame_slot):
-		return R_NO_FRAME
+		return R_OK
 	var frame: FrameItem = frames[frame_slot]
 	var compat: Dictionary = FrameSystem.evaluate_technology_compatibility(frame.definition(), tech, installed_module_ids())
 	if not bool(compat["is_supported"]):

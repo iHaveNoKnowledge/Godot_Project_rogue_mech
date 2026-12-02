@@ -1,7 +1,8 @@
 class_name Hangars
 extends RefCounted
 ## Static registry of named hangars. The test hangar is built once from its seed
-## resource by mass-producing each listed model, and cached until reset().
+## resource by mass-producing each listed model, and cached until reset(). A model that fails
+## to produce is skipped with push_error, and the partial hangar is cached.
 
 const TEST_SEED := "res://resources/hangars/test_hangar.tres"
 

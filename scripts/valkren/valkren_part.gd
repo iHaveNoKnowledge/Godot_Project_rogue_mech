@@ -3,6 +3,7 @@ extends Resource
 ## One owned piece of a Valkren (frame, module, armor, backpack or weapon).
 ## Subclasses wrap a catalog entry by id; `inline_def` overrides the catalog
 ## for pieces that are not in a catalog.
+## Copy with copy(); never Resource.duplicate() — fields are not exported, so duplicate() gives an empty object.
 
 var uid: String = ""
 var inline_def: Dictionary = {}

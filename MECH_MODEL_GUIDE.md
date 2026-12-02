@@ -132,9 +132,15 @@ resources/mech/parts/{slot}/{id}.tres   ← ArmorPart ผูก mesh (แก้�
   `CLEARANCE` (3 ซม. ต่อด้าน) โดย **scale รอบ pivot ข้อต่อ** (origin ของท่อน) ข้อต่อจึงไม่เลื่อน
 - scale ถูกจำกัดที่ `0.85–1.25` ถ้าโครงต่างจากที่ออกแบบมากกว่านี้ ให้ทำเกราะอีกรุ่นแทนการยืด
 - เกราะที่ **ไม่มี** `FitCavity` จะไม่ถูกแตะเลย (พฤติกรรมเดิม)
-- ข้อจำกัด: เป็นการ scale ตรงๆ รายละเอียดอย่างสกรูจะยืดตามเล็กน้อย และท่อนที่โครงเป็น
-  skinned mesh ก้อนเดียว (ไม่มี mesh ใน container ของท่อน) จะถูกข้าม
-- เทส: `test/unit/armor_frame_fit_verify.tscn`
+- **Standard Frame (skinned):** โครงในถูกวาดด้วยโมเดล skinned ส่วน `ArmorMesh` ของแต่ละ
+  pivot จะเกาะกระดูกที่ตรงกัน (`AttackRigDisplay.follow_armor`, ตาราง `ARMOR_FOLLOW`) ทั้งตอน
+  เดินและตอนเล่นท่าโจมตี และเกราะที่มี `FitCavity` จะปรับขนาดตาม mesh ของท่อนนั้นในโมเดล
+  skinned (เช่น `Arm_L_Forearm`) เมื่อออกจากโหมด skinned เกราะจะกลับไปที่ pivot และปรับขนาด
+  ตาม pivot frame อีกครั้ง
+- การปรับเริ่มจาก transform เดิมทุกครั้ง จึงปรับซ้ำ (pivot ↔ skinned) ได้โดยไม่ scale ซ้อน
+- ข้อจำกัด: เป็นการ scale ตรงๆ รายละเอียดอย่างสกรูจะยืดตามเล็กน้อย และเกราะเป็นชิ้นแข็ง
+  เกาะกระดูกเดียวต่อท่อน (ไม่ skinned)
+- เทส: `test/unit/armor_frame_fit_verify.tscn`, `test/unit/skinned_armor_follow_verify.tscn`
 
 ### 4.2 วางไฟล์ + import
 

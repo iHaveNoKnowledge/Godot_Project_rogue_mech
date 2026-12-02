@@ -8,7 +8,7 @@ extends Node
 ##  4. Hip bob: the body pivot's offset moves the hip bone by the same amount in world space.
 ##  5. A hand weapon mount follows the skinned hand, stays put on repeated follows, re-reads a mount
 ##     that was re-placed, and goes back to its pivot on release.
-##  6. Pivot frame/armor visuals hide; weapon mounts stay visible.
+##  6. Pivot frame visuals hide; the armour (carried onto the bones) and weapon mounts stay visible.
 ##  7. A lost arm hides that arm's meshes on the model; a lost body hides the whole model.
 
 const AttackRigDisplayScript := preload("res://scripts/mecha/attack_rig_display.gd")
@@ -132,7 +132,7 @@ func _ready() -> void:
 	_check(mount.position.is_equal_approx(Vector3(0.0, -0.5, 0.0)) and not mount.has_meta("_skin_authored"),
 		"release puts the mount back on its pivot")
 
-	# 6. Pivot visuals hide, mounts stay.
+	# 6. Pivot frame hides; armour (it rides the bones) and mounts stay.
 	var frame_mesh := Node3D.new()
 	frame_mesh.name = "FrameMesh"
 	(pivots["ArmLeft"] as Node3D).add_child(frame_mesh)
@@ -140,7 +140,8 @@ func _ready() -> void:
 	armor_mesh.name = "ArmorMesh"
 	(pivots["LegRight/ShinRight"] as Node3D).add_child(armor_mesh)
 	AttackRigDisplayScript.hide_pivot_visuals(mecha)
-	_check(not frame_mesh.visible and not armor_mesh.visible, "pivot frame and armor meshes hide")
+	_check(not frame_mesh.visible, "pivot frame meshes hide")
+	_check(armor_mesh.visible, "pivot armour stays visible (it follows the bones)")
 	_check(mount.visible, "weapon mount stays visible")
 
 	# 7. Lost sections.

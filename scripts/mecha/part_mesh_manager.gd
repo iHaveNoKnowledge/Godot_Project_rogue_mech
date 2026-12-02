@@ -631,20 +631,10 @@ func _aabb_to_local(aabb: AABB, target: Node3D) -> AABB:
 func _fit_armor_to_frame(armor_container: Node3D, frame_container: Node3D) -> bool:
 	if armor_container == null or frame_container == null:
 		return false
-	var marker := armor_container.find_child(ArmorFrameFit.FIT_CAVITY_NODE, true, false) as Node3D
-	if marker == null:
+	if armor_container.find_child(ArmorFrameFit.FIT_CAVITY_NODE, true, false) == null:
 		return false
-	var frame_world := _subtree_world_aabb(frame_container)
-	if frame_world.size == Vector3.ZERO:
-		return false
-	var cavity := ArmorFrameFit.cavity_local_aabb(marker, armor_container)
-	var frame_local := _aabb_to_local(frame_world, armor_container)
-	var fit: Transform3D = ArmorFrameFit.compute_fit_transform(cavity, frame_local)
-	for child in armor_container.get_children():
-		if child is Node3D:
-			var n := child as Node3D
-			n.transform = fit * n.transform
-	return true
+	return ArmorFrameFit.fit_container(armor_container,
+		ArmorFrameFit.subtree_local_aabb(frame_container, armor_container))
 
 
 ## Guarantees the armor-side hatch motion owner exists and sorts the equipped

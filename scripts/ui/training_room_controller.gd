@@ -488,10 +488,26 @@ func set_hand_weapon(hand: String, option_index: int) -> bool:
 	weapon_manager.call("add_battle_reserve", weapon.get_ammo_type(), SANDBOX_AMMO_RESERVE)
 	if weapon_manager.has_method("_enforce_two_hand_grip"):
 		weapon_manager.call("_enforce_two_hand_grip")
-	# Final visual state comes from the Valkren: dress rebuilds the hands and the backpack mount.
+	_mirror_holstered_hands()
+	# Final visual state comes from the Valkren: dress rebuilds the hands, carry and backpack mount.
 	_apply_player_loadout()
 	_sync_pickers()
 	return true
+
+
+## WeaponManager's two-hand grip decides which hand is holstered. The Valkren mirrors that: a hand
+## that is empty on WeaponManager but still holds an item moves that item to the Valkren carry.
+## If the carry is refused (overweight), the item is dropped and the hand pick reset to NONE.
+func _mirror_holstered_hands() -> void:
+	for hand in ["left", "right"]:
+		if weapon_manager.get(hand + "_hand") != null or not valkren.weapons.has(hand):
+			continue
+		var item: WeaponItem = valkren.weapons[hand] as WeaponItem
+		valkren.unequip_weapon(hand)
+		_hand_choice[hand] = 0
+		if not bool(valkren.equip_weapon("carry", item)["ok"]):
+			var holstered: Array = weapon_manager.get("carry")
+			holstered.erase(item.weapon())
 
 
 ## Points every picker at the current choice values (used after a rejected or dropped pick).

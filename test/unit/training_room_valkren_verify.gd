@@ -26,6 +26,13 @@ func _index_of_option(options: Array, catalog_id: String) -> int:
 	return -1
 
 
+static func _carry_has_uid(carry: Array, uid: String) -> bool:
+	for item in carry:
+		if item is WeaponItem and (item as WeaponItem).uid == uid:
+			return true
+	return false
+
+
 func _finish() -> void:
 	print("TRAINING_VALKREN SUMMARY: %d checks, %d failed" % [_checks, _fails])
 	print("TRAINING_VALKREN PASS" if _fails == 0 else "TRAINING_VALKREN FAIL")
@@ -121,6 +128,33 @@ func _ready() -> void:
 	_check(room.set_hand_weapon("right", 0), "NONE accepted for right hand")
 	_check(not valkren.weapons.has("right"), "room.valkren has no right hand weapon after NONE")
 	_check(wm != null and wm.get("right_hand") == null, "WeaponManager.right_hand is null after NONE")
+
+	# Two-hand grip: a two-handed weapon in the right hand holsters the left one-hand weapon.
+	# WeaponManager decides; the Valkren mirrors it by moving the left item into its carry.
+	var one_hand_k := -1
+	var two_hand_k := -1
+	var weapon_opts: Array = room.get("_weapon_options")
+	for i in weapon_opts.size():
+		var opt: WeaponPart = weapon_opts[i]
+		if one_hand_k < 0 and not bool(wm.call("weapon_needs_both_hands", opt, "left")):
+			one_hand_k = i + 1
+		if two_hand_k < 0 and bool(wm.call("weapon_needs_both_hands", opt, "right")):
+			two_hand_k = i + 1
+	_check(one_hand_k > 0 and two_hand_k > 0, "stock list has a one-hand and a two-hand weapon")
+	if one_hand_k > 0 and two_hand_k > 0:
+		_check(room.set_hand_weapon("left", one_hand_k), "one-hand weapon equipped in the left hand")
+		var former_left: WeaponItem = valkren.weapons.get("left", null) as WeaponItem
+		var former_uid: String = former_left.uid if former_left != null else ""
+		_check(room.set_hand_weapon("right", two_hand_k), "two-hand weapon equipped in the right hand")
+		_check(wm.get("left_hand") == null, "two-hand grip empties the left hand on WeaponManager")
+		_check(not valkren.weapons.has("left"), "Valkren no longer holds a left hand weapon after the holster")
+		_check(former_uid != "" and _carry_has_uid(valkren.carry, former_uid),
+			"former left weapon is in room.valkren.carry (same uid)")
+		_check(former_left != null and (wm.get("carry") as Array).has(former_left.weapon()),
+			"WeaponManager carry holds the same WeaponPart as the moved item")
+		var right_now: WeaponItem = valkren.weapons.get("right", null) as WeaponItem
+		_check(right_now != null and wm.get("right_hand") == right_now.weapon(),
+			"WeaponManager.right_hand is room.valkren.weapons[right].weapon() after the grip")
 
 	# Rejections keep the Valkren unchanged.
 	_check(not room.set_armor_choice("nope", 0), "unknown armor slot rejected")

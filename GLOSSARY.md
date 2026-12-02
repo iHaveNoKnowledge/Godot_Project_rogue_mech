@@ -123,7 +123,7 @@ One assembled mech (`Valkren`), built from part items. It is assembled only thro
 _Avoid_: Mech record, mech dictionary, Valkren data
 
 **Part item**:
-One owned piece of a Valkren (frame, module, armor, backpack or weapon) with its own uid and condition (damage, ammo). It is built from a catalog definition, and the definition is never shared with the item.
+One owned piece of a Valkren (frame, module, armor, backpack or weapon) with its own uid and condition (damage, ammo). Frames, modules, armor and backpacks are built from a catalog definition; a weapon is built from a weapon resource path (`WeaponItem.from_path`). The definition or resource is never shared with the item (each item loads its own copy).
 _Avoid_: Part (alone, ambiguous with the Mech Parts slots), catalog entry
 
 **Mass-production model**:

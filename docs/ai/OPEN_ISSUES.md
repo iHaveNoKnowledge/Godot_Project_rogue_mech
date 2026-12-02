@@ -225,7 +225,8 @@ Source design: `docs/ai/C5_CAMPAIGN_TERRITORY_TURFWAR_PLAN.md` (Section 4.3 and 
   - Bases on block_frontier: federation home on blk_01, Zeon home on blk_24, three unowned forward bases on blk_12, blk_21 and blk_09 (`campaign_block_scenario_verify` 24/24).
   - Pilot action points: `CampaignPilotPoints` gives 4 per turn. The convoy move, map orders, claim, Turf War start and SEND MECHA each cost 1 point through `run_order` / `dispatch_order`. The convoy no longer uses `CampaignMoveLedger` (`campaign_pilot_points_verify` 30/30).
   - Hiring and forming squads: `CampaignHiring` (`campaign_hiring_verify` 20/20). Hire from any held base, cap 20 per held base counting squads and the garrison, squads of 1-10 Grunts at 10 strength each. The Turf War panel's HIRE/COMMIT is gone.
-  - Still open in step 1: RAISE DETACHMENT (C8-B, flat 120 credits) still exists beside the new squads; retire it with its C8-B tests. Also open: squad orders in the squad phase, and walking into wars as reinforcement.
+  - RAISE DETACHMENT is retired from the UI (2026-12-03): the panel no longer has the button, and `raise_player_detachment` stays as an internal primitive, guarded by `campaign_player_force_action_verify`.
+  - Still open in step 1: squad orders in the squad phase, and walking into wars as reinforcement.
 
 ### Issue C5-20: A test overwrites the player's save file
 - **Status:** OPEN. During a full regression run, some suite writes `user://savegame.json` and does not restore it: it clears `active_hangar_mech_id` and regenerates armour uids. Running tests on a machine with a real save changes that save. Find the suite and make it back up and restore the save, like the campaign suites do.

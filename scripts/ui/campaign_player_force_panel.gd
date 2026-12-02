@@ -2,7 +2,8 @@ class_name CampaignPlayerForcePanel
 extends Control
 
 ## ---------------------------------------------------------------------------
-## CAMPAIGN PLAYER FORCE PANEL — Phase C8-B (raise / move / station UI).
+## CAMPAIGN PLAYER FORCE PANEL — Phase C8-B (move / station UI). Squads are
+## formed in CampaignHiring (ADR 0004); this panel no longer raises detachments.
 ##
 ## Audit evidence (do not re-decide lightly):
 ##   - `campaign_node_map.gd` is the single campaign screen and builds its
@@ -34,7 +35,6 @@ var _built := false
 var _header_label: Label
 var _detachment_option: OptionButton
 var _info_label: Label
-var _raise_button: Button
 var _destination_option: OptionButton
 var _move_button: Button
 var _attack_target_option: OptionButton
@@ -57,7 +57,7 @@ func _ready() -> void:
 
 	_header_label = Label.new()
 	_header_label.name = "HeaderLabel"
-	# Wrap: the credits / raise-cost line is wider than the sidebar.
+	# Wrap: the header line is wider than the sidebar.
 	_header_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	root.add_child(_header_label)
 
@@ -70,12 +70,6 @@ func _ready() -> void:
 	_info_label.name = "DetachmentInfo"
 	_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	root.add_child(_info_label)
-
-	_raise_button = Button.new()
-	_raise_button.name = "RaiseButton"
-	_raise_button.text = "RAISE DETACHMENT"
-	root.add_child(_raise_button)
-	_raise_button.pressed.connect(_on_raise_pressed)
 
 	_destination_option = OptionButton.new()
 	_destination_option.name = "DestinationOption"
@@ -211,17 +205,6 @@ func attack_selected() -> Dictionary:
 	return _last_result.duplicate(true)
 
 
-## Raises a detachment at the player's current node using a deterministic slug.
-func raise_at_current_node() -> Dictionary:
-	var slug := "aux_%d" % (CampaignPlayerForce.get_detachments().size() + 1)
-	_last_result = CampaignPlayerForceAction.raise_player_detachment(slug)
-	if bool(_last_result.get("ok", false)):
-		_selected_force_id = str(_last_result.get("force_id", ""))
-		GlobalData.save_run()
-	refresh()
-	return _last_result.duplicate(true)
-
-
 func execute_move() -> Dictionary:
 	if _selected_force_id == "" or _selected_destination_node_id == "":
 		_last_result = {"ok": false, "reason": "no_selection"}
@@ -299,14 +282,10 @@ func _refresh_widgets() -> void:
 		return
 	_sync_destination_widget()
 	_sync_attack_widget()
-	_header_label.text = "DETACHMENTS  |  Credits: %d  |  Raise cost: %d" % [
-		int(GlobalData.currency.credits),
-		CampaignPlayerForceAction.get_raise_cost(),
-	]
+	_header_label.text = "DETACHMENTS  |  Credits: %d" % int(GlobalData.currency.credits)
 	var selected := CampaignPlayerForce.get_detachment(_selected_force_id)
 	if selected.is_empty():
 		_info_label.text = "No detachment selected"
-		_raise_button.disabled = true
 		_move_button.disabled = true
 		_attack_button.disabled = true
 		_station_button.disabled = true
@@ -321,19 +300,7 @@ func _refresh_widgets() -> void:
 			or not CampaignPlayerForce.is_active(_selected_force_id)
 		_station_button.disabled = _stationable_base(_selected_force_id).is_empty()
 		_unstation_button.disabled = str(selected.get("base_id", "")) == ""
-		var current_node := CampaignPlayerMovement.get_current_node_id()
-		var at_current := current_node != "" and current_node == str(selected.get("node_id", ""))
-		_raise_button.disabled = not at_current \
-			or int(GlobalData.currency.credits) < CampaignPlayerForceAction.get_raise_cost()
 	_result_label.text = get_result_line()
-
-
-## True when the panel can raise a detachment right now (used by tests/UI).
-func can_raise_now() -> bool:
-	var current_node := CampaignPlayerMovement.get_current_node_id()
-	if current_node == "" or not CampaignNodeInspection.is_player_at_node(current_node):
-		return false
-	return int(GlobalData.currency.credits) >= CampaignPlayerForceAction.get_raise_cost()
 
 
 func _stationable_base(force_id: String) -> Dictionary:
@@ -388,10 +355,6 @@ func _on_detachment_selected(index: int) -> void:
 
 func _on_destination_selected(index: int) -> void:
 	select_destination(_destination_option.get_item_text(index))
-
-
-func _on_raise_pressed() -> void:
-	raise_at_current_node()
 
 
 func _on_move_pressed() -> void:

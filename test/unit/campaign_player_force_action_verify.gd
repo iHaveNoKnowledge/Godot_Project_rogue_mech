@@ -203,11 +203,11 @@ func _test_panel() -> void:
 	add_child(panel)
 	await get_tree().process_frame
 
-	_check(panel.can_raise_now(), "panel reports the player can raise here")
-	var raised := panel.raise_at_current_node()
-	_check(bool(raised.get("ok", false)), "panel raise succeeds")
-	_check(panel.get_selected_detachment() == str(raised.get("force_id", "")),
-		"panel selects the newly raised detachment")
+	# ADR 0004: the panel no longer raises detachments; squads come from CampaignHiring.
+	_check(panel.find_child("RaiseButton", true, false) == null, "the panel has no RAISE DETACHMENT button")
+	var raised := CampaignPlayerForceAction.raise_player_detachment("panel_setup")
+	_check(bool(raised.get("ok", false)), "a detachment exists for the panel to show")
+	_check(panel.select_detachment(str(raised.get("force_id", ""))), "panel selects that detachment")
 	_check(panel.get_detachment_display_lines().size() == 1, "panel lists one detachment")
 	_check(panel.select_detachment("player_force_missing") == false, "panel refuses unknown selection")
 
@@ -222,13 +222,20 @@ func _test_panel() -> void:
 		== str(_nodes.get("b", "")), "panel move relocated the detachment")
 	_check(panel.get_result_line().begins_with("OK"), "panel reports the last order as OK")
 
-	# Raising is a paid action: an empty purse disables the panel entry point.
-	var credits_before := int(GlobalData.currency.credits)
-	GlobalData.currency.credits = 0
-	_check(not panel.can_raise_now(), "panel disables raising without credits")
-	GlobalData.currency.credits = credits_before
-	_check(panel.can_raise_now(), "panel re-enables raising when credits return")
 	panel.queue_free()
+	# Guard: no UI script calls the raise primitive (it is internal; squads come
+	# from CampaignHiring).
+	var offenders: Array = []
+	var dir := DirAccess.open("res://scripts/ui")
+	dir.list_dir_begin()
+	var entry := dir.get_next()
+	while entry != "":
+		if not dir.current_is_dir() and entry.get_extension() == "gd":
+			if FileAccess.get_file_as_string("res://scripts/ui/" + entry).contains("raise_player_detachment("):
+				offenders.append(entry)
+		entry = dir.get_next()
+	dir.list_dir_end()
+	_check(offenders.is_empty(), "no UI script calls raise_player_detachment (offenders: %s)" % str(offenders))
 
 
 func _test_persistence() -> void:

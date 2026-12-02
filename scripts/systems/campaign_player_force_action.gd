@@ -53,6 +53,8 @@ static func get_detachments_at_node(node_id: String) -> Array:
 	return CampaignPlayerForce.get_active_at_node(node_id)
 
 
+## INTERNAL primitive (ADR 0004): no UI calls this any more; squads are formed
+## through CampaignHiring. Kept for tests and internal setup.
 ## Raises a new detachment at the player's current node. `slug` becomes part of
 ## the stable id (`player_force_<slug>`). node_id "" means "the node the player
 ## stands on". Charges credits only after the authority accepted the record, and

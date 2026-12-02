@@ -36,6 +36,7 @@ const CampaignC5Balance = preload("res://scripts/data/campaign_c5_balance.gd")
 const FactionSystem = preload("res://scripts/systems/faction_system.gd")
 const CampaignTerritoryClaimAction = preload("res://scripts/systems/campaign_territory_claim_action.gd")
 const CampaignBase = preload("res://scripts/systems/campaign_base.gd")
+const CampaignHiring = preload("res://scripts/systems/campaign_hiring.gd")
 const CampaignResupplyAction = preload("res://scripts/systems/campaign_resupply_action.gd")
 const CampaignTradeAction = preload("res://scripts/systems/campaign_trade_action.gd")
 
@@ -1448,6 +1449,7 @@ func _refresh_territory_panel() -> void:
 
 
 func _build_idle_buttons(tid: String) -> void:
+	_build_hiring_buttons()
 	var claim := CampaignTerritoryClaimAction.check_claim(tid)
 	if bool(claim.get("ok", false)):
 		var claim_btn := _create_button("CLAIM TERRITORY (%d cr)" % int(claim.get("cost", 0)), false, false, Vector2(0, 32))
@@ -1460,18 +1462,28 @@ func _build_idle_buttons(tid: String) -> void:
 		_territory_buttons.add_child(war_btn)
 
 
+## ADR 0004: hiring works from any place once the player holds a base. A squad
+## can be formed on a held base's block.
+func _build_hiring_buttons() -> void:
+	var hire_btn := _create_button("HIRE +5 GRUNTS (%d cr each)" % CampaignC5Balance.load_default().hire_cost_per_grunt, false, false, Vector2(0, 32))
+	hire_btn.pressed.connect(_on_hire_pressed.bind(5))
+	_territory_buttons.add_child(hire_btn)
+	var base := CampaignBase.get_base_at_node(_selected_block_id)
+	if base.is_empty() or not CampaignHiring.held_bases().has(base):
+		return
+	var form_btn := _create_button("FORM SQUAD: 5 GRUNTS ON THIS BASE", false, false, Vector2(0, 32))
+	form_btn.pressed.connect(_on_form_squad_pressed.bind(str(base.get("id", "")), 5))
+	_territory_buttons.add_child(form_btn)
+
+
+
 func _build_war_buttons(w: Dictionary) -> void:
 	var wid := str(w.get("id", ""))
 	var balance := CampaignC5Balance.load_default()
 	_territory_info.text += "\nTURF WAR %s: ผู้โจม %d (รอทาง %d) | ผู้ป้องกัน %d | segment %d/%d" % [
 		wid, int(w.get("attacker_units", 0)), int(w.get("pending_grunts", 0)),
 		int(w.get("defender_units", 0)), int(w.get("segment_days_elapsed", 0)), int(w.get("segment_length", 1))]
-	var hire_btn := _create_button("HIRE +5 GRUNTS (%d cr each)" % balance.hire_cost_per_grunt, false, false, Vector2(0, 32))
-	hire_btn.pressed.connect(_on_hire_pressed.bind(5, balance.hire_cost_per_grunt))
-	_territory_buttons.add_child(hire_btn)
-	var commit_btn := _create_button("COMMIT +5 GRUNTS", false, false, Vector2(0, 32))
-	commit_btn.pressed.connect(_on_commit_pressed.bind(wid, 5, balance.grunt_travel_days))
-	_territory_buttons.add_child(commit_btn)
+	_build_hiring_buttons()
 	var auto_btn := _create_button("AUTO-RESOLVE (ให้ระบบสรุป)", false, false, Vector2(0, 32))
 	auto_btn.pressed.connect(_on_auto_resolve_pressed.bind(wid, balance.auto_config()))
 	_territory_buttons.add_child(auto_btn)
@@ -1505,16 +1517,18 @@ func _on_start_war_pressed(tid: String) -> void:
 	_set_territory_feedback("Turf War %s: %s" % [tid, "started" if ok else str(r.get("reason", "rejected"))], ok)
 
 
-func _on_hire_pressed(count: int, cost_each: int) -> void:
-	var r := CampaignPlayerManpowerPool.hire(count, cost_each)
+func _on_hire_pressed(count: int) -> void:
+	var r := CampaignPilotPoints.run_order("hire", func() -> Dictionary: return CampaignHiring.hire(count))
 	var ok := bool(r.get("ok", false))
 	_set_territory_feedback("Hire %d Grunts: %s" % [count, "ok" if ok else str(r.get("reason", "rejected"))], ok)
 
 
-func _on_commit_pressed(wid: String, count: int, travel_days: int) -> void:
-	var r := CampaignTurfWarManager.commit_grunts(wid, count, travel_days)
+func _on_form_squad_pressed(base_id: String, count: int) -> void:
+	var r := CampaignHiring.form_squad(base_id, count)
 	var ok := bool(r.get("ok", false))
-	_set_territory_feedback("Commit %d Grunts: %s" % [count, "ok" if ok else str(r.get("reason", "rejected"))], ok)
+	var detail := "squad %s formed" % str(r.get("force_id", "")) if ok else str(r.get("reason", "rejected"))
+	_set_territory_feedback("Form squad: %s" % detail, ok)
+	refresh_map()
 
 
 ## C5-H: deploys the Mecha into the war and enters tactical combat. The bridge

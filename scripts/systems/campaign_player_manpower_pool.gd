@@ -74,6 +74,17 @@ static func award(count: int) -> Dictionary:
 	return {"ok": true, "reason": "", "awarded": count}
 
 
+## Takes `count` available Grunts out of the pool to form a squad (ADR 0004).
+## Atomic. The squad owns them from then on (CampaignHiring counts them).
+static func assign_to_squad(count: int) -> Dictionary:
+	if count <= 0:
+		return {"ok": false, "reason": "invalid_amount"}
+	if count > _available:
+		return {"ok": false, "reason": "insufficient_available"}
+	_available -= count
+	return {"ok": true, "reason": "", "assigned": count}
+
+
 ## Moves `count` Grunts from available to committed. Atomic.
 static func commit(count: int) -> Dictionary:
 	if count <= 0:

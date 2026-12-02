@@ -127,18 +127,20 @@ func _test_war_buttons(map) -> void:
 	var mecha := _button_with(map, "SEND MECHA")
 	_check(not mecha.disabled, "SEND MECHA is available for an active war with no Mecha deployed")
 
+	# ADR 0004: hiring is in the territory panel (any held base, any place), and
+	# the Turf War panel no longer hires or commits Grunts directly.
+	_check(_button_with(map, "COMMIT") == null, "the Turf War panel no longer has COMMIT")
+	# Hiring needs a held base: give the player one where they stand.
+	CampaignBase.register_base("base_ui_test_home", CampaignPlayerMovement.get_current_node_id(), "OUTPOST", "federation", "")
 	var hire := _button_with(map, "HIRE")
 	var before := GlobalData.currency.credits
 	hire.pressed.emit()
-	_check(int(CampaignPlayerManpowerPool.get_state()["available"]) == 5 and GlobalData.currency.credits < before, "HIRE adds Grunts and spends credits")
-
-	var commit := _button_with(map, "COMMIT")
-	commit.pressed.emit()
+	_check(int(CampaignPlayerManpowerPool.get_state()["available"]) == 5 and GlobalData.currency.credits < before, "HIRE adds Grunts to the pool and spends credits")
 	var war_now: Dictionary = CampaignTurfWarManager.get_war_for_territory("terr_frontier_sector_beta")[0]
-	_check(int(war_now.get("attacker_units", 0)) + int(war_now.get("pending_grunts", 0)) == 5, "COMMIT moves Grunts into the war")
+	_check(int(war_now.get("attacker_units", 0)) == 0, "hiring does not put Grunts into the war by itself (squads walk in)")
 
 	var auto := _button_with(map, "AUTO-RESOLVE")
 	auto.pressed.emit()
 	var done: Array = CampaignTurfWarManager.get_war_for_territory("terr_frontier_sector_beta")
-	_check(not done.is_empty() and int(done[0].get("pending_grunts", 0)) == 5 and str(map._feedback_label.text).contains("no_attackers"), "Grunts still travelling: auto-battle is refused until they arrive")
+	_check(not done.is_empty() and int(done[0].get("attacker_units", 0)) == 0 and str(map._feedback_label.text).contains("no_attackers"), "no Grunts in the war: auto-battle is refused (hired Grunts must walk in first)")
 	_check(str(map._feedback_label.text).begins_with("Auto-battle:"), "the feedback label reports the auto-battle result")

@@ -29,6 +29,13 @@ const DEFAULT_PATH := "res://resources/data/campaign/c5_balance.tres"
 @export var auto_battle_ratio: float = 0.2
 ## Auto-battle round cap before the engagement is left as a stalemate.
 @export var auto_battle_max_rounds: int = 5
+## Grunt capacity per held base: total Grunts (pool + squads) may not exceed this
+## times the number of bases the player holds (ADR 0004).
+@export var grunt_cap_per_base: int = 20
+## Largest squad that can be formed from the pool in one order (ADR 0004).
+@export var squad_max_grunts: int = 10
+## Force strength of one Grunt in a squad (ADR 0004, PROVISIONAL).
+@export var grunt_strength: int = 10
 ## The pilot's action points per campaign turn (ADR 0004).
 @export var pilot_points_per_turn: int = 4
 ## Action points each pilot order costs (ADR 0004). Orders not listed are free.

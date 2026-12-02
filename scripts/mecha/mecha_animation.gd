@@ -1186,6 +1186,16 @@ func _sync_attack_visuals() -> void:
 	_display_carries_pose = on
 
 
+## Draws the frame once without running the animation, for a mech whose processing is off (the
+## training room freezes the mech in UI mode, so _physics_process never syncs it): a skinned frame
+## still shows its model with the armour on its bones, a pivot frame shows its sockets. Same sync
+## as every physics frame, called from outside; idempotent.
+func refresh_frozen_frame() -> void:
+	if attack_display == null or not is_instance_valid(attack_display) or not attack_display.is_inside_tree():
+		return
+	_sync_attack_visuals()
+
+
 ## Skinned frame (FrameVariantData.SKINNED_MODEL_BY_FRAME_TYPE): the skinned model is this mech's
 ## frame for good, not only during a swing. Outside a clip it mirrors the pivot pose; the pivot
 ## frame meshes stay hidden, the pivot armour and weapons ride the model's bones, lost sections are

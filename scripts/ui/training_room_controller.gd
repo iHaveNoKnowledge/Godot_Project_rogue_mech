@@ -374,7 +374,22 @@ func _apply_player_loadout() -> bool:
 		if frame_idx >= 0 and frame_idx < frame_list.size():
 			frame_by_slot[slot] = frame_list[frame_idx]
 	pmm.refresh_from_loadout(build_loadout(armor_by_slot, frame_by_slot))
+	_refresh_player_frame()
+	_refresh_player_frame.call_deferred()
 	return true
+
+
+## The mech is frozen in UI mode, so its MechaAnimation does not run and the rebuilt slots would
+## keep showing the pivot frame instead of the Standard Frame's skinned model. Draw the frame once
+## after each loadout change: right away (no one-frame flash of the pivot frame) and again deferred,
+## because on spawn the mech adds its skinned display deferred. Idempotent.
+func _refresh_player_frame() -> void:
+	if player_mecha == null or not is_instance_valid(player_mecha):
+		return
+	for child in player_mecha.get_children():
+		if child.has_method("refresh_frozen_frame"):
+			child.refresh_frozen_frame()
+			return
 
 
 ## Sets the armor pick for a slot (0 = bare frame). Returns false for an invalid slot or index.
@@ -427,12 +442,13 @@ func set_hand_weapon(hand: String, option_index: int) -> bool:
 	return true
 
 
-## Number of visible mesh instances under the player's slot sockets (Head/Body/Arm/Leg).
+## Number of visible mesh instances on the player mech: the slot sockets (Head/Body/Arm/Leg) plus,
+## on a skinned frame, the skinned frame model (it draws the frame the sockets hide).
 func visible_player_mesh_count() -> int:
 	if player_mecha == null:
 		return 0
 	var total := 0
-	for socket in ["Head", "Body", "ArmLeft", "ArmRight", "LegLeft", "LegRight"]:
+	for socket in ["Head", "Body", "ArmLeft", "ArmRight", "LegLeft", "LegRight", "AttackRig"]:
 		var node := player_mecha.get_node_or_null(socket)
 		if node:
 			total += _count_visible_meshes(node)

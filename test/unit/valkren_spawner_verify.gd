@@ -119,6 +119,29 @@ func _ready() -> void:
 			_check(mount != null, "backpack mount node exists")
 			_check(mount != null and mount.get_child_count() >= 1, "backpack mount has a child")
 
+	# dress "hands": only the listed hands are written to WeaponManager
+	var hv: Valkren = _mk1()
+	if hv != null:
+		_setup_ok(hv.equip_weapon("right", WeaponItem.from_path(BEAM_RIFLE)), "equip right beam rifle for hands option")
+		var hm: Node3D = _track(ValkrenSpawner.spawn(hv, "player", self, Vector3.ZERO))
+		await get_tree().process_frame
+		var hwm := Node3D.new()
+		hwm.set_script(load("res://scripts/mecha/weapon_manager.gd"))
+		hwm.name = "WeaponManager"
+		hm.add_child(hwm)
+		await get_tree().process_frame
+		var sentinel_r: WeaponPart = WeaponItem.from_path(BEAM_RIFLE).weapon()
+		var sentinel_l: WeaponPart = WeaponItem.from_path(BEAM_RIFLE).weapon()
+		hwm.set("right_hand", sentinel_r)
+		_check(ValkrenSpawner.dress(hm, hv, {"hands": []}), "dress with hands [] returns true")
+		_check(hwm.get("right_hand") == sentinel_r, "hands [] leaves a pre-set WeaponManager right hand untouched")
+		hwm.set("left_hand", sentinel_l)
+		_check(ValkrenSpawner.dress(hm, hv, {"hands": ["left"]}), "dress with hands [left] returns true")
+		_check(hwm.get("left_hand") == null, "hands [left] writes the left hand from the Valkren (empty)")
+		_check(hwm.get("right_hand") == sentinel_r, "hands [left] does not write the right hand")
+		_check(ValkrenSpawner.dress(hm, hv), "default dress returns true")
+		_check(hwm.get("right_hand") == hv.weapons["right"].weapon(), "default dress writes the right hand from the Valkren")
+
 	# non-player side is not supported yet
 	_check(ValkrenSpawner.spawn(_mk1(), "enemy", self, Vector3.ZERO) == null, "spawn enemy side returns null")
 

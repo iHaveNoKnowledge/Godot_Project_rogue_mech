@@ -129,6 +129,22 @@ func _ready() -> void:
 	_check(not valkren.weapons.has("right"), "room.valkren has no right hand weapon after NONE")
 	_check(wm != null and wm.get("right_hand") == null, "WeaponManager.right_hand is null after NONE")
 
+	# A weapon drawn by the player in PLAY mode is not in the Valkren. Armor and frame picks must
+	# leave WeaponManager's hands alone (they only re-dress the body, not the hands).
+	var drawn: WeaponPart = (room.get("_weapon_options")[0] as WeaponPart).duplicate()
+	wm.set("right_hand", drawn)
+	_check(room.set_armor_choice("body", 0), "armor pick with a drawn weapon in the right hand accepted")
+	_check(wm.get("right_hand") == drawn, "armor pick leaves the drawn right hand weapon in WeaponManager")
+	var arm_now: String = valkren.frames["arm_left"].catalog_id
+	var arm_other := -1
+	for i in (frame_opts.get("arm_left", []) as Array).size():
+		if str(((frame_opts["arm_left"] as Array)[i] as Dictionary).get("id", "")) != arm_now:
+			arm_other = i
+			break
+	_check(arm_other >= 0 and room.set_frame_choice("arm_left", arm_other), "frame pick with a drawn weapon accepted")
+	_check(wm.get("right_hand") == drawn, "frame pick leaves the drawn right hand weapon in WeaponManager")
+	wm.set("right_hand", null)
+
 	# Two-hand grip: a two-handed weapon in the right hand holsters the left one-hand weapon.
 	# WeaponManager decides; the Valkren mirrors it by moving the left item into its carry.
 	var one_hand_k := -1

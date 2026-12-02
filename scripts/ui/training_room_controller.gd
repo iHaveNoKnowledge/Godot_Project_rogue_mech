@@ -31,6 +31,8 @@ const RANGE_SIZE := Vector3(120.0, 0.2, 120.0)
 const FALL_LIMIT_Y := -6.0
 const STEEL_PAINT := Color(0.42, 0.44, 0.40, 1.0)
 const SANDBOX_AMMO_RESERVE := 300
+const HAND_NAMES := ["left", "right"]
+const NO_HANDS: Array = []
 
 const SLOT_LABELS := {
 	"body": "BODY",
@@ -393,11 +395,13 @@ func _spawn_player() -> void:
 	player_mecha.add_child(weapon_manager)
 
 
-## Dresses the player mech from the sandbox Valkren. Returns false if the mech or Valkren is missing.
-func _apply_player_loadout() -> bool:
+## Dresses the player mech from the sandbox Valkren. `hands` lists the WeaponManager hands it may
+## write; picks that do not touch a hand pass NO_HANDS so a weapon drawn in PLAY mode survives.
+## Returns false if the mech or Valkren is missing.
+func _apply_player_loadout(hands: Array = HAND_NAMES) -> bool:
 	if player_mecha == null or valkren == null:
 		return false
-	return ValkrenSpawner.dress(player_mecha, valkren, {"paint": STEEL_PAINT})
+	return ValkrenSpawner.dress(player_mecha, valkren, {"paint": STEEL_PAINT, "hands": hands})
 
 
 ## Sets the armor pick for a slot (0 = bare frame). Returns false for an invalid slot or index,
@@ -414,12 +418,12 @@ func set_armor_choice(slot: String, option_index: int) -> bool:
 	valkren.unequip_armor(slot)
 	if option_index == 0:
 		_armor_choice[slot] = 0
-		return _apply_player_loadout()
+		return _apply_player_loadout(NO_HANDS)
 	var entry: Dictionary = (_armor_options[slot] as Array)[option_index - 1]
 	var item := ArmorItem.from_catalog(str(entry.get("id", "")))
 	if item != null and bool(valkren.equip_armor(slot, item)["ok"]):
 		_armor_choice[slot] = option_index
-		return _apply_player_loadout()
+		return _apply_player_loadout(NO_HANDS)
 	if previous != null:
 		valkren.equip_armor(slot, previous)
 	_sync_pickers()
@@ -449,10 +453,12 @@ func set_frame_choice(slot: String, frame_index: int) -> bool:
 	_frame_choice[slot] = frame_index
 	if armor_item != null and not bool(valkren.equip_armor(slot, armor_item)["ok"]):
 		_armor_choice[slot] = 0
+	var dropped_hands: Array = []
 	if hand_item != null and not bool(valkren.equip_weapon(hand, hand_item)["ok"]):
 		_hand_choice[hand] = 0
+		dropped_hands.append(hand)
 	_sync_pickers()
-	_apply_player_loadout()
+	_apply_player_loadout(dropped_hands)
 	return true
 
 
@@ -469,7 +475,7 @@ func set_hand_weapon(hand: String, option_index: int) -> bool:
 	valkren.unequip_weapon(hand)
 	if option_index == 0:
 		_hand_choice[hand] = 0
-		_apply_player_loadout()
+		_apply_player_loadout([hand])
 		_sync_pickers()
 		return true
 	var item := WeaponItem.from_path(str(_weapon_paths[option_index - 1]))
@@ -480,7 +486,7 @@ func set_hand_weapon(hand: String, option_index: int) -> bool:
 		return false
 	_hand_choice[hand] = option_index
 	# Show the new weapon in the hand before the top-up and the two-hand check read WeaponManager.
-	_apply_player_loadout()
+	_apply_player_loadout([hand])
 	var weapon: WeaponPart = item.weapon()
 	var core = weapon_manager.call("_core_for_weapon", weapon)
 	if core:
@@ -490,7 +496,8 @@ func set_hand_weapon(hand: String, option_index: int) -> bool:
 		weapon_manager.call("_enforce_two_hand_grip")
 	_mirror_holstered_hands()
 	# Final visual state comes from the Valkren: dress rebuilds the hands, carry and backpack mount.
-	_apply_player_loadout()
+	var other_hand := "right" if hand == "left" else "left"
+	_apply_player_loadout([hand, other_hand])
 	_sync_pickers()
 	return true
 

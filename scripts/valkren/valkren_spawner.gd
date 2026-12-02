@@ -6,6 +6,8 @@ extends RefCounted
 
 const PLAYER_SCENE := "res://scenes/mecha/mecha_base.tscn"
 const META_KEY := "valkren"
+## Hands dress() writes to WeaponManager unless options["hands"] says otherwise.
+const DEFAULT_HANDS := ["left", "right"]
 
 
 ## Creates a mech for `side` at `at` under `parent` and dresses it with `v`.
@@ -46,10 +48,14 @@ static func dress(mecha: Node3D, v: Valkren, options: Dictionary = {}) -> bool:
 
 	var wm: Node = mecha.get_node_or_null("WeaponManager")
 	if wm != null:
-		var left_item: WeaponItem = v.weapons.get("left", null) as WeaponItem
-		var right_item: WeaponItem = v.weapons.get("right", null) as WeaponItem
-		wm.set("left_hand", left_item.weapon() if left_item != null else null)
-		wm.set("right_hand", right_item.weapon() if right_item != null else null)
+		# Only the listed hands are written; the others keep whatever WeaponManager holds.
+		var hands: Array = options.get("hands", DEFAULT_HANDS)
+		if "left" in hands:
+			var left_item: WeaponItem = v.weapons.get("left", null) as WeaponItem
+			wm.set("left_hand", left_item.weapon() if left_item != null else null)
+		if "right" in hands:
+			var right_item: WeaponItem = v.weapons.get("right", null) as WeaponItem
+			wm.set("right_hand", right_item.weapon() if right_item != null else null)
 		if wm.has_method("_update_weapon_visuals"):
 			wm.call("_update_weapon_visuals")
 

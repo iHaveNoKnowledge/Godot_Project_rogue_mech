@@ -183,6 +183,23 @@ func show_pivot_pose(mecha: Node3D, joints: Dictionary) -> bool:
 		var d_mech: Vector3 = body.position - (joints["original_body_pos"] as Vector3)
 		var to_skel: Basis = sk.global_transform.basis.inverse() * mecha.global_transform.basis
 		sk.set_bone_pose_position(hip, sk.get_bone_rest(hip).origin + to_skel * d_mech)
+	# Waist swing: a leg pivot that moved sideways (x/z) away from its rest drags its thigh along, so a
+	# sideways run moves the drawn legs and does not just turn them in place.
+	for leg in [["LegLeft", "original_leg_left_pos", "Bone_Thigh_L"], ["LegRight", "original_leg_right_pos", "Bone_Thigh_R"]]:
+		var leg_pivot := mecha.get_node_or_null(String(leg[0])) as Node3D
+		var thigh := sk.find_bone(String(leg[2]))
+		if leg_pivot == null or thigh < 0 or not joints.has(String(leg[1])):
+			continue
+		var rest_pos: Vector3 = joints[String(leg[1])]
+		var d_leg := Vector3(leg_pivot.position.x - rest_pos.x, 0.0, leg_pivot.position.z - rest_pos.z)
+		if d_leg.is_zero_approx():
+			continue
+		var parent := sk.get_bone_parent(thigh)
+		var parent_basis := Basis.IDENTITY
+		if parent >= 0:
+			parent_basis = sk.get_bone_global_pose(parent).basis.orthonormalized()
+		var d_skel: Vector3 = sk.global_transform.basis.inverse() * mecha.global_transform.basis * d_leg
+		sk.set_bone_pose_position(thigh, sk.get_bone_pose_position(thigh) + parent_basis.inverse() * d_skel)
 	return true
 
 

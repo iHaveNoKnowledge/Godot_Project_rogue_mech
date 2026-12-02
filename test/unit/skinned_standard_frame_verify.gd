@@ -12,6 +12,7 @@ extends Node
 ##  7. A lost arm hides that arm's meshes on the model; a lost body hides the whole model.
 
 const AttackRigDisplayScript := preload("res://scripts/mecha/attack_rig_display.gd")
+const MechaAnimationScript := preload("res://scripts/mecha/mecha_animation.gd")
 const PartMeshManagerScript := preload("res://scripts/mecha/part_mesh_manager.gd")
 
 var _fails := 0
@@ -111,6 +112,36 @@ func _ready() -> void:
 	var want_drop: Vector3 = mecha.global_transform.basis * Vector3(0.0, -0.4, 0.0)
 	_check((hip_now_world - hip_rest_world).distance_to(want_drop) < 0.01, "body pivot drop moves the hip the same amount")
 
+	# 4b. Waist swing: the leg pivots move around the waist when the legs yaw (MechaAnimation), and the
+	# drawn thighs follow the pivots' x/z, not just turn in place.
+	var anim = MechaAnimationScript.new()
+	anim.leg_left = pivots["LegLeft"]
+	anim.leg_right = pivots["LegRight"]
+	var rest_l: Vector3 = (pivots["LegLeft"] as Node3D).position
+	var rest_r: Vector3 = (pivots["LegRight"] as Node3D).position
+	joints["original_leg_left_pos"] = rest_l
+	joints["original_leg_right_pos"] = rest_r
+	anim._apply_leg_yaw(0.0)
+	display.show_pivot_pose(mecha, joints)
+	var thigh_l0: Vector3 = _bone_world(sk, "Bone_Thigh_L")
+	var thigh_r0: Vector3 = _bone_world(sk, "Bone_Thigh_R")
+	anim._apply_leg_yaw(deg_to_rad(90.0))
+	display.show_pivot_pose(mecha, joints)
+	var want_l: Vector3 = mecha.global_transform.basis * Vector3(
+		(pivots["LegLeft"] as Node3D).position.x - rest_l.x, 0.0, (pivots["LegLeft"] as Node3D).position.z - rest_l.z)
+	var want_r: Vector3 = mecha.global_transform.basis * Vector3(
+		(pivots["LegRight"] as Node3D).position.x - rest_r.x, 0.0, (pivots["LegRight"] as Node3D).position.z - rest_r.z)
+	_check(want_l.length() > 0.1, "setup: a 90 degree waist swing moves the left leg pivot")
+	_check((_bone_world(sk, "Bone_Thigh_L") - thigh_l0).distance_to(want_l) < 0.01,
+		"left thigh bone moves with its pivot's x/z swing")
+	_check((_bone_world(sk, "Bone_Thigh_R") - thigh_r0).distance_to(want_r) < 0.01,
+		"right thigh bone moves with its pivot's x/z swing")
+	anim._apply_leg_yaw(0.0)
+	display.show_pivot_pose(mecha, joints)
+	_check(_bone_world(sk, "Bone_Thigh_L").distance_to(thigh_l0) < 0.01
+		and _bone_world(sk, "Bone_Thigh_R").distance_to(thigh_r0) < 0.01, "zero yaw returns the thighs to rest")
+	anim.free()
+
 	# 5. Weapon mount follows the skinned hand.
 	var mount := Node3D.new()
 	mount.name = "WeaponMesh_left"
@@ -177,3 +208,7 @@ func _find_mesh(n: Node, prefix: String) -> MeshInstance3D:
 		if f != null:
 			return f
 	return null
+
+
+func _bone_world(sk: Skeleton3D, bone: String) -> Vector3:
+	return (sk.global_transform * sk.get_bone_global_pose(sk.find_bone(bone))).origin

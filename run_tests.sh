@@ -51,6 +51,7 @@ fi
 "$GODOT_EXE" --headless "res://test/unit/hangar_skinned_frame_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/af_sword_melee_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/legs_facing_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/valkren_part_items_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/legs_yaw_apply_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/legs_facing_strafe_stability_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/mech_camera_framing_verify.tscn"

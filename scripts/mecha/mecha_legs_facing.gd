@@ -14,6 +14,11 @@ extends RefCounted
 const MIN_SPEED: float = 0.8        # same threshold MechaAnimation uses for "moving"
 const TURN_RATE: float = 12.0       # smoothing weight per second while travelling
 const RECENTRE_RATE: float = 6.0    # smoothing weight per second back to aim when still
+# A pure strafe (A or D) is exactly 90 deg off the aim, the forward/reverse boundary. Without a
+# dead band, a one-degree wobble flips the target between +90 and -90 every frame, so the legs
+# whirl and the gait switches between the run clip and the procedural reverse each frame.
+# Reverse turns on past 90 + HYSTERESIS and off below 90 - HYSTERESIS.
+const HYSTERESIS: float = 0.35      # ~20 deg
 
 var leg_yaw: float = 0.0
 var is_reverse: bool = false
@@ -34,12 +39,23 @@ static func split(aim_yaw: float, travel: float) -> Dictionary:
 	return {"yaw": rel - signf(rel) * PI, "reverse": true}
 
 
+## Same split, but the reverse flag only changes once travel is clearly past the 90 deg
+## boundary (see HYSTERESIS). Inside the band the previous mode is kept and the yaw is
+## clamped to the front half, so legs never point more than 90 deg from the aim.
+static func split_stable(aim_yaw: float, travel: float, was_reverse: bool) -> Dictionary:
+	var rel := wrapf(travel - aim_yaw, -PI, PI)
+	var limit := PI * 0.5 - HYSTERESIS if was_reverse else PI * 0.5 + HYSTERESIS
+	var reverse := absf(rel) > limit
+	var yaw := rel - signf(rel) * PI if reverse else rel
+	return {"yaw": clampf(yaw, -PI * 0.5, PI * 0.5), "reverse": reverse}
+
+
 ## Advances the smoothed leg yaw one physics step and returns it.
 func step(delta: float, aim_yaw: float, h_velocity: Vector3) -> float:
 	var target := 0.0
 	var rate := RECENTRE_RATE
 	if h_velocity.length() > MIN_SPEED:
-		var parts := split(aim_yaw, travel_yaw(h_velocity))
+		var parts := split_stable(aim_yaw, travel_yaw(h_velocity), is_reverse)
 		target = float(parts["yaw"])
 		is_reverse = bool(parts["reverse"])
 		rate = TURN_RATE

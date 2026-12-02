@@ -85,13 +85,13 @@ const HANGAR_CAM: Dictionary = {
 
 # Combat camera (pulled back so back doesn't block center)
 const COMBAT_CAM: Dictionary = {
-	"spring": 9.0,
-	"offset_x": 3.2,
-	"offset_y": 6.0,
+	"spring": 7.0,
+	"offset_x": -3.0,
+	"offset_y": 5.0,
 	"fov": 76.0,
-	"close_spring": 9.61,
-	"close_x": 3.61,
-	"close_y": 6.61,
+	"close_spring": 6.2,
+	"close_x": -2.7,
+	"close_y": 4.6,
 }
 
 # Helpers — use newest API: scale_vec / scale_val / true_height

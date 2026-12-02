@@ -1,7 +1,8 @@
 extends Node
 ## MECH CAMERA FRAMING VERIFY — the third-person mech camera sits close enough that the mech reads
 ## on screen, and its two definitions agree.
-##  1. Mech preset spring length is at most 10 m (playtest: 13.22 m made the mech too small).
+##  1. Mech preset spring length is at most 7.5 m (playtest: the mech sat too far away).
+##  1b. The camera is offset to the mech's left (negative x) so the mech sits right of the crosshair.
 ##  2. Close-combat mode (8.0 m) is still closer than the default, so it keeps its punch-in.
 ##  3. camera_rig constants match MechaScaleSystem.COMBAT_CAM (spring, offset x, offset y, fov).
 
@@ -22,8 +23,9 @@ func _check(cond: bool, name: String) -> void:
 
 func _ready() -> void:
 	var spring: float = CameraRigScript.MECHA_SPRING_LENGTH
-	_check(spring <= 10.0, "mech camera spring is at most 10 m (got %.2f)" % spring)
-	var close_spring := 8.0 # camera_rig._on_combat_mode_toggled("close_combat")
+	_check(spring <= 7.5, "mech camera spring is at most 7.5 m (got %.2f)" % spring)
+	_check(CameraRigScript.MECHA_OFFSET_X < 0.0, "camera offset puts the mech right of the crosshair")
+	var close_spring := 6.2 # camera_rig._on_combat_mode_toggled("close_combat")
 	_check(close_spring < spring, "close-combat preset stays closer than the default")
 	var cc: Dictionary = MechaScaleSystem.get_combat_cam()
 	_check(is_equal_approx(float(cc["spring"]), spring), "COMBAT_CAM spring matches camera_rig")

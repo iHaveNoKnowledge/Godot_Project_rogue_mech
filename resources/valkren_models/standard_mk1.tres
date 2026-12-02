@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="MassProductionModel" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/valkren/mass_production_model.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+model_id = "standard_mk1"
+display_name = "Valkren Standard Mk1"
+frames = {"body": "frame_body_01", "arm_left": "frame_arm_left_01", "arm_right": "frame_arm_right_01", "leg": "frame_leg_left_01"}
+modules = {}
+armor = {"body": "tankmech_body", "arm_left": "tankmech_arm_left", "arm_right": "tankmech_arm_right", "leg": "tankmech_leg_left"}
+backpack_id = ""
+weapons = {}
+carry = []

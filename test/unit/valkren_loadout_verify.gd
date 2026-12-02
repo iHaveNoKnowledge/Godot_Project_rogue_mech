@@ -235,5 +235,16 @@ func _ready() -> void:
 	_check(r["ok"] == false and r["reason"] == Valkren.R_TECH_UNSUPPORTED, "standard mech refuses an unsupported tech_x carry weapon")
 	_check(unsupported_mech.carry.is_empty(), "refused tech_x carry weapon leaves carry empty")
 
+	# A weapon item whose resource is missing has no weapon(); equipping it is refused, never a crash
+	var nores_mech := _standard_mech()
+	var nores_item := WeaponItem.from_path("res://resources/mech/stock/does_not_exist.tres")
+	if nores_item == null:
+		nores_item = WeaponItem.new()
+		nores_item.weapon_path = "res://resources/mech/stock/does_not_exist.tres"
+	_check(nores_item.weapon() == null, "setup: weapon item has no weapon()")
+	r = nores_mech.equip_weapon("right", nores_item)
+	_check(r["ok"] == false and str(r["reason"]) != "", "a hand weapon with a missing resource is refused with a reason")
+	_check(nores_mech.weapons.is_empty(), "the refused weapon is not equipped")
+
 	print("VALKREN_LOADOUT SUMMARY: %d checks, %d failures" % [_checks, _fails])
 	get_tree().quit(0 if _fails == 0 else 1)

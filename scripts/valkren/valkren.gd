@@ -155,7 +155,8 @@ func unequip_armor(slot: String) -> Dictionary:
 func equip_weapon(mount: String, item: WeaponItem, policy: Callable = Callable()) -> Dictionary:
 	if not (mount in HAND_MOUNTS or mount in SHOULDER_MOUNTS or mount == "carry"):
 		return _fail(R_BAD_MOUNT)
-	if item == null:
+	if item == null or item.weapon() == null:
+		# No weapon resource behind the item (missing or wrong file): nothing to equip.
 		return _fail(R_UNKNOWN)
 	var is_hand: bool = mount in HAND_MOUNTS
 	if is_hand:

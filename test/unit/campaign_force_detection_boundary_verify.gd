@@ -284,7 +284,11 @@ func _test_no_detection_authority() -> void:
 		while entry != "":
 			if not dir.current_is_dir():
 				var n := entry.to_lower()
-				if n.contains("detection") or n.contains("intelligence") \
+				# Sanctioned exception (C4, user-approved 2026-12-02): the strategic
+				# detection owner. Any other detection/intel file still fails.
+				if n == "campaign_strategic_detection.gd" or n == "campaign_strategic_detection.gd.uid":
+					pass
+				elif n.contains("detection") or n.contains("intelligence") \
 						or n.contains("fog_of_war") or n.contains("fogofwar") \
 						or n.contains("recon_manager") or n.contains("spy_manager"):
 					found_manager = true

@@ -39,6 +39,7 @@ func _ready() -> void:
 	_run_all_tests()
 	_restore_save_backup()
 	_print_summary()
+	get_tree().quit(1 if _failed_count > 0 else 0)
 
 
 func _check(condition: bool, test_name: String) -> void:

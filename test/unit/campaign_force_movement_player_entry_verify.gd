@@ -272,7 +272,11 @@ func _test_transience_and_guards() -> void:
 		while entry != "":
 			if not dir.current_is_dir():
 				var n := entry.to_lower()
-				if n.get_extension() != "uid" and (n.contains("player_force")
+				# Sanctioned exceptions (C8-A/B/D, user-approved 2026-12-02): the
+				# player detachment owner, its actions, assault, and panel.
+				var sanctioned := n in ["campaign_player_force.gd", "campaign_player_force_action.gd",
+						"campaign_player_force_assault.gd", "campaign_player_force_panel.gd"]
+				if not sanctioned and n.get_extension() != "uid" and (n.contains("player_force")
 						or n.contains("playerforce") or n.contains("campaign_player_force")):
 					found_player_force = true
 

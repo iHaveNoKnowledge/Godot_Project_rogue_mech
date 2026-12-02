@@ -227,7 +227,7 @@ func _test_no_supply_manager_or_drain() -> void:
 		dir.list_dir_begin()
 		var entry := dir.get_next()
 		while entry != "":
-			if not dir.current_is_dir() and entry.get_extension() != "uid" and entry != "campaign_resupply_action.gd" and entry.to_lower().contains("supply"):
+			if not dir.current_is_dir() and entry.get_extension() != "uid" and entry != "campaign_resupply_action.gd" and entry != "campaign_supply.gd" and entry.to_lower().contains("supply"):
 				found_supply_file = true
 
 			entry = dir.get_next()

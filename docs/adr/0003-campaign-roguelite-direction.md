@@ -71,7 +71,7 @@ Points where this ADR differs from closed behaviour. Each needs a decision befor
 1. **Salvage as currency:** closed `CampaignSupply` treats `SALVAGE` as a ledger resource. This ADR treats it as a source only. Either keep the closed ledger and document salvage as a currency, or reopen C6-A with a reason.
 2. **Supply income:** closed income is a fixed +4 per turn from base production. This ADR adds income from held forward bases, territory, and ambushes. Adding sources is an extension; replacing the fixed income would reopen C6-A.
 3. **Crisis enforcement:** closed ledger only sets a crisis flag and leaves enforcement to consumers. This ADR defines the restricted actions. Enforcement is not yet wired in the consumers.
-4. **Move limits:** closed behaviour allows unlimited moves per turn, recorded as a rule gap in OPEN_ISSUES C5-17. The daily action-point model in this ADR closes that gap.
+4. **Move limits:** closed behaviour allows unlimited moves per turn, recorded as a rule gap in OPEN_ISSUES C5-17. The daily action-point model in this ADR closes that gap. Settled by ADR 0004: the pilot uses action points, and squads move one route hop per turn without spending them.
 5. **Claims:** closed claims take no turn time. This ADR says events cost time. Claims need an explicit rule: free or costing action points.
 6. **Two existing modes:** `PLAN.md` describes the original Campaign (Board) on a 25x25 Convoy board, and a planned War Mode on a 2000x2000 open world. Neither matches the block-city design. Each must be kept as a legacy mode or replaced by an explicit decision and its own ADR.
 

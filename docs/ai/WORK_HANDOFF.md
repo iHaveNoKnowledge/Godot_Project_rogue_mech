@@ -438,3 +438,11 @@
 - **Slice 3 (2026-11-30, fad17640):** ammo, fire style, and shield profiles moved into the factory. Verified by `mech_factory_weapon_profile_verify` 15/15 and `enemy_ammo_and_tactical_melee_verify` 36/36.
 - **Slice 4 (2026-11-30):** base stats moved from `EnemyAttackTemplates` into `MechBlueprint`. The old class is now a facade. Verified by `mech_factory_base_stats_verify` 12/12. Two stale suites are logged in OPEN_ISSUES §5 items 7 and 8.
 
+## 23. Session Note (2026-12-02): Valkren Assembly & Hangars, Phase 1 (branch `feat/valkren-phase1`)
+
+- **Landed on `feat/valkren-phase1` (not merged to `main`):** `scripts/valkren/*` (`Valkren`; part items `FrameItem`, `ModuleItem`, `ArmorItem`, `BackpackItem`, `WeaponItem`; `MassProductionModel` with `resources/valkren_models/standard_mk1.tres`; `Hangar`; `Hangars.test()` seeded from `resources/hangars/test_hangar.tres`; `ValkrenSpawner`). The Training Room player is a copy from the test hangar, dressed through `ValkrenSpawner`. No save change.
+- **Not in phase 1:** player and enemy hangars, enemy and ally spawning through models (phase 2), player-side migration and save schema 2 (phase 3, planned separately).
+- **Spec:** `docs/superpowers/specs/2026-12-02-valkren-assembly-and-hangars-design.md` (section 8 phases). **Plan:** `docs/superpowers/plans/2026-12-02-valkren-phase1.md`. Ledger row: `PHASE_STATUS.md` V1.
+- **Final-review fixes:** `1fe44f32` overweight hand picks drop the oldest carried weapons, and a refused pick shows its reason in the status label. `32dd8ad9` shoulder and carry weapons skip the physical tech gate when the frame slot is empty (legacy rule), plus doc comments.
+- **Open:** an armor or frame refusal shows its reason through the same status path, but the room cannot trigger one cheaply (no armor catalog entry declares a tech id, and frame picks only fail on an unknown frame), so that path is untested.
+- **Log noise:** `Parameter "material" is null` ERROR lines appear in the Training Room runs. They predate this work and do not fail the suite.

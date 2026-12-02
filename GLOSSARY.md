@@ -117,3 +117,23 @@ _Avoid_: Mobile suit (in code)
 **Valkyrion**:
 The apex type inside the Valkren family (`family "valkren"`, `type "valkyrion"`). Uses rare technology and materials, so it is expensive to maintain and repair, and hard to replicate. Its stats are far above a standard Valkren, and it receives new technology and modules before standard Valkren of the same generation (for example an efficient reactor core). Its rest pose is not designed yet. Until it is, `FrameVariantData` marks it `rest_status "placeholder"`. Repair cost is tied to SUPPLY with a x2 multiplier over a standard Valkren (decided, not yet wired: `RepairSystem.get_professional_repair_supply_cost` takes only a slot today).
 _Avoid_: Valkyrie (spelling in code and docs)
+
+**Valkren object**:
+One assembled mech (`Valkren`), built from part items. It is assembled only through its assembly methods (install, equip and remove calls), which each return `{ok, reason, removed}` and leave the mech unchanged on failure.
+_Avoid_: Mech record, mech dictionary, Valkren data
+
+**Part item**:
+One owned piece of a Valkren (frame, module, armor, backpack or weapon) with its own uid and condition (damage, ammo). It is built from a catalog definition, and the definition is never shared with the item.
+_Avoid_: Part (alone, ambiguous with the Mech Parts slots), catalog entry
+
+**Mass-production model**:
+A recipe resource (`MassProductionModel`, in `res://resources/valkren_models/`) naming the part for each slot. `Valkren.mass_produce` builds a Valkren from it through the assembly methods, and returns null when the recipe breaks a rule.
+_Avoid_: Blueprint (that is the legacy `MechBlueprint` enemy table), template
+
+**Hangar**:
+A store of Valkren objects (`Hangar`), kept by id. The planned kinds are the **player** hangar (saved with the run), the **enemy** hangar (filled from mass-production models) and the **test** hangar. Phase 1 builds only the test hangar.
+_Avoid_: Garage (the UI screen name), storage
+
+**Test hangar**:
+The Hangar seeded from `resources/hangars/test_hangar.tres` (a list of mass-production model ids). `Hangars.test()` builds it once and caches it, and it is never saved. The Training Room takes copies with `copy_valkren`. War Mode is specified to take copies too but is not wired in phase 1.
+_Avoid_: Sandbox hangar (for the stored copy), training hangar

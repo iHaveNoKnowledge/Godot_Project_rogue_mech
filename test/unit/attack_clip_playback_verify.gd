@@ -117,6 +117,9 @@ func _ready() -> void:
 		if mech_anim != null and body != null and mech_anim.attack_display != null:
 			var ao = mech_anim.action_animator
 			MechaActionAnimatorScript.use_retargeted_attack = true
+			# These checks cover a pivot-drawn mech (frame types without a skinned model). The training
+			# room's Standard frame is skinned (skinned_standard_frame_verify), so pin the pivot path here.
+			mech_anim.skinned_frame_enabled = false
 			ao.play_action("Mech_Attack1_L", 1.0, 0.06, 0.14)
 			ao.anim_time = ao.anim_length * 0.45
 			ao.blend_weight = 1.0
@@ -130,6 +133,24 @@ func _ready() -> void:
 			mech_anim._physics_process(0.016)
 			_check(body.visible and not mech_anim.attack_display.is_showing(),
 				"swing that ends while kneeling restores the sockets")
+			mech_anim.is_kneeling = false
+
+			# Skinned Standard frame: the display is the frame, before, during and after a swing.
+			# Sockets stay visible (they carry the weapon mounts); only their frame/armor meshes hide.
+			mech_anim.skinned_frame_enabled = true
+			ao.play_action("Mech_Attack1_L", 1.0, 0.06, 0.14)
+			ao.anim_time = ao.anim_length * 0.45
+			ao.blend_weight = 1.0
+			mech_anim._sync_attack_visuals()
+			var body_frame := body.get_node_or_null("FrameMesh") as Node3D
+			_check(mech_anim.attack_display.is_showing() and body.visible
+				and (body_frame == null or not body_frame.visible),
+				"skinned frame: swing shows the model, keeps sockets, hides the pivot frame mesh")
+			ao.is_active = false
+			mech_anim.is_kneeling = true
+			mech_anim._physics_process(0.016)
+			_check(mech_anim.attack_display.is_showing() and body.visible,
+				"skinned frame: after the swing (kneeling) the model stays as the frame")
 			mech_anim.is_kneeling = false
 		room.queue_free()
 

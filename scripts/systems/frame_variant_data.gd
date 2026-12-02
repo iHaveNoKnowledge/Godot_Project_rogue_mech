@@ -77,6 +77,19 @@ const EXTENDED_REST := {
 	"LegRight/ShinRight/FootRight": Vector3(0, -1.5492, 0),
 }
 
+## Skinned full-body model per catalog frame type (frame_catalog entries' "type" field). A mech whose
+## every section uses a frame type listed here is drawn with that one skinned model instead of the
+## per-slot pivot meshes (see MechaAnimation._sync_attack_visuals). Frame types without an entry keep
+## the pivot meshes until their own model is made.
+const SKINNED_MODEL_BY_FRAME_TYPE := {
+	"Standard Frame": "res://scenes/mecha/animations/innerframe_attack_clips.glb",
+}
+
+
+static func skinned_model_for_frame_type(frame_type: String) -> String:
+	return String(SKINNED_MODEL_BY_FRAME_TYPE.get(frame_type, ""))
+
+
 static func _variant(vid: String, display: String, rest: Dictionary, mounts: Dictionary, locomotion: Dictionary, footik: Dictionary, body: Dictionary) -> Dictionary:
 	return {
 		"id": vid,

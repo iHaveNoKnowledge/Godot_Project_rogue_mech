@@ -1,0 +1,179 @@
+extends Node
+## SKINNED STANDARD FRAME VERIFY — the Standard Frame is drawn by the skinned innerframe model all the
+## time (not only during a swing); other frame types keep the pivot meshes.
+##  1. FrameVariantData maps "Standard Frame" to the skinned model, other types to none.
+##  2. PartMeshManager picks the model only when every section carries a frame of that type.
+##  3. Pose copy: at rest the skinned limbs hang like the pivots; every rotated pivot (arm, forearm,
+##     thigh, shin, torso) turns its bone segment by the same rotation (mech turned and scaled).
+##  4. Hip bob: the body pivot's offset moves the hip bone by the same amount in world space.
+##  5. A hand weapon mount follows the skinned hand, stays put on repeated follows, re-reads a mount
+##     that was re-placed, and goes back to its pivot on release.
+##  6. Pivot frame/armor visuals hide; weapon mounts stay visible.
+##  7. A lost arm hides that arm's meshes on the model; a lost body hides the whole model.
+
+const AttackRigDisplayScript := preload("res://scripts/mecha/attack_rig_display.gd")
+const PartMeshManagerScript := preload("res://scripts/mecha/part_mesh_manager.gd")
+
+var _fails := 0
+var _checks := 0
+
+
+func _check(cond: bool, name: String) -> void:
+	_checks += 1
+	if cond:
+		print("SKIN_FRAME OK: " + name)
+	else:
+		_fails += 1
+		printerr("SKIN_FRAME FAIL: " + name)
+
+
+func _ready() -> void:
+	await get_tree().process_frame
+
+	# 1. Data.
+	var path := FrameVariantData.skinned_model_for_frame_type("Standard Frame")
+	_check(path == AttackRigDisplayScript.ATTACK_GLB, "Standard Frame maps to the skinned innerframe model")
+	_check(FrameVariantData.skinned_model_for_frame_type("Heavy Frame") == "", "Heavy Frame has no skinned model yet")
+
+	# 2. Decision.
+	var pmm = PartMeshManagerScript.new()
+	for s in GlobalData.VISUAL_SECTIONS:
+		pmm.slot_frame_types[s] = "Standard Frame"
+	_check(pmm.skinned_frame_model() == path, "all-Standard mech uses the skinned model")
+	pmm.slot_frame_types["leg_left"] = "Heavy Frame"
+	_check(pmm.skinned_frame_model() == "", "one Heavy section keeps the pivot meshes")
+	pmm.slot_frame_types["leg_left"] = ""
+	_check(pmm.skinned_frame_model() == "", "a section without a frame keeps the pivot meshes")
+	pmm.free()
+
+	# Fake mech: Standard pivots, turned and scaled so the space conversions are exercised.
+	var mecha := Node3D.new()
+	add_child(mecha)
+	mecha.rotation.y = 0.7
+	mecha.scale = Vector3.ONE * 1.3
+	mecha.position = Vector3(3.0, 0.5, -2.0)
+	var pivots := {}
+	for p in ["Head", "Body", "ArmLeft", "ArmRight", "LegLeft", "LegRight",
+			"ArmLeft/ForearmLeft", "ArmRight/ForearmRight", "LegLeft/ShinLeft", "LegRight/ShinRight",
+			"LegLeft/ShinLeft/FootLeft", "LegRight/ShinRight/FootRight"]:
+		var n := Node3D.new()
+		n.name = p.get_file()
+		var parent: Node = mecha if p.get_base_dir() == "" else pivots[p.get_base_dir()]
+		parent.add_child(n)
+		n.position = FrameVariantData.STANDARD_REST[p]
+		pivots[p] = n
+	var display = AttackRigDisplayScript.new()
+	mecha.add_child(display)
+	var joints := {"original_body_pos": (pivots["Body"] as Node3D).position}
+
+	_check(display.show_pivot_pose(mecha, joints), "pivot pose shows on the skinned model")
+	var sk: Skeleton3D = display.get_skeleton()
+	_check(sk != null, "skinned model has a skeleton")
+	if sk == null:
+		_finish()
+		return
+
+	# 3a. Rest: limbs hang down like the pivots.
+	var mech_basis := mecha.global_transform.basis.orthonormalized()
+	var down_world := mech_basis * Vector3.DOWN
+	_check(_seg_world(sk, "Bone_UpperArm_L", "Bone_LowerArm_L").dot(down_world) > 0.95, "rest upper arm hangs down")
+	_check(_seg_world(sk, "Bone_Thigh_R", "Bone_Shin_R").dot(down_world) > 0.95, "rest thigh hangs down")
+
+	# 3b. Rotated pivots turn their segments by the same rotation.
+	var rest_dirs := {}
+	var segs := [
+		["ArmLeft", "Bone_UpperArm_L", "Bone_LowerArm_L"],
+		["ArmLeft/ForearmLeft", "Bone_LowerArm_L", "Bone_Hand_L"],
+		["LegRight", "Bone_Thigh_R", "Bone_Shin_R"],
+		["LegRight/ShinRight", "Bone_Shin_R", "Bone_Ankle_R"],
+		["Body", "Bone_Torso", "Bone_Neck"],
+	]
+	for s in segs:
+		rest_dirs[s[1]] = _seg_world(sk, s[1], s[2])
+	(pivots["ArmLeft"] as Node3D).rotation = Vector3(-1.1, 0.3, 0.4)
+	(pivots["ArmLeft/ForearmLeft"] as Node3D).rotation = Vector3(-0.9, 0.0, 0.0)
+	(pivots["LegRight"] as Node3D).rotation = Vector3(-0.7, 0.5, 0.1)
+	(pivots["LegRight/ShinRight"] as Node3D).rotation = Vector3(1.0, 0.0, 0.0)
+	(pivots["Body"] as Node3D).rotation = Vector3(0.3, -0.2, 0.05)
+	(pivots["Body"] as Node3D).position += Vector3(0.0, -0.4, 0.0)
+	display.show_pivot_pose(mecha, joints)
+	for s in segs:
+		var pivot := pivots[s[0]] as Node3D
+		var d_world: Basis = pivot.global_transform.basis.orthonormalized() * mech_basis.inverse()
+		var want: Vector3 = (d_world * (rest_dirs[s[1]] as Vector3)).normalized()
+		var got := _seg_world(sk, s[1], s[2])
+		_check(got.dot(want) > 0.995, "%s segment follows pivot %s (dot %.4f)" % [s[1], s[0], got.dot(want)])
+
+	# 4. Hip bob: -0.4 mech-local on the body pivot moves the hip by -0.4 * root scale in world.
+	var hip := sk.find_bone("Bone_Hip")
+	var hip_rest_world: Vector3 = (sk.global_transform * sk.get_bone_global_rest(hip)).origin
+	var hip_now_world: Vector3 = (sk.global_transform * sk.get_bone_global_pose(hip)).origin
+	var want_drop: Vector3 = mecha.global_transform.basis * Vector3(0.0, -0.4, 0.0)
+	_check((hip_now_world - hip_rest_world).distance_to(want_drop) < 0.01, "body pivot drop moves the hip the same amount")
+
+	# 5. Weapon mount follows the skinned hand.
+	var mount := Node3D.new()
+	mount.name = "WeaponMesh_left"
+	(pivots["ArmLeft/ForearmLeft"] as Node3D).add_child(mount)
+	mount.position = Vector3(0.0, -0.72, 0.0)
+	mount.rotation_degrees = Vector3(-80.0, 0.0, 0.0)
+	display.follow_mounts(mecha)
+	var hand_world: Vector3 = (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Bone_Hand_L"))).origin
+	var d1 := mount.global_position.distance_to(hand_world)
+	_check(d1 < 0.25 * 1.3, "hand mount sits at the skinned wrist (%.3f m)" % d1)
+	var first := mount.global_transform
+	display.follow_mounts(mecha)
+	_check(mount.global_transform.is_equal_approx(first), "repeated follow does not drift")
+	mount.position = Vector3(0.0, -0.5, 0.0) # re-equipped by WeaponVisualFactory
+	display.follow_mounts(mecha)
+	var elbow_world: Vector3 = (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Bone_LowerArm_L"))).origin
+	_check(absf(mount.global_position.distance_to(elbow_world) - 0.5 * 1.3) < 0.01, "a re-placed mount is re-read as authored")
+	display.release_mounts(mecha)
+	_check(mount.position.is_equal_approx(Vector3(0.0, -0.5, 0.0)) and not mount.has_meta("_skin_authored"),
+		"release puts the mount back on its pivot")
+
+	# 6. Pivot visuals hide, mounts stay.
+	var frame_mesh := Node3D.new()
+	frame_mesh.name = "FrameMesh"
+	(pivots["ArmLeft"] as Node3D).add_child(frame_mesh)
+	var armor_mesh := Node3D.new()
+	armor_mesh.name = "ArmorMesh"
+	(pivots["LegRight/ShinRight"] as Node3D).add_child(armor_mesh)
+	AttackRigDisplayScript.hide_pivot_visuals(mecha)
+	_check(not frame_mesh.visible and not armor_mesh.visible, "pivot frame and armor meshes hide")
+	_check(mount.visible, "weapon mount stays visible")
+
+	# 7. Lost sections.
+	var hidden := {"arm_left": true}
+	display.sync_sections(func(s): return bool(hidden.get(s, false)))
+	var arm_l := _find_mesh(display, "Arm_L_")
+	var arm_r := _find_mesh(display, "Arm_R_")
+	_check(arm_l != null and not arm_l.visible, "lost left arm hides Arm_L_ meshes")
+	_check(arm_r != null and arm_r.visible, "right arm stays visible")
+	hidden = {"body": true}
+	display.sync_sections(func(s): return bool(hidden.get(s, false)))
+	var body_mesh := _find_mesh(display, "Body")
+	_check(body_mesh != null and not body_mesh.visible and not arm_r.visible, "lost body hides the whole model")
+
+	_finish()
+
+
+func _finish() -> void:
+	print("SKIN_FRAME SUMMARY: %d checks, %d failures" % [_checks, _fails])
+	get_tree().quit(0 if _fails == 0 else 1)
+
+
+func _seg_world(sk: Skeleton3D, a: String, b: String) -> Vector3:
+	var pa: Vector3 = (sk.global_transform * sk.get_bone_global_pose(sk.find_bone(a))).origin
+	var pb: Vector3 = (sk.global_transform * sk.get_bone_global_pose(sk.find_bone(b))).origin
+	return (pb - pa).normalized()
+
+
+func _find_mesh(n: Node, prefix: String) -> MeshInstance3D:
+	for c in n.get_children():
+		if c is MeshInstance3D and String(c.name).begins_with(prefix):
+			return c
+		var f := _find_mesh(c, prefix)
+		if f != null:
+			return f
+	return null

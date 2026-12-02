@@ -1174,13 +1174,61 @@ func _apply_action_pose(joints: Dictionary, is_stationary: bool) -> void:
 ## hidden; otherwise the display is hidden and the sockets are visible. Idempotent, so a branch that
 ## skipped the pose can never leave the sockets hidden.
 func _sync_attack_visuals() -> void:
-	var on := false
+	var clip_on := false
 	if action_animator != null and attack_display != null and action_animator.clip_attack_active():
-		on = attack_display.show_clip(action_animator.current_anim_name, action_animator.anim_time)
+		clip_on = attack_display.show_clip(action_animator.current_anim_name, action_animator.anim_time)
+	if _sync_skinned_frame(clip_on):
+		return
+	var on := clip_on
 	if attack_display != null and not on:
 		attack_display.hide_rig()
 	_set_sockets_visible(not on)
 	_display_carries_pose = on
+
+
+## Skinned frame (FrameVariantData.SKINNED_MODEL_BY_FRAME_TYPE): the skinned model is this mech's
+## frame for good, not only during a swing. Outside a clip it mirrors the pivot pose; the pivot
+## frame/armor meshes stay hidden, weapons ride the model's hands, lost sections are hidden on it.
+## Returns false (and undoes the mount follow once) when this mech is not on a skinned frame.
+@export var skinned_frame_enabled: bool = true
+var _skin_mode: bool = false
+
+func _sync_skinned_frame(clip_on: bool) -> bool:
+	var model := _skinned_frame_model()
+	if model == "" or attack_display == null:
+		if _skin_mode:
+			_skin_mode = false
+			if attack_display != null:
+				attack_display.release_mounts(mecha)
+		return false
+	attack_display.use_model(model)
+	var shown := clip_on
+	if not clip_on:
+		shown = attack_display.show_pivot_pose(mecha, _build_joints_dict())
+	if not shown:
+		# Model unavailable: behave as a pivot-drawn mech this frame.
+		if _skin_mode:
+			_skin_mode = false
+			attack_display.release_mounts(mecha)
+		return false
+	_skin_mode = true
+	var pmm := mecha.get_node_or_null("PartMeshManager")
+	if pmm != null and pmm.has_method("is_section_hidden"):
+		attack_display.sync_sections(Callable(pmm, "is_section_hidden"))
+	attack_display.follow_mounts(mecha)
+	AttackRigDisplayScript.hide_pivot_visuals(mecha)
+	_set_sockets_visible(true)
+	_display_carries_pose = clip_on
+	return true
+
+
+func _skinned_frame_model() -> String:
+	if not skinned_frame_enabled or mecha == null:
+		return ""
+	var pmm := mecha.get_node_or_null("PartMeshManager")
+	if pmm == null or not pmm.has_method("skinned_frame_model"):
+		return ""
+	return String(pmm.skinned_frame_model())
 
 
 ## Armor/frame sockets of the mech. Hiding a socket hides its plates and frame, nothing else.

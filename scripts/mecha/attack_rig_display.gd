@@ -1,11 +1,16 @@
 class_name AttackRigDisplay
 extends Node3D
 
-## Shows a Mech_Attack* swing on the skinned innerframe model (innerframe_attack_clips.glb).
+## The skinned innerframe model (innerframe_attack_clips.glb) drawn on the mech.
 ##
-## The pivot-based armor cannot follow a swing: the armor plates are not skinned to the rig, so
-## they drift off the joints when the body bends. The skinned model deforms with its skeleton, so
-## during a swing MechaAnimation hides the armor/frame sockets and shows this model instead.
+## Two uses:
+##  - Attack swing (any frame type): a Mech_Attack* clip plays on the skinned model bone-for-bone,
+##    because the pivot armor cannot follow a swing (its plates are not skinned and drift off the
+##    joints when the body bends). show_clip().
+##  - Skinned frame (frame types listed in FrameVariantData.SKINNED_MODEL_BY_FRAME_TYPE, today the
+##    Standard Frame): this model IS the frame, all the time. Outside a clip the pose is copied from
+##    the gameplay pivots (show_pivot_pose), weapons follow its hands (follow_mounts), and destroyed
+##    sections are hidden (sync_sections). The pivots stay the gameplay skeleton.
 ##
 ## Child of the mech root, so it shares the mech's transform and ROOT_SCALE. Timing comes from
 ## MechaActionAnimator; this node only samples the clip at the time it is given.
@@ -16,15 +21,79 @@ const ATTACK_GLB := "res://scenes/mecha/animations/innerframe_attack_clips.glb"
 # the head at 4.36 and the torso at 3.88, against 4.38 and 3.84 on the pivots.
 const DISPLAY_SCALE := 0.75
 const DISPLAY_Y_OFFSET := -0.03
-# Extra, non-skinned helper nodes in the GLB that should never be drawn on the mech.
-const HIDDEN_HELPERS: Array = ["monitor"]
+# Nodes in the GLB that should never be drawn on the mech: the non-skinned "monitor" helper, and a
+# stray right-side piston copy that is weighted to the right thigh but modelled at foot height (it
+# has no left twin), so it floats as two rods beside the feet.
+const HIDDEN_HELPERS: Array = ["monitor", "Leg_R_Shin_upper_piston_static"]
 
-# Loaded once for every mech; each mech instantiates its own copy.
-static var _packed: PackedScene = null
+# Pivot -> bone for the pose copy, parent-first. Each entry: [pivot node path, bone names].
+# The pivot's rotation relative to the mech root is applied to the bone's rest in world space;
+# both rigs rest with limbs hanging straight down, so the delta means the same on both.
+const PIVOT_BONES: Array = [
+	["Body", ["Bone_Torso"]],
+	["Head", ["Bone_Head"]],
+	["ArmLeft", ["Bone_UpperArm_L"]],
+	["ArmLeft/ForearmLeft", ["Bone_LowerArm_L"]],
+	["ArmRight", ["Bone_UpperArm_R"]],
+	["ArmRight/ForearmRight", ["Bone_LowerArm_R"]],
+	["LegLeft", ["Bone_Thigh_L"]],
+	["LegLeft/ShinLeft", ["Bone_Shin_L"]],
+	["LegLeft/ShinLeft/FootLeft", ["Bone_Ankle_L", "Bone_Foot_L"]],
+	["LegRight", ["Bone_Thigh_R"]],
+	["LegRight/ShinRight", ["Bone_Shin_R"]],
+	["LegRight/ShinRight/FootRight", ["Bone_Ankle_R", "Bone_Foot_R"]],
+]
+const HIP_BONE := "Bone_Hip"
+
+# Weapon mounts on the arm pivots (WeaponVisualFactory node names) and the bone they follow.
+const MOUNT_PREFIXES: Array = ["Weapon", "Shoulder", "EnemyWeapon", "AllyWeapon"]
+const MOUNT_PIVOTS: Array = [
+	["ArmLeft/ForearmLeft", "Bone_LowerArm_L"],
+	["ArmRight/ForearmRight", "Bone_LowerArm_R"],
+	["ArmLeft", "Bone_UpperArm_L"],
+	["ArmRight", "Bone_UpperArm_R"],
+]
+
+# Section -> mesh-name prefixes in the GLB (names are per part: Arm_L_*, Leg_R_*, Head*, ...).
+# "body" hides the whole model: no body, no mech.
+const SECTION_MESH_PREFIXES: Dictionary = {
+	"arm_left": ["Arm_L_"],
+	"arm_right": ["Arm_R_"],
+	"leg_left": ["Leg_L_"],
+	"leg_right": ["Leg_R_"],
+	"head": ["Head"],
+}
+
+# Pivot-owned visuals hidden while this model is the frame. Weapon mounts are not in the list.
+const PIVOT_VISUAL_NAMES: Array = ["FrameMesh", "ArmorMesh", "ScrapPatch"]
+const PIVOT_NODES: Array = [
+	"Head", "Body", "ArmLeft", "ArmRight", "ArmLeft/ForearmLeft", "ArmRight/ForearmRight",
+	"LegLeft", "LegRight", "LegLeft/ShinLeft", "LegRight/ShinRight",
+	"LegLeft/ShinLeft/FootLeft", "LegRight/ShinRight/FootRight",
+]
+
+# Loaded once per model path for every mech; each mech instantiates its own copy.
+static var _packed_by_path: Dictionary = {}
 
 var _rig: Node3D = null
 var _player: AnimationPlayer = null
+var _skeleton: Skeleton3D = null
 var _clip: String = ""
+var _model_path: String = ATTACK_GLB
+var _hidden_sections: Dictionary = {}
+
+
+## Switches the model this display draws. Frees the current instance when the path changes.
+func use_model(path: String) -> void:
+	if path == "" or path == _model_path:
+		return
+	_model_path = path
+	if _rig != null:
+		_rig.queue_free()
+	_rig = null
+	_player = null
+	_skeleton = null
+	_clip = ""
 
 
 ## Plays `clip` at `t` seconds on the skinned model and shows it. Returns false when the clip or
@@ -42,6 +111,144 @@ func show_clip(clip: String, t: float) -> bool:
 	return true
 
 
+## Copies the gameplay pivot pose of `mecha` onto the skinned skeleton and shows the model.
+## `joints` is MechaAnimation._build_joints_dict() (for the rest positions of body and legs).
+func show_pivot_pose(mecha: Node3D, joints: Dictionary) -> bool:
+	if not _ensure_rig() or _skeleton == null:
+		return false
+	_rig.visible = true
+	_clip = "" # the next show_clip restarts its clip; the player is manual, so nothing replays
+	var sk := _skeleton
+	sk.reset_bone_poses()
+	var mech_basis := mecha.global_transform.basis.orthonormalized()
+	var skel_basis := sk.global_transform.basis.orthonormalized()
+	var skel_inv := skel_basis.inverse()
+	var mech_inv := mech_basis.inverse()
+	for entry in PIVOT_BONES:
+		var pivot := mecha.get_node_or_null(String(entry[0])) as Node3D
+		if pivot == null:
+			continue
+		# World-space rotation of the pivot away from its rest (rest = the mech root orientation).
+		var d_world: Basis = pivot.global_transform.basis.orthonormalized() * mech_inv
+		var d_skel: Basis = skel_inv * d_world * skel_basis
+		for bone_name in entry[1]:
+			var idx := sk.find_bone(String(bone_name))
+			if idx < 0:
+				continue
+			var rest_global: Basis = sk.get_bone_global_rest(idx).basis.orthonormalized()
+			_set_bone_global_rotation(sk, idx, d_skel * rest_global)
+	# Hip bob / kneel drop: the body pivot's offset from its rest moves the hip root.
+	var hip := sk.find_bone(HIP_BONE)
+	var body := mecha.get_node_or_null("Body") as Node3D
+	if hip >= 0 and body != null and joints.has("original_body_pos"):
+		var d_mech: Vector3 = body.position - (joints["original_body_pos"] as Vector3)
+		var to_skel: Basis = sk.global_transform.basis.inverse() * mecha.global_transform.basis
+		sk.set_bone_pose_position(hip, sk.get_bone_rest(hip).origin + to_skel * d_mech)
+	return true
+
+
+## Moves every weapon mount on the arm pivots onto the skinned arm, so held and shoulder weapons sit
+## in the model's hands. The mount keeps the transform it was given relative to its pivot; that
+## transform is re-applied relative to the matching bone (same rotation away from rest, origin at
+## the bone's joint). A mount someone re-placed since our last write is re-read as authored.
+func follow_mounts(mecha: Node3D) -> void:
+	if _skeleton == null:
+		return
+	var sk := _skeleton
+	for entry in MOUNT_PIVOTS:
+		var pivot := mecha.get_node_or_null(String(entry[0])) as Node3D
+		var idx := sk.find_bone(String(entry[1]))
+		if pivot == null or idx < 0:
+			continue
+		var bone_world: Transform3D = sk.global_transform * sk.get_bone_global_pose(idx)
+		var rest_world: Basis = (sk.global_transform * sk.get_bone_global_rest(idx)).basis.orthonormalized()
+		var d_world: Basis = bone_world.basis.orthonormalized() * rest_world.inverse()
+		var frame := Transform3D(d_world * mecha.global_transform.basis, bone_world.origin)
+		for child in pivot.get_children():
+			if not (child is Node3D) or not is_mount(child):
+				continue
+			var mount := child as Node3D
+			# get_meta(key, null) counts as "no default" and errors, so test has_meta first.
+			if not mount.has_meta("_skin_written") or not mount.has_meta("_skin_authored") \
+					or not mount.transform.is_equal_approx(mount.get_meta("_skin_written")):
+				mount.set_meta("_skin_authored", mount.transform)
+			var authored: Transform3D = mount.get_meta("_skin_authored")
+			mount.global_transform = frame * authored
+			mount.set_meta("_skin_written", mount.transform)
+
+
+## Puts every followed mount back on its pivot (leaving skinned-frame mode).
+func release_mounts(mecha: Node3D) -> void:
+	for entry in MOUNT_PIVOTS:
+		var pivot := mecha.get_node_or_null(String(entry[0])) as Node3D
+		if pivot == null:
+			continue
+		for child in pivot.get_children():
+			if child is Node3D and child.has_meta("_skin_authored"):
+				(child as Node3D).transform = child.get_meta("_skin_authored")
+				child.remove_meta("_skin_authored")
+				child.remove_meta("_skin_written")
+
+
+static func is_mount(node: Node) -> bool:
+	var n := String(node.name)
+	for prefix in MOUNT_PREFIXES:
+		if n.begins_with(String(prefix)):
+			return true
+	return false
+
+
+## Hides the parts of the model whose section the mech has lost. `is_hidden` maps a visual section
+## to true when that section draws nothing (PartMeshManager.is_section_hidden).
+func sync_sections(is_hidden: Callable) -> void:
+	if _rig == null:
+		return
+	var body_gone := bool(is_hidden.call("body"))
+	var changed := false
+	for section in SECTION_MESH_PREFIXES:
+		var h := body_gone or bool(is_hidden.call(section))
+		if bool(_hidden_sections.get(section, false)) != h:
+			_hidden_sections[section] = h
+			changed = true
+	if bool(_hidden_sections.get("body", false)) != body_gone:
+		_hidden_sections["body"] = body_gone
+		changed = true
+	if changed:
+		_apply_section_visibility(_rig)
+
+
+func _apply_section_visibility(node: Node) -> void:
+	for child in node.get_children():
+		if child is MeshInstance3D and not HIDDEN_HELPERS.has(str(child.name)):
+			(child as MeshInstance3D).visible = not _mesh_hidden(str(child.name))
+		_apply_section_visibility(child)
+
+
+func _mesh_hidden(mesh_name: String) -> bool:
+	if bool(_hidden_sections.get("body", false)):
+		return true
+	for section in SECTION_MESH_PREFIXES:
+		if not bool(_hidden_sections.get(section, false)):
+			continue
+		for prefix in SECTION_MESH_PREFIXES[section]:
+			if mesh_name.begins_with(String(prefix)):
+				return true
+	return false
+
+
+## Hides the pivot-owned frame/armor visuals of `mecha` (this model draws the frame instead).
+## Weapon mounts and child pivots stay visible. Idempotent; PartMeshManager rebuilds re-show them.
+static func hide_pivot_visuals(mecha: Node3D) -> void:
+	for path in PIVOT_NODES:
+		var pivot := mecha.get_node_or_null(String(path))
+		if pivot == null:
+			continue
+		for vis_name in PIVOT_VISUAL_NAMES:
+			var n := pivot.get_node_or_null(String(vis_name)) as Node3D
+			if n != null and n.visible:
+				n.visible = false
+
+
 ## Hides the skinned model. The pivot pose takes over again.
 func hide_rig() -> void:
 	_clip = ""
@@ -53,16 +260,32 @@ func is_showing() -> bool:
 	return _rig != null and _rig.visible
 
 
+func get_skeleton() -> Skeleton3D:
+	_ensure_rig()
+	return _skeleton
+
+
+static func _set_bone_global_rotation(sk: Skeleton3D, idx: int, global_rot: Basis) -> void:
+	var parent := sk.get_bone_parent(idx)
+	var parent_basis := Basis.IDENTITY
+	if parent >= 0:
+		parent_basis = sk.get_bone_global_pose(parent).basis.orthonormalized()
+	var local: Basis = parent_basis.inverse() * global_rot
+	sk.set_bone_pose_rotation(idx, local.get_rotation_quaternion())
+
+
 func _ensure_rig() -> bool:
 	if _rig != null:
 		return _player != null
-	if _packed == null:
-		if not ResourceLoader.exists(ATTACK_GLB):
+	var packed: PackedScene = _packed_by_path.get(_model_path, null)
+	if packed == null:
+		if not ResourceLoader.exists(_model_path):
 			return false
-		_packed = load(ATTACK_GLB) as PackedScene
-	if _packed == null or not _packed.can_instantiate():
+		packed = load(_model_path) as PackedScene
+		_packed_by_path[_model_path] = packed
+	if packed == null or not packed.can_instantiate():
 		return false
-	_rig = _packed.instantiate() as Node3D
+	_rig = packed.instantiate() as Node3D
 	if _rig == null:
 		return false
 	add_child(_rig)
@@ -70,9 +293,11 @@ func _ensure_rig() -> bool:
 	_rig.position = Vector3(0.0, DISPLAY_Y_OFFSET, 0.0)
 	_rig.visible = false
 	_player = _find_player(_rig)
+	_skeleton = _find_skeleton(_rig)
 	if _player != null:
 		_player.playback_process_mode = AnimationPlayer.ANIMATION_PROCESS_MANUAL
 	_hide_helpers(_rig)
+	_hidden_sections.clear()
 	return _player != null
 
 
@@ -88,6 +313,16 @@ static func _find_player(n: Node) -> AnimationPlayer:
 		return n
 	for c in n.get_children():
 		var f := _find_player(c)
+		if f != null:
+			return f
+	return null
+
+
+static func _find_skeleton(n: Node) -> Skeleton3D:
+	if n is Skeleton3D:
+		return n
+	for c in n.get_children():
+		var f := _find_skeleton(c)
 		if f != null:
 			return f
 	return null

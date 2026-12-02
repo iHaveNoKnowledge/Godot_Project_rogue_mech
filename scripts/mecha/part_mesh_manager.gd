@@ -6,6 +6,10 @@ const WORLD_SCALE: float = MechaScaleSystem.WORLD_SCALE
 const INV_WORLD_SCALE: float = MechaScaleSystem.INV_WORLD_SCALE
 
 var slot_meshes: Dictionary = {}
+# Visual section -> catalog frame type of its equipped frame ("" = no frame). Set on every rebuild.
+var slot_frame_types: Dictionary = {}
+# Visual section -> true while the section is hidden (no frame, or its frame was destroyed).
+var slot_hidden: Dictionary = {}
 # When true, slots without an inner frame render a faint translucent skeleton
 # instead of hiding — used by the hangar's from-zero REGISTER assembly so the
 # player can see where each missing frame goes. Driven by the garage preview.
@@ -81,8 +85,37 @@ func _hide_all_legacy_models() -> void:
 			_hide_legacy_slot_meshes(l_node)
 
 
+## Skinned full-body model for this mech, or "" when the pivot meshes should draw it. Every visual
+## section must carry a frame of the same type, and that type must have a model in
+## FrameVariantData.SKINNED_MODEL_BY_FRAME_TYPE. Mixed frames (a Heavy leg under a Standard body)
+## keep the pivot meshes: one skinned model cannot show two frame types.
+func skinned_frame_model() -> String:
+	var model := ""
+	for section in GlobalData.VISUAL_SECTIONS:
+		var m := FrameVariantData.skinned_model_for_frame_type(String(slot_frame_types.get(section, "")))
+		if m == "":
+			return ""
+		if model == "":
+			model = m
+		elif m != model:
+			return ""
+	return model
+
+
+## True while `section` draws nothing (no frame equipped, or its frame was destroyed).
+func is_section_hidden(section: String) -> bool:
+	return bool(slot_hidden.get(section, false))
+
+
+static func frame_type_of(frame_data: Variant) -> String:
+	if frame_data is Dictionary:
+		return String((frame_data as Dictionary).get("type", ""))
+	return ""
+
+
 # Hides BOTH frame and armor for a slot when NO inner frame is equipped on that slot.
 func hide_slot_completely(slot_name: String) -> void:
+	slot_hidden[slot_name] = true
 	var entry = slot_meshes.get(slot_name)
 	if entry == null:
 		return
@@ -278,6 +311,7 @@ func initialize_slot(slot_name: String, part: ArmorPart, apply_player_damage: bo
 	var parent_node = _get_slot_parent_node(slot_name)
 	if parent_node == null:
 		return
+	slot_hidden[slot_name] = false
 
 	var lower_parent_node = _get_slot_lower_parent_node(slot_name)
 	var foot_parent_node = _get_slot_foot_parent_node(slot_name)
@@ -890,6 +924,7 @@ func _rebuild_slot(slot: String, frame_data: Variant, equipped: Variant, apply_p
 	# stored per data slot, so look them up through that.
 	var data_slot := GlobalData.data_slot_for_section(slot)
 	var has_frame = frame_data != null and not (frame_data is Dictionary and frame_data.is_empty())
+	slot_frame_types[slot] = frame_type_of(frame_data) if has_frame else ""
 
 	var is_armor_equipped = (
 		equipped != null and

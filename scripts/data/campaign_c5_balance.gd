@@ -29,6 +29,16 @@ const DEFAULT_PATH := "res://resources/data/campaign/c5_balance.tres"
 @export var auto_battle_ratio: float = 0.2
 ## Auto-battle round cap before the engagement is left as a stalemate.
 @export var auto_battle_max_rounds: int = 5
+## The pilot's action points per campaign turn (ADR 0004).
+@export var pilot_points_per_turn: int = 4
+## Action points each pilot order costs (ADR 0004). Orders not listed are free.
+## "move" is one block; "attack" is ENGAGE; "send_mecha" sends the pilot into a
+## Turf War battle.
+@export var pilot_action_costs: Dictionary = {
+	"move": 1, "investigate": 1, "claim": 1, "start_turf_war": 1,
+	"attack": 1, "capture": 1, "defend": 1, "resupply": 1, "trade": 1,
+	"send_mecha": 1,
+}
 
 
 ## Loads the default balance resource, or a fresh defaults object if missing.
@@ -46,7 +56,14 @@ func is_valid() -> bool:
 		and withdraw_heat >= 0 and segment_days >= 1 and grunt_travel_days >= 0 \
 		and npc_reinforcement_travel_days >= 0 \
 		and auto_battle_ratio > 0.0 and auto_battle_ratio <= 1.0 \
-		and auto_battle_max_rounds >= 1
+		and auto_battle_max_rounds >= 1 		and pilot_points_per_turn >= 1 and _costs_valid()
+
+
+func _costs_valid() -> bool:
+	for k in pilot_action_costs:
+		if not (pilot_action_costs[k] is int) or int(pilot_action_costs[k]) < 0:
+			return false
+	return true
 
 
 ## Config dictionary for CampaignTurfWarManager.resolve_round.

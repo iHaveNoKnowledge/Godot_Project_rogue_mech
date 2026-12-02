@@ -96,6 +96,7 @@ var _picked_token_id: String = ""
 const CONVOY_TOKEN_ID := CampaignSquadTokens.CONVOY_ID
 ## Shown when a unit that already moved this turn is picked or ordered.
 const MOVED_THIS_TURN_TEXT := "%s has already moved this turn. End the turn to move again."
+const NO_POINTS_TEXT := "The pilot has no action points left. End the turn to continue."
 var _territory_title: Label
 var _territory_info: Label
 var _territory_buttons: VBoxContainer
@@ -382,7 +383,8 @@ func _update_header() -> void:
 		var s_id := GlobalData.current_campaign_scenario_id if GlobalData else ""
 		_header_scenario_label.text = "SCENARIO: %s" % (s_id.to_upper() if s_id != "" else "TACTICAL CAMPAIGN")
 	if _header_turn_label:
-		_header_turn_label.text = "TURN: %d" % CampaignTurnExecutive.get_turn()
+		_header_turn_label.text = "TURN: %d  ·  PILOT AP %d/%d" % [
+			CampaignTurnExecutive.get_turn(), CampaignPilotPoints.points_left(), CampaignPilotPoints.points_per_turn()]
 	# The sidebar turn line was set once to "Turn: 1" and never updated.
 	if _turn_label:
 		_turn_label.text = "Turn: %d" % CampaignTurnExecutive.get_turn()
@@ -543,8 +545,8 @@ func _on_map_canvas_draw() -> void:
 
 	var player_node_id := CampaignPlayerMovement.get_current_node_id()
 	# Routes out of the convoy's block are drawn cyan ("you can travel here")
-	# only while the convoy still has its move this turn.
-	var convoy_can_move := CampaignMoveLedger.can_move(CampaignMoveLedger.CONVOY_ID)
+	# only while the pilot can still pay for a move (ADR 0004 action points).
+	var convoy_can_move := CampaignPilotPoints.can_afford("move")
 
 	# Draw block-based territory layer (read-only; beneath routes)
 	var district_layout := CampaignTerritoryVisualizer.build_layout(
@@ -644,8 +646,10 @@ func _draw_block_outline(block: Dictionary, color: Color, width: float) -> void:
 func get_squad_tokens() -> Array:
 	var spent := {}
 	for mid in CampaignMoveLedger.get_spent_ids():
-		var token_id := CONVOY_TOKEN_ID if str(mid) == CampaignMoveLedger.CONVOY_ID else str(mid)
-		spent[token_id] = true
+		spent[str(mid)] = true
+	# The convoy is spent when the pilot cannot pay for another move.
+	if not CampaignPilotPoints.can_afford("move"):
+		spent[CONVOY_TOKEN_ID] = true
 	return CampaignSquadTokens.build_tokens(
 		_token_positions(),
 		CampaignForce.get_forces(),
@@ -932,7 +936,7 @@ func travel_to_node(destination_node_id: String) -> Dictionary:
 			_feedback_label.add_theme_color_override("font_color", COLOR_TEXT_MUTED)
 		return fail_res
 
-	# The player-facing order: one hop per campaign turn (CampaignMoveLedger).
+	# The player-facing order: one hop for one pilot action point (ADR 0004).
 	var receipt := CampaignPlayerMovement.order_move(destination_node_id)
 	if bool(receipt.get("ok", false)) and bool(receipt.get("changed", false)):
 		if _feedback_label:
@@ -946,8 +950,8 @@ func travel_to_node(destination_node_id: String) -> Dictionary:
 	else:
 		var reason := str(receipt.get("reason", "failed"))
 		if _feedback_label:
-			if reason == "already_moved_this_turn":
-				_feedback_label.text = MOVED_THIS_TURN_TEXT % "The convoy"
+			if reason == "no_action_points":
+				_feedback_label.text = NO_POINTS_TEXT
 			else:
 				_feedback_label.text = "Travel rejected: %s" % reason
 			_feedback_label.add_theme_color_override("font_color", COLOR_DANGER)
@@ -962,7 +966,8 @@ func travel_to_node(destination_node_id: String) -> Dictionary:
 
 func dispatch_node_action(action_id: String, payload: Dictionary = {}) -> Dictionary:
 	var intent := CampaignPlayerDispatch.create_intent(action_id, _selected_node_id, payload)
-	var result := CampaignPlayerDispatch.dispatch_intent(intent)
+	# Player-facing order: costs pilot action points (ADR 0004).
+	var result := CampaignPlayerDispatch.dispatch_order(intent)
 	_last_action_result = result.duplicate(true)
 
 	if bool(result.get("ok", false)):
@@ -972,7 +977,10 @@ func dispatch_node_action(action_id: String, payload: Dictionary = {}) -> Dictio
 		refresh_map()
 	else:
 		var reason := str(result.get("reason", "failed"))
-		_feedback_label.text = "Action '%s' rejected: %s" % [action_id.to_upper(), reason]
+		if reason == "no_action_points":
+			_feedback_label.text = NO_POINTS_TEXT
+		else:
+			_feedback_label.text = "Action '%s' rejected: %s" % [action_id.to_upper(), reason]
 		_feedback_label.add_theme_color_override("font_color", COLOR_DANGER)
 
 	return result
@@ -1260,10 +1268,12 @@ func handle_map_click(pos: Vector2) -> Dictionary:
 			cancel_token_pick()
 			return {"action": "unpicked", "token_id": tid}
 		pick_token(tid)
-		var left := CampaignMoveLedger.moves_left(_ledger_id(tid))
+		var left := _moves_left(tid)
 		if left <= 0 and _feedback_label:
-			var who := "The convoy" if tid == CONVOY_TOKEN_ID else "Squad %s" % tid
-			_feedback_label.text = MOVED_THIS_TURN_TEXT % who
+			if tid == CONVOY_TOKEN_ID:
+				_feedback_label.text = NO_POINTS_TEXT
+			else:
+				_feedback_label.text = MOVED_THIS_TURN_TEXT % ("Squad %s" % tid)
 			_feedback_label.add_theme_color_override("font_color", COLOR_TEXT_MUTED)
 		return {"action": "picked", "token_id": tid, "moves_left": left}
 
@@ -1310,14 +1320,15 @@ func get_picked_token_id() -> String:
 
 
 ## Nodes the picked token can move to now: one route hop from where it is.
-## Empty when nothing is picked, the picked squad cannot move, or it already
-## used its move this turn (CampaignMoveLedger).
+## Empty when nothing is picked, the picked squad cannot move, it already used
+## its move this turn (CampaignMoveLedger), or (convoy) the pilot has no action
+## point left for a move.
 func get_move_targets() -> Array:
 	if _picked_token_id == "":
 		return []
 	if _picked_token_id != CONVOY_TOKEN_ID and not CampaignPlayerForce.is_active(_picked_token_id):
 		return []
-	if not CampaignMoveLedger.can_move(_ledger_id(_picked_token_id)):
+	if _moves_left(_picked_token_id) <= 0:
 		return []
 	var node_id := _node_of_token(_picked_token_id)
 	if node_id == "" or not CampaignNodeRegistry.has_node(node_id):
@@ -1365,9 +1376,13 @@ func move_picked_token(destination_node_id: String) -> Dictionary:
 	return receipt
 
 
-## Map token id -> CampaignMoveLedger unit id (only the convoy differs).
-func _ledger_id(token_id: String) -> String:
-	return CampaignMoveLedger.CONVOY_ID if token_id == CONVOY_TOKEN_ID else token_id
+## Moves a token can still make this turn: the convoy as many as the pilot's
+## points pay for, a squad what CampaignMoveLedger allows (one hop per turn).
+func _moves_left(token_id: String) -> int:
+	if token_id == CONVOY_TOKEN_ID:
+		var cost := CampaignPilotPoints.cost_of("move")
+		return CampaignPilotPoints.points_left() / cost if cost > 0 else 99
+	return CampaignMoveLedger.moves_left(token_id)
 
 
 func _node_of_token(token_id: String) -> String:
@@ -1477,14 +1492,15 @@ func _set_territory_feedback(text: String, ok: bool) -> void:
 
 
 func _on_territory_claim_pressed(tid: String) -> void:
-	var r := CampaignTerritoryClaimAction.claim(tid)
+	var r := CampaignPilotPoints.run_order("claim", func() -> Dictionary: return CampaignTerritoryClaimAction.claim(tid))
 	var ok := bool(r.get("ok", false))
 	_set_territory_feedback("Claim %s: %s" % [tid, "ok" if ok else str(r.get("reason", "rejected"))], ok)
 
 
 func _on_start_war_pressed(tid: String) -> void:
 	var balance := CampaignC5Balance.load_default()
-	var r := CampaignTurfWarManager.start_war(tid, balance.default_defender_units, balance.segment_days)
+	var r := CampaignPilotPoints.run_order("start_turf_war", func() -> Dictionary:
+		return CampaignTurfWarManager.start_war(tid, balance.default_defender_units, balance.segment_days))
 	var ok := bool(r.get("ok", false))
 	_set_territory_feedback("Turf War %s: %s" % [tid, "started" if ok else str(r.get("reason", "rejected"))], ok)
 
@@ -1505,7 +1521,8 @@ func _on_commit_pressed(wid: String, count: int, travel_days: int) -> void:
 ## records the engagement first; the result returns through combat_ended /
 ## combat_escaped / the GameManager exit funnels.
 func _on_send_mecha_pressed(wid: String, config: Dictionary) -> void:
-	var r := CampaignTurfCombatBridge.begin_engagement(wid, config)
+	var r := CampaignPilotPoints.run_order("send_mecha", func() -> Dictionary:
+		return CampaignTurfCombatBridge.begin_engagement(wid, config))
 	if not bool(r.get("ok", false)):
 		_set_territory_feedback("Send Mecha: %s" % str(r.get("reason", "rejected")), false)
 		return

@@ -35,7 +35,7 @@ const _DICT_FIELDS := [
 	"campaign_assaults", "campaign_supply", "campaign_player_forces",
 	"campaign_territory_income", "campaign_claim_receipts", "campaign_player_manpower",
 	"campaign_turf_wars", "campaign_missions", "campaign_move_ledger",
-	"campaign_arrivals",
+	"campaign_arrivals", "campaign_pilot_points",
 ]
 
 ## Root fields that must be Arrays when present (restore iterates them).
@@ -174,6 +174,7 @@ static func save_run() -> bool:
 		# C5 squad tokens: moves used this turn and the pending arrival
 		# schedule. Missing keys (old saves) restore empty, so no schema bump.
 		"campaign_move_ledger": CampaignMoveLedger.serialize(),
+		"campaign_pilot_points": CampaignPilotPoints.serialize(),
 		"campaign_arrivals": CampaignArrivals.serialize(),
 		# Phase 5AE / C1 / C3 / C2.6 (Campaign V2): active scenario, campaign instance, player faction, and strategic node.
 		"scenario_id": GlobalData.current_campaign_scenario_id,
@@ -399,6 +400,7 @@ static func restore_from_dict(data: Dictionary) -> void:
 	# C5 squad tokens: restored after the campaign turn (the ledger compares
 	# record turns with it). Each resets itself first.
 	CampaignMoveLedger.deserialize(data.get("campaign_move_ledger", {}))
+	CampaignPilotPoints.deserialize(data.get("campaign_pilot_points", {}))
 	CampaignArrivals.deserialize(data.get("campaign_arrivals", {}))
 	# Phase 5AE / C1 / C3 / C2.6 (Campaign V2): active scenario, campaign instance, player faction, & player node.
 	GlobalData.current_campaign_scenario_id = str(data.get("scenario_id", ""))

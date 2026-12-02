@@ -1,12 +1,14 @@
 extends Node
 ## MOVE LEDGER VERIFY (one strategic move per unit per campaign turn).
 ##
-## User decision 2026-12-02: each squad and the convoy may move one block per
-## turn, and moving costs nothing. Proves, on the canonical block_frontier:
+## User decision 2026-12-02: each squad may move one block per turn, and moving
+## costs nothing. The convoy (the pilot) pays action points instead (ADR 0004,
+## CampaignPilotPoints). Proves, on the canonical block_frontier:
 ## A. CampaignMoveLedger alone: allowance, recording, a new turn frees units,
 ##    spent ids, serialize keeps current-turn rows only, malformed rows skipped.
 ## B. Convoy order (CampaignPlayerMovement.order_move): bad hops keep their own
-##    reason and spend nothing; one hop per turn; the primitive is unchanged.
+##    reason and spend nothing; each hop costs a pilot point (4 per turn); the
+##    ledger never records the convoy; the primitive is unchanged.
 ## C. Detachment order (CampaignPlayerForceAction.order_move): same rules;
 ##    units are independent (the convoy and each squad have their own move).
 ## D. Moving costs nothing (credits, supply, convoy fuel, board MP unchanged).
@@ -134,30 +136,38 @@ func _test_ledger_alone() -> void:
 
 
 func _test_convoy_order() -> void:
+	CampaignPilotPoints.clear()
 	var home := CampaignPlayerMovement.get_current_node_id()
 	_check(home == "blk_01", "B: the convoy starts on blk_01")
 	var far := _far_from(home)
 	var r_far := CampaignPlayerMovement.order_move(far)
-	_check(str(r_far.get("reason")) == "no_route" and CampaignMoveLedger.can_move(CONVOY), "B: a far block is refused as no_route and spends nothing")
+	_check(str(r_far.get("reason")) == "no_route" and CampaignPilotPoints.points_left() == 4, "B: a far block is refused as no_route and spends nothing")
 	var r_unknown := CampaignPlayerMovement.order_move("blk_nope")
-	_check(str(r_unknown.get("reason")) == "unknown_destination" and CampaignMoveLedger.can_move(CONVOY), "B: an unknown block is refused and spends nothing")
+	_check(str(r_unknown.get("reason")) == "unknown_destination" and CampaignPilotPoints.points_left() == 4, "B: an unknown block is refused and spends nothing")
 	var r_same := CampaignPlayerMovement.order_move(home)
-	_check(bool(r_same.get("ok", false)) and not bool(r_same.get("changed", true)) and CampaignMoveLedger.can_move(CONVOY), "B: an order to stay put changes nothing and spends nothing")
+	_check(bool(r_same.get("ok", false)) and not bool(r_same.get("changed", true)) and CampaignPilotPoints.points_left() == 4, "B: an order to stay put changes nothing and spends nothing")
 
 	var dest := str(_neighbours(home)[0])
 	var r1 := CampaignPlayerMovement.order_move(dest)
 	_check(bool(r1.get("ok", false)) and str(r1.get("reason")) == "moved" and CampaignPlayerMovement.get_current_node_id() == dest, "B: the first hop this turn moves the convoy")
-	_check(not CampaignMoveLedger.can_move(CONVOY), "B: the convoy's move is now used")
+	_check(CampaignPilotPoints.points_left() == 3, "B: the hop cost one pilot point")
+	_check(CampaignMoveLedger.can_move(CONVOY), "B: the ledger never records the convoy (ADR 0004)")
 	var r2 := CampaignPlayerMovement.order_move(home)
-	_check(not bool(r2.get("ok", true)) and str(r2.get("reason")) == "already_moved_this_turn", "B: a second hop in the same turn is refused (already_moved_this_turn)")
-	_check(CampaignPlayerMovement.get_current_node_id() == dest, "B: the refused hop leaves the convoy where it is")
-	var r_bad_after := CampaignPlayerMovement.order_move(_far_from(dest))
-	_check(str(r_bad_after.get("reason")) == "no_route", "B: a spent convoy still gets the route reason for a bad hop")
+	_check(bool(r2.get("ok", false)) and CampaignPilotPoints.points_left() == 2, "B: a second hop in the same turn is allowed and costs another point")
+	CampaignPlayerMovement.order_move(dest)
+	CampaignPlayerMovement.order_move(home)
+	_check(CampaignPilotPoints.points_left() == 0, "B: four hops use all 4 points")
+	var r5 := CampaignPlayerMovement.order_move(dest)
+	_check(not bool(r5.get("ok", true)) and str(r5.get("reason")) == "no_action_points", "B: a fifth hop is refused (no_action_points)")
+	_check(CampaignPlayerMovement.get_current_node_id() == home, "B: the refused hop leaves the convoy where it is")
+	var r_bad_after := CampaignPlayerMovement.order_move(_far_from(home))
+	_check(str(r_bad_after.get("reason")) == "no_route", "B: a convoy out of points still gets the route reason for a bad hop")
 	_check(CampaignPlayerForceAction.get_moves_left(GARRISON) == 1, "B: moving the convoy does not spend the squad's move")
 
 	CampaignTurnExecutive.advance_campaign_turn("ledger_test")
-	var r3 := CampaignPlayerMovement.order_move(home)
-	_check(bool(r3.get("ok", false)) and CampaignPlayerMovement.get_current_node_id() == home, "B: next turn the convoy can move again")
+	var r3 := CampaignPlayerMovement.order_move(dest)
+	_check(bool(r3.get("ok", false)) and CampaignPlayerMovement.get_current_node_id() == dest, "B: next turn the convoy can move again")
+	CampaignPlayerMovement.order_move(home)
 
 	# The one-hop primitive is unchanged and stays unlimited (internal callers).
 	var p1 := CampaignPlayerMovement.move_player_to_node(dest)

@@ -13,3 +13,16 @@ npc_reinforcement_travel_days = 1
 auto_battle_ratio = 0.2
 default_defender_units = 6
 auto_battle_max_rounds = 5
+pilot_points_per_turn = 4
+pilot_action_costs = {
+"attack": 1,
+"capture": 1,
+"claim": 1,
+"defend": 1,
+"investigate": 1,
+"move": 1,
+"resupply": 1,
+"send_mecha": 1,
+"start_turf_war": 1,
+"trade": 1
+}

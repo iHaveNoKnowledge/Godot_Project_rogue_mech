@@ -221,7 +221,10 @@ Source design: `docs/ai/C5_CAMPAIGN_TERRITORY_TURFWAR_PLAN.md` (Section 4.3 and 
 
 ### Issue C5-19: ADR 0004 not implemented yet
 - **Status:** OPEN (design accepted 2026-12-02, no code yet). ADR 0004 sets the turn phases (War, Pilot, Squad, Enemy), the pilot's 4 action points, hiring Grunts at bases, forming Squads, Readiness and Relief, Supply Lines, and bases on `block_frontier`. It lists a six-step build order. It replaces C5-TOK3 (convoy move), C5-10 (Battle Segments), the HIRE/COMMIT buttons in the Turf War panel, and RAISE DETACHMENT (C8-B). Each replaced behaviour needs a regression test when it changes.
-- **Progress:** step 1, bases on block_frontier, is done (2026-12-02). Federation has a home base on blk_01 and Zeon on blk_24, and three unowned forward bases sit on blk_12, blk_21 and blk_09. All are OUTPOST; "home" or "forward" is in the base id. Checked by `campaign_block_scenario_verify` (24/24).
+- **Progress:** step 1 is partly done (2026-12-02).
+  - Bases on block_frontier: federation home on blk_01, Zeon home on blk_24, three unowned forward bases on blk_12, blk_21 and blk_09 (`campaign_block_scenario_verify` 24/24).
+  - Pilot action points: `CampaignPilotPoints` gives 4 per turn. The convoy move, map orders, claim, Turf War start and SEND MECHA each cost 1 point through `run_order` / `dispatch_order`. The convoy no longer uses `CampaignMoveLedger` (`campaign_pilot_points_verify` 30/30).
+  - Still open in step 1: hiring at bases and forming squads (replaces RAISE DETACHMENT and the Turf War HIRE/COMMIT buttons), squad orders in the squad phase, and walking into wars as reinforcement.
 
 ### Issue C5-20: A test overwrites the player's save file
 - **Status:** OPEN. During a full regression run, some suite writes `user://savegame.json` and does not restore it: it clears `active_hangar_mech_id` and regenerates armour uids. Running tests on a machine with a real save changes that save. Find the suite and make it back up and restore the save, like the campaign suites do.

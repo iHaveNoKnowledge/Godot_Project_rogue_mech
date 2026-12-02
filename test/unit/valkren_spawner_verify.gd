@@ -105,7 +105,7 @@ func _ready() -> void:
 			_check(ValkrenSpawner.dress(armed_mech, armed), "dress with WeaponManager returns true")
 			var right_item: WeaponItem = armed.weapons.get("right", null) as WeaponItem
 			_check(right_item != null, "armed Valkren has a right-hand WeaponItem")
-			_check(wm.get("right_hand") != null, "WeaponManager.right_hand is set")
+			_check(right_item != null and wm.get("right_hand") == right_item.weapon(), "WeaponManager.right_hand is the right-hand item's weapon()")
 			_check(wm.get("left_hand") == null, "WeaponManager.left_hand is null")
 
 	# Backpack mount

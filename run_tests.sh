@@ -56,6 +56,7 @@ fi
 "$GODOT_EXE" --headless "res://test/unit/valkren_loadout_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/valkren_mass_production_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/hangar_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/valkren_spawner_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/legs_yaw_apply_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/legs_facing_strafe_stability_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/mech_camera_framing_verify.tscn"

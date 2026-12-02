@@ -421,6 +421,7 @@ func copy() -> Valkren:
 ## order frames, modules, armor, backpack, weapons, carry. Returns null on any failure.
 static func produce_from(model: MassProductionModel) -> Valkren:
 	if model == null:
+		push_error("produce_from: null model")
 		return null
 	var v := Valkren.new()
 	v.model_id = model.model_id
@@ -479,6 +480,7 @@ static func produce_from(model: MassProductionModel) -> Valkren:
 static func mass_produce(model_id: String) -> Valkren:
 	var model := MassProductionModel.load_model(model_id)
 	if model == null:
+		push_error("mass_produce %s: unknown model" % model_id)
 		return null
 	return produce_from(model)
 

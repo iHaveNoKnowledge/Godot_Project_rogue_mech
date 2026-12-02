@@ -80,6 +80,7 @@ func _ready() -> void:
 	_check(model_count >= 1, "at least one model file exists")
 
 	# Unknown model id is null
+	# EXPECTED: mass_produce push_errors "unknown model" here; that error line is the check.
 	_check(Valkren.mass_produce("nope") == null, "unknown model id gives null")
 
 	# A recipe that breaks a rule (frame_body_01 under the leg slot) is refused

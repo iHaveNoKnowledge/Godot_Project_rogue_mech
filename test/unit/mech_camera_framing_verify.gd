@@ -1,0 +1,34 @@
+extends Node
+## MECH CAMERA FRAMING VERIFY — the third-person mech camera sits close enough that the mech reads
+## on screen, and its two definitions agree.
+##  1. Mech preset spring length is at most 10 m (playtest: 13.22 m made the mech too small).
+##  2. Close-combat mode (8.0 m) is still closer than the default, so it keeps its punch-in.
+##  3. camera_rig constants match MechaScaleSystem.COMBAT_CAM (spring, offset x, offset y, fov).
+
+const CameraRigScript := preload("res://scripts/camera/camera_rig.gd")
+
+var _fails := 0
+var _checks := 0
+
+
+func _check(cond: bool, name: String) -> void:
+	_checks += 1
+	if cond:
+		print("CAM_FRAMING OK: " + name)
+	else:
+		_fails += 1
+		printerr("CAM_FRAMING FAIL: " + name)
+
+
+func _ready() -> void:
+	var spring: float = CameraRigScript.MECHA_SPRING_LENGTH
+	_check(spring <= 10.0, "mech camera spring is at most 10 m (got %.2f)" % spring)
+	var close_spring := 8.0 # camera_rig._on_combat_mode_toggled("close_combat")
+	_check(close_spring < spring, "close-combat preset stays closer than the default")
+	var cc: Dictionary = MechaScaleSystem.get_combat_cam()
+	_check(is_equal_approx(float(cc["spring"]), spring), "COMBAT_CAM spring matches camera_rig")
+	_check(is_equal_approx(float(cc["offset_x"]), CameraRigScript.MECHA_OFFSET_X), "COMBAT_CAM offset_x matches camera_rig")
+	_check(is_equal_approx(float(cc["offset_y"]), CameraRigScript.MECHA_OFFSET_Y), "COMBAT_CAM offset_y matches camera_rig")
+	_check(is_equal_approx(float(cc["fov"]), CameraRigScript.MECHA_FOV), "COMBAT_CAM fov matches camera_rig")
+	print("CAM_FRAMING SUMMARY: %d checks, %d failures" % [_checks, _fails])
+	get_tree().quit(0 if _fails == 0 else 1)

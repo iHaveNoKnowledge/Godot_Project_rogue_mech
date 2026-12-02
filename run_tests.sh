@@ -51,6 +51,7 @@ fi
 "$GODOT_EXE" --headless "res://test/unit/legs_facing_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/legs_yaw_apply_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/legs_facing_strafe_stability_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/mech_camera_framing_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/mech_socket_single_source_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/mech_facing_single_writer_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/legs_decoupled_gate_verify.tscn"

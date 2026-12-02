@@ -20,6 +20,13 @@ const AF_SWORD_ATTACK_PATH := "res://assets/animations/actionforge/sword_attack-
 const AF_SWORD_COMBO_PATH := "res://assets/animations/actionforge/sword_regular_combo-inplace-anim-only.glb"
 const AF_SWORD_ATTACK := "AF_SwordAttack"
 const AF_SWORD_COMBO := "AF_SwordCombo"
+# The same two takes baked bone-for-bone onto the innerframe skeleton (tools/bake_actionforge_attack.py)
+# and stored in innerframe_attack_clips.glb. They keep the source timing (1.53 s and 3.0 s), so the
+# combo windows below apply unchanged. When available they play on the skinned AttackRigDisplay;
+# the AF_* pivot approximation is only the fallback.
+const SWORD_CLIP := "Mech_AttackSword"
+const SWORD_COMBO_CLIP := "Mech_AttackSwordCombo"
+const SWORD_CLIP_FOR_AF := {AF_SWORD_ATTACK: SWORD_CLIP, AF_SWORD_COMBO: SWORD_COMBO_CLIP}
 
 # Shared Animation Library cache across all mechas
 static var _cached_anim_library: Dictionary = {}
@@ -692,7 +699,7 @@ func play_af_melee(hand: String = "right", forced_combo_step: int = 0) -> bool:
 	last_attack_time_ms = now
 	melee_hand = hand
 
-	var clip_name := AF_SWORD_ATTACK if combo_index == 1 else AF_SWORD_COMBO
+	var clip_name := sword_clip_for(AF_SWORD_ATTACK if combo_index == 1 else AF_SWORD_COMBO)
 	if not _cached_anim_library.has(clip_name):
 		return false
 
@@ -722,13 +729,25 @@ func play_af_melee(hand: String = "right", forced_combo_step: int = 0) -> bool:
 	return started
 
 
+## Clip that plays an ActionForge sword take: the baked innerframe clip when the retargeted source
+## can play it (skinned display, bone-for-bone), else the AF_* clip itself (pivot approximation).
+func sword_clip_for(af_name: String) -> String:
+	_ensure_library_cached()
+	var baked: String = String(SWORD_CLIP_FOR_AF.get(af_name, ""))
+	if baked != "" and use_retargeted_attack and clip_source != null \
+			and clip_source.has_clip(baked) and _cached_anim_library.has(baked):
+		return baked
+	return af_name
+
+
 func play_enemy_af_melee(hand: String = "right", telegraph_dur: float = 0.5) -> bool:
 	_ensure_library_cached()
-	var anim: Animation = _cached_anim_library.get(AF_SWORD_ATTACK, null)
+	var clip_name := sword_clip_for(AF_SWORD_ATTACK)
+	var anim: Animation = _cached_anim_library.get(clip_name, null)
 	if anim == null:
 		return false
 	melee_hand = hand
-	current_anim_name = AF_SWORD_ATTACK
+	current_anim_name = clip_name
 	anim_time = 0.0
 	anim_length = anim.length
 	is_custom_pacing = true
@@ -746,7 +765,7 @@ func play_enemy_af_melee(hand: String = "right", telegraph_dur: float = 0.5) -> 
 	attack_id += 1
 	melee_mode = true
 	combo_index = 1
-	_begin_attack_lifecycle(AF_SWORD_ATTACK)
+	_begin_attack_lifecycle(clip_name)
 	return true
 
 

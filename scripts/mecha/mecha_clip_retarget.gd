@@ -35,6 +35,8 @@ const ATTACK_CLIPS: Array = [
 	"Mech_Attack1_L", "Mech_Attack1_R",
 	"Mech_Attack2_L", "Mech_Attack2_R",
 	"Mech_Attack3_L", "Mech_Attack3_R",
+	# ActionForge one-handed sword takes baked onto this skeleton (tools/bake_actionforge_attack.py).
+	"Mech_AttackSword", "Mech_AttackSwordCombo",
 ]
 
 # The run clip's ground speed, measured from the baked cycle itself:

@@ -91,11 +91,14 @@ def _accessor_bytes(g: dict, binary: bytearray, acc_idx: int) -> bytes:
     return b"".join(bytes(binary[start + i * stride:start + i * stride + elem]) for i in range(count))
 
 
-def merge_attack_into_base(base_path: str, attack_path: str, out_path: str) -> bool:
+def merge_attack_into_base(base_path: str, attack_path: str, out_path: str,
+                           keep_existing: bool = False, only=None) -> bool:
     """Writes a GLB that keeps the base skin/meshes and carries only the attack animations.
 
     Channels are re-targeted to base joint nodes by name. Channels whose node is not
     present in the base skeleton are dropped. The base file is not modified.
+    keep_existing: keep the base's own animations (a clip from attack_path with the same name
+    replaces it). only: when given, take just these clip names from attack_path.
     """
     bg, bbin = _read_glb(base_path)
     ag, abin = _read_glb(attack_path)
@@ -109,6 +112,8 @@ def merge_attack_into_base(base_path: str, attack_path: str, out_path: str) -> b
         base_nodes[name] = i
 
     attack_anims = [a for a in ag.get("animations", []) if str(a.get("name", "")).startswith(KEEP_PREFIX)]
+    if only is not None:
+        attack_anims = [a for a in attack_anims if a["name"] in only]
     if not attack_anims:
         print("Error: attack GLB has no Mech_Attack animations.")
         return False
@@ -153,6 +158,9 @@ def merge_attack_into_base(base_path: str, attack_path: str, out_path: str) -> b
                                          "target": {"node": base_nodes[src_node], "path": ch["target"]["path"]}})
         out_anims.append(new_anim)
 
+    if keep_existing:
+        new_names = {a["name"] for a in out_anims}
+        out_anims = [a for a in bg.get("animations", []) if a.get("name") not in new_names] + out_anims
     bg["animations"] = out_anims
     bg["buffers"][0]["byteLength"] = len(bbin)
     new_json = json.dumps(bg).encode("utf-8")
@@ -172,6 +180,11 @@ def merge_attack_into_base(base_path: str, attack_path: str, out_path: str) -> b
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "append":
+        # append <base_with_clips.glb> <attack_clean.glb> <out.glb> <clip> [<clip> ...]
+        base, attack, out = sys.argv[2], sys.argv[3], sys.argv[4]
+        names = sys.argv[5:] or None
+        sys.exit(0 if merge_attack_into_base(base, attack, out, keep_existing=True, only=names) else 1)
     if len(sys.argv) > 1 and sys.argv[1] == "merge":
         base = sys.argv[2] if len(sys.argv) > 2 else "scenes/mecha/animations/innerframe_run_cycle_clean.glb"
         attack = sys.argv[3] if len(sys.argv) > 3 else "scratch/attack_clips_clean.glb"

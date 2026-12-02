@@ -3,7 +3,9 @@ extends Node3D
 ##   UI mode   : cursor free, HUD clickable, mech and AI frozen. Spawn AI, customise the mech.
 ##   PLAY mode : cursor captured, HUD hidden, mech and AI active. TAB returns to UI mode.
 ## Terrain: walls, cover, a ledge and a raised platform (above mech height) with a ramp.
-## Loadout (armor, frames, hand weapons) is sandbox-only and never writes campaign data.
+## The player is a sandbox copy (`valkren`) of the test hangar's standard_mk1 Valkren, drawn by
+## ValkrenSpawner. Frame, armor and hand picks edit that copy only; the hangar and campaign data
+## are never written.
 ## Falling out of the range returns the mech to the start point. Scene changes go through GameManager.
 
 const AtmosphereScript = preload("res://scripts/arena/atmosphere_manager.gd")
@@ -18,7 +20,6 @@ const NONE_TEXT := "NONE"
 const IDLE_STATUS := "UI mode. Spawn AI, customise the mech, then press TAB to play."
 const PLAY_STATUS := "PLAY mode. Press TAB to return to the UI."
 
-const PLAYER_SCENE := "res://scenes/mecha/mecha_base.tscn"
 const CAMERA_SCENE := "res://scenes/camera/mecha_camera.tscn"
 const WEAPON_DIR := "res://resources/mech/stock"
 const PLAYER_START := Vector3(0.0, 0.5, 8.0)
@@ -71,6 +72,8 @@ var spawn_button: Button = null
 var clear_button: Button = null
 var back_button: Button = null
 
+## Sandbox copy of the test hangar's Valkren; the player mech is dressed from it.
+var valkren: Valkren = null
 var player_mecha: Node3D = null
 var weapon_manager: Node3D = null
 var spawned_ai: Array[Node3D] = []
@@ -85,7 +88,12 @@ var _frame_options: Dictionary = {}
 var _armor_choice: Dictionary = {}
 var _frame_choice: Dictionary = {}
 var _weapon_options: Array = []
+var _weapon_paths: Array = []
 var _hand_choice: Dictionary = {"left": 0, "right": 0}
+# Picker widgets, so a rejected or dropped pick can be shown back as the Valkren actually is.
+var _armor_pickers: Dictionary = {}
+var _frame_pickers: Dictionary = {}
+var _hand_pickers: Dictionary = {}
 
 
 static func archetype_options() -> Array:
@@ -193,6 +201,7 @@ static func list_stock_weapon_paths() -> Array:
 
 func _ready() -> void:
 	_load_catalog_options()
+	_load_sandbox_valkren()
 	_build_world()
 	_spawn_player()
 	_build_hud()
@@ -251,13 +260,46 @@ func _load_catalog_options() -> void:
 		var frames = GlobalData.frame_catalog.get(slot, [])
 		_armor_options[slot] = eligible_armor(armors if armors is Array else [])
 		_frame_options[slot] = eligible_frames(frames if frames is Array else [])
-		_armor_choice[slot] = 1 if (_armor_options[slot] as Array).size() > 0 else 0
+		_armor_choice[slot] = 0
 		_frame_choice[slot] = 0
 	_weapon_options.clear()
+	_weapon_paths.clear()
 	for path in list_stock_weapon_paths():
 		var w := load(path) as WeaponPart
 		if w:
 			_weapon_options.append(w)
+			_weapon_paths.append(path)
+
+
+## Copies the test hangar's first Valkren into `valkren` and sets every picker from it.
+func _load_sandbox_valkren() -> void:
+	var hangar: Hangar = Hangars.test()
+	if hangar == null or hangar.size() == 0:
+		push_error("TrainingRoom: test hangar has no Valkren")
+		return
+	var stored: Valkren = hangar.list()[0] as Valkren
+	valkren = hangar.copy_valkren(stored.id)
+	if valkren == null:
+		return
+	for slot in GlobalData.MECHA_SLOTS:
+		var frame: FrameItem = valkren.frames.get(slot, null) as FrameItem
+		if frame != null:
+			_frame_choice[slot] = maxi(_index_of_catalog_id(_frame_options.get(slot, []), frame.catalog_id), 0)
+		var armor_item: ArmorItem = valkren.armor.get(slot, null) as ArmorItem
+		if armor_item != null:
+			_armor_choice[slot] = maxi(_index_of_catalog_id(_armor_options.get(slot, []), armor_item.catalog_id) + 1, 0)
+	for hand in ["left", "right"]:
+		var weapon_item: WeaponItem = valkren.weapons.get(hand, null) as WeaponItem
+		if weapon_item != null:
+			_hand_choice[hand] = maxi(_weapon_paths.find(weapon_item.weapon_path) + 1, 0)
+
+
+## Index of the catalog entry with this id in an option list, or -1.
+static func _index_of_catalog_id(options: Array, catalog_id: String) -> int:
+	for i in options.size():
+		if options[i] is Dictionary and str((options[i] as Dictionary).get("id", "")) == catalog_id:
+			return i
+	return -1
 
 
 func _build_world() -> void:
@@ -339,92 +381,129 @@ func _add_block(entry: Dictionary) -> void:
 
 
 func _spawn_player() -> void:
-	var packed := load(PLAYER_SCENE) as PackedScene
-	if packed == null:
-		push_error("TrainingRoom: player mech scene missing")
+	player_mecha = ValkrenSpawner.spawn(valkren, "player", self, PLAYER_START)
+	if player_mecha == null:
+		push_error("TrainingRoom: player mech could not be spawned")
 		return
-	player_mecha = packed.instantiate() as Node3D
-	player_mecha.add_to_group("player")
-	player_mecha.position = PLAYER_START
-	add_child(player_mecha)
 
-	# Sandbox WeaponManager. Left/right hands are set from the HAND pickers, never from GlobalData.
+	# Sandbox WeaponManager. Its hands come from `valkren` through _apply_player_loadout.
 	weapon_manager = Node3D.new()
 	weapon_manager.set_script(WeaponManagerScript)
 	weapon_manager.name = "WeaponManager"
 	player_mecha.add_child(weapon_manager)
 
 
-## Dresses the player mech from the current sandbox picks. Returns false if no PartMeshManager.
+## Dresses the player mech from the sandbox Valkren. Returns false if the mech or Valkren is missing.
 func _apply_player_loadout() -> bool:
-	if player_mecha == null:
+	if player_mecha == null or valkren == null:
 		return false
-	var pmm = player_mecha.get_node_or_null("PartMeshManager")
-	if pmm == null or not pmm.has_method("refresh_from_loadout"):
-		return false
-	var armor_by_slot: Dictionary = {}
-	var frame_by_slot: Dictionary = {}
-	for slot in GlobalData.MECHA_SLOTS:
-		var armor_list: Array = _armor_options.get(slot, [])
-		var armor_idx := int(_armor_choice.get(slot, 0))
-		if armor_idx > 0 and armor_idx - 1 < armor_list.size():
-			armor_by_slot[slot] = armor_list[armor_idx - 1]
-		var frame_list: Array = _frame_options.get(slot, [])
-		var frame_idx := int(_frame_choice.get(slot, 0))
-		if frame_idx >= 0 and frame_idx < frame_list.size():
-			frame_by_slot[slot] = frame_list[frame_idx]
-	pmm.refresh_from_loadout(build_loadout(armor_by_slot, frame_by_slot))
-	return true
+	return ValkrenSpawner.dress(player_mecha, valkren, {"paint": STEEL_PAINT})
 
 
-## Sets the armor pick for a slot (0 = bare frame). Returns false for an invalid slot or index.
+## Sets the armor pick for a slot (0 = bare frame). Returns false for an invalid slot or index,
+## or when the armor cannot be equipped; a rejected pick leaves the previous armor on the mech.
 func set_armor_choice(slot: String, option_index: int) -> bool:
 	if not _armor_options.has(slot):
 		return false
 	var count: int = (_armor_options[slot] as Array).size()
 	if option_index < 0 or option_index > count:
 		return false
-	_armor_choice[slot] = option_index
-	return _apply_player_loadout()
+	if valkren == null:
+		return false
+	var previous: ArmorItem = valkren.armor.get(slot, null) as ArmorItem
+	valkren.unequip_armor(slot)
+	if option_index == 0:
+		_armor_choice[slot] = 0
+		return _apply_player_loadout()
+	var entry: Dictionary = (_armor_options[slot] as Array)[option_index - 1]
+	var item := ArmorItem.from_catalog(str(entry.get("id", "")))
+	if item != null and bool(valkren.equip_armor(slot, item)["ok"]):
+		_armor_choice[slot] = option_index
+		return _apply_player_loadout()
+	if previous != null:
+		valkren.equip_armor(slot, previous)
+	_sync_pickers()
+	return false
 
 
-## Sets the frame pick for a slot. Returns false for an invalid slot or index.
+## Sets the frame pick for a slot. Returns false for an invalid slot or index. The slot's armor
+## and hand weapon move onto the new frame; one that no longer fits is dropped and its pick reset.
 func set_frame_choice(slot: String, frame_index: int) -> bool:
 	if not _frame_options.has(slot):
 		return false
 	var count: int = (_frame_options[slot] as Array).size()
 	if frame_index < 0 or frame_index >= count:
 		return false
+	if valkren == null:
+		return false
+	var entry: Dictionary = (_frame_options[slot] as Array)[frame_index]
+	var new_frame := FrameItem.from_catalog(str(entry.get("id", "")))
+	if new_frame == null or new_frame.slot != slot:
+		return false
+	var armor_item: ArmorItem = valkren.armor.get(slot, null) as ArmorItem
+	var hand: String = str(Valkren.ARM_SLOT_MOUNT.get(slot, ""))
+	var hand_item: WeaponItem = valkren.weapons.get(hand, null) as WeaponItem
+	if valkren.frames.has(slot):
+		valkren.remove_frame(slot)
+	valkren.install_frame(slot, new_frame)
 	_frame_choice[slot] = frame_index
-	return _apply_player_loadout()
+	if armor_item != null and not bool(valkren.equip_armor(slot, armor_item)["ok"]):
+		_armor_choice[slot] = 0
+	if hand_item != null and not bool(valkren.equip_weapon(hand, hand_item)["ok"]):
+		_hand_choice[hand] = 0
+	_sync_pickers()
+	_apply_player_loadout()
+	return true
 
 
-## Equips a stock weapon in "left" or "right" (0 = empty hand). Returns false on bad input.
+## Equips a stock weapon in "left" or "right" (0 = empty hand). Returns false on bad input, or when
+## the weapon cannot be equipped; a rejected pick leaves the previous weapon in the hand.
 func set_hand_weapon(hand: String, option_index: int) -> bool:
 	if hand != "left" and hand != "right":
 		return false
 	if option_index < 0 or option_index > _weapon_options.size():
 		return false
-	if weapon_manager == null:
+	if weapon_manager == null or valkren == null:
 		return false
-	var weapon: WeaponPart = null
-	if option_index > 0:
-		# Duplicate so each hand owns its own ammo core (WeaponManager keys cores by instance).
-		weapon = (_weapon_options[option_index - 1] as WeaponPart).duplicate() as WeaponPart
-	if hand == "left":
-		weapon_manager.set("left_hand", weapon)
-	else:
-		weapon_manager.set("right_hand", weapon)
+	var previous: WeaponItem = valkren.weapons.get(hand, null) as WeaponItem
+	valkren.unequip_weapon(hand)
+	if option_index == 0:
+		_hand_choice[hand] = 0
+		_apply_player_loadout()
+		_sync_pickers()
+		return true
+	var item := WeaponItem.from_path(str(_weapon_paths[option_index - 1]))
+	if item == null or not bool(valkren.equip_weapon(hand, item)["ok"]):
+		if previous != null:
+			valkren.equip_weapon(hand, previous)
+		_sync_pickers()
+		return false
 	_hand_choice[hand] = option_index
-	if weapon:
-		var core = weapon_manager.call("_core_for_weapon", weapon)
-		if core:
-			core.ammo = weapon.max_ammo
-		weapon_manager.call("add_battle_reserve", weapon.get_ammo_type(), SANDBOX_AMMO_RESERVE)
+	# Show the new weapon in the hand before the top-up and the two-hand check read WeaponManager.
+	_apply_player_loadout()
+	var weapon: WeaponPart = item.weapon()
+	var core = weapon_manager.call("_core_for_weapon", weapon)
+	if core:
+		core.ammo = weapon.max_ammo
+	weapon_manager.call("add_battle_reserve", weapon.get_ammo_type(), SANDBOX_AMMO_RESERVE)
 	if weapon_manager.has_method("_enforce_two_hand_grip"):
 		weapon_manager.call("_enforce_two_hand_grip")
-	weapon_manager.call("_update_weapon_visuals")
+	# Final visual state comes from the Valkren: dress rebuilds the hands and the backpack mount.
+	_apply_player_loadout()
+	_sync_pickers()
 	return true
+
+
+## Points every picker at the current choice values (used after a rejected or dropped pick).
+func _sync_pickers() -> void:
+	for slot in _armor_pickers:
+		(_armor_pickers[slot] as OptionButton).select(int(_armor_choice.get(slot, 0)))
+	for slot in _frame_pickers:
+		var frame_pick: OptionButton = _frame_pickers[slot]
+		if frame_pick.item_count > 0:
+			frame_pick.select(int(_frame_choice.get(slot, 0)))
+	for hand in _hand_pickers:
+		(_hand_pickers[hand] as OptionButton).select(int(_hand_choice.get(hand, 0)))
 
 
 ## Number of visible mesh instances under the player's slot sockets (Head/Body/Arm/Leg).
@@ -546,6 +625,7 @@ func _build_customize_panel() -> void:
 		pick.select(int(_hand_choice.get(hand, 0)))
 		pick.item_selected.connect(_on_hand_selected.bind(hand))
 		list.add_child(pick)
+		_hand_pickers[hand] = pick
 
 	for slot in GlobalData.MECHA_SLOTS:
 		list.add_child(_caption(str(SLOT_LABELS.get(slot, slot))))
@@ -559,6 +639,7 @@ func _build_customize_panel() -> void:
 		armor_pick.select(int(_armor_choice.get(slot, 0)))
 		armor_pick.item_selected.connect(_on_armor_selected.bind(slot))
 		list.add_child(armor_pick)
+		_armor_pickers[slot] = armor_pick
 
 		list.add_child(_caption("FRAME"))
 		var frame_pick := OptionButton.new()
@@ -569,6 +650,7 @@ func _build_customize_panel() -> void:
 			frame_pick.select(int(_frame_choice.get(slot, 0)))
 		frame_pick.item_selected.connect(_on_frame_selected.bind(slot))
 		list.add_child(frame_pick)
+		_frame_pickers[slot] = frame_pick
 
 
 func _on_hand_selected(index: int, hand: String) -> void:

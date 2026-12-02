@@ -1,0 +1,134 @@
+extends Node
+## Verifies the Training Room player comes from the test hangar: a sandbox copy of the stored
+## standard_mk1 Valkren, dressed through ValkrenSpawner. Frame, armor and hand picks write
+## through the Valkren's assembly methods, and a frame swap keeps the armor and hand weapon.
+
+const TRAINING_SCENE := "res://scenes/training/training_room.tscn"
+const HEAVY_LEFT_ARM := "frame_arm_left_04"
+
+var _checks := 0
+var _fails := 0
+
+
+func _check(cond: bool, test_name: String) -> void:
+	_checks += 1
+	if cond:
+		print("TRAINING_VALKREN_OK: " + test_name)
+	else:
+		_fails += 1
+		printerr("TRAINING_VALKREN_FAIL: " + test_name)
+
+
+func _index_of_option(options: Array, catalog_id: String) -> int:
+	for i in options.size():
+		if str((options[i] as Dictionary).get("id", "")) == catalog_id:
+			return i
+	return -1
+
+
+func _finish() -> void:
+	print("TRAINING_VALKREN SUMMARY: %d checks, %d failed" % [_checks, _fails])
+	print("TRAINING_VALKREN PASS" if _fails == 0 else "TRAINING_VALKREN FAIL")
+	get_tree().quit(0 if _fails == 0 else 1)
+
+
+func _ready() -> void:
+	var stored: Valkren = null
+	var test_hangar: Hangar = Hangars.test()
+	_check(test_hangar != null and test_hangar.size() > 0, "test hangar holds a Valkren")
+	if test_hangar != null and test_hangar.size() > 0:
+		stored = test_hangar.list()[0] as Valkren
+
+	var packed := load(TRAINING_SCENE) as PackedScene
+	_check(packed != null, "training room scene loads")
+	if packed == null or stored == null:
+		_finish()
+		return
+
+	var room := packed.instantiate()
+	add_child(room)
+
+	var valkren: Valkren = room.get("valkren")
+	_check(valkren != null, "room.valkren is not null")
+	if valkren == null:
+		room.queue_free()
+		_finish()
+		return
+	var mecha: Node3D = room.get("player_mecha")
+	var wm: Node3D = room.get("weapon_manager")
+	var frame_opts: Dictionary = room.get("_frame_options")
+	var armor_choice: Dictionary = room.get("_armor_choice")
+	var frame_choice: Dictionary = room.get("_frame_choice")
+	var hand_choice: Dictionary = room.get("_hand_choice")
+
+	# Pickers start on the parts the copied Valkren wears, not on the old first-option defaults.
+	var pickers_match := true
+	for slot in GlobalData.MECHA_SLOTS:
+		if stored.armor.has(slot) and int(armor_choice.get(slot, 0)) == 0:
+			pickers_match = false
+		if int(frame_choice.get(slot, -1)) != _index_of_option(frame_opts.get(slot, []),
+				valkren.frames[slot].catalog_id):
+			pickers_match = false
+	_check(pickers_match, "armor and frame pickers start on the copied Valkren's parts")
+	_check(int(hand_choice.get("right", -1)) == 0 and int(hand_choice.get("left", -1)) == 0,
+		"hand pickers start empty for the standard_mk1 (no hand weapons)")
+
+	_check(valkren.model_id == "standard_mk1", "room Valkren is the standard_mk1 model")
+	_check(ValkrenSpawner.valkren_of(mecha) == valkren, "player mech is dressed with room.valkren")
+	_check(valkren.id != stored.id, "room.valkren is a copy, not the stored hangar Valkren")
+	_check(valkren.frames["arm_left"].uid != stored.frames["arm_left"].uid,
+		"copied parts have their own uids")
+
+	# Frame swap on the left arm: the frame changes, the arm armor stays the same object.
+	var arm_left_uid_before: String = (valkren.armor["arm_left"] as ArmorItem).uid
+	var heavy_k := _index_of_option(frame_opts.get("arm_left", []), HEAVY_LEFT_ARM)
+	_check(heavy_k >= 0, "heavy left arm frame is offered in the arm_left picker")
+	_check(room.set_frame_choice("arm_left", heavy_k), "set_frame_choice accepts the heavy left arm")
+	_check(valkren.frames["arm_left"].catalog_id == HEAVY_LEFT_ARM, "room.valkren.frames arm_left is the heavy arm")
+	_check(valkren.armor.has("arm_left") and (valkren.armor["arm_left"] as ArmorItem).uid == arm_left_uid_before,
+		"left arm armor is still equipped after the frame swap (same uid)")
+
+	# Body armor pick: bare body removes it from the Valkren, not from the stored hangar copy.
+	_check(room.set_armor_choice("body", 0), "set_armor_choice body to bare accepted")
+	_check(not valkren.armor.has("body"), "room.valkren has no body armor after bare pick")
+	_check(stored.armor.has("body"), "stored hangar Valkren keeps its body armor")
+
+	# Hand weapon: the right hand carries the item's own weapon, shown on WeaponManager.
+	_check(room.set_hand_weapon("right", 1), "set_hand_weapon right accepts the first stock weapon")
+	_check(valkren.weapons.has("right"), "room.valkren.weapons has the right hand weapon")
+	var right_item: WeaponItem = valkren.weapons.get("right", null) as WeaponItem
+	_check(right_item != null and wm != null and wm.get("right_hand") == right_item.weapon(),
+		"WeaponManager.right_hand is room.valkren.weapons[right].weapon()")
+
+	# Swapping the right arm keeps the hand weapon (same item object) and rewires the hand.
+	var right_uid_before: String = right_item.uid if right_item != null else ""
+	var current_right: String = valkren.frames["arm_right"].catalog_id
+	var other_k := -1
+	var right_opts: Array = frame_opts.get("arm_right", [])
+	for i in right_opts.size():
+		if str((right_opts[i] as Dictionary).get("id", "")) != current_right:
+			other_k = i
+			break
+	_check(other_k >= 0, "right arm picker offers a second frame")
+	_check(room.set_frame_choice("arm_right", other_k), "set_frame_choice accepts another right arm")
+	var kept_right: WeaponItem = valkren.weapons.get("right", null) as WeaponItem
+	_check(kept_right != null and kept_right.uid == right_uid_before,
+		"right hand weapon survives the right arm swap (same uid)")
+	_check(kept_right != null and wm != null and wm.get("right_hand") == kept_right.weapon(),
+		"WeaponManager.right_hand follows the kept right hand weapon")
+
+	# NONE empties the hand on the Valkren and on WeaponManager.
+	_check(room.set_hand_weapon("right", 0), "NONE accepted for right hand")
+	_check(not valkren.weapons.has("right"), "room.valkren has no right hand weapon after NONE")
+	_check(wm != null and wm.get("right_hand") == null, "WeaponManager.right_hand is null after NONE")
+
+	# Rejections keep the Valkren unchanged.
+	_check(not room.set_armor_choice("nope", 0), "unknown armor slot rejected")
+	_check(not room.set_frame_choice("body", -1), "negative frame index rejected")
+	_check(not room.set_hand_weapon("middle", 0), "unknown hand rejected")
+	_check(valkren.frames.size() == 4, "rejected picks leave the four frames in place")
+
+	_check(room.visible_player_mesh_count() > 0, "dressed player mech still renders meshes")
+
+	room.queue_free()
+	_finish()

@@ -211,6 +211,30 @@ func _apply_leg_yaw(yaw: float) -> void:
 		leg.rotation.y = base + yaw
 		_written_leg_yaw[i] = leg.rotation.y
 	_applied_leg_yaw = yaw
+	_swing_legs_around_waist(yaw)
+
+
+## The lower body turns as one unit: besides each hip yawing by `yaw`, the hips themselves swing around
+## a shared waist point (the midpoint between the rest hip positions), so a sideways run moves both
+## legs together instead of splaying them like a crab. The gait only writes hip height (position.y),
+## so x/z are rebuilt from the rest positions each frame and never accumulate.
+func _swing_legs_around_waist(yaw: float) -> void:
+	if leg_left == null or leg_right == null:
+		return
+	if _original_leg_left_pos == Vector3.ZERO:
+		_original_leg_left_pos = leg_left.position
+	if _original_leg_right_pos == Vector3.ZERO:
+		_original_leg_right_pos = leg_right.position
+	var waist := (_original_leg_left_pos + _original_leg_right_pos) * 0.5
+	waist.y = 0.0
+	var legs: Array = [leg_left, leg_right]
+	var rests: Array = [_original_leg_left_pos, _original_leg_right_pos]
+	for i in range(legs.size()):
+		var rest: Vector3 = rests[i]
+		var offset := Vector3(rest.x - waist.x, 0.0, rest.z - waist.z).rotated(Vector3.UP, yaw)
+		var leg := legs[i] as Node3D
+		leg.position.x = waist.x + offset.x
+		leg.position.z = waist.z + offset.z
 # Clip-driven entry point. The retargeted run clip owns grounded locomotion
 # (legs, arms, torso, hip bob); aim/shield overlays still apply on top so
 # guns and guard poses keep tracking. FootIK is skipped while the clip

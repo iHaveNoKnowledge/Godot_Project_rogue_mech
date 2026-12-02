@@ -85,6 +85,36 @@ func _ready() -> void:
 	_check(i_strip >= 0 and i_gait > i_strip and i_apply > i_gait,
 		"_animate_pose order is strip -> gait -> apply")
 
+	# 7. The lower body is one unit: with leg yaw +90 deg both hips yaw equally AND swing around the
+	#    waist (midpoint), so the feet move sideways together instead of rotating in place.
+	var unit_anim = MechaAnimationScript.new()
+	var ul := Node3D.new()
+	var ur := Node3D.new()
+	ul.position = Vector3(-1.0, 0.5, 0.2)
+	ur.position = Vector3(1.0, 0.5, 0.2)
+	add_child(ul)
+	add_child(ur)
+	unit_anim.leg_left = ul
+	unit_anim.leg_right = ur
+	unit_anim._apply_leg_yaw(0.0)
+	unit_anim._apply_leg_yaw(PI * 0.5)
+	_check(is_equal_approx(ul.rotation.y, ur.rotation.y), "both hips get the same yaw")
+	# Rotating (-1,0) and (+1,0) by +90 deg about Y puts them at (0,+1) and (0,-1) in x/z
+	# (Y rotation: x' = x cos + z sin, z' = -x sin + z cos), i.e. left foot behind/front swapped.
+	var want_l := Vector3(-1.0, 0.0, 0.0).rotated(Vector3.UP, PI * 0.5)
+	var want_r := Vector3(1.0, 0.0, 0.0).rotated(Vector3.UP, PI * 0.5)
+	_check(absf(ul.position.x - want_l.x) < 0.001 and absf(ul.position.z - (0.2 + want_l.z)) < 0.001
+		and absf(ur.position.x - want_r.x) < 0.001 and absf(ur.position.z - (0.2 + want_r.z)) < 0.001,
+		"hip positions swing around the waist point")
+	_check(absf(ul.position.x) < 0.001 and absf(ur.position.x) < 0.001 and is_equal_approx(ul.position.y, 0.5),
+		"at +90 deg the hips line up front to back, not side by side")
+	var gap_before := 2.0
+	_check(is_equal_approx(ul.position.distance_to(ur.position), gap_before), "hip spacing is preserved (rigid unit)")
+	unit_anim._apply_leg_yaw(0.0)
+	_check(ul.position.is_equal_approx(Vector3(-1.0, 0.5, 0.2)) and ur.position.is_equal_approx(Vector3(1.0, 0.5, 0.2)),
+		"zero yaw restores the rest hip positions")
+	unit_anim.free()
+
 	anim.free()
 	print("LEGS_YAW_APPLY SUMMARY: %d checks, %d failures" % [_checks, _fails])
 	get_tree().quit(0 if _fails == 0 else 1)

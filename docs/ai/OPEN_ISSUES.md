@@ -221,6 +221,10 @@ Source design: `docs/ai/C5_CAMPAIGN_TERRITORY_TURFWAR_PLAN.md` (Section 4.3 and 
 
 ### Issue C5-19: ADR 0004 not implemented yet
 - **Status:** OPEN (design accepted 2026-12-02, no code yet). ADR 0004 sets the turn phases (War, Pilot, Squad, Enemy), the pilot's 4 action points, hiring Grunts at bases, forming Squads, Readiness and Relief, Supply Lines, and bases on `block_frontier`. It lists a six-step build order. It replaces C5-TOK3 (convoy move), C5-10 (Battle Segments), the HIRE/COMMIT buttons in the Turf War panel, and RAISE DETACHMENT (C8-B). Each replaced behaviour needs a regression test when it changes.
+- **Progress:** step 1, bases on block_frontier, is done (2026-12-02). Federation has a home base on blk_01 and Zeon on blk_24, and three unowned forward bases sit on blk_12, blk_21 and blk_09. All are OUTPOST; "home" or "forward" is in the base id. Checked by `campaign_block_scenario_verify` (24/24).
+
+### Issue C5-20: A test overwrites the player's save file
+- **Status:** OPEN. During a full regression run, some suite writes `user://savegame.json` and does not restore it: it clears `active_hangar_mech_id` and regenerates armour uids. Running tests on a machine with a real save changes that save. Find the suite and make it back up and restore the save, like the campaign suites do.
 
 ### Issue C5-18: Route lines cross other blocks
 - **Status:** RESOLVED 2026-12-02 (C5-MAPREAD). An exact geometry check on the current map found no centre-to-centre line actually crossing a third block's outline. The lines did cut diagonally across street corners, so it was hard to see which street linked two blocks. Each route now runs from the block centre to its edge, crosses the shared street straight across, and runs on to the other centre (`CampaignMapBlocks.route_path`). `campaign_map_readability_verify` checks every route and finds no crossings.

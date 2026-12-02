@@ -172,6 +172,25 @@ func _ready() -> void:
 		_check(right_now != null and wm.get("right_hand") == right_now.weapon(),
 			"WeaponManager.right_hand is room.valkren.weapons[right].weapon() after the grip")
 
+	# PLAY-mode swap: WeaponManager holds a weapon the Valkren does not know about in the left hand.
+	# A right-hand pick must not write the left hand back from the Valkren.
+	var one_hand_ks: Array = []
+	for i in weapon_opts.size():
+		var o: WeaponPart = weapon_opts[i]
+		if not bool(wm.call("weapon_needs_both_hands", o, "left")) and not bool(wm.call("weapon_needs_both_hands", o, "right")):
+			one_hand_ks.append(i + 1)
+	_check(one_hand_ks.size() >= 3, "stock list has three one-hand weapons")
+	if one_hand_ks.size() >= 3:
+		_check(room.set_hand_weapon("right", 0), "right hand emptied before the PLAY swap check")
+		_check(room.set_hand_weapon("left", one_hand_ks[0]), "one-hand weapon equipped in the left hand")
+		var drawn_left: WeaponPart = (weapon_opts[one_hand_ks[1] - 1] as WeaponPart).duplicate()
+		wm.set("left_hand", drawn_left)
+		_check(room.set_hand_weapon("right", one_hand_ks[2]), "one-hand weapon equipped in the right hand")
+		_check(wm.get("left_hand") == drawn_left, "right-hand pick leaves the drawn left weapon in WeaponManager")
+		_check(wm.get("right_hand") == valkren.weapons["right"].weapon(), "right hand follows the Valkren after the pick")
+		wm.set("left_hand", null)
+		valkren.unequip_weapon("left")
+
 	# Rejections keep the Valkren unchanged.
 	_check(not room.set_armor_choice("nope", 0), "unknown armor slot rejected")
 	_check(not room.set_frame_choice("body", -1), "negative frame index rejected")

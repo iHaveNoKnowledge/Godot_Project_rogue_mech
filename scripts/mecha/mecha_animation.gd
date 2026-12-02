@@ -150,6 +150,8 @@ func _animate_pose(delta: float) -> void:
 	_refresh_node_refs()
 
 	var leg_yaw := _update_legs_facing(delta)
+	# The gait must see its own hip yaw, not last frame's offset on top of it (see _strip_leg_yaw).
+	_strip_leg_yaw()
 	if use_clip_animation:
 		_update_clip_animation(delta)
 	else:
@@ -175,6 +177,23 @@ func _update_legs_facing(delta: float) -> float:
 		return 0.0
 	var h_velocity := Vector3(mecha.velocity.x, 0.0, mecha.velocity.z)
 	return legs_facing.step(delta, mecha.rotation.y, h_velocity)
+
+
+# Takes last frame's offset back off each hip before the gait runs. The procedural gait (which owns
+# backward walking) eases the hip yaw FROM its current value; if the offset were still on it, the
+# eased value would carry it and _apply_leg_yaw would add it again, so the offset stacked every frame
+# (steady state ~ swivel + offset / lerp weight) and the legs spun. A hip that someone else rewrote
+# since we wrote it is left alone.
+func _strip_leg_yaw() -> void:
+	var legs: Array = [leg_left, leg_right]
+	for i in range(legs.size()):
+		var leg := legs[i] as Node3D
+		if leg == null:
+			continue
+		if is_equal_approx(leg.rotation.y, _written_leg_yaw[i]):
+			leg.rotation.y -= _applied_leg_yaw
+		_written_leg_yaw[i] = leg.rotation.y
+	_applied_leg_yaw = 0.0
 
 
 # Adds the hip yaw on top of whatever gait wrote this frame. Gait writes leg

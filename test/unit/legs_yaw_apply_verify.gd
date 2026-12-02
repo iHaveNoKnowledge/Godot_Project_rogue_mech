@@ -5,6 +5,8 @@ extends Node
 ##  2. A gait that rewrites the hip each frame does not stack the offset.
 ##  3. A frame where the gait leaves the hip alone removes the old offset.
 ##  4. Zero offset restores the gait's own yaw exactly.
+##  5. A gait that eases from the current hip yaw (procedural reverse walk) does not stack it.
+##  6. _animate_pose strips the old offset before the gait and applies the new one after.
 
 const MechaAnimationScript := preload("res://scripts/mecha/mecha_animation.gd")
 
@@ -56,6 +58,32 @@ func _ready() -> void:
 	anim._apply_leg_yaw(0.0)
 	_check(is_equal_approx(left.rotation.y, 0.3) and is_equal_approx(right.rotation.y, 0.3),
 		"zero offset restores the gait yaw")
+
+	# 5. The procedural gait (backward walking) eases the hip yaw from its CURRENT value. If last
+	#    frame's offset is still on the hip when the gait reads it, the offset stacks every frame
+	#    (steady state = swivel + offset / lerp weight) and the legs spin. A frame is strip -> gait ->
+	#    apply, so the gait only ever sees its own value.
+	var swivel := 0.1
+	var offset := deg_to_rad(45.0) # diagonal backward travel
+	for i in range(240):
+		anim._strip_leg_yaw()
+		left.rotation.y = lerp_angle(left.rotation.y, swivel, 0.2)
+		right.rotation.y = lerp_angle(right.rotation.y, swivel, 0.2)
+		anim._apply_leg_yaw(offset)
+	_check(absf(wrapf(left.rotation.y - (swivel + offset), -PI, PI)) < 0.02
+		and absf(wrapf(right.rotation.y - (swivel + offset), -PI, PI)) < 0.02,
+		"easing gait settles at swivel + offset, no stacking (got %.3f, want %.3f)" % [left.rotation.y, swivel + offset])
+
+	# 6. _animate_pose strips the offset before any gait runs and applies it after.
+	var src: String = (MechaAnimationScript as GDScript).source_code
+	var body_start := src.find("func _animate_pose(")
+	var body_end := src.find("\nfunc ", body_start + 1)
+	var body := src.substr(body_start, body_end - body_start)
+	var i_strip := body.find("_strip_leg_yaw()")
+	var i_gait := body.find("_update_clip_animation(")
+	var i_apply := body.find("_apply_leg_yaw(")
+	_check(i_strip >= 0 and i_gait > i_strip and i_apply > i_gait,
+		"_animate_pose order is strip -> gait -> apply")
 
 	anim.free()
 	print("LEGS_YAW_APPLY SUMMARY: %d checks, %d failures" % [_checks, _fails])

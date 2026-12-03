@@ -74,3 +74,23 @@ static func hairline(col: Color = HAIRLINE) -> StyleBoxFlat:
 	s.bg_color = col
 	s.set_corner_radius_all(0)
 	return s
+
+
+## The tactical backdrop: a faint grid every `step` px plus four corner brackets,
+## the same look as the main menu. Call from a canvas draw callback only.
+static func draw_tactical_grid(canvas: CanvasItem, size: Vector2, step: float = 64.0) -> void:
+	var x := 0.0
+	while x <= size.x:
+		canvas.draw_line(Vector2(x, 0), Vector2(x, size.y), GRID, 1.0)
+		x += step
+	var y := 0.0
+	while y <= size.y:
+		canvas.draw_line(Vector2(0, y), Vector2(size.x, y), GRID, 1.0)
+		y += step
+	var b := 14.0
+	var bc := Color(0.45, 0.45, 0.45, 0.45)
+	for corner in [Vector2(0, 0), Vector2(size.x, 0), Vector2(0, size.y), size]:
+		var sx := -1.0 if corner.x > 0.0 else 1.0
+		var sy := -1.0 if corner.y > 0.0 else 1.0
+		canvas.draw_line(corner, corner + Vector2(sx * b, 0), bc, 1.0)
+		canvas.draw_line(corner, corner + Vector2(0, sy * b), bc, 1.0)

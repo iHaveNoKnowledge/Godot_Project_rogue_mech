@@ -542,6 +542,7 @@ func _rebuild_routes_data() -> void:
 
 
 func _on_map_canvas_draw() -> void:
+	MonoTacticalStyle.draw_tactical_grid(_map_canvas, _map_canvas.size)
 	if not _map_canvas:
 		return
 

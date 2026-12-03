@@ -201,7 +201,8 @@ func _swing_lower_body(mecha: Node3D, joints: Dictionary) -> void:
 	var hip := sk.find_bone(HIP_BONE)
 	var left := mecha.get_node_or_null("LegLeft") as Node3D
 	var right := mecha.get_node_or_null("LegRight") as Node3D
-	if hip < 0 or left == null or right == null 			or not joints.has("original_leg_left_pos") or not joints.has("original_leg_right_pos"):
+	if hip < 0 or left == null or right == null \
+			or not joints.has("original_leg_left_pos") or not joints.has("original_leg_right_pos"):
 		return
 	var rest_span: Vector3 = (joints["original_leg_left_pos"] as Vector3) - (joints["original_leg_right_pos"] as Vector3)
 	var span: Vector3 = left.position - right.position

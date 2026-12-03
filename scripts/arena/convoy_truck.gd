@@ -337,10 +337,8 @@ func _destroy() -> void:
 		GlobalData.board.convoy_destroyed = true
 		GlobalData.narrative.mech_less = true
 	# Explosion
-	if is_inside_tree() and get_tree().current_scene.has_node("EffectManager"):
-		var eff = get_tree().current_scene.get_node("EffectManager")
-		if eff and eff.has_method("spawn_explosion"):
-			eff.spawn_explosion(global_position + Vector3(0, 1.0, 0), 3.0)
+	if is_inside_tree():
+		EffectManager.spawn_explosion(global_position + Vector3(0, 1.0, 0), 3.0)
 	visible = false
 	# Keep collision off
 	var col = get_node_or_null("CollisionShape3D")

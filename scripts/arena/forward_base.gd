@@ -423,10 +423,8 @@ func _destroy_building(building: Node3D) -> void:
 	var bname: String = str(building.get_meta("building_name"))
 	var is_hq: bool = bool(building.get_meta("is_hq"))
 	# Explosion
-	if is_inside_tree() and get_tree().current_scene.has_node("EffectManager"):
-		var eff = get_tree().current_scene.get_node("EffectManager")
-		if eff and eff.has_method("spawn_explosion"):
-			eff.spawn_explosion(building.global_position + Vector3(0,1.0,0), 3.5 if is_hq else 2.2)
+	if is_inside_tree():
+		EffectManager.spawn_explosion(building.global_position + Vector3(0,1.0,0), 3.5 if is_hq else 2.2)
 	_buildings.erase(building)
 	building.queue_free()
 	building_destroyed.emit(bname, _buildings.size())

@@ -132,7 +132,7 @@ func _test_war_buttons(map) -> void:
 	_check(_button_with(map, "COMMIT") == null, "the Turf War panel no longer has COMMIT")
 	# Hiring needs a held base: give the player one where they stand.
 	CampaignBase.register_base("base_ui_test_home", CampaignPlayerMovement.get_current_node_id(), "OUTPOST", "federation", "")
-	var hire := _button_with(map, "HIRE")
+	var hire := _button_with(map, "HIRE +5")
 	var before := GlobalData.currency.credits
 	hire.pressed.emit()
 	_check(int(CampaignPlayerManpowerPool.get_state()["available"]) == 5 and GlobalData.currency.credits < before, "HIRE adds Grunts to the pool and spends credits")

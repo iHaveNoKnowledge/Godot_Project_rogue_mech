@@ -58,7 +58,7 @@ static func reset() -> void:
 static func _row(force_id: String) -> Dictionary:
 	if not _rows.has(force_id):
 		_rows[force_id] = {"hp": 100, "ammo": 100, "energy": 100,
-			"threshold": DEFAULT_RELIEF_THRESHOLD, "locked": false, "leader": ""}
+			"threshold": DEFAULT_RELIEF_THRESHOLD, "locked": false, "leader": "", "leader_pilot": {}}
 	return _rows[force_id]
 
 
@@ -73,7 +73,8 @@ static func readiness(force_id: String) -> int:
 static func get_parts(force_id: String) -> Dictionary:
 	var r := _row(force_id)
 	return {"hp": int(r["hp"]), "ammo": int(r["ammo"]), "energy": int(r["energy"]),
-		"readiness": readiness(force_id), "threshold": int(r["threshold"]), "locked": bool(r["locked"])}
+		"readiness": readiness(force_id), "threshold": int(r["threshold"]), "locked": bool(r["locked"]),
+		"leader": str(r.get("leader", ""))}
 
 
 ## Sets the three parts (clamped to 0..100). For battle write-back and tests.
@@ -92,6 +93,23 @@ static func set_threshold(force_id: String, percent: int) -> bool:
 		return false
 	_row(force_id)["threshold"] = percent
 	return true
+
+
+## Stores the leader pilot record on a squad (CampaignPilotPool.assign_leader).
+static func set_leader_pilot(force_id: String, pilot: Dictionary) -> bool:
+	if not CampaignPlayerForce.has_detachment(force_id):
+		return false
+	_row(force_id)["leader_pilot"] = pilot.duplicate(true)
+	return true
+
+
+## Squads that have a leader pilot.
+static func leader_ids() -> Array:
+	var out: Array = []
+	for fid in _rows:
+		if (_rows[fid] as Dictionary).get("leader_pilot") is Dictionary:
+			out.append(fid)
+	return out
 
 
 ## Sets the squad leader's personality trait (e.g. "aggressive", "cautious").
@@ -323,4 +341,6 @@ static func deserialize(data: Variant) -> void:
 				"energy": clampi(int((row as Dictionary).get("energy", 100)), 0, 100),
 				"threshold": clampi(int((row as Dictionary).get("threshold", DEFAULT_RELIEF_THRESHOLD)), 0, 100),
 				"locked": bool((row as Dictionary).get("locked", false)),
+				"leader": str((row as Dictionary).get("leader", "")),
+				"leader_pilot": (row as Dictionary).get("leader_pilot", {}) if (row as Dictionary).get("leader_pilot") is Dictionary else {},
 			}

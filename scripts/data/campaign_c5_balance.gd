@@ -36,6 +36,10 @@ const DEFAULT_PATH := "res://resources/data/campaign/c5_balance.tres"
 @export var squad_max_grunts: int = 10
 ## Force strength of one Grunt in a squad (ADR 0004, PROVISIONAL).
 @export var grunt_strength: int = 10
+## Credits to hire one pilot (pilot pool, 2026-12-04).
+@export var pilot_hire_cost: int = 60
+## Pilots the player may hold per held base (pilot pool, 2026-12-04).
+@export var pilot_cap_per_base: int = 2
 ## The pilot's action points per campaign turn (ADR 0004).
 @export var pilot_points_per_turn: int = 4
 ## Action points each pilot order costs (ADR 0004). Orders not listed are free.

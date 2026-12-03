@@ -1438,6 +1438,9 @@ func _build_idle_buttons(tid: String) -> void:
 ## ADR 0004: hiring works from any place once the player holds a base. A squad
 ## can be formed on a held base's block.
 func _build_hiring_buttons() -> void:
+	var pilot_btn := _create_button("HIRE 1 PILOT (%d cr)" % CampaignC5Balance.load_default().pilot_hire_cost, false, false, Vector2(0, 32))
+	pilot_btn.pressed.connect(_on_hire_pilot_pressed)
+	_territory_buttons.add_child(pilot_btn)
 	var hire_btn := _create_button("HIRE +5 GRUNTS (%d cr each)" % CampaignC5Balance.load_default().hire_cost_per_grunt, false, false, Vector2(0, 32))
 	hire_btn.pressed.connect(_on_hire_pressed.bind(5))
 	_territory_buttons.add_child(hire_btn)
@@ -1494,6 +1497,12 @@ func _on_hire_pressed(count: int) -> void:
 	var r := CampaignPilotPoints.run_order("hire", func() -> Dictionary: return CampaignHiring.hire(count))
 	var ok := bool(r.get("ok", false))
 	_set_territory_feedback("Hire %d Grunts: %s" % [count, "ok" if ok else str(r.get("reason", "rejected"))], ok)
+
+
+func _on_hire_pilot_pressed() -> void:
+	var r := CampaignPilotPool.hire(1)
+	var ok := bool(r.get("ok", false))
+	_set_territory_feedback("Hire pilot: %s" % ("ok" if ok else str(r.get("reason", "rejected"))), ok)
 
 
 func _on_form_squad_pressed(base_id: String, count: int) -> void:

@@ -35,6 +35,8 @@ const CampaignHiring = preload("res://scripts/systems/campaign_hiring.gd")
 const FactionSystem = preload("res://scripts/systems/faction_system.gd")
 
 const DEFAULT_RELIEF_THRESHOLD := 40
+## Wear each part takes every END TURN a squad is fighting in a war.
+const SIEGE_WEAR_PER_TURN := 10
 const REFILL_PER_TURN := 30
 const SUPPLY_PER_10_POINTS := 1
 const READINESS_HP_WEIGHT := 50
@@ -97,13 +99,19 @@ static func set_locked(force_id: String, locked: bool) -> bool:
 
 ## Runs the squad phase for one END TURN. Returns a receipt with what happened.
 static func run(turn: int) -> Dictionary:
-	var receipt := {"turn": turn, "moved": [], "refilled": [], "joined": [], "supply_short": []}
+	var receipt := {"turn": turn, "moved": [], "refilled": [], "joined": [], "supply_short": [], "fighting": []}
 	var player := FactionSystem.get_player_faction()
 	for d in CampaignPlayerForce.get_detachments():
 		var fid := str((d as Dictionary).get("id", ""))
 		if int((d as Dictionary).get("state", -1)) != CampaignPlayerForce.ForceState.ACTIVE:
 			continue
 		var r := _row(fid)
+		if CampaignTurfWarManager.squad_war(fid) != "":
+			# Fighting: the squad stays where it is and takes wear each turn.
+			for part in ["hp", "ammo", "energy"]:
+				r[part] = maxi(0, int(r[part]) - SIEGE_WEAR_PER_TURN)
+			receipt["fighting"].append(fid)
+			continue
 		if bool(r["locked"]):
 			continue
 		var node := str((d as Dictionary).get("node_id", ""))
@@ -167,10 +175,8 @@ static func _join_war_if_any(fid: String, node: String, player: String, receipt:
 			if units <= 0:
 				return
 			var wid := str(wd.get("id", ""))
-			if not bool(CampaignTurfWarManager.join_squad(wid, units).get("ok", false)):
+			if not bool(CampaignTurfWarManager.join_squad(wid, fid, units).get("ok", false)):
 				return
-			CampaignPlayerForce.remove_detachment(fid)
-			_rows.erase(fid)
 			receipt["joined"].append({"force_id": fid, "war_id": wid, "units": units})
 			return
 

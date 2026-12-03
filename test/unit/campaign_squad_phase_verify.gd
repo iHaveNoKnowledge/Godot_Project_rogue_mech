@@ -152,7 +152,13 @@ func _test_g_join_war() -> void:
 	var r := CampaignSquadPhase.run(99)
 	_check(r["joined"].size() == 1, "G: a ready squad on the war's block joins the attackers")
 	_check(int(CampaignTurfWarManager.get_war(wid).get("attacker_units", 0)) == attackers_before + units, "G: its Grunts count in the war")
-	_check(not CampaignPlayerForce.has_detachment(GARRISON), "G: the squad leaves the map once it has joined")
+	_check(CampaignPlayerForce.has_detachment(GARRISON) and CampaignTurfWarManager.squad_war(GARRISON) == wid, "G: the squad stays on the map and is recorded in the war")
+	# Round check: the war's losses are shared back onto the joined squad.
+	var sq_before := int(CampaignPlayerForce.get_detachment(GARRISON).get("unit_count", 0))
+	CampaignTurfWarManager.resolve_round(wid, {"loss_rate": 0.5})
+	var sq_after := int(CampaignPlayerForce.get_detachment(GARRISON).get("unit_count", 0))
+	_check(sq_after < sq_before, "G: a round's losses come back out of the joined squad (%d -> %d)" % [sq_before, sq_after])
+	CampaignTurfWarManager.resolve_round(wid, {"loss_rate": 0.5})
 
 
 func _test_h_save_and_turn() -> void:

@@ -6,6 +6,7 @@ const CampaignTerritory = preload("res://scripts/systems/campaign_territory.gd")
 const FactionSystem = preload("res://scripts/systems/faction_system.gd")
 const CampaignStrategicHeat = preload("res://scripts/systems/campaign_strategic_heat.gd")
 const CampaignAutoBattle = preload("res://scripts/systems/campaign_auto_battle.gd")
+const CampaignPlayerForce = preload("res://scripts/systems/campaign_player_force.gd")
 
 ## ---------------------------------------------------------------------------
 ## TURF WAR LIFECYCLE OWNER — Phase C5-F (plan §4.3).
@@ -203,18 +204,74 @@ static func commit_grunts(war_id: String, count: int, travel_days: int = 0) -> D
 		"pending_grunts": int(w.get("pending_grunts", 0))}
 
 
-## A player squad walks into an active war and joins the attackers at once
-## (ADR 0004 step 1). Its units count from the next Round. Atomic.
-static func join_squad(war_id: String, units: int) -> Dictionary:
+## A player squad on the war's block joins the attackers and STAYS on the map
+## (ADR 0004 step 1). Its units count in attacker_units; the war's round and
+## auto-battle losses are shared back onto the squad (_apply_attacker_losses).
+## The squad leaves the war when the war is decided (_finish clears the ledger).
+static func join_squad(war_id: String, force_id: String, units: int) -> Dictionary:
 	if not _wars.has(war_id):
 		return {"ok": false, "reason": "unknown_war"}
 	var w: Dictionary = _wars[war_id]
 	if str(w.get("state", "")) != STATE_ACTIVE:
 		return {"ok": false, "reason": "war_not_active"}
-	if units <= 0:
+	if units <= 0 or force_id == "":
 		return {"ok": false, "reason": "invalid_amount"}
+	if squad_war(force_id) != "":
+		return {"ok": false, "reason": "already_in_war"}
+	_squad_ledger(w)[force_id] = units
 	w["attacker_units"] = int(w.get("attacker_units", 0)) + units
 	return {"ok": true, "reason": "", "attacker_units": int(w["attacker_units"])}
+
+
+## The war a squad is fighting in, or "" when it is not in one.
+static func squad_war(force_id: String) -> String:
+	for wid in _wars:
+		var w: Dictionary = _wars[wid]
+		if str(w.get("state", "")) == STATE_ACTIVE and _squad_ledger(w).has(force_id):
+			return str(wid)
+	return ""
+
+
+static func squads_in_war(war_id: String) -> Dictionary:
+	if not _wars.has(war_id):
+		return {}
+	return _squad_ledger(_wars[war_id]).duplicate()
+
+
+static func _squad_ledger(w: Dictionary) -> Dictionary:
+	if not (w.get("squads") is Dictionary):
+		w["squads"] = {}
+	return w["squads"]
+
+
+## Shares attacker losses between joined squads and the grunts. Each squad loses
+## its share of the total (rounded up) through CampaignPlayerForce.apply_casualties.
+## A squad wiped out leaves the ledger.
+static func _apply_attacker_losses(w: Dictionary, before: int, after: int) -> void:
+	var loss := before - after
+	var ledger := _squad_ledger(w)
+	if loss <= 0 or before <= 0 or ledger.is_empty():
+		return
+	var ids := ledger.keys()
+	ids.sort()
+	for fid in ids:
+		var units := int(ledger[fid])
+		var share := mini(units, int(ceil(float(loss) * float(units) / float(before))))
+		if share <= 0:
+			continue
+		var d := CampaignPlayerForce.get_detachment(fid)
+		var have := int(d.get("unit_count", 0))
+		var strength := int(d.get("strength", 0))
+		if have <= 0:
+			ledger.erase(fid)
+			continue
+		var strength_loss := int(round(float(share) * float(strength) / float(have)))
+		CampaignPlayerForce.apply_casualties(fid, strength_loss)
+		var left := int(CampaignPlayerForce.get_detachment(fid).get("unit_count", 0))
+		if left <= 0 or int(CampaignPlayerForce.get_detachment(fid).get("state", 0)) == CampaignPlayerForce.ForceState.DISABLED:
+			ledger.erase(fid)
+		else:
+			ledger[fid] = left
 
 
 ## Queues an NPC reinforcement. It joins the defender at a Battle Segment
@@ -297,6 +354,7 @@ static func resolve_round(war_id: String, config: Dictionary) -> Dictionary:
 	var d := d_pre - d_loss
 	w["attacker_units"] = a
 	w["defender_units"] = d
+	_apply_attacker_losses(w, a_pre, a)
 	w["rounds"] = int(w.get("rounds", 0)) + 1
 
 	var tid := str(w.get("territory_id", ""))
@@ -339,6 +397,7 @@ static func _finish(w: Dictionary, state: String, survivors: int) -> void:
 	if committed > 0:
 		CampaignPlayerManpowerPool.resolve(committed, mini(survivors, committed))
 	w["committed_grunts"] = 0
+	w["squads"] = {}
 	w["state"] = state
 
 
@@ -454,6 +513,7 @@ static func auto_resolve(war_id: String, config: Dictionary) -> Dictionary:
 	var tid := str(w.get("territory_id", ""))
 	w["attacker_units"] = att_left
 	w["defender_units"] = def_left
+	_apply_attacker_losses(w, attackers, att_left)
 	w["rounds"] = int(w.get("rounds", 0)) + int(sim.get("rounds", 0))
 
 	var outcome := "stalemate"

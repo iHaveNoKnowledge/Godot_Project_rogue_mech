@@ -378,7 +378,7 @@ static func _get_cached_streak_mesh() -> BoxMesh:
 	if _cached_streak_mesh == null:
 		_cached_streak_mesh = BoxMesh.new()
 		# Long axis is Y so particle_flag_align_y stretches it along its velocity.
-		_cached_streak_mesh.size = Vector3(0.012, 0.18, 0.012)
+		_cached_streak_mesh.size = Vector3(0.035, 0.34, 0.035)
 	return _cached_streak_mesh
 
 

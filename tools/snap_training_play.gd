@@ -75,7 +75,9 @@ func _ready() -> void:
 	# Contact sparks: a melee-style grinding burst a metre in front of the mech.
 	if mech != null:
 		var fwd: Vector3 = -(mech as Node3D).global_transform.basis.z
-		var at: Vector3 = (mech as Node3D).global_position + Vector3(0, 1.3, 0) + fwd * 1.6
+		var at: Vector3 = (mech as Node3D).global_position + Vector3(0, 1.0, 0) + fwd * 1.6 + (mech as Node3D).global_transform.basis.x * 1.3
+		if EffectManager.instance == null:
+			add_child(EffectManager.new())
 		for k in range(2):
 			EffectManager.spawn_hit_spark(at, -fwd, "kinetic", fwd + Vector3.UP * 0.3, 1.4)
 			for i in range(3):

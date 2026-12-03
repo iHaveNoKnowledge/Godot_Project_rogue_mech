@@ -1,0 +1,242 @@
+class_name CampaignSquadPhase
+extends RefCounted
+
+## ---------------------------------------------------------------------------
+## SQUAD PHASE — ADR 0004 step 1 (readiness, relief, walking into wars).
+##
+## Runs once per END TURN, after the pilot's phase. Squads do what the AI
+## decides; the player steers with locks and thresholds.
+##
+## Per player squad (in id order):
+##   - Readiness = HP 50% + ammo 30% + energy 20%, each 0..100. A new squad
+##     starts at 100.
+##   - Locked squads are never moved, refilled or sent to a war by the AI.
+##   - Below its relief threshold (default 40%), an unlocked squad walks one
+##     route hop per turn toward the nearest base the player holds. On arrival
+##     it refills: each part gains REFILL_PER_TURN points, paid in SUPPLY
+##     (SUPPLY_PER_10_POINTS per 10 points). Without SUPPLY it refills less.
+##   - Standing in a block with the player's unfinished Turf War, and at or
+##     above its threshold, the squad joins the attackers. Its Grunts go into
+##     the war and the squad leaves the map (limitation: they are not returned
+##     if the war ends).
+##
+## Owns only the readiness, lock and threshold rows. Positions go through
+## CampaignPlayerForce, war counts through CampaignTurfWarManager, SUPPLY
+## through CampaignSupply, bases through CampaignBase.
+## ---------------------------------------------------------------------------
+
+const CampaignPlayerForce = preload("res://scripts/systems/campaign_player_force.gd")
+const CampaignNodeRegistry = preload("res://scripts/systems/campaign_node_registry.gd")
+const CampaignBase = preload("res://scripts/systems/campaign_base.gd")
+const CampaignTerritory = preload("res://scripts/systems/campaign_territory.gd")
+const CampaignTurfWarManager = preload("res://scripts/systems/campaign_turf_war_manager.gd")
+const CampaignSupply = preload("res://scripts/systems/campaign_supply.gd")
+const CampaignHiring = preload("res://scripts/systems/campaign_hiring.gd")
+const FactionSystem = preload("res://scripts/systems/faction_system.gd")
+
+const DEFAULT_RELIEF_THRESHOLD := 40
+const REFILL_PER_TURN := 30
+const SUPPLY_PER_10_POINTS := 1
+const READINESS_HP_WEIGHT := 50
+const READINESS_AMMO_WEIGHT := 30
+const READINESS_ENERGY_WEIGHT := 20
+
+## force_id -> {"hp": int, "ammo": int, "energy": int, "threshold": int, "locked": bool}
+static var _rows: Dictionary = {}
+
+
+static func reset() -> void:
+	_rows.clear()
+
+
+static func _row(force_id: String) -> Dictionary:
+	if not _rows.has(force_id):
+		_rows[force_id] = {"hp": 100, "ammo": 100, "energy": 100,
+			"threshold": DEFAULT_RELIEF_THRESHOLD, "locked": false}
+	return _rows[force_id]
+
+
+## Readiness 0..100 from the three parts.
+static func readiness(force_id: String) -> int:
+	var r := _row(force_id)
+	var total := int(r["hp"]) * READINESS_HP_WEIGHT + int(r["ammo"]) * READINESS_AMMO_WEIGHT \
+		+ int(r["energy"]) * READINESS_ENERGY_WEIGHT
+	return total / 100
+
+
+static func get_parts(force_id: String) -> Dictionary:
+	var r := _row(force_id)
+	return {"hp": int(r["hp"]), "ammo": int(r["ammo"]), "energy": int(r["energy"]),
+		"readiness": readiness(force_id), "threshold": int(r["threshold"]), "locked": bool(r["locked"])}
+
+
+## Sets the three parts (clamped to 0..100). For battle write-back and tests.
+static func set_parts(force_id: String, hp: int, ammo: int, energy: int) -> bool:
+	if not CampaignPlayerForce.has_detachment(force_id):
+		return false
+	var r := _row(force_id)
+	r["hp"] = clampi(hp, 0, 100)
+	r["ammo"] = clampi(ammo, 0, 100)
+	r["energy"] = clampi(energy, 0, 100)
+	return true
+
+
+static func set_threshold(force_id: String, percent: int) -> bool:
+	if not CampaignPlayerForce.has_detachment(force_id) or percent < 0 or percent > 100:
+		return false
+	_row(force_id)["threshold"] = percent
+	return true
+
+
+static func set_locked(force_id: String, locked: bool) -> bool:
+	if not CampaignPlayerForce.has_detachment(force_id):
+		return false
+	_row(force_id)["locked"] = locked
+	return true
+
+
+## Runs the squad phase for one END TURN. Returns a receipt with what happened.
+static func run(turn: int) -> Dictionary:
+	var receipt := {"turn": turn, "moved": [], "refilled": [], "joined": [], "supply_short": []}
+	var player := FactionSystem.get_player_faction()
+	for d in CampaignPlayerForce.get_detachments():
+		var fid := str((d as Dictionary).get("id", ""))
+		if int((d as Dictionary).get("state", -1)) != CampaignPlayerForce.ForceState.ACTIVE:
+			continue
+		var r := _row(fid)
+		if bool(r["locked"]):
+			continue
+		var node := str((d as Dictionary).get("node_id", ""))
+		if readiness(fid) < int(r["threshold"]):
+			var base_node := _nearest_held_base_node(node, player)
+			if base_node == "":
+				continue
+			if node != base_node:
+				var step := _next_hop(node, base_node)
+				if step != "" and CampaignPlayerForce.set_node(fid, step):
+					receipt["moved"].append({"force_id": fid, "to": step})
+			else:
+				_refill(fid, receipt)
+				continue
+		if readiness(fid) >= int(r["threshold"]):
+			_join_war_if_any(fid, node, player, receipt)
+	return receipt
+
+
+static func _refill(fid: String, receipt: Dictionary) -> void:
+	var r := _row(fid)
+	var missing := 0
+	for part in ["hp", "ammo", "energy"]:
+		missing += 100 - int(r[part])
+	if missing <= 0:
+		return
+	var want := mini(REFILL_PER_TURN * 3, missing)
+	var supply := CampaignSupply.get_amount(CampaignSupply.KEY_SUPPLY)
+	var affordable_points := (supply * 10) / SUPPLY_PER_10_POINTS
+	var points := mini(want, affordable_points)
+	if points < want:
+		receipt["supply_short"].append(fid)
+	if points <= 0:
+		return
+	var cost := ((points + 9) / 10) * SUPPLY_PER_10_POINTS
+	CampaignSupply.set_amount(CampaignSupply.KEY_SUPPLY, supply - cost)
+	var share := points / 3
+	var left := points
+	for part in ["hp", "ammo", "energy"]:
+		var give := mini(left, share)
+		r[part] = mini(100, int(r[part]) + give)
+		left -= give
+	# Any rounding remainder goes to the parts still short.
+	for part in ["hp", "ammo", "energy"]:
+		if left <= 0:
+			break
+		var more := mini(left, 100 - int(r[part]))
+		r[part] = int(r[part]) + more
+		left -= more
+	receipt["refilled"].append({"force_id": fid, "points": points, "supply": cost})
+
+
+static func _join_war_if_any(fid: String, node: String, player: String, receipt: Dictionary) -> void:
+	for t in CampaignTerritory.get_territories_for_node(node):
+		var tid := str((t as Dictionary).get("id", ""))
+		for w in CampaignTurfWarManager.get_war_for_territory(tid):
+			var wd: Dictionary = w
+			if str(wd.get("attacker_faction", "")) != player:
+				continue
+			var units := int(CampaignPlayerForce.get_detachment(fid).get("unit_count", 0))
+			if units <= 0:
+				return
+			var wid := str(wd.get("id", ""))
+			if not bool(CampaignTurfWarManager.join_squad(wid, units).get("ok", false)):
+				return
+			CampaignPlayerForce.remove_detachment(fid)
+			_rows.erase(fid)
+			receipt["joined"].append({"force_id": fid, "war_id": wid, "units": units})
+			return
+
+
+## Nearest node (by route hops) that holds one of the player's bases. "" if none.
+static func _nearest_held_base_node(from_node: String, player: String) -> String:
+	var targets := {}
+	for b in CampaignBase.get_bases():
+		var bd: Dictionary = b
+		if str(bd.get("controller", "")) == player \
+				and int(bd.get("state", CampaignBase.BaseState.DESTROYED)) != CampaignBase.BaseState.DESTROYED:
+			targets[str(bd.get("node_id", ""))] = true
+	if targets.has(from_node):
+		return from_node
+	var prev := {from_node: ""}
+	var queue: Array = [from_node]
+	while not queue.is_empty():
+		var cur: String = queue.pop_front()
+		for nb in CampaignNodeRegistry.get_connected_node_ids(cur):
+			var n := str(nb)
+			if prev.has(n):
+				continue
+			prev[n] = cur
+			if targets.has(n):
+				return n
+			queue.append(n)
+	return ""
+
+
+## First hop on a shortest route from `from_node` to `to_node`.
+static func _next_hop(from_node: String, to_node: String) -> String:
+	var prev := {from_node: ""}
+	var queue: Array = [from_node]
+	while not queue.is_empty():
+		var cur: String = queue.pop_front()
+		if cur == to_node:
+			break
+		for nb in CampaignNodeRegistry.get_connected_node_ids(cur):
+			var n := str(nb)
+			if prev.has(n):
+				continue
+			prev[n] = cur
+			queue.append(n)
+	if not prev.has(to_node):
+		return ""
+	var step := to_node
+	while str(prev[step]) != from_node:
+		step = str(prev[step])
+	return step
+
+
+static func serialize() -> Dictionary:
+	return {"rows": _rows.duplicate(true)}
+
+
+static func deserialize(data: Variant) -> void:
+	reset()
+	if not (data is Dictionary) or not ((data as Dictionary).get("rows") is Dictionary):
+		return
+	for fid in (data as Dictionary)["rows"]:
+		var row: Variant = (data as Dictionary)["rows"][fid]
+		if row is Dictionary:
+			_rows[str(fid)] = {
+				"hp": clampi(int((row as Dictionary).get("hp", 100)), 0, 100),
+				"ammo": clampi(int((row as Dictionary).get("ammo", 100)), 0, 100),
+				"energy": clampi(int((row as Dictionary).get("energy", 100)), 0, 100),
+				"threshold": clampi(int((row as Dictionary).get("threshold", DEFAULT_RELIEF_THRESHOLD)), 0, 100),
+				"locked": bool((row as Dictionary).get("locked", false)),
+			}

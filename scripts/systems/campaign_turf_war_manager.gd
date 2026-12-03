@@ -203,6 +203,20 @@ static func commit_grunts(war_id: String, count: int, travel_days: int = 0) -> D
 		"pending_grunts": int(w.get("pending_grunts", 0))}
 
 
+## A player squad walks into an active war and joins the attackers at once
+## (ADR 0004 step 1). Its units count from the next Round. Atomic.
+static func join_squad(war_id: String, units: int) -> Dictionary:
+	if not _wars.has(war_id):
+		return {"ok": false, "reason": "unknown_war"}
+	var w: Dictionary = _wars[war_id]
+	if str(w.get("state", "")) != STATE_ACTIVE:
+		return {"ok": false, "reason": "war_not_active"}
+	if units <= 0:
+		return {"ok": false, "reason": "invalid_amount"}
+	w["attacker_units"] = int(w.get("attacker_units", 0)) + units
+	return {"ok": true, "reason": "", "attacker_units": int(w["attacker_units"])}
+
+
 ## Queues an NPC reinforcement. It joins the defender at a Battle Segment
 ## boundary after travel_days. Zero travel joins immediately.
 static func queue_npc_reinforcement(war_id: String, count: int, travel_days: int = 0) -> Dictionary:

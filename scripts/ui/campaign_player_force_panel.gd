@@ -293,6 +293,11 @@ func _refresh_widgets() -> void:
 	else:
 		var can_move := CampaignPlayerForceAction.get_moves_left(_selected_force_id) > 0
 		_info_label.text = CampaignPlayerForceAction.describe_detachment(_selected_force_id)
+		var parts := CampaignSquadPhase.get_parts(_selected_force_id)
+		_info_label.text += "
+READINESS %d%%  (HP %d / AMMO %d / EN %d)  RELIEF < %d%%%s" % [
+			int(parts["readiness"]), int(parts["hp"]), int(parts["ammo"]), int(parts["energy"]),
+			int(parts["threshold"]), "  LOCKED" if bool(parts["locked"]) else ""]
 		if not can_move:
 			_info_label.text += "  - moved this turn"
 		_move_button.disabled = _selected_destination_node_id == "" or not can_move

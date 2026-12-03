@@ -226,7 +226,8 @@ Source design: `docs/ai/C5_CAMPAIGN_TERRITORY_TURFWAR_PLAN.md` (Section 4.3 and 
   - Pilot action points: `CampaignPilotPoints` gives 4 per turn. The convoy move, map orders, claim, Turf War start and SEND MECHA each cost 1 point through `run_order` / `dispatch_order`. The convoy no longer uses `CampaignMoveLedger` (`campaign_pilot_points_verify` 30/30).
   - Hiring and forming squads: `CampaignHiring` (`campaign_hiring_verify` 20/20). Hire from any held base, cap 20 per held base counting squads and the garrison, squads of 1-10 Grunts at 10 strength each. The Turf War panel's HIRE/COMMIT is gone.
   - RAISE DETACHMENT is retired from the UI (2026-12-03): the panel no longer has the button, and `raise_player_detachment` stays as an internal primitive, guarded by `campaign_player_force_action_verify`.
-  - Still open in step 1: squad orders in the squad phase, and walking into wars as reinforcement.
+  - Squad phase (2026-12-03): `CampaignSquadPhase` runs at END TURN. Readiness (HP 50 / ammo 30 / energy 20), relief threshold (default 40%), lock, walking one hop toward the nearest held base, paid refill at base, and joining a war on the squad's block. `campaign_squad_phase_verify` 23/23.
+  - Still open: battles do not write readiness back yet (only refills and `set_parts` change it); a squad that joins a war leaves the map and its Grunts are not returned when the war ends; the lock and threshold have no UI yet; supply-line cuts and the ambush roll are not built.
 
 ### Issue C5-20: A test overwrites the player's save file
 - **Status:** OPEN. During a full regression run, some suite writes `user://savegame.json` and does not restore it: it clears `active_hangar_mech_id` and regenerates armour uids. Running tests on a machine with a real save changes that save. Find the suite and make it back up and restore the save, like the campaign suites do.

@@ -172,6 +172,8 @@ static func advance_campaign_turn(reason: String = "", opts: Dictionary = {}) ->
 		campaign_supply["crisis"] = CampaignSupply.is_supply_crisis()
 		_count_phase(PHASE_CAMPAIGN_SUPPLY)
 		phases.append(PHASE_CAMPAIGN_SUPPLY)
+		# Squad phase (ADR 0004): squads refill, walk to base, or join a war.
+		receipt["squad_phase"] = CampaignSquadPhase.run(_campaign_turn)
 	else:
 		receipt["campaign_supply_skipped"] = true
 	receipt["campaign_supply"] = campaign_supply

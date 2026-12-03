@@ -368,115 +368,90 @@ static func spawn_sparks(position: Vector3, count: int = 16) -> void:
 	spawn_hit_spark(position, Vector3.UP, "pierce")
 
 
-## Spawns dynamic, brilliant directional hit sparks, ricochet ember streaks, and a micro-flash light
-## at the point of impact.
-static func spawn_hit_spark(position: Vector3, normal: Vector3 = Vector3.UP, damage_type: String = "kinetic") -> void:
-	if instance == null:
-		return
+## Spy counter: incremented by every spawn_hit_spark call (tests reset it).
+static var contact_spark_count: int = 0
+static var _cached_streak_mesh: BoxMesh = null
+static var _cached_streak_scale_curve: Curve = null
+
+
+static func _get_cached_streak_mesh() -> BoxMesh:
+	if _cached_streak_mesh == null:
+		_cached_streak_mesh = BoxMesh.new()
+		# Long axis is Y so particle_flag_align_y stretches it along its velocity.
+		_cached_streak_mesh.size = Vector3(0.012, 0.18, 0.012)
+	return _cached_streak_mesh
+
+
+static func _get_cached_streak_scale_curve() -> Curve:
+	if _cached_streak_scale_curve == null:
+		_cached_streak_scale_curve = Curve.new()
+		_cached_streak_scale_curve.add_point(Vector2(0.0, 1.0))
+		_cached_streak_scale_curve.add_point(Vector2(1.0, 0.0))
+	return _cached_streak_scale_curve
+
+
+## THE contact spark. Sparks belong to the contact (melee, projectile, pile
+## bunker, roller scrape, part break), never to the weapon: short bright
+## orange-yellow grinding streaks thrown along `direction` (defaults to the
+## surface normal), falling under gravity, shrinking and dying in ~0.5 s.
+## Returns the one spark node it creates (null when no EffectManager exists).
+static func spawn_hit_spark(position: Vector3, normal: Vector3 = Vector3.UP, damage_type: String = "kinetic", direction: Vector3 = Vector3.ZERO, intensity: float = 1.0) -> Node3D:
+	contact_spark_count += 1
+	if instance == null or not is_instance_valid(instance) or not instance.is_inside_tree():
+		return null
 
 	var norm := normal.normalized() if normal.length_squared() > 0.001 else Vector3.UP
-	var dmg_type := damage_type.to_lower()
-	var spark_color := Color(1.0, 0.88, 0.4) # Bright golden electric spark
-	var flash_color := Color(1.0, 0.95, 0.6)
+	var dir := direction.normalized() if direction.length_squared() > 0.001 else norm
+	var hot := damage_type.to_lower() == "heat"
+	var spark_color := Color(1.0, 0.55, 0.15) if hot else Color(1.0, 0.75, 0.25)
 
-	if dmg_type == "heat" or dmg_type == "explosive":
-		spark_color = Color(1.0, 0.5, 0.15) # Fire orange
-		flash_color = Color(1.0, 0.7, 0.3)
-	elif dmg_type == "emp" or dmg_type == "electric":
-		spark_color = Color(0.35, 0.85, 1.0) # Plasma cyan
-		flash_color = Color(0.65, 0.95, 1.0)
-	elif dmg_type == "pierce":
-		spark_color = Color(1.0, 0.98, 0.85) # White-hot piercing spark
-		flash_color = Color(1.0, 1.0, 0.9)
+	var root := Node3D.new()
+	root.name = "ContactSparks"
+	instance.add_child(root)
+	root.global_position = position
 
-	# 1. Micro Point Light Flash at impact (Throttled to max 4 concurrent lights)
-	if _active_hit_lights < 4:
-		_active_hit_lights += 1
-		var light := OmniLight3D.new()
-		light.light_color = flash_color
-		light.light_energy = 8.5
-		light.omni_range = 6.5
-		light.omni_attenuation = 2.0
-		instance.add_child(light)
-		light.global_position = position + norm * 0.15
+	var streaks := CPUParticles3D.new()
+	streaks.name = "Streaks"
+	streaks.amount = maxi(4, int(round(16.0 * intensity)))
+	streaks.lifetime = 0.45
+	streaks.one_shot = true
+	streaks.explosiveness = 1.0
+	streaks.randomness = 0.6
+	streaks.direction = dir
+	streaks.spread = 32.0
+	streaks.initial_velocity_min = 4.0 * clampf(intensity, 0.5, 2.0)
+	streaks.initial_velocity_max = 10.0 * clampf(intensity, 0.5, 2.0)
+	streaks.gravity = Vector3(0.0, -14.0, 0.0)
+	streaks.damping_min = 1.0
+	streaks.damping_max = 3.0
+	streaks.particle_flag_align_y = true
+	streaks.scale_amount_min = 0.7
+	streaks.scale_amount_max = 1.3
+	streaks.scale_amount_curve = _get_cached_streak_scale_curve()
+	streaks.mesh = _get_cached_streak_mesh()
+	streaks.material_override = _get_cached_spark_material(spark_color)
+	root.add_child(streaks)
+	streaks.emitting = true
 
-		var light_id := light.get_instance_id()
-		var lt := instance.create_tween()
-		lt.tween_property(light, "light_energy", 0.0, 0.06)
-		lt.tween_callback(func():
-			_active_hit_lights = maxi(0, _active_hit_lights - 1)
-			var l = instance_from_id(light_id)
-			if is_instance_valid(l):
-				l.queue_free()
-		)
+	var t := root.create_tween()
+	t.tween_interval(0.65)
+	t.tween_callback(root.queue_free)
+	return root
 
-	# 2. Expanding High-Intensity 8-Point Starburst Flash Mesh
-	var starburst := MeshInstance3D.new()
-	starburst.mesh = _get_cached_impact_starburst()
-	starburst.material_override = _get_cached_hit_material(flash_color)
-	instance.add_child(starburst)
-	starburst.global_position = position + norm * 0.06
-	if norm.length_squared() > 0.001:
-		starburst.look_at(position + norm, Vector3.UP if absf(norm.y) < 0.9 else Vector3.FORWARD)
-	starburst.rotate_object_local(Vector3.FORWARD, randf_range(0.0, TAU))
-	var base_scale := randf_range(1.1, 1.6)
-	starburst.scale = Vector3.ONE * (base_scale * 0.4)
 
-	var ct := instance.create_tween().set_parallel(true)
-	ct.tween_property(starburst, "scale", Vector3.ONE * base_scale, 0.02).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
-	ct.tween_property(starburst, "scale", Vector3.ZERO, 0.05).set_delay(0.02)
-	ct.chain().tween_callback(starburst.queue_free)
-
-	# 3. High-Velocity Needle Streak Sparks (Long thin glowing sparks spraying outward)
-	var needle_sparks := CPUParticles3D.new()
-	needle_sparks.direction = norm
-	needle_sparks.spread = 70.0
-	needle_sparks.initial_velocity_min = 20.0
-	needle_sparks.initial_velocity_max = 45.0
-	needle_sparks.gravity = Vector3(0, -12.0, 0)
-	needle_sparks.damping_min = 6.0
-	needle_sparks.damping_max = 14.0
-	needle_sparks.scale_amount_min = 0.5
-	needle_sparks.scale_amount_max = 1.3
-	needle_sparks.amount = 22
-	needle_sparks.lifetime = 0.22
-	needle_sparks.one_shot = true
-	needle_sparks.explosiveness = 0.98
-	needle_sparks.mesh = _get_cached_needle_spark_box()
-	needle_sparks.material_override = _get_cached_spark_material(spark_color)
-	needle_sparks.emitting = true
-
-	instance.add_child(needle_sparks)
-	needle_sparks.global_position = position
-	if norm.length_squared() > 0.001:
-		needle_sparks.look_at(position + norm, Vector3.UP if absf(norm.y) < 0.9 else Vector3.FORWARD)
-
-	var n_tween := needle_sparks.create_tween()
-	n_tween.tween_interval(0.28)
-	n_tween.tween_callback(needle_sparks.queue_free)
-
-	# 4. Snapping Armor Micro-Arcs & Molten Debris (Secondary bouncy sparks)
-	var arc_sparks := CPUParticles3D.new()
-	arc_sparks.direction = norm + Vector3(randf_range(-0.4, 0.4), randf_range(-0.2, 0.4), randf_range(-0.4, 0.4))
-	arc_sparks.spread = 85.0
-	arc_sparks.initial_velocity_min = 6.0
-	arc_sparks.initial_velocity_max = 16.0
-	arc_sparks.gravity = Vector3(0, -16.0, 0)
-	arc_sparks.scale_amount_min = 0.4
-	arc_sparks.scale_amount_max = 1.0
-	arc_sparks.amount = 12
-	arc_sparks.lifetime = 0.32
-	arc_sparks.one_shot = true
-	arc_sparks.explosiveness = 0.92
-	arc_sparks.mesh = _get_cached_micro_arc_box()
-	arc_sparks.material_override = _get_cached_spark_material(Color(1.0, 0.95, 0.7))
-	arc_sparks.emitting = true
-
-	instance.add_child(arc_sparks)
-	arc_sparks.global_position = position
-	var a_tween := arc_sparks.create_tween()
-	a_tween.tween_interval(0.38)
-	a_tween.tween_callback(arc_sparks.queue_free)
+## Melee that struck no enemy: probe forward/down from the attacker's chest and,
+## if a wall or terrain is bitten, emit the contact spark there.
+static func spawn_melee_surface_spark(attacker: Node3D, flat_dir: Vector3, reach: float, swing_dir: Vector3) -> void:
+	var world := attacker.get_world_3d()
+	if world == null:
+		return
+	var from := attacker.global_position + Vector3(0, 1.4, 0)
+	var query := PhysicsRayQueryParameters3D.create(from, from + flat_dir * reach + Vector3(0, -1.2, 0))
+	if attacker is CollisionObject3D:
+		query.exclude = [(attacker as CollisionObject3D).get_rid()]
+	var hit := world.direct_space_state.intersect_ray(query)
+	if not hit.is_empty():
+		spawn_hit_spark(hit["position"], hit["normal"], "kinetic", swing_dir)
 
 
 static func spawn_impact(position: Vector3, normal: Vector3) -> void:

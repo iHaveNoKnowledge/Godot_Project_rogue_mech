@@ -542,9 +542,7 @@ static func spawn_armor_shatter_debris(scene: SceneTree, pos: Vector3,
 
 	# 2. Burst of bright ricochet sparks
 	spawn_dust_puffs(scene, pos, 6, 0.15, 0.3, 1.5, 2.5, Color(0.8, 0.75, 0.7, 0.6), 0.35, parent)
-	for s in range(8):
-		var spark_pos := pos + Vector3(randf_range(-0.2, 0.2), randf_range(-0.2, 0.2), randf_range(-0.2, 0.2))
-		spawn_box_spark(scene, spark_pos, Vector3(0.06, 0.06, 0.25), Color(1.0, 0.85, 0.3), 0.2, 6.0, parent)
+	EffectManager.spawn_hit_spark(pos, Vector3.UP, "kinetic", Vector3.ZERO, 1.5)
 
 
 ## Spawns crackling electric arcs and high-voltage short-circuit sparks.

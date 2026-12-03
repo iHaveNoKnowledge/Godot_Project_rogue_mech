@@ -1,0 +1,123 @@
+extends Node
+## CONTACT SPARKS VERIFY: one spark function for every contact source.
+##
+## 1. spawn_hit_spark creates exactly one spark node per call; its streak
+##    particles fall (gravity > 0), live 0.3-0.6 s; direction defaults to normal.
+## 2. A melee hit (enemy and bare wall), a pile bunker hit, a projectile hit and
+##    a roller-dash scrape each increment EffectManager.contact_spark_count.
+
+var _fails := 0
+
+
+func _check(cond: bool, name: String) -> void:
+	if cond:
+		print("CONTACT_SPARKS OK: " + name)
+	else:
+		_fails += 1
+		printerr("CONTACT_SPARKS FAIL: " + name)
+
+
+func _ready() -> void:
+	await get_tree().process_frame
+	var fx := EffectManager.new()
+	add_child(fx)
+	await get_tree().process_frame
+
+	# --- Unit: node count, particle look, direction default ---
+	var before := fx.get_child_count()
+	EffectManager.contact_spark_count = 0
+	var n: Node3D = EffectManager.spawn_hit_spark(Vector3(1, 2, 3), Vector3(0, 0, 1))
+	_check(n != null and fx.get_child_count() == before + 1, "one spark node per call")
+	_check(EffectManager.contact_spark_count == 1, "counter incremented once")
+	var streaks: CPUParticles3D = n.get_node_or_null("Streaks") if n != null else null
+	_check(streaks != null, "streak particles exist")
+	if streaks != null:
+		_check(streaks.gravity.y < 0.0, "streaks fall under gravity")
+		_check(streaks.lifetime >= 0.3 and streaks.lifetime <= 0.6, "lifetime 0.3-0.6 s")
+		_check(streaks.direction.is_equal_approx(Vector3(0, 0, 1)), "direction defaults to normal")
+		_check(streaks.scale_amount_curve != null, "streaks shrink over life")
+	var n2: Node3D = EffectManager.spawn_hit_spark(Vector3.ZERO, Vector3.UP, "kinetic", Vector3(1, 0, 0))
+	var s2: CPUParticles3D = n2.get_node_or_null("Streaks")
+	_check(s2 != null and s2.direction.is_equal_approx(Vector3(1, 0, 0)), "explicit direction honoured")
+
+	# --- Sources ---
+	var ground := StaticBody3D.new()
+	ground.collision_layer = 2
+	var col := CollisionShape3D.new()
+	var plane := WorldBoundaryShape3D.new()
+	plane.plane = Plane(Vector3.UP, 0.0)
+	col.shape = plane
+	ground.add_child(col)
+	add_child(ground)
+	var wall := StaticBody3D.new()
+	var wcol := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(10, 6, 0.5)
+	wcol.shape = box
+	wall.add_child(wcol)
+	add_child(wall)
+	wall.global_position = Vector3(0, 3, -4)
+
+	var mech: CharacterBody3D = load("res://scenes/mecha/mecha_base.tscn").instantiate()
+	add_child(mech)
+	var wm := Node3D.new()
+	wm.set_script(load("res://scripts/mecha/weapon_manager.gd"))
+	wm.name = "WeaponManager"
+	mech.add_child(wm)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+
+	var blade: WeaponPart = load("res://resources/mech/stock/weapon_heat_blade.tres")
+	var pile: WeaponPart = load("res://resources/mech/stock/weapon_pile_bunker.tres")
+
+	# Melee on a bare wall (no enemy).
+	EffectManager.contact_spark_count = 0
+	wm._check_melee_hit(mech, Vector3(0, 0, -1), 20.0, blade, true)
+	_check(EffectManager.contact_spark_count >= 1, "melee on a wall emits a contact spark")
+
+	# Melee on an enemy.
+	var enemy := Node3D.new()
+	enemy.add_to_group("enemy")
+	add_child(enemy)
+	enemy.set_script(load("res://test/unit/melee_cleave_mock_target.gd"))
+	enemy.global_position = Vector3(0, 0, -2.0)
+	EffectManager.contact_spark_count = 0
+	wm._check_melee_hit(mech, Vector3(0, 0, -1), 20.0, blade, true)
+	_check(EffectManager.contact_spark_count >= 1, "melee on an enemy emits a contact spark")
+
+	# Pile bunker.
+	EffectManager.contact_spark_count = 0
+	wm._check_melee_hit(mech, Vector3(0, 0, -1), 40.0, pile, true)
+	_check(EffectManager.contact_spark_count >= 1, "pile bunker contact emits a contact spark")
+	enemy.queue_free()
+
+	# Projectile hit.
+	var proj = load("res://scripts/systems/projectile.gd").new()
+	add_child(proj)
+	proj.direction = Vector3(0, 0, -1)
+	var target := Node3D.new()
+	add_child(target)
+	EffectManager.contact_spark_count = 0
+	proj._hit_target(target)
+	_check(EffectManager.contact_spark_count >= 1, "projectile hit emits a contact spark")
+
+	# Roller-dash scrape.
+	EffectManager.contact_spark_count = 0
+	mech.emit_roller_scrape_spark(Vector3(0, 0, -8))
+	_check(EffectManager.contact_spark_count >= 1, "roller-dash scrape emits a contact spark")
+
+	# Part-break contact.
+	var hs = mech.get_node_or_null("HealthSystem")
+	if hs != null and hs.has_method("_spawn_part_spark"):
+		EffectManager.contact_spark_count = 0
+		hs._spawn_part_spark("arm_left")
+		_check(EffectManager.contact_spark_count >= 1, "part-break contact emits a contact spark")
+	else:
+		print("CONTACT_SPARKS NOTE: HealthSystem not on bare mech; part-break verified by code inspection")
+
+	if _fails > 0:
+		printerr("CONTACT_SPARKS: %d FAILED" % _fails)
+		get_tree().quit(1)
+	else:
+		print("CONTACT_SPARKS: ALL PASSED")
+		get_tree().quit(0)

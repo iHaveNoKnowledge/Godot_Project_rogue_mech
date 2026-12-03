@@ -1475,8 +1475,7 @@ func _spawn_part_spark(slot: String) -> void:
 	if world == null:
 		return
 	var spark_pos := section.global_position + Vector3(randf_range(-0.2, 0.2), randf_range(0.1, 0.4), randf_range(-0.2, 0.2))
-	EffectFactory.spawn_box_spark(get_tree(), spark_pos,
-		Vector3(0.06, 0.06, 0.5), Color(1.0, 0.85, 0.4), 0.1, 3.0, null, "PartSpark")
+	EffectManager.spawn_hit_spark(spark_pos, Vector3.UP, "kinetic", Vector3.ZERO, 1.2)
 
 
 func is_armor_broken(slot_name: String) -> bool:

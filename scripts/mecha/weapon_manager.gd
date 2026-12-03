@@ -2073,6 +2073,7 @@ func _check_melee_hit(mecha: Node3D, direction: Vector3, damage: float, weapon: 
 	var swing_range = maxf(lunge_dist + FrameVariantResolver.melee_hit_reach_for(mecha), 3.8)
 	var aim2 := Vector2(direction.x, direction.z).normalized()
 	var is_pile := weapon != null and weapon.weapon_name.to_lower().contains("pile")
+	var any_connected := false
 
 	for enemy in enemies:
 		if not is_instance_valid(enemy):
@@ -2096,6 +2097,7 @@ func _check_melee_hit(mecha: Node3D, direction: Vector3, damage: float, weapon: 
 				hit_connected = true
 		if not hit_connected:
 			continue
+		any_connected = true
 
 		var melee_type := weapon.get_damage_type() if weapon != null else "blunt"
 		if is_pile and is_loaded_blast:
@@ -2107,16 +2109,18 @@ func _check_melee_hit(mecha: Node3D, direction: Vector3, damage: float, weapon: 
 			enemy.take_damage(damage, melee_type)
 		melee_hit_landed.emit()
 
+		# One contact spark at the point of contact (front of the target, chest
+		# height), thrown along the swing.
+		var contact_pos: Vector3 = enemy.global_position + Vector3(0, 1.2, 0) - Vector3(to_dir.x, 0.0, to_dir.y) * 0.7
+		var contact_normal := Vector3(-aim2.x, 0.25, -aim2.y).normalized()
+		EffectManager.spawn_hit_spark(contact_pos, contact_normal, melee_type, direction, 1.6 if (is_pile and is_loaded_blast) else 1.0)
+
 		if is_pile and is_loaded_blast:
 			_apply_pile_hitstop()
-			if EffectManager:
-				EffectManager.spawn_hit_spark(enemy.global_position + Vector3(0, 1.5, 0), Vector3.UP, "heat")
 			EffectManager.spawn_damage_number(enemy.global_position + Vector3(0, 2.5, 0), damage, Color(1, 0.2, 0))
 			AudioManager.play_pile_bunker_hit(enemy.global_position)
 		elif is_pile:
 			# Empty mechanical hammer hit
-			if EffectManager:
-				EffectManager.spawn_hit_spark(enemy.global_position + Vector3(0, 1.5, 0), Vector3.UP, "pierce")
 			EffectManager.spawn_damage_number(enemy.global_position + Vector3(0, 2.5, 0), damage, Color(0.9, 0.9, 0.9))
 			AudioManager.play_melee_hit(weapon, enemy.global_position)
 		else:
@@ -2124,6 +2128,10 @@ func _check_melee_hit(mecha: Node3D, direction: Vector3, damage: float, weapon: 
 				enemy.apply_impact(weapon.impact, direction)
 			EffectManager.spawn_damage_number(enemy.global_position + Vector3(0, 2.5, 0), damage, Color(1, 0.5, 0))
 			AudioManager.play_melee_hit(weapon, enemy.global_position)
+
+	# No enemy struck: a swing that bites a wall or terrain still grinds sparks.
+	if not any_connected:
+		EffectManager.spawn_melee_surface_spark(mecha, Vector3(aim2.x, 0.0, aim2.y), minf(swing_range, 4.5), direction)
 
 
 # ====================================================================

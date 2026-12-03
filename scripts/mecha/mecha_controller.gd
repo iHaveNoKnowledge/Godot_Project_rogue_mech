@@ -593,9 +593,7 @@ func _apply_movement(delta: float) -> void:
 		roller_spark_timer -= delta
 		if roller_spark_timer <= 0.0:
 			roller_spark_timer = 0.08
-			var spark_pos := global_position + Vector3(randf_range(-0.3, 0.3), 0.1, randf_range(-0.3, 0.3))
-			EffectFactory.spawn_box_spark(get_tree(), spark_pos,
-				Vector3(0.15, 0.05, 0.4), Color(1.0, 0.7, 0.2), 0.15, 4.0)
+			emit_roller_scrape_spark(desired_velocity)
 
 	# Recoil decay.
 	if recoil_vector.length() > 0.001:
@@ -616,6 +614,15 @@ func _apply_movement(delta: float) -> void:
 			EffectFactory.spawn_electric_spark(get_tree(), global_position + spark_offset, Color(0.4, 0.85, 1.0), randf_range(0.5, 0.9), 0.12, 5.5)
 
 	velocity.y -= GRAVITY * delta
+
+
+## Roller-dash scrape contact: sparks at the wheel/ground contact thrown back
+## along the slide direction.
+func emit_roller_scrape_spark(slide_velocity: Vector3) -> void:
+	var slide := Vector3(slide_velocity.x, 0.0, slide_velocity.z)
+	var back := -slide.normalized() if slide.length_squared() > 0.001 else Vector3.UP
+	var spark_pos := global_position + Vector3(randf_range(-0.3, 0.3), 0.05, randf_range(-0.3, 0.3))
+	EffectManager.spawn_hit_spark(spark_pos, Vector3.UP, "kinetic", (back + Vector3.UP * 0.6).normalized(), 0.7)
 
 
 func _recoil_decay_rate() -> float:

@@ -26,7 +26,7 @@ func _ready() -> void:
 	if no_skin and mech0 != null and mech0.get_node_or_null("MechaAnimation") != null:
 		mech0.get_node("MechaAnimation").set("skinned_frame_enabled", false)
 	# Third arg "armed": put a rifle in the right hand and a machine gun in the left before PLAY.
-	if args.size() >= 3 and args[2] == "armed":
+	if (args.size() >= 3 and args[2] == "armed") or (args.size() >= 2 and args[1] == "armed"):
 		var opts: Array = room.get("_weapon_options")
 		for i in opts.size():
 			var wn: String = (opts[i] as WeaponPart).weapon_name
@@ -72,6 +72,17 @@ func _ready() -> void:
 			for i in range(12):
 				await get_tree().physics_frame
 			await _snap("swing_%d" % k)
+	# Contact sparks: a melee-style grinding burst a metre in front of the mech.
+	if mech != null:
+		var fwd: Vector3 = -(mech as Node3D).global_transform.basis.z
+		var at: Vector3 = (mech as Node3D).global_position + Vector3(0, 1.3, 0) + fwd * 1.6
+		for k in range(2):
+			EffectManager.spawn_hit_spark(at, -fwd, "kinetic", fwd + Vector3.UP * 0.3, 1.4)
+			for i in range(3):
+				await get_tree().physics_frame
+			await _snap("sparks_%d" % k)
+			for i in range(6):
+				await get_tree().physics_frame
 	get_tree().quit(0)
 
 

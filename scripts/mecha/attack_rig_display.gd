@@ -266,7 +266,25 @@ func show_pivot_pose(mecha: Node3D, joints: Dictionary) -> bool:
 				continue
 			var rest_global: Basis = sk.get_bone_global_rest(idx).basis.orthonormalized()
 			_set_bone_global_rotation(sk, idx, d_skel * rest_global)
+	# Joints: each jointed bone's origin goes to its pivot's joint, parent first (PIVOT_BONES order).
+	# The pivot is the gameplay ball joint and the pivot-drawn sections attach there, so the skinned
+	# limbs and their neighbours meet at the same point whatever each section's frame is.
+	for entry in PIVOT_BONES:
+		var pivot := mecha.get_node_or_null(String(entry[0])) as Node3D
+		var idx := sk.find_bone(String(entry[1][0]))
+		if pivot == null or idx < 0:
+			continue
+		_set_bone_global_origin(sk, idx, sk.global_transform.affine_inverse() * pivot.global_position)
 	return true
+
+
+## Moves bone `idx` so its origin sits at `target` (skeleton space), keeping its pose rotation.
+static func _set_bone_global_origin(sk: Skeleton3D, idx: int, target: Vector3) -> void:
+	var parent := sk.get_bone_parent(idx)
+	var parent_pose := Transform3D.IDENTITY
+	if parent >= 0:
+		parent_pose = sk.get_bone_global_pose(parent)
+	sk.set_bone_pose_position(idx, parent_pose.affine_inverse() * target)
 
 
 ## Waist swing: when MechaAnimation yaws the legs around the waist (the leg pivots' x/z turn about their

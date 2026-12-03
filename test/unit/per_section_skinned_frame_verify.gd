@@ -86,6 +86,16 @@ func _ready() -> void:
 		all_on = all_on and _frame_visible(mecha, p)
 	_check(all_on, "every pivot FrameMesh is visible when nothing is skinned")
 
+	# 5. Joints: each skinned bone's origin sits on its pivot's ball joint (the mixed mech above).
+	var sk: Skeleton3D = display.get_skeleton()
+	for pair in [["Body", "Bone_Torso"], ["ArmLeft", "Bone_UpperArm_L"], ["ArmLeft/ForearmLeft", "Bone_LowerArm_L"],
+			["ArmRight", "Bone_UpperArm_R"], ["LegLeft", "Bone_Thigh_L"], ["LegLeft/ShinLeft", "Bone_Shin_L"],
+			["LegRight", "Bone_Thigh_R"], ["LegRight/ShinRight", "Bone_Shin_R"]]:
+		var idx := sk.find_bone(String(pair[1]))
+		var at := (sk.global_transform * sk.get_bone_global_pose(idx)).origin
+		var joint := (mecha.get_node(String(pair[0])) as Node3D).global_position
+		_check(idx >= 0 and at.distance_to(joint) < 0.002, "%s sits on the %s joint" % [pair[1], pair[0]])
+
 	print("PER_SECTION SUMMARY: %d checks, %d failures" % [_checks, _fails])
 	get_tree().quit(0 if _fails == 0 else 1)
 

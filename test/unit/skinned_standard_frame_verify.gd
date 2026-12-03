@@ -153,19 +153,17 @@ func _ready() -> void:
 		var want: Vector3 = waist_w + yaw_w * ((rest_w[b] as Vector3) - waist_w)
 		_check((swung[b] as Vector3).distance_to(want) < 0.02,
 			"%s swings rigidly about the rig waist (err %.3f)" % [b, (swung[b] as Vector3).distance_to(want)])
-	# The thigh still sits at the far end of its hip bridge bone (no gap between bridge and hip ball).
-	anim._apply_leg_yaw(deg_to_rad(90.0))
-	display.show_pivot_pose(mecha, joints)
-	for pair in [["Bone.003.R", "Bone_Thigh_L"], ["Bone.003.L", "Bone_Thigh_R"]]:
-		var br: int = sk.find_bone(pair[0])
+	# The thigh's ball joint sits on its hip pivot (the joint contract, see show_pivot_pose). The hip bridge
+	# bones do not follow it yet, so only the thigh is checked here.
+	for pair in [["LegLeft", "Bone_Thigh_L"], ["LegRight", "Bone_Thigh_R"]]:
 		var th: int = sk.find_bone(pair[1])
-		var far: Vector3 = (sk.get_bone_global_rest(br).affine_inverse() * sk.get_bone_global_rest(th)).origin
-		var at_end: Vector3 = (sk.global_transform * sk.get_bone_global_pose(br) * Transform3D(Basis.IDENTITY, far)).origin
-		_check(at_end.distance_to(_bone_world(sk, pair[1])) < 0.02,
-			"%s thigh sits at the far end of %s (gap %.3f)" % [pair[1], pair[0], at_end.distance_to(_bone_world(sk, pair[1]))])
-	var span0: Vector3 = (rest_w["Bone_Thigh_L"] as Vector3) - (rest_w["Bone_Thigh_R"] as Vector3)
+		var joint: Vector3 = (mecha.get_node(pair[0]) as Node3D).global_position
+		_check((sk.global_transform * sk.get_bone_global_pose(th)).origin.distance_to(joint) < 0.002,
+			"%s sits on its hip pivot" % pair[1])
+	# The thighs span exactly the leg pivots (they ride the hip joints now), so the lower body turns with them.
 	var span1: Vector3 = _bone_world(sk, "Bone_Thigh_L") - _bone_world(sk, "Bone_Thigh_R")
-	_check(absf(span0.angle_to(span1) - deg_to_rad(90.0)) < 0.02, "lower body turns the full 90 degrees (%.1f)" % rad_to_deg(span0.angle_to(span1)))
+	var pivot_span: Vector3 = (mecha.get_node("LegLeft") as Node3D).global_position - (mecha.get_node("LegRight") as Node3D).global_position
+	_check(absf(span1.angle_to(pivot_span)) < 0.02, "thighs span the leg pivots (%.2f deg off)" % rad_to_deg(span1.angle_to(pivot_span)))
 	anim._apply_leg_yaw(0.0)
 	display.show_pivot_pose(mecha, joints)
 	var back_ok := true

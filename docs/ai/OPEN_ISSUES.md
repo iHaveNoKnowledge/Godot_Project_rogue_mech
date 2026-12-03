@@ -182,6 +182,7 @@ Source design: `docs/ai/C5_CAMPAIGN_TERRITORY_TURFWAR_PLAN.md` (Section 4.3 and 
 - **Options:** (a) approve a one-file allowlist entry for `campaign_mission_registry.gd`; (b) rename the owner; (c) narrow the pattern.
 
 ### Issue C5-9: Rare persistence flake
+- **2026-12-04:** `campaign_turn_player_entry_verify` failed once in a full regression at `[U] Load run succeeds` and `[U] Turn survives save/load exactly`. It passed three runs in isolation, `run_tests.sh`, and a second full regression (131/131). Same kind of flake as above; the cause is still unknown.
 - **Status:** OPEN, unexplained.
 - In one full regression run, `campaign_c5_persistence_verify` restored an empty node registry and empty territories after `load_run`. It passed on repeat runs and when run in the same order as the failing run. The root cause is not known.
 

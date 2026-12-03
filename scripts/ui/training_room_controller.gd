@@ -493,14 +493,21 @@ func set_hand_weapon(hand: String, option_index: int) -> bool:
 			valkren.equip_weapon(hand, previous)
 		_sync_pickers()
 		return _refuse(str(result["reason"]), item.tech_id() if item != null else "")
-	# A two-hand grip holsters the other hand's weapon into carry. With no room for it the pick is
-	# refused outright: nothing is dropped, the previous hand weapon returns, WeaponManager is untouched.
-	if Valkren.is_two_hand_grip(str(result.get("grip", ""))) and _holster_needs_more_room(hand):
+	# A pick that ends with one hand holstered moves that weapon into carry: the other hand's weapon
+	# for a two-hand pick, or the new weapon when the other hand already holds a two-hand weapon. With
+	# no room the pick is refused outright: the previous hand weapon returns, WeaponManager is untouched.
+	if _holster_needs_more_room(hand, item, str(result.get("grip", ""))):
 		valkren.unequip_weapon(hand)
 		if previous != null:
 			valkren.equip_weapon(hand, previous)
 		_sync_pickers()
 		return _refuse(REFUSE_CARRY_FULL)
+	var snapshot := {
+		"weapons": valkren.weapons.duplicate(), "carry": valkren.carry.duplicate(),
+		"choice": _hand_choice.duplicate(),
+		"wm_left": weapon_manager.get("left_hand"), "wm_right": weapon_manager.get("right_hand"),
+		"wm_carry": (weapon_manager.get("carry") as Array).duplicate(),
+	}
 	_hand_choice[hand] = option_index
 	# A two-hand grip (decided by the Valkren's arm power) occupies both hands: holster the other
 	# hand on WeaponManager so the mirror below moves its item into the Valkren carry.
@@ -516,7 +523,19 @@ func set_hand_weapon(hand: String, option_index: int) -> bool:
 	if weapon_manager.has_method("_enforce_two_hand_grip"):
 		weapon_manager.call("_enforce_two_hand_grip")
 	var hands: Array = [hand]
-	hands.append_array(_mirror_holstered_hands())
+	var mirrored: Dictionary = _mirror_holstered_hands()
+	if not bool(mirrored["ok"]):
+		# Safety net: the pre-check makes this unreachable. Put both sides back as they were.
+		valkren.weapons = snapshot["weapons"]
+		valkren.carry = snapshot["carry"]
+		_hand_choice = snapshot["choice"]
+		weapon_manager.set("left_hand", snapshot["wm_left"])
+		weapon_manager.set("right_hand", snapshot["wm_right"])
+		weapon_manager.set("carry", snapshot["wm_carry"])
+		_apply_player_loadout(["left", "right"])
+		_sync_pickers()
+		return _refuse(REFUSE_CARRY_FULL)
+	hands.append_array(mirrored["hands"])
 	# Final visual state comes from the Valkren: dress writes the listed WeaponManager hands, refreshes
 	# the weapon visuals and mounts the Valkren backpack. It does not rebuild carry. The other hand is
 	# left as WeaponManager has it (PLAY-mode draws).
@@ -525,11 +544,17 @@ func set_hand_weapon(hand: String, option_index: int) -> bool:
 	return true
 
 
-## True when holstering the other hand's weapon would overflow the carry. Hand and carry weights share
-## one capacity, so moving the weapon changes nothing: the carry is full when the total is already over.
-func _holster_needs_more_room(hand: String) -> bool:
+## True when the holster that follows this pick would overflow the carry. `hand` has just taken `item`
+## (grip `grip`) on the Valkren. WeaponManager holsters the other hand's weapon when the new one is a
+## two-hand grip, or the new weapon when the other hand already holds a two-hand weapon. Hand and carry
+## weights share one capacity, so the move changes no total: the carry is full when it is already over.
+func _holster_needs_more_room(hand: String, item: WeaponItem, grip: String) -> bool:
 	var other := "right" if hand == "left" else "left"
-	return valkren.weapons.has(other) and valkren.carry_weight() > valkren.carry_capacity()
+	if not valkren.weapons.has(other):
+		return false
+	var other_item: WeaponItem = valkren.weapons[other] as WeaponItem
+	var holsters: bool = Valkren.is_two_hand_grip(grip) 		or (item != null and other_item != null and Valkren.is_two_hand_grip(valkren.hand_grip(other, other_item)))
+	return holsters and valkren.carry_weight() > valkren.carry_capacity()
 
 
 ## Moves the weapon in the hand opposite `hand` onto WeaponManager's carry list (front), freeing the hand.
@@ -547,9 +572,10 @@ func _holster_other_hand(hand: String) -> void:
 
 ## WeaponManager's two-hand grip decides which hand is holstered. The Valkren mirrors that: a hand
 ## that is empty on WeaponManager but still holds an item moves that item to the Valkren carry.
-## set_hand_weapon refuses the pick beforehand when the carry has no room, so nothing is dropped here.
-## Returns the hands whose Valkren item was moved, so the caller can dress them.
-func _mirror_holstered_hands() -> Array:
+## set_hand_weapon refuses the pick beforehand when the carry has no room, so the move should always
+## fit; if the Valkren still refuses an item, "ok" is false and the caller restores the previous state.
+## Returns {"ok": bool, "hands": the hands whose Valkren item was moved, so the caller can dress them}.
+func _mirror_holstered_hands() -> Dictionary:
 	var moved: Array = []
 	for hand in ["left", "right"]:
 		if weapon_manager.get(hand + "_hand") != null or not valkren.weapons.has(hand):
@@ -558,8 +584,9 @@ func _mirror_holstered_hands() -> Array:
 		valkren.unequip_weapon(hand)
 		_hand_choice[hand] = 0
 		moved.append(hand)
-		valkren.equip_weapon("carry", item)
-	return moved
+		if not bool(valkren.equip_weapon("carry", item)["ok"]):
+			return {"ok": false, "hands": moved}
+	return {"ok": true, "hands": moved}
 
 
 ## Points every picker at the current choice values (used after a rejected or dropped pick).

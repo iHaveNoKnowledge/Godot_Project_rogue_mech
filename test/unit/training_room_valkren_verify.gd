@@ -203,6 +203,7 @@ func _ready() -> void:
 	await _check_overweight_eviction()
 	await _check_rejection_reason()
 	await _check_carry_full_refusal()
+	await _check_holstered_new_weapon_carry_sync()
 	_finish()
 
 
@@ -302,6 +303,65 @@ func _check_carry_full_refusal() -> void:
 		res.arm_load = old_load
 	room.queue_free()
 	await get_tree().process_frame
+
+
+## Right = Railgun (two-hand on stock data), then Left = Machine Gun picked repeatedly: WeaponManager
+## holsters the NEW left weapon. Every pick is either accepted with both carries in agreement, or refused
+## with the carry-full status and nothing changed on either side.
+func _check_holstered_new_weapon_carry_sync() -> void:
+	var room := _fresh_room()
+	var valkren: Valkren = room.get("valkren")
+	var wm: Variant = room.get("weapon_manager")
+	var status: Label = room.get("status_label")
+	var rail := _weapon_option(room, "Railgun")
+	var mg := _weapon_option(room, "Machine Gun")
+	_check(rail > 0 and mg > 0, "new-holster: stock list offers the railgun and the machine gun")
+	if rail > 0 and mg > 0:
+		_check(room.set_hand_weapon("right", rail), "new-holster: right hand takes the railgun")
+		# The stock training weapon manager starts with weapons the Valkren does not carry: those are the
+		# baseline, and only they may be missing from the Valkren carry.
+		var baseline: Array = (wm.get("carry") as Array).duplicate()
+		var accepted := 0
+		var refused := 0
+		var in_sync := true
+		var refusal_clean := true
+		for i in 30:
+			var v_carry: Array = valkren.carry.duplicate()
+			var w_carry: Array = (wm.get("carry") as Array).duplicate()
+			var v_hands := {"left": valkren.weapons.get("left"), "right": valkren.weapons.get("right")}
+			var w_hands := [wm.get("left_hand"), wm.get("right_hand")]
+			var ok: bool = room.set_hand_weapon("left", mg)
+			if ok:
+				accepted += 1
+			else:
+				refused += 1
+				room._on_hand_selected(mg, "left")
+				refusal_clean = refusal_clean and status.text.contains("carry full") 					and valkren.carry == v_carry and (wm.get("carry") as Array) == w_carry 					and valkren.weapons.get("left") == v_hands["left"] 					and valkren.weapons.get("right") == v_hands["right"] 					and wm.get("left_hand") == w_hands[0] and wm.get("right_hand") == w_hands[1]
+			in_sync = in_sync and _carries_agree(valkren, wm, baseline)
+			if not in_sync:
+				break
+		_check(in_sync, "new-holster: Valkren and WeaponManager carry hold the same weapons after every pick")
+		_check(accepted > 0 and refused > 0, "new-holster: some picks were accepted, then the full carry refused")
+		_check(refusal_clean, "new-holster: every refused pick says carry full and changes nothing on either side")
+	room.queue_free()
+	await get_tree().process_frame
+
+
+## True when the WeaponManager carry is exactly the Valkren carry's WeaponParts plus `baseline` (identity,
+## any order): no Valkren item missing from WeaponManager and no WeaponManager item missing from the Valkren.
+func _carries_agree(valkren: Valkren, wm: Variant, baseline: Array) -> bool:
+	var remaining: Array = (wm.get("carry") as Array).duplicate()
+	var expected: Array = baseline.duplicate()
+	for item in valkren.carry:
+		expected.append((item as WeaponItem).weapon())
+	if remaining.size() != expected.size():
+		return false
+	for weapon in expected:
+		var idx := remaining.find(weapon)
+		if idx < 0:
+			return false
+		remaining.remove_at(idx)
+	return remaining.is_empty()
 
 
 ## A refused hand pick must say why: the status label carries the Valkren reason string.

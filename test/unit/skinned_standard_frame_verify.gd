@@ -238,7 +238,7 @@ func _check_pelvis_turns_with_legs(display, sk: Skeleton3D, mecha: Node3D, joint
 	var basis_err: float = (hip_now.basis.orthonormalized() * Vector3.FORWARD).angle_to(want_basis * Vector3.FORWARD)
 	_check(basis_err < 0.02 and (hip_now.basis.orthonormalized() * Vector3.RIGHT).angle_to(want_basis * Vector3.RIGHT) < 0.02,
 		"pelvis bone turns with the legs (err %.3f rad)" % basis_err)
-	# The collar brackets and pins are skinned to Bone_Hip, so they turn by that bone's rigid turn.
+	# The collar brackets and pins hang under a BoneAttachment3D bound to Bone_Hip, so they turn with that bone.
 	var meshes_ok := true
 	for prefix in ["Leg_L_hip_bridge_collar_bracket", "Leg_R_hip_bridge_collar_bracket", "Leg_L_hip_bridge_collar_pin", "Leg_R_hip_bridge_collar_pin"]:
 		var mi := _find_mesh(display, prefix)
@@ -255,7 +255,7 @@ func _check_pelvis_turns_with_legs(display, sk: Skeleton3D, mecha: Node3D, joint
 			attached += 1
 			bound_ok = bound_ok and (node as BoneAttachment3D).bone_name == "Bone_Hip"
 	print("collar meshes under a BoneAttachment3D: ", attached)
-	_check(bound_ok, "collar bracket/pin meshes under a BoneAttachment3D are bound to Bone_Hip")
+	_check(attached == 4 and bound_ok, "all 4 collar bracket/pin meshes sit under a BoneAttachment3D bound to Bone_Hip")
 	# (b) Bridge inner ends stay attached to the hip: distance hip -> bridge bone is unchanged.
 	for b in ["Bone.003.L", "Bone.003.R", "Bone.008.L", "Bone.008.R"]:
 		var d0: float = (rest_w[b] as Transform3D).origin.distance_to(hip_rest.origin)

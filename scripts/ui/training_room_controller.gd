@@ -477,7 +477,8 @@ func set_hand_weapon(hand: String, option_index: int) -> bool:
 		return _refuse("invalid_index")
 	if weapon_manager == null or valkren == null:
 		return _refuse("no_mech")
-	var previous: WeaponItem = valkren.weapons.get(hand, null) as WeaponItem
+	# Snapshot both sides before any write, so every failure below can put them back exactly.
+	var snapshot := _snapshot_loadout()
 	valkren.unequip_weapon(hand)
 	if option_index == 0:
 		_hand_choice[hand] = 0
@@ -489,52 +490,38 @@ func set_hand_weapon(hand: String, option_index: int) -> bool:
 	if item != null:
 		result = valkren.equip_weapon(hand, item)
 	if not bool(result["ok"]):
-		if previous != null:
-			valkren.equip_weapon(hand, previous)
-		_sync_pickers()
+		_restore_loadout(snapshot)
 		return _refuse(str(result["reason"]), item.tech_id() if item != null else "")
 	# A pick that ends with one hand holstered moves that weapon into carry: the other hand's weapon
 	# for a two-hand pick, or the new weapon when the other hand already holds a two-hand weapon. With
 	# no room the pick is refused outright: the previous hand weapon returns, WeaponManager is untouched.
 	if _holster_needs_more_room(hand, item, str(result.get("grip", ""))):
-		valkren.unequip_weapon(hand)
-		if previous != null:
-			valkren.equip_weapon(hand, previous)
-		_sync_pickers()
+		_restore_loadout(snapshot)
 		return _refuse(REFUSE_CARRY_FULL)
-	var snapshot := {
-		"weapons": valkren.weapons.duplicate(), "carry": valkren.carry.duplicate(),
-		"choice": _hand_choice.duplicate(),
-		"wm_left": weapon_manager.get("left_hand"), "wm_right": weapon_manager.get("right_hand"),
-		"wm_carry": (weapon_manager.get("carry") as Array).duplicate(),
-	}
 	_hand_choice[hand] = option_index
 	# A two-hand grip (decided by the Valkren's arm power) occupies both hands: holster the other
 	# hand on WeaponManager so the mirror below moves its item into the Valkren carry.
 	if Valkren.is_two_hand_grip(str(result.get("grip", ""))):
 		_holster_other_hand(hand)
-	# Show the new weapon in the hand before the top-up and the two-hand check read WeaponManager.
+	# Show the new weapon in the hand before the two-hand check reads WeaponManager.
 	_apply_player_loadout([hand])
-	var weapon: WeaponPart = item.weapon()
-	var core = weapon_manager.call("_core_for_weapon", weapon)
-	if core:
-		core.ammo = weapon.max_ammo
-	weapon_manager.call("add_battle_reserve", weapon.get_ammo_type(), SANDBOX_AMMO_RESERVE)
 	if weapon_manager.has_method("_enforce_two_hand_grip"):
 		weapon_manager.call("_enforce_two_hand_grip")
 	var hands: Array = [hand]
 	var mirrored: Dictionary = _mirror_holstered_hands()
 	if not bool(mirrored["ok"]):
-		# Safety net: the pre-check makes this unreachable. Put both sides back as they were.
-		valkren.weapons = snapshot["weapons"]
-		valkren.carry = snapshot["carry"]
-		_hand_choice = snapshot["choice"]
-		weapon_manager.set("left_hand", snapshot["wm_left"])
-		weapon_manager.set("right_hand", snapshot["wm_right"])
-		weapon_manager.set("carry", snapshot["wm_carry"])
-		_apply_player_loadout(["left", "right"])
-		_sync_pickers()
+		# Reachable, e.g. after a PLAY-mode "bare fists" on the other hand: its Valkren weapon is then
+		# moved to carry, which can overflow. Both sides return to the snapshot taken before this pick:
+		# the Valkren object state, then the WeaponManager fields directly. Only the visuals are
+		# refreshed (NO_HANDS), so no WeaponManager hand is rewritten from the Valkren.
+		_restore_loadout(snapshot)
 		return _refuse(REFUSE_CARRY_FULL)
+	# Ammo and reserve top-ups come last, after the final fallible step, so a refusal never reaches them.
+	var weapon: WeaponPart = item.weapon()
+	var core = weapon_manager.call("_core_for_weapon", weapon)
+	if core:
+		core.ammo = weapon.max_ammo
+	weapon_manager.call("add_battle_reserve", weapon.get_ammo_type(), SANDBOX_AMMO_RESERVE)
 	hands.append_array(mirrored["hands"])
 	# Final visual state comes from the Valkren: dress writes the listed WeaponManager hands, refreshes
 	# the weapon visuals and mounts the Valkren backpack. It does not rebuild carry. The other hand is
@@ -542,6 +529,38 @@ func set_hand_weapon(hand: String, option_index: int) -> bool:
 	_apply_player_loadout(hands)
 	_sync_pickers()
 	return true
+
+
+## Copies the Valkren hand/carry state, the hand pickers' choices and WeaponManager's hands and carry.
+func _snapshot_loadout() -> Dictionary:
+	return {
+		"weapons": valkren.weapons.duplicate(), "carry": valkren.carry.duplicate(),
+		"choice": _hand_choice.duplicate(),
+		"wm_left": weapon_manager.get("left_hand"), "wm_right": weapon_manager.get("right_hand"),
+		"wm_carry": (weapon_manager.get("carry") as Array).duplicate(),
+	}
+
+
+## Puts the Valkren, the hand picker choices and WeaponManager's hands and carry back to `snapshot`.
+## WeaponManager fields are written directly; the visuals are refreshed with NO_HANDS so the Valkren
+## never overwrites a WeaponManager hand. carry_updated and weapon_switched are re-emitted for what changed.
+func _restore_loadout(snapshot: Dictionary) -> void:
+	valkren.weapons = (snapshot["weapons"] as Dictionary).duplicate()
+	valkren.carry = (snapshot["carry"] as Array).duplicate()
+	_hand_choice = (snapshot["choice"] as Dictionary).duplicate()
+	var wm_carry: Array = weapon_manager.get("carry")
+	var carry_changed: bool = wm_carry != (snapshot["wm_carry"] as Array)
+	for hand in HAND_NAMES:
+		var held: Variant = snapshot["wm_" + hand]
+		if weapon_manager.get(hand + "_hand") != held:
+			weapon_manager.set(hand + "_hand", held)
+			weapon_manager.emit_signal("weapon_switched", hand, (held as WeaponPart).weapon_name if held != null else "Empty")
+	if carry_changed:
+		wm_carry.clear()
+		wm_carry.append_array(snapshot["wm_carry"] as Array)
+		weapon_manager.emit_signal("carry_updated", wm_carry)
+	_apply_player_loadout(NO_HANDS)
+	_sync_pickers()
 
 
 ## True when the holster that follows this pick would overflow the carry. `hand` has just taken `item`
@@ -553,7 +572,8 @@ func _holster_needs_more_room(hand: String, item: WeaponItem, grip: String) -> b
 	if not valkren.weapons.has(other):
 		return false
 	var other_item: WeaponItem = valkren.weapons[other] as WeaponItem
-	var holsters: bool = Valkren.is_two_hand_grip(grip) 		or (item != null and other_item != null and Valkren.is_two_hand_grip(valkren.hand_grip(other, other_item)))
+	var holsters: bool = Valkren.is_two_hand_grip(grip) \
+			or (item != null and other_item != null and Valkren.is_two_hand_grip(valkren.hand_grip(other, other_item)))
 	return holsters and valkren.carry_weight() > valkren.carry_capacity()
 
 

@@ -204,6 +204,7 @@ func _ready() -> void:
 	await _check_rejection_reason()
 	await _check_carry_full_refusal()
 	await _check_holstered_new_weapon_carry_sync()
+	await _check_mirror_failure_restores_both_sides()
 	_finish()
 
 
@@ -305,6 +306,58 @@ func _check_carry_full_refusal() -> void:
 	await get_tree().process_frame
 
 
+## Forces _mirror_holstered_hands to fail after mutations: a PLAY "bare fists" on the right hand leaves
+## the Valkren right weapon in a hand WeaponManager has emptied, the carry is filled to capacity, and a
+## heavier one-hand pick on the left (with a previous left weapon) makes the mirror's carry equip fail.
+## Both sides must return exactly to their state before the pick.
+func _check_mirror_failure_restores_both_sides() -> void:
+	var room := _fresh_room()
+	var valkren: Valkren = room.get("valkren")
+	var wm: Variant = room.get("weapon_manager")
+	var status: Label = room.get("status_label")
+	var light := _weapon_option(room, "Combat Knife")
+	var heavy := _weapon_option(room, "Machine Gun")
+	_check(light > 0 and heavy > 0, "mirror-fail: stock list offers a light and a heavier one-hand weapon")
+	if light > 0 and heavy > 0:
+		_check(room.set_hand_weapon("left", light), "mirror-fail: left hand takes the light weapon")
+		_check(room.set_hand_weapon("right", light), "mirror-fail: right hand takes the light weapon")
+		# PLAY-mode bare fists on the right: WeaponManager empties the hand, the Valkren still holds it.
+		wm.set("right_hand", null)
+		var filler_path: String = str(room.get("_weapon_paths")[light - 1])
+		while bool(valkren.equip_weapon("carry", WeaponItem.from_path(filler_path))["ok"]):
+			pass
+		var v_weapons: Dictionary = valkren.weapons.duplicate()
+		var v_carry: Array = valkren.carry.duplicate()
+		var choice_left: int = int(room.get("_hand_choice")["left"])
+		var picker_left: int = (room.get("_hand_pickers")["left"] as OptionButton).selected
+		var wm_left: Variant = wm.get("left_hand")
+		var wm_right: Variant = wm.get("right_hand")
+		var wm_carry: Array = (wm.get("carry") as Array).duplicate()
+		var previous: WeaponItem = valkren.weapons.get("left") as WeaponItem
+		_check(previous != null and wm_left != null and wm_right == null, "mirror-fail: staged a previous left weapon and bare right fists")
+		_check(not room.set_hand_weapon("left", heavy), "mirror-fail: the pick whose mirror cannot holster is refused")
+		room._on_hand_selected(heavy, "left")
+		_check(status.text.contains("carry full"), "mirror-fail: the status says carry full")
+		_check(valkren.weapons == v_weapons and valkren.weapons.get("left") == previous,
+			"mirror-fail: the Valkren weapons, including the previous left weapon, are restored")
+		_check(valkren.carry == v_carry, "mirror-fail: the Valkren carry is restored")
+		_check(int(room.get("_hand_choice")["left"]) == choice_left
+			and (room.get("_hand_pickers")["left"] as OptionButton).selected == picker_left,
+			"mirror-fail: the hand choice and picker index are back")
+		_check(wm.get("left_hand") == wm_left and wm.get("right_hand") == wm_right,
+			"mirror-fail: WeaponManager hands are the same objects as before")
+		_check((wm.get("carry") as Array) == wm_carry, "mirror-fail: WeaponManager carry holds the same weapons")
+		var no_dup := true
+		for hand_weapon in [wm.get("left_hand"), wm.get("right_hand")]:
+			no_dup = no_dup and (hand_weapon == null or not (wm.get("carry") as Array).has(hand_weapon))
+		for hand in ["left", "right"]:
+			var held: Variant = valkren.weapons.get(hand)
+			no_dup = no_dup and (held == null or not valkren.carry.has(held))
+		_check(no_dup, "mirror-fail: no weapon sits in both a hand and the carry on either side")
+	room.queue_free()
+	await get_tree().process_frame
+
+
 ## Right = Railgun (two-hand on stock data), then Left = Machine Gun picked repeatedly: WeaponManager
 ## holsters the NEW left weapon. Every pick is either accepted with both carries in agreement, or refused
 ## with the carry-full status and nothing changed on either side.
@@ -336,7 +389,11 @@ func _check_holstered_new_weapon_carry_sync() -> void:
 			else:
 				refused += 1
 				room._on_hand_selected(mg, "left")
-				refusal_clean = refusal_clean and status.text.contains("carry full") 					and valkren.carry == v_carry and (wm.get("carry") as Array) == w_carry 					and valkren.weapons.get("left") == v_hands["left"] 					and valkren.weapons.get("right") == v_hands["right"] 					and wm.get("left_hand") == w_hands[0] and wm.get("right_hand") == w_hands[1]
+				refusal_clean = refusal_clean and status.text.contains("carry full") \
+					and valkren.carry == v_carry and (wm.get("carry") as Array) == w_carry \
+					and valkren.weapons.get("left") == v_hands["left"] \
+					and valkren.weapons.get("right") == v_hands["right"] \
+					and wm.get("left_hand") == w_hands[0] and wm.get("right_hand") == w_hands[1]
 			in_sync = in_sync and _carries_agree(valkren, wm, baseline)
 			if not in_sync:
 				break

@@ -244,6 +244,18 @@ func _check_pelvis_turns_with_legs(display, sk: Skeleton3D, mecha: Node3D, joint
 		var mi := _find_mesh(display, prefix)
 		meshes_ok = meshes_ok and mi != null
 	_check(meshes_ok, "collar brackets and pins exist on the model (they follow Bone_Hip)")
+	# Where the collar meshes hang under a BoneAttachment3D, that attachment must be bound to Bone_Hip.
+	var bound_ok := true
+	var attached := 0
+	for prefix in ["Leg_L_hip_bridge_collar_bracket", "Leg_R_hip_bridge_collar_bracket", "Leg_L_hip_bridge_collar_pin", "Leg_R_hip_bridge_collar_pin"]:
+		var node: Node = _find_mesh(display, prefix)
+		while node != null and node != display and not (node is BoneAttachment3D):
+			node = node.get_parent()
+		if node is BoneAttachment3D:
+			attached += 1
+			bound_ok = bound_ok and (node as BoneAttachment3D).bone_name == "Bone_Hip"
+	print("collar meshes under a BoneAttachment3D: ", attached)
+	_check(bound_ok, "collar bracket/pin meshes under a BoneAttachment3D are bound to Bone_Hip")
 	# (b) Bridge inner ends stay attached to the hip: distance hip -> bridge bone is unchanged.
 	for b in ["Bone.003.L", "Bone.003.R", "Bone.008.L", "Bone.008.R"]:
 		var d0: float = (rest_w[b] as Transform3D).origin.distance_to(hip_rest.origin)
@@ -262,7 +274,8 @@ func _check_pelvis_turns_with_legs(display, sk: Skeleton3D, mecha: Node3D, joint
 	var back := true
 	for b in tracked:
 		var t: Transform3D = sk.global_transform * sk.get_bone_global_pose(sk.find_bone(b))
-		back = back and t.origin.distance_to((rest_w[b] as Transform3D).origin) < 0.01 				and t.basis.orthonormalized().get_rotation_quaternion().angle_to((rest_w[b] as Transform3D).basis.orthonormalized().get_rotation_quaternion()) < 0.01
+		back = back and t.origin.distance_to((rest_w[b] as Transform3D).origin) < 0.01 \
+				and t.basis.orthonormalized().get_rotation_quaternion().angle_to((rest_w[b] as Transform3D).basis.orthonormalized().get_rotation_quaternion()) < 0.01
 	_check(back, "zero yaw restores the pelvis and lower-body bones")
 
 

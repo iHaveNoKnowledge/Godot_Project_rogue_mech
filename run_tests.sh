@@ -49,6 +49,7 @@ fi
 "$GODOT_EXE" --headless "res://test/unit/aim_authority_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/attack_clip_playback_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/sword_attack_baked_route_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/sword_left_hand_mirror_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/skinned_standard_frame_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/armor_frame_fit_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/skinned_armor_follow_verify.tscn"

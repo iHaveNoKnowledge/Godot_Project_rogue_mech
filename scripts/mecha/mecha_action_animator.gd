@@ -27,6 +27,11 @@ const AF_SWORD_COMBO := "AF_SwordCombo"
 const SWORD_CLIP := "Mech_AttackSword"
 const SWORD_COMBO_CLIP := "Mech_AttackSwordCombo"
 const SWORD_CLIP_FOR_AF := {AF_SWORD_ATTACK: SWORD_CLIP, AF_SWORD_COMBO: SWORD_COMBO_CLIP}
+## Left-hand mirrors of the baked sword clips (tools/mirror_attack_clips.py): same keys and timing,
+## reflected across the sagittal plane so the left arm swings.
+const SWORD_CLIP_LEFT := "Mech_AttackSwordL"
+const SWORD_COMBO_CLIP_LEFT := "Mech_AttackSwordComboL"
+const SWORD_CLIP_FOR_AF_LEFT := {AF_SWORD_ATTACK: SWORD_CLIP_LEFT, AF_SWORD_COMBO: SWORD_COMBO_CLIP_LEFT}
 
 # Shared Animation Library cache across all mechas
 static var _cached_anim_library: Dictionary = {}
@@ -699,7 +704,7 @@ func play_af_melee(hand: String = "right", forced_combo_step: int = 0) -> bool:
 	last_attack_time_ms = now
 	melee_hand = hand
 
-	var clip_name := sword_clip_for(AF_SWORD_ATTACK if combo_index == 1 else AF_SWORD_COMBO)
+	var clip_name := sword_clip_for(AF_SWORD_ATTACK if combo_index == 1 else AF_SWORD_COMBO, hand == "left")
 	if not _cached_anim_library.has(clip_name):
 		return false
 
@@ -731,9 +736,10 @@ func play_af_melee(hand: String = "right", forced_combo_step: int = 0) -> bool:
 
 ## Clip that plays an ActionForge sword take: the baked innerframe clip when the retargeted source
 ## can play it (skinned display, bone-for-bone), else the AF_* clip itself (pivot approximation).
-func sword_clip_for(af_name: String) -> String:
+## left = true picks the mirrored left-arm clip.
+func sword_clip_for(af_name: String, left: bool = false) -> String:
 	_ensure_library_cached()
-	var baked: String = String(SWORD_CLIP_FOR_AF.get(af_name, ""))
+	var baked: String = String((SWORD_CLIP_FOR_AF_LEFT if left else SWORD_CLIP_FOR_AF).get(af_name, ""))
 	if baked != "" and use_retargeted_attack and clip_source != null \
 			and clip_source.has_clip(baked) and _cached_anim_library.has(baked):
 		return baked
@@ -742,7 +748,7 @@ func sword_clip_for(af_name: String) -> String:
 
 func play_enemy_af_melee(hand: String = "right", telegraph_dur: float = 0.5) -> bool:
 	_ensure_library_cached()
-	var clip_name := sword_clip_for(AF_SWORD_ATTACK)
+	var clip_name := sword_clip_for(AF_SWORD_ATTACK, hand == "left")
 	var anim: Animation = _cached_anim_library.get(clip_name, null)
 	if anim == null:
 		return false

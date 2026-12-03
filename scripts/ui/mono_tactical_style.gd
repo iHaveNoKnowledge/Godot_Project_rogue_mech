@@ -94,3 +94,13 @@ static func draw_tactical_grid(canvas: CanvasItem, size: Vector2, step: float = 
 		var sy := -1.0 if corner.y > 0.0 else 1.0
 		canvas.draw_line(corner, corner + Vector2(sx * b, 0), bc, 1.0)
 		canvas.draw_line(corner, corner + Vector2(0, sy * b), bc, 1.0)
+
+
+## A faint light at the centre of the screen, as if from a monitor. Drawn as a
+## few concentric discs of very low alpha (no shaders, no textures).
+static func draw_glow(canvas: CanvasItem, size: Vector2) -> void:
+	var centre := size * 0.5
+	var radius := maxf(size.x, size.y) * 0.55
+	for i in range(8):
+		var t := float(i) / 7.0
+		canvas.draw_circle(centre, radius * (1.0 - t * 0.85), Color(1, 1, 1, 0.006))

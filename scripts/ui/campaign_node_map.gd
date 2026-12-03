@@ -250,11 +250,7 @@ func _create_ui_structure() -> void:
 	sidebar_scroll.add_child(sidebar_vbox)
 
 	# --- Sidebar Section 1: Selected Node Header & Situation ---
-	var sec1_label := Label.new()
-	sec1_label.text = "LOCATION INTELLIGENCE"
-	sec1_label.add_theme_font_override("font", FONT_SEMIBOLD)
-	sec1_label.add_theme_font_size_override("font_size", 11)
-	sec1_label.add_theme_color_override("font_color", COLOR_TEXT_MUTED)
+	var sec1_label := _hud_section_label("LOCATION INTELLIGENCE")
 	sidebar_vbox.add_child(sec1_label)
 
 	_info_title = Label.new()
@@ -298,11 +294,7 @@ func _create_ui_structure() -> void:
 	sidebar_vbox.add_child(_create_separator())
 
 	# --- Sidebar Section 2: Strategic Navigation & Actions ---
-	var sec2_label := Label.new()
-	sec2_label.text = "STRATEGIC OPERATIONS"
-	sec2_label.add_theme_font_override("font", FONT_SEMIBOLD)
-	sec2_label.add_theme_font_size_override("font_size", 11)
-	sec2_label.add_theme_color_override("font_color", COLOR_TEXT_MUTED)
+	var sec2_label := _hud_section_label("STRATEGIC OPERATIONS")
 	sidebar_vbox.add_child(sec2_label)
 
 	_travel_button = _create_button("TRAVEL TO NODE", true, false, Vector2(0, 36))
@@ -325,11 +317,7 @@ func _create_ui_structure() -> void:
 	sidebar_vbox.add_child(_create_separator())
 
 	# --- Sidebar Section 2b: Player Detachments (Phase C8-B) ---
-	var sec_forces_label := Label.new()
-	sec_forces_label.text = "YOUR DETACHMENTS"
-	sec_forces_label.add_theme_font_override("font", FONT_SEMIBOLD)
-	sec_forces_label.add_theme_font_size_override("font_size", 11)
-	sec_forces_label.add_theme_color_override("font_color", COLOR_TEXT_MUTED)
+	var sec_forces_label := _hud_section_label("YOUR DETACHMENTS")
 	sidebar_vbox.add_child(sec_forces_label)
 
 	_player_force_panel = CampaignPlayerForcePanel.new()
@@ -339,11 +327,7 @@ func _create_ui_structure() -> void:
 	_player_force_panel.refreshed.connect(_on_player_force_panel_refreshed)
 
 	# --- Sidebar Section 3: Campaign Turn Progression ---
-	var sec3_label := Label.new()
-	sec3_label.text = "CAMPAIGN SIMULATION"
-	sec3_label.add_theme_font_override("font", FONT_SEMIBOLD)
-	sec3_label.add_theme_font_size_override("font_size", 11)
-	sec3_label.add_theme_color_override("font_color", COLOR_TEXT_MUTED)
+	var sec3_label := _hud_section_label("CAMPAIGN SIMULATION")
 	sidebar_vbox.add_child(sec3_label)
 
 	_turn_label = Label.new()
@@ -541,7 +525,18 @@ func _rebuild_routes_data() -> void:
 			_rendered_routes.append({ "a": a, "b": b })
 
 
+## HUD section heading for the sidebar: "// TITLE", bright, semibold, 11 px.
+func _hud_section_label(text: String) -> Label:
+	var lbl := Label.new()
+	lbl.text = "// " + text
+	lbl.add_theme_font_override("font", FONT_SEMIBOLD)
+	lbl.add_theme_font_size_override("font_size", 11)
+	lbl.add_theme_color_override("font_color", Color(0.85, 0.85, 0.85, 1.0))
+	return lbl
+
+
 func _on_map_canvas_draw() -> void:
+	MonoTacticalStyle.draw_glow(_map_canvas, _map_canvas.size)
 	MonoTacticalStyle.draw_tactical_grid(_map_canvas, _map_canvas.size)
 	if not _map_canvas:
 		return

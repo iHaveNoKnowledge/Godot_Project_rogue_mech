@@ -120,6 +120,8 @@ static func spawn_position(index: int) -> Vector3:
 
 ## Ramp geometry: a 6.5m rise at 18 degrees. Platform top is 6.5m, above the ~4.7m mech.
 const PLATFORM_TOP := 6.5
+## Refusal reason for a two-hand pick whose displaced weapon has no room in the carry.
+const REFUSE_CARRY_FULL := "carry_full"
 const RAMP_PITCH := -18.0
 const RAMP_LENGTH := 21.03   # PLATFORM_TOP / sin(18 deg)
 const RAMP_CENTER_Z := 4.0   # bottom ground contact near z=-6, top meets the platform edge at z=14
@@ -491,6 +493,14 @@ func set_hand_weapon(hand: String, option_index: int) -> bool:
 			valkren.equip_weapon(hand, previous)
 		_sync_pickers()
 		return _refuse(str(result["reason"]), item.tech_id() if item != null else "")
+	# A two-hand grip holsters the other hand's weapon into carry. With no room for it the pick is
+	# refused outright: nothing is dropped, the previous hand weapon returns, WeaponManager is untouched.
+	if Valkren.is_two_hand_grip(str(result.get("grip", ""))) and _holster_needs_more_room(hand):
+		valkren.unequip_weapon(hand)
+		if previous != null:
+			valkren.equip_weapon(hand, previous)
+		_sync_pickers()
+		return _refuse(REFUSE_CARRY_FULL)
 	_hand_choice[hand] = option_index
 	# A two-hand grip (decided by the Valkren's arm power) occupies both hands: holster the other
 	# hand on WeaponManager so the mirror below moves its item into the Valkren carry.
@@ -515,6 +525,13 @@ func set_hand_weapon(hand: String, option_index: int) -> bool:
 	return true
 
 
+## True when holstering the other hand's weapon would overflow the carry. Hand and carry weights share
+## one capacity, so moving the weapon changes nothing: the carry is full when the total is already over.
+func _holster_needs_more_room(hand: String) -> bool:
+	var other := "right" if hand == "left" else "left"
+	return valkren.weapons.has(other) and valkren.carry_weight() > valkren.carry_capacity()
+
+
 ## Moves the weapon in the hand opposite `hand` onto WeaponManager's carry list (front), freeing the hand.
 func _holster_other_hand(hand: String) -> void:
 	var other := "right" if hand == "left" else "left"
@@ -528,17 +545,10 @@ func _holster_other_hand(hand: String) -> void:
 	weapon_manager.emit_signal("carry_updated", holstered)
 
 
-## Removes a carried WeaponItem's WeaponPart from WeaponManager's holster list and announces the change.
-func _forget_holstered(item: WeaponItem) -> void:
-	var holstered: Array = weapon_manager.get("carry")
-	holstered.erase(item.weapon())
-	weapon_manager.emit_signal("carry_updated", holstered)
-
-
 ## WeaponManager's two-hand grip decides which hand is holstered. The Valkren mirrors that: a hand
 ## that is empty on WeaponManager but still holds an item moves that item to the Valkren carry.
-## If the carry is refused (overweight), the item is dropped and the hand pick reset to NONE.
-## Returns the hands whose Valkren item was moved (or dropped), so the caller can dress them.
+## set_hand_weapon refuses the pick beforehand when the carry has no room, so nothing is dropped here.
+## Returns the hands whose Valkren item was moved, so the caller can dress them.
 func _mirror_holstered_hands() -> Array:
 	var moved: Array = []
 	for hand in ["left", "right"]:
@@ -548,8 +558,7 @@ func _mirror_holstered_hands() -> Array:
 		valkren.unequip_weapon(hand)
 		_hand_choice[hand] = 0
 		moved.append(hand)
-		if not bool(valkren.equip_weapon("carry", item)["ok"]):
-			_forget_holstered(item)
+		valkren.equip_weapon("carry", item)
 	return moved
 
 
@@ -743,6 +752,8 @@ func _refuse(reason: String, tech: String = "") -> bool:
 ## Player-facing wording for the last refusal. A tech_unsupported hand pick means the frame lacks the
 ## energy module the weapon's technology needs.
 func _refusal_text() -> String:
+	if _last_refusal == REFUSE_CARRY_FULL:
+		return "carry full"
 	if _last_refusal == Valkren.R_TECH_UNSUPPORTED and _last_refusal_tech != "":
 		return "frame has no energy module for %s" % _last_refusal_tech
 	return _last_refusal

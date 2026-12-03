@@ -202,6 +202,7 @@ func _ready() -> void:
 	room.queue_free()
 	await _check_overweight_eviction()
 	await _check_rejection_reason()
+	await _check_carry_full_refusal()
 	_finish()
 
 
@@ -248,6 +249,56 @@ func _check_overweight_eviction() -> void:
 		_check(not room.set_hand_weapon("right", beam), "arm_load above twice the arm power is refused")
 		_check(room.get("_last_refusal") == Valkren.R_OVERWEIGHT, "refusal reason is overweight")
 		_check(valkren.weapons.get("right") == held, "refused pick leaves the previous weapon in place")
+		res.arm_load = old_load
+	room.queue_free()
+	await get_tree().process_frame
+
+
+## A two-hand grip that must holster the other hand's weapon into a full carry is refused: nothing is
+## dropped, the previous right weapon stays, WeaponManager is untouched and the status says carry full.
+## With room in the carry the same pick succeeds and holsters.
+func _check_carry_full_refusal() -> void:
+	var room := _fresh_room()
+	var valkren: Valkren = room.get("valkren")
+	var wm: Variant = room.get("weapon_manager")
+	var status: Label = room.get("status_label")
+	var beam := _weapon_option(room, "Beam Rifle")
+	var other := _weapon_option(room, "Machine Gun")
+	_check(beam > 0 and other > 0, "carry-full: stock list offers the beam rifle and a second weapon")
+	if beam > 0 and other > 0:
+		var res: WeaponPart = load("res://resources/mech/stock/weapon_beam_rifle.tres")
+		var old_load: float = res.arm_load
+		var power: float = valkren.arm_power("right")
+		res.arm_load = power + 1.0
+		# Room in the carry: the two-hand pick succeeds and holsters the left weapon.
+		_check(room.set_hand_weapon("left", other), "carry-full: left hand takes a weapon")
+		var left_uid: String = (valkren.weapons["left"] as WeaponItem).uid
+		_check(room.set_hand_weapon("right", beam), "carry-full: two-hand pick with carry room succeeds")
+		_check(_carry_has_uid(valkren.carry, left_uid) and not valkren.weapons.has("left"),
+			"carry-full: with room, the left weapon is holstered into carry")
+		# Reset: empty both hands, then fill the carry to capacity with the same light weapon.
+		room.set_hand_weapon("right", 0)
+		valkren.unequip_weapon("carry", 0)
+		var filler_path: String = str(room.get("_weapon_paths")[other - 1])
+		while bool(valkren.equip_weapon("carry", WeaponItem.from_path(filler_path))["ok"]):
+			pass
+		var carry_before: Array = valkren.carry.duplicate()
+		_check(carry_before.size() > 0, "carry-full: the carry is filled")
+		_check(room.set_hand_weapon("left", other), "carry-full: left hand still takes a one-hand weapon")
+		var left_item: WeaponItem = valkren.weapons["left"] as WeaponItem
+		_check(room.set_hand_weapon("right", other), "carry-full: right hand takes a one-hand weapon")
+		var right_item: WeaponItem = valkren.weapons["right"] as WeaponItem
+		var wm_left: Variant = wm.get("left_hand")
+		var wm_right: Variant = wm.get("right_hand")
+		var wm_carry: Array = (wm.get("carry") as Array).duplicate()
+		_check(not room.set_hand_weapon("right", beam), "carry-full: two-hand pick with a full carry is refused")
+		_check(valkren.carry == carry_before, "carry-full: nothing in the Valkren carry was removed")
+		_check(valkren.weapons.get("left") == left_item, "carry-full: the left weapon stays in its hand")
+		_check(valkren.weapons.get("right") == right_item, "carry-full: the previous right weapon is still in the hand")
+		_check(wm.get("left_hand") == wm_left and wm.get("right_hand") == wm_right
+			and (wm.get("carry") as Array) == wm_carry, "carry-full: WeaponManager is untouched")
+		room._on_hand_selected(beam, "right")
+		_check(status != null and status.text.contains("carry full"), "carry-full: the status says carry full")
 		res.arm_load = old_load
 	room.queue_free()
 	await get_tree().process_frame

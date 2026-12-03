@@ -122,6 +122,27 @@ func _ready() -> void:
 		_check(room.behavior_pick.item_count == behaviors.size(), "AI behaviour picker lists every trait")
 		_check(room.player_mecha != null and room.player_mecha.is_in_group("player"), "player mech is spawned in group player")
 
+		# --- Frozen UI mode still draws the Standard Frame's skinned model ---------
+		# The mech does not process in UI mode, so MechaAnimation cannot switch to the skinned
+		# model itself; the room draws the frame once after dressing the mech (deferred).
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var pmm_t = room.player_mecha.get_node_or_null("PartMeshManager")
+		var skinned_model: String = pmm_t.skinned_frame_model() if pmm_t != null else ""
+		_check(skinned_model != "", "training default frames are all Standard (skinned model)")
+		var rig_t = room.player_mecha.get_node_or_null("AttackRig")
+		_check(rig_t != null and rig_t.is_showing(), "UI mode shows the skinned Standard Frame model on entry")
+		var arm_frame_t := room.player_mecha.get_node_or_null("ArmLeft/FrameMesh") as Node3D
+		_check(arm_frame_t != null and not arm_frame_t.visible, "UI mode hides the pivot frame on entry")
+		var body_armor_t := room.player_mecha.get_node_or_null("Body/ArmorMesh") as Node3D
+		_check(body_armor_t != null and body_armor_t.visible, "UI mode keeps the armour visible on the skinned frame")
+		room.set_armor_choice("arm_left", 0)
+		room.set_armor_choice("arm_left", 1)
+		await get_tree().process_frame
+		arm_frame_t = room.player_mecha.get_node_or_null("ArmLeft/FrameMesh") as Node3D
+		_check(arm_frame_t != null and not arm_frame_t.visible and rig_t.is_showing(),
+			"re-dressing in UI mode keeps the skinned model (pivot frame hidden again)")
+
 		var catalog_ok := false
 		for slot in GlobalData.MECHA_SLOTS:
 			if (room._armor_options.get(slot, []) as Array).size() > 0:

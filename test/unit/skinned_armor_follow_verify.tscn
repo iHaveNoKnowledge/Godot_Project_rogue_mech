@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://test/unit/skinned_armor_follow_verify.gd" id="1_skarm"]
+
+[node name="SkinnedArmorFollowVerify" type="Node"]
+script = ExtResource("1_skarm")

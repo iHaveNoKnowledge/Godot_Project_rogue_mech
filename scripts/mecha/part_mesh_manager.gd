@@ -4,6 +4,7 @@ const MASTER_PBR_SHADER: Shader = preload("res://shaders/mecha_master_pbr.gdshad
 # Centralized scale — use MechaScaleSystem.WORLD_SCALE (newest). Kept here for legacy callers that reference part_mesh_manager.WORLD_SCALE
 const WORLD_SCALE: float = MechaScaleSystem.WORLD_SCALE
 const INV_WORLD_SCALE: float = MechaScaleSystem.INV_WORLD_SCALE
+const ArmorFrameFit = preload("res://scripts/mecha/armor_frame_fit.gd")
 
 var slot_meshes: Dictionary = {}
 # Visual section -> catalog frame type of its equipped frame ("" = no frame). Set on every rebuild.
@@ -438,6 +439,12 @@ func initialize_slot(slot_name: String, part: ArmorPart, apply_player_damage: bo
 		if use_blender_models and (part.mesh_scene != null or part.mesh_scene_lower != null):
 			armor_ok = _attach_custom_mesh_scene(armor_mesh, armor_mesh_lower, part.mesh_scene, part.mesh_scene_lower, armor_mesh_foot)
 			armor_from_custom_scene = armor_ok
+			if armor_ok:
+				# Opt-in: armour that ships a FitCavity marker is sized to the frame it
+				# covers. Runs before hatch binding, which reads the fitted transforms.
+				_fit_armor_to_frame(armor_mesh, frame_mesh)
+				_fit_armor_to_frame(armor_mesh_lower, frame_mesh_lower)
+				_fit_armor_to_frame(armor_mesh_foot, frame_mesh_foot)
 		if not armor_ok:
 			_clear_children(armor_mesh)
 			if armor_mesh_lower: _clear_children(armor_mesh_lower)
@@ -614,6 +621,20 @@ func _carriage_local_aabb(carriage: Node3D) -> AABB:
 ## Transforms a global-space AABB into a target node's local space.
 func _aabb_to_local(aabb: AABB, target: Node3D) -> AABB:
 	return _aabb_xform(aabb, target.global_transform.affine_inverse())
+
+
+## ARMOUR-TO-FRAME FIT (opt-in, see ArmorFrameFit).
+##
+## Sizes one armour segment container to the frame segment it covers. Only armour that
+## ships a FitCavity marker is changed; the fit scales about the container origin (the
+## joint pivot) so joints stay aligned. Returns true when a fit was applied.
+func _fit_armor_to_frame(armor_container: Node3D, frame_container: Node3D) -> bool:
+	if armor_container == null or frame_container == null:
+		return false
+	if armor_container.find_child(ArmorFrameFit.FIT_CAVITY_NODE, true, false) == null:
+		return false
+	return ArmorFrameFit.fit_container(armor_container,
+		ArmorFrameFit.subtree_local_aabb(frame_container, armor_container))
 
 
 ## Guarantees the armor-side hatch motion owner exists and sorts the equipped

@@ -9,8 +9,9 @@ extends Node3D
 ##    joints when the body bends). show_clip().
 ##  - Skinned frame (frame types listed in FrameVariantData.SKINNED_MODEL_BY_FRAME_TYPE, today the
 ##    Standard Frame): this model IS the frame, all the time. Outside a clip the pose is copied from
-##    the gameplay pivots (show_pivot_pose), weapons follow its hands (follow_mounts), and destroyed
-##    sections are hidden (sync_sections). The pivots stay the gameplay skeleton.
+##    the gameplay pivots (show_pivot_pose), weapons follow its hands (follow_mounts), the pivot
+##    armour rides its bones (follow_armor, FitCavity armour sized to the skinned segment), and
+##    destroyed sections are hidden (sync_sections). The pivots stay the gameplay skeleton.
 ##
 ## Child of the mech root, so it shares the mech's transform and ROOT_SCALE. Timing comes from
 ## MechaActionAnimator; this node only samples the clip at the time it is given.
@@ -67,8 +68,29 @@ const SECTION_MESH_PREFIXES: Dictionary = {
 	"head": ["Head"],
 }
 
-# Pivot-owned visuals hidden while this model is the frame. Weapon mounts are not in the list.
-const PIVOT_VISUAL_NAMES: Array = ["FrameMesh", "ArmorMesh", "ScrapPatch"]
+# Pivot-owned visuals hidden while this model is the frame. Weapon mounts and the armour
+# (ArmorMesh, carried onto the bones by follow_armor) are not in the list.
+const PIVOT_VISUAL_NAMES: Array = ["FrameMesh", "ScrapPatch"]
+
+const ArmorFrameFit = preload("res://scripts/mecha/armor_frame_fit.gd")
+const ARMOR_NODE := "ArmorMesh"
+# Pivot armour on the skinned frame: [pivot path, bone it rides, skinned meshes it covers].
+# A mesh matches an entry when its name equals it or starts with it plus "_", so "Arm_L_Shoulder"
+# does not take "Arm_L_ShoulderJoint_*" (body side) and "Body" does not take "BodyMountPlate_*".
+const ARMOR_FOLLOW: Array = [
+	["Body", "Bone_Torso", ["Body", "CockpitSeat", "AbsInner"]],
+	["Head", "Bone_Head", ["Head"]],
+	["ArmLeft", "Bone_UpperArm_L", ["Arm_L_UpperArm", "Arm_L_Shoulder"]],
+	["ArmLeft/ForearmLeft", "Bone_LowerArm_L", ["Arm_L_Forearm"]],
+	["ArmRight", "Bone_UpperArm_R", ["Arm_R_UpperArm", "Arm_R_Shoulder"]],
+	["ArmRight/ForearmRight", "Bone_LowerArm_R", ["Arm_R_Forearm"]],
+	["LegLeft", "Bone_Thigh_L", ["Leg_L_Thigh"]],
+	["LegLeft/ShinLeft", "Bone_Shin_L", ["Leg_L_Shin"]],
+	["LegLeft/ShinLeft/FootLeft", "Bone_Ankle_L", ["Leg_L_Foot", "Leg_L_Toe"]],
+	["LegRight", "Bone_Thigh_R", ["Leg_R_Thigh"]],
+	["LegRight/ShinRight", "Bone_Shin_R", ["Leg_R_Shin"]],
+	["LegRight/ShinRight/FootRight", "Bone_Ankle_R", ["Leg_R_Foot", "Leg_R_Toe"]],
+]
 const PIVOT_NODES: Array = [
 	"Head", "Body", "ArmLeft", "ArmRight", "ArmLeft/ForearmLeft", "ArmRight/ForearmRight",
 	"LegLeft", "LegRight", "LegLeft/ShinLeft", "LegRight/ShinRight",
@@ -84,6 +106,8 @@ var _skeleton: Skeleton3D = null
 var _clip: String = ""
 var _model_path: String = ATTACK_GLB
 var _hidden_sections: Dictionary = {}
+# Skinned meshes of the current rig, collected once for the armour segment bounds.
+var _rig_meshes: Array = []
 
 
 var _skin_mode: bool = false
@@ -113,6 +137,7 @@ func sync_skinned_frame(mecha: Node3D, joints: Dictionary, clip_on: bool) -> boo
 		if _skin_mode:
 			_skin_mode = false
 			release_mounts(mecha)
+			release_armor(mecha)
 		if not clip_on:
 			hide_rig()
 		return false
@@ -121,6 +146,7 @@ func sync_skinned_frame(mecha: Node3D, joints: Dictionary, clip_on: bool) -> boo
 	if pmm != null and pmm.has_method("is_section_hidden"):
 		sync_sections(Callable(pmm, "is_section_hidden"))
 	follow_mounts(mecha)
+	follow_armor(mecha)
 	hide_pivot_visuals(mecha)
 	return true
 
@@ -135,6 +161,7 @@ func use_model(path: String) -> void:
 	_rig = null
 	_player = null
 	_skeleton = null
+	_rig_meshes.clear()
 	_clip = ""
 
 
@@ -255,10 +282,7 @@ func follow_mounts(mecha: Node3D) -> void:
 		var idx := sk.find_bone(String(entry[1]))
 		if pivot == null or idx < 0:
 			continue
-		var bone_world: Transform3D = sk.global_transform * sk.get_bone_global_pose(idx)
-		var rest_world: Basis = (sk.global_transform * sk.get_bone_global_rest(idx)).basis.orthonormalized()
-		var d_world: Basis = bone_world.basis.orthonormalized() * rest_world.inverse()
-		var frame := Transform3D(d_world * mecha.global_transform.basis, bone_world.origin)
+		var frame := _bone_frame(mecha, idx)
 		for child in pivot.get_children():
 			if not (child is Node3D) or not is_mount(child):
 				continue
@@ -283,6 +307,116 @@ func release_mounts(mecha: Node3D) -> void:
 				(child as Node3D).transform = child.get_meta("_skin_authored")
 				child.remove_meta("_skin_authored")
 				child.remove_meta("_skin_written")
+
+
+## World frame that stands in for a pivot on bone `idx`: the pivot's rest orientation (the mech
+## root's) turned by the bone's rotation away from its rest, with the origin at the bone's joint.
+## Something placed relative to the pivot is re-placed relative to the bone as `frame * local`.
+func _bone_frame(mecha: Node3D, idx: int) -> Transform3D:
+	var sk := _skeleton
+	var bone_world: Transform3D = sk.global_transform * sk.get_bone_global_pose(idx)
+	var rest_world: Basis = (sk.global_transform * sk.get_bone_global_rest(idx)).basis.orthonormalized()
+	var d_world: Basis = bone_world.basis.orthonormalized() * rest_world.inverse()
+	return Transform3D(d_world * mecha.global_transform.basis, bone_world.origin)
+
+
+## Carries each pivot's ArmorMesh onto the skinned bone it covers, the same way follow_mounts carries
+## weapons: the container keeps its pivot-relative transform (read once), re-applied relative to the
+## bone. When the armour content changes (first follow, slot rebuild, other model) FitCavity armour
+## is refitted to the skinned segment it covers, measured at rest.
+func follow_armor(mecha: Node3D) -> void:
+	if _skeleton == null:
+		return
+	var sk := _skeleton
+	for entry in ARMOR_FOLLOW:
+		var pivot := mecha.get_node_or_null(String(entry[0])) as Node3D
+		var idx := sk.find_bone(String(entry[1]))
+		if pivot == null or idx < 0:
+			continue
+		var armor := pivot.get_node_or_null(ARMOR_NODE) as Node3D
+		if armor == null:
+			continue
+		if not armor.has_meta("_skin_authored"):
+			armor.set_meta("_skin_authored", armor.transform)
+		var authored: Transform3D = armor.get_meta("_skin_authored")
+		var key := _armor_key(armor)
+		if not armor.has_meta("_skin_fit_key") or String(armor.get_meta("_skin_fit_key")) != key:
+			_fit_armor_to_skin(mecha, armor, idx, authored, entry[2] as Array)
+			armor.set_meta("_skin_fit_key", key)
+		armor.global_transform = _bone_frame(mecha, idx) * authored
+
+
+## Puts every carried ArmorMesh back on its pivot (leaving skinned-frame mode) and refits FitCavity
+## armour to the pivot frame next to it.
+func release_armor(mecha: Node3D) -> void:
+	for entry in ARMOR_FOLLOW:
+		var pivot := mecha.get_node_or_null(String(entry[0])) as Node3D
+		if pivot == null:
+			continue
+		var armor := pivot.get_node_or_null(ARMOR_NODE) as Node3D
+		if armor == null or not armor.has_meta("_skin_authored"):
+			continue
+		armor.transform = armor.get_meta("_skin_authored")
+		armor.remove_meta("_skin_authored")
+		if armor.has_meta("_skin_fit_key"):
+			armor.remove_meta("_skin_fit_key")
+		var frame := pivot.get_node_or_null("FrameMesh")
+		if frame != null:
+			ArmorFrameFit.fit_container(armor, ArmorFrameFit.subtree_local_aabb(frame, armor))
+
+
+## Fits `armor` (FitCavity only) to the skinned meshes named in `names`, in the armour's rest space:
+## where the container sits when the bone is at rest.
+func _fit_armor_to_skin(mecha: Node3D, armor: Node3D, idx: int, authored: Transform3D, names: Array) -> void:
+	if armor.find_child(ArmorFrameFit.FIT_CAVITY_NODE, true, false) == null:
+		return
+	var seg := _skin_segment_world_aabb(names)
+	if seg.size == Vector3.ZERO:
+		return
+	var rest_world: Transform3D = _skeleton.global_transform * _skeleton.get_bone_global_rest(idx)
+	var container_rest := Transform3D(mecha.global_transform.basis, rest_world.origin) * authored
+	ArmorFrameFit.fit_container(armor, ArmorFrameFit.xform_aabb(seg, container_rest.affine_inverse()))
+
+
+## World bounds of the rig's skinned meshes named in `names` (bind pose, so the current pose of
+## the skeleton does not change them).
+func _skin_segment_world_aabb(names: Array) -> AABB:
+	if _rig_meshes.is_empty() and _rig != null:
+		_collect_meshes(_rig)
+	var box := AABB()
+	var any := false
+	for mi in _rig_meshes:
+		if not is_instance_valid(mi) or not _name_in(String(mi.name), names):
+			continue
+		var b := ArmorFrameFit.xform_aabb((mi as MeshInstance3D).get_aabb(), (mi as MeshInstance3D).global_transform)
+		box = b if not any else box.merge(b)
+		any = true
+	return box
+
+
+func _collect_meshes(node: Node) -> void:
+	for child in node.get_children():
+		if child is MeshInstance3D and (child as MeshInstance3D).mesh != null \
+				and not HIDDEN_HELPERS.has(str(child.name)):
+			_rig_meshes.append(child)
+		_collect_meshes(child)
+
+
+static func _name_in(mesh_name: String, names: Array) -> bool:
+	for n in names:
+		var s := String(n)
+		if mesh_name == s or mesh_name.begins_with(s + "_"):
+			return true
+	return false
+
+
+## Identity of what the armour container holds plus the model it is fitted to: a slot rebuild
+## replaces the children, a model switch changes the path, and either one triggers a refit.
+func _armor_key(armor: Node3D) -> String:
+	var ids := PackedStringArray([_model_path])
+	for c in armor.get_children():
+		ids.append(str(c.get_instance_id()))
+	return ",".join(ids)
 
 
 static func is_mount(node: Node) -> bool:
@@ -331,8 +465,9 @@ func _mesh_hidden(mesh_name: String) -> bool:
 	return false
 
 
-## Hides the pivot-owned frame/armor visuals of `mecha` (this model draws the frame instead).
-## Weapon mounts and child pivots stay visible. Idempotent; PartMeshManager rebuilds re-show them.
+## Hides the pivot-owned frame visuals of `mecha` (this model draws the frame instead). The armour,
+## weapon mounts and child pivots stay visible (armour rides the bones, see follow_armor).
+## Idempotent; PartMeshManager rebuilds re-show them.
 static func hide_pivot_visuals(mecha: Node3D) -> void:
 	for path in PIVOT_NODES:
 		var pivot := mecha.get_node_or_null(String(path))

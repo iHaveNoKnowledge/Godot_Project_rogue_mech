@@ -249,3 +249,13 @@ core_breach, shield_raise, roller_dash, recoil
 | `scripts/mecha/mecha_animation.gd`                  | procedural ปัจจุบัน + ตัวเปิดคลิป`use_clip_animation`   |
 | `scenes/mecha/mecha_base.tscn`                      | โครงโหนด (`Head/Body/Arm*/Leg*`, `Rig`, `AnimationPlayer`)     |
 | `scenes/mecha/parts/`, `scenes/mecha/animations/` | โฟลเดอร์วาง`.glb`                                               |
+
+## Authoring size (1 unit = 1 m)
+
+- ขนาดอ้างอิงคือ Standard Frame แบบ skinned ที่แสดงในเกม (สูงประมาณ 6.6 ม., ตรงกับ `TRUE_HEIGHT` 6.643
+  ใน `scripts/systems/mecha_scale_system.gd`)
+- ไฟล์อ้างอิงสำหรับ Blender: `assets/reference/standard_frame_1m.glb` มี node แม่ scale 1.0365 ไว้แล้ว
+  (= `ROOT_SCALE` 1.382 × `DISPLAY_SCALE` 0.75 ของ AttackRigDisplay) เมื่อ import ที่ scale 1 ได้ขนาดเมตรจริง
+- ตอนปั้นชิ้นส่วนใหม่ ให้ใช้ไฟล์นี้เป็นตัววัดและ export เป็นเมตร (ไม่ต้องคูณเอง)
+- หมายเหตุ: ค่า scale ในโค้ดยังคูณซ้อนกันอยู่ (ROOT, container 1.68, DISPLAY) รวมเป็นหนึ่งเดียวตาม
+  WORK_HANDOFF §20 Step 2 ซึ่งยังไม่ได้ทำ

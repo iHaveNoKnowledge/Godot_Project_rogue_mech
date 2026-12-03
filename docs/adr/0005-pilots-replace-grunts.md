@@ -14,6 +14,8 @@ The design owner decided on 2026-12-04 that the campaign's troops are pilots, no
 - **Cap:** 20 pilots per held base (balance file), counting pilots in squads and in the pool. Base upgrades and faction perks add to it later (`extra_capacity`).
 - **Squads:** formed from 1 to 10 pilots on a held base's block. One pilot is the **squad leader**. The leader's trait sets the squad's break point (ADR 0004), so the leader's personality matters to the whole squad.
 - **Turf War:** a Force Count is the number of pilots. Each pilot has HP.
+- **HP means the pilot's HP.** The mech's HP is separate and is not the pilot's.
+- **Every pilot has a mass-production mech assigned** (their own unit, from the mass-production line). In a squad round, the mech takes damage first. The pilot's HP drops only after the mech is destroyed.
 - **Round damage:** the side that fires each shot at a random living enemy pilot. The number of shots is proportional to the attacker's count and its readiness, and each hit removes HP. A pilot whose HP reaches 0 is removed and never returns. Damage rules are tunable in the balance file.
 - **Losses:** dead pilots are removed. They are not returned to any pool.
 - **Repair:** pilots' HP is restored at a held base, paid from SUPPLY (ADR 0004 decision, 2026-12-04).
@@ -29,7 +31,7 @@ The design owner decided on 2026-12-04 that the campaign's troops are pilots, no
 
 1. Pilot pool becomes the only troop pool; remove grunt hiring and the flat buttons; hire with a chosen count.
 2. Squads are formed from pilots with a leader; the leader's trait sets the break point.
-3. Pilot HP per person; readiness is the average HP of the squad's living pilots (plus ammo/energy as before).
+3. Pilot HP per person, and a mass-production mech per pilot (mech HP takes damage first); readiness is the average HP of the squad's living pilots (plus ammo/energy as before).
 4. Turf War rounds: random-target shots with damage per hit, and removal at 0 HP.
 5. Migrate the auto-battle formula to the same per-pilot rules, or keep the count formula with HP-weighted counts (decide when step 4 is in place).
 6. Update tests and the regression. Each replaced rule keeps a test that proves the new behaviour.

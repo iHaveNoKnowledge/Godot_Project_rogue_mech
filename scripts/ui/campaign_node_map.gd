@@ -36,6 +36,7 @@ const CampaignC5Balance = preload("res://scripts/data/campaign_c5_balance.gd")
 const FactionSystem = preload("res://scripts/systems/faction_system.gd")
 const CampaignTerritoryClaimAction = preload("res://scripts/systems/campaign_territory_claim_action.gd")
 const CampaignBase = preload("res://scripts/systems/campaign_base.gd")
+const MonoTacticalStyle = preload("res://scripts/ui/mono_tactical_style.gd")
 const CampaignHiring = preload("res://scripts/systems/campaign_hiring.gd")
 const CampaignResupplyAction = preload("res://scripts/systems/campaign_resupply_action.gd")
 const CampaignTradeAction = preload("res://scripts/systems/campaign_trade_action.gd")
@@ -44,13 +45,13 @@ const FONT_SEMIBOLD = preload("res://resources/fonts/ChakraPetch-SemiBold.ttf")
 const FONT_MEDIUM = preload("res://resources/fonts/ChakraPetch-Medium.ttf")
 const FONT_REGULAR = preload("res://resources/fonts/ChakraPetch-Regular.ttf")
 
-const COLOR_BG = Color(0.05, 0.05, 0.06, 1.0)
-const COLOR_PANEL_BG = Color(0.08, 0.09, 0.10, 0.95)
-const COLOR_BORDER = Color(0.20, 0.22, 0.25, 1.0)
-const COLOR_BORDER_HIGHLIGHT = Color(0.20, 0.70, 0.90, 1.0)
-const COLOR_TEXT_MAIN = Color(0.92, 0.94, 0.96, 1.0)
-const COLOR_TEXT_MUTED = Color(0.55, 0.58, 0.62, 1.0)
-const COLOR_REACHABLE = Color(0.18, 0.75, 0.85, 1.0)
+const COLOR_BG = MonoTacticalStyle.BG
+const COLOR_PANEL_BG = Color(0.09, 0.09, 0.09, 0.97)
+const COLOR_BORDER = MonoTacticalStyle.HAIRLINE
+const COLOR_BORDER_HIGHLIGHT = MonoTacticalStyle.HAIRLINE_STRONG
+const COLOR_TEXT_MAIN = MonoTacticalStyle.TEXT_MAIN
+const COLOR_TEXT_MUTED = MonoTacticalStyle.TEXT_MUTED
+const COLOR_REACHABLE = Color(0.72, 0.74, 0.76, 0.9)
 const COLOR_CURRENT_PLAYER = Color(0.95, 0.78, 0.25, 1.0)
 const COLOR_UNREACHABLE = Color(0.35, 0.38, 0.42, 1.0)
 const COLOR_SUCCESS = Color(0.28, 0.85, 0.45, 1.0)
@@ -573,7 +574,7 @@ func _on_map_canvas_draw() -> void:
 		var line_width := 2.0
 
 		if is_selected_route:
-			line_color = Color(0.35, 0.95, 1.0, 1.0)
+			line_color = Color(1.0, 1.0, 1.0, 1.0)
 			line_width = 4.0
 		elif is_connected_to_player:
 			line_color = COLOR_REACHABLE
@@ -1160,33 +1161,9 @@ func _create_button(text: String, is_primary: bool = false, is_ghost: bool = fal
 	btn.mouse_filter = Control.MOUSE_FILTER_STOP
 	btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
 
-	var bg := Color(0.10, 0.11, 0.12, 1.0)
-	var border := COLOR_BORDER
-	var text_col := COLOR_TEXT_MAIN
-
-	if is_primary:
-		bg = Color(0.12, 0.22, 0.28, 1.0)
-		border = COLOR_REACHABLE
-		text_col = Color(0.95, 0.98, 1.0, 1.0)
-	elif is_ghost:
-		bg = Color(0, 0, 0, 0)
-		border = Color(0, 0, 0, 0)
-		text_col = COLOR_TEXT_MUTED
-
-	var normal := _create_flat_stylebox(bg, border, 0, 1)
-	var hover := _create_flat_stylebox(bg.lightened(0.15) if not is_ghost else Color(0.15, 0.15, 0.15, 1.0), COLOR_BORDER_HIGHLIGHT, 0, 1)
-	var pressed := _create_flat_stylebox(bg.lightened(0.25), COLOR_BORDER_HIGHLIGHT, 0, 1)
-	var disabled := _create_flat_stylebox(Color(0.06, 0.06, 0.06, 1.0), Color(0.12, 0.12, 0.12, 1.0), 0, 1)
-
-	btn.add_theme_stylebox_override("normal", normal)
-	btn.add_theme_stylebox_override("hover", hover)
-	btn.add_theme_stylebox_override("pressed", pressed)
-	btn.add_theme_stylebox_override("disabled", disabled)
-	btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-
+	MonoTacticalStyle.style_button(btn, "primary" if is_primary else ("ghost" if is_ghost else "normal"))
 	btn.add_theme_font_override("font", FONT_MEDIUM)
 	btn.add_theme_font_size_override("font_size", 11)
-	btn.add_theme_color_override("font_color", text_col)
 
 	return btn
 

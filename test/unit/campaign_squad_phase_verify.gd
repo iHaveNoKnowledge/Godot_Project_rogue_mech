@@ -172,3 +172,24 @@ func _test_h_save_and_turn() -> void:
 	CampaignSquadPhase.reset()
 	var receipt := CampaignTurnExecutive.advance_campaign_turn("squad_phase_test")
 	_check(receipt.get("squad_phase", {}).has("turn"), "H: the turn executive runs the squad phase")
+	_test_i_panel_controls()
+
+
+func _test_i_panel_controls() -> void:
+	# The panel's LOCK and RELIEF buttons change the squad rows through the owner.
+	var panel := CampaignPlayerForcePanel.new()
+	add_child(panel)
+	var fid := "player_force_aux_save"
+	CampaignSquadPhase.set_locked(fid, false)
+	CampaignSquadPhase.set_threshold(fid, 40)
+	panel.select_detachment(fid)
+	panel._on_lock_pressed()
+	_check(bool(CampaignSquadPhase.get_parts(fid)["locked"]), "I: the panel's LOCK button locks the squad")
+	panel._on_lock_pressed()
+	_check(not bool(CampaignSquadPhase.get_parts(fid)["locked"]), "I: pressing it again unlocks the squad")
+	panel._on_relief_pressed()
+	_check(int(CampaignSquadPhase.get_parts(fid)["threshold"]) == 50, "I: RELIEF steps the threshold up by 10")
+	CampaignSquadPhase.set_threshold(fid, 100)
+	panel._on_relief_pressed()
+	_check(int(CampaignSquadPhase.get_parts(fid)["threshold"]) == 0, "I: RELIEF wraps from 100 back to 0")
+	panel.queue_free()

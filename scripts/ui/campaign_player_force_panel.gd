@@ -41,6 +41,8 @@ var _attack_target_option: OptionButton
 var _attack_button: Button
 var _station_button: Button
 var _unstation_button: Button
+var _lock_button: Button
+var _relief_button: Button
 var _result_label: Label
 
 
@@ -104,6 +106,17 @@ func _ready() -> void:
 	_unstation_button.text = "UNSTATION"
 	root.add_child(_unstation_button)
 	_unstation_button.pressed.connect(_on_unstation_pressed)
+
+	# ADR 0004: lock the squad (the AI never moves it) and set its relief threshold.
+	_lock_button = Button.new()
+	_lock_button.name = "LockButton"
+	root.add_child(_lock_button)
+	_lock_button.pressed.connect(_on_lock_pressed)
+
+	_relief_button = Button.new()
+	_relief_button.name = "ReliefButton"
+	root.add_child(_relief_button)
+	_relief_button.pressed.connect(_on_relief_pressed)
 
 	_result_label = Label.new()
 	_result_label.name = "ResultLabel"
@@ -284,6 +297,12 @@ func _refresh_widgets() -> void:
 	_sync_attack_widget()
 	_header_label.text = "DETACHMENTS  |  Credits: %d" % int(GlobalData.currency.credits)
 	var selected := CampaignPlayerForce.get_detachment(_selected_force_id)
+	_lock_button.disabled = selected.is_empty()
+	_relief_button.disabled = selected.is_empty()
+	if not selected.is_empty():
+		var sq := CampaignSquadPhase.get_parts(_selected_force_id)
+		_lock_button.text = "UNLOCK SQUAD" if bool(sq["locked"]) else "LOCK SQUAD"
+		_relief_button.text = "RELIEF BELOW %d%%  (+10)" % int(sq["threshold"])
 	if selected.is_empty():
 		_info_label.text = "No detachment selected"
 		_move_button.disabled = true
@@ -380,6 +399,25 @@ func _on_station_pressed() -> void:
 
 func _on_unstation_pressed() -> void:
 	unstation()
+
+
+func _on_lock_pressed() -> void:
+	if _selected_force_id == "":
+		return
+	var locked := bool(CampaignSquadPhase.get_parts(_selected_force_id)["locked"])
+	CampaignSquadPhase.set_locked(_selected_force_id, not locked)
+	GlobalData.save_run()
+	refresh()
+
+
+## Cycles the relief threshold 0 -> 10 -> ... -> 100 -> 0.
+func _on_relief_pressed() -> void:
+	if _selected_force_id == "":
+		return
+	var t := int(CampaignSquadPhase.get_parts(_selected_force_id)["threshold"])
+	CampaignSquadPhase.set_threshold(_selected_force_id, (t + 10) % 110 if t < 100 else 0)
+	GlobalData.save_run()
+	refresh()
 
 
 ## Keeps this panel as tall as its content so parent containers never overlap it.

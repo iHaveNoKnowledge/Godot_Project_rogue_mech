@@ -45,6 +45,11 @@ const PIVOT_BONES: Array = [
 	["LegRight/ShinRight/FootRight", ["Bone_Ankle_R", "Bone_Foot_R"]],
 ]
 const HIP_BONE := "Bone_Hip"
+# [bridge bone, thigh it carries, leg pivot]. The thigh of each leg hangs from the other side's bridge.
+const HIP_BRIDGES: Array = [
+	["Bone.003.R", "Bone_Thigh_L", "LegLeft"],
+	["Bone.003.L", "Bone_Thigh_R", "LegRight"],
+]
 const SPINE_BONE := "Bone_Spine1"
 # Bones the hip bridge meshes are skinned to; the thighs hang from Bone.003.*. Rotated about the hip.
 const SWING_BONES: Array = ["Bone.003.L", "Bone.003.R", "Bone.008.L", "Bone.008.R", "Bone.004.R"]
@@ -266,6 +271,10 @@ func show_pivot_pose(mecha: Node3D, joints: Dictionary) -> bool:
 				continue
 			var rest_global: Basis = sk.get_bone_global_rest(idx).basis.orthonormalized()
 			_set_bone_global_rotation(sk, idx, d_skel * rest_global)
+	# Hip bridges first: each bridge bone aims at its hip joint and stretches to reach it, so the thigh that
+	# hangs from it (snapped to the hip pivot below) stays attached.
+	for entry in HIP_BRIDGES:
+		_aim_hip_bridge(sk, mecha, String(entry[0]), String(entry[1]), String(entry[2]))
 	# Joints: each jointed bone's origin goes to its pivot's joint, parent first (PIVOT_BONES order).
 	# The pivot is the gameplay ball joint and the pivot-drawn sections attach there, so the skinned
 	# limbs and their neighbours meet at the same point whatever each section's frame is.
@@ -276,6 +285,36 @@ func show_pivot_pose(mecha: Node3D, joints: Dictionary) -> bool:
 			continue
 		_set_bone_global_origin(sk, idx, sk.global_transform.affine_inverse() * pivot.global_position)
 	return true
+
+
+## Aims hip bridge `bridge` at the joint of its thigh `thigh` (on pivot `pivot_path`). The bridge keeps
+## its origin on the hip; it turns to point at the hip joint and scales uniformly so its far end meets it.
+func _aim_hip_bridge(sk: Skeleton3D, mecha: Node3D, bridge: String, thigh: String, pivot_path: String) -> void:
+	var bi := sk.find_bone(bridge)
+	var ti := sk.find_bone(thigh)
+	var pivot := mecha.get_node_or_null(pivot_path) as Node3D
+	if bi < 0 or ti < 0 or pivot == null:
+		return
+	var rest_far: Vector3 = (sk.get_bone_global_rest(bi).affine_inverse() * sk.get_bone_global_rest(ti)).origin
+	var rest_len := rest_far.length()
+	if rest_len < 0.001:
+		return
+	var target: Vector3 = sk.global_transform.affine_inverse() * pivot.global_position
+	var cur := sk.get_bone_global_pose(bi)
+	var to_target: Vector3 = target - cur.origin
+	var dist := to_target.length()
+	if dist < 0.001:
+		return
+	var cur_basis := cur.basis.orthonormalized()
+	var cur_dir := (cur_basis * (rest_far / rest_len)).normalized()
+	var new_global := Basis(Quaternion(cur_dir, to_target / dist)) * cur_basis
+	var parent := sk.get_bone_parent(bi)
+	var parent_basis := Basis.IDENTITY
+	if parent >= 0:
+		parent_basis = sk.get_bone_global_pose(parent).basis.orthonormalized()
+	var local: Basis = parent_basis.inverse() * new_global
+	sk.set_bone_pose_rotation(bi, local.get_rotation_quaternion())
+	sk.set_bone_pose_scale(bi, Vector3.ONE * (dist / rest_len))
 
 
 ## Moves bone `idx` so its origin sits at `target` (skeleton space), keeping its pose rotation.

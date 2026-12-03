@@ -160,6 +160,14 @@ func _ready() -> void:
 		var joint: Vector3 = (mecha.get_node(pair[0]) as Node3D).global_position
 		_check((sk.global_transform * sk.get_bone_global_pose(th)).origin.distance_to(joint) < 0.002,
 			"%s sits on its hip pivot" % pair[1])
+	# Each hip bridge's far end meets its thigh (the bridge reaches the hip joint).
+	for pair in [["Bone.003.R", "Bone_Thigh_L"], ["Bone.003.L", "Bone_Thigh_R"]]:
+		var br: int = sk.find_bone(pair[0])
+		var th: int = sk.find_bone(pair[1])
+		var far: Vector3 = (sk.get_bone_global_rest(br).affine_inverse() * sk.get_bone_global_rest(th)).origin
+		var far_w: Vector3 = (sk.global_transform * sk.get_bone_global_pose(br) * Transform3D(Basis.IDENTITY, far)).origin
+		_check(far_w.distance_to(_bone_world(sk, pair[1])) < 0.01,
+			"%s reaches %s (gap %.3f)" % [pair[0], pair[1], far_w.distance_to(_bone_world(sk, pair[1]))])
 	# The thighs span exactly the leg pivots (they ride the hip joints now), so the lower body turns with them.
 	var span1: Vector3 = _bone_world(sk, "Bone_Thigh_L") - _bone_world(sk, "Bone_Thigh_R")
 	var pivot_span: Vector3 = (mecha.get_node("LegLeft") as Node3D).global_position - (mecha.get_node("LegRight") as Node3D).global_position

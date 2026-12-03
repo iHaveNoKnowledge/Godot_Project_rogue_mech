@@ -101,6 +101,6 @@ These closed or recorded behaviours are replaced:
 - **Supply line** (built): a squad is supplied when its block is held by the player and a route of held blocks leads to a block with a player base. A cut-off squad loses 5 points per part at each END TURN and cannot refill.
 - **Joined squads** stay on the map and share war losses (built); each END TURN in a war costs them 10 points per part.
 - **Open decisions:**
-  - Repair cost for the squads' mechs: not decided. Options are free, paid from SUPPLY, or paid from credits.
+  - Repair cost for the squads' mechs: DECIDED 2026-12-04. Paid from the central SUPPLY pool, as the base refill already is. Built in `CampaignSquadPhase._refill` (1 SUPPLY per 10 points).
   - The SEND MECHA result does not yet change squad readiness.
 - **Still to build:** the squad management window (partly built as LOCK / RELIEF), AI routing and the ambush roll, and the Outland map AI (steps 2 to 6 in the build order).

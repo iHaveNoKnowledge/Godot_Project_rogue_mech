@@ -19,6 +19,7 @@ extends RefCounted
 
 const PilotGenerator = preload("res://scripts/systems/pilot_generator.gd")
 const CampaignHiring = preload("res://scripts/systems/campaign_hiring.gd")
+const FactionSystem = preload("res://scripts/systems/faction_system.gd")
 const CampaignC5Balance = preload("res://scripts/data/campaign_c5_balance.gd")
 
 ## Pilots waiting in the pool (generated records, see PilotGenerator.generate_pilot).
@@ -31,6 +32,11 @@ static func reset() -> void:
 
 static func _balance() -> CampaignC5Balance:
 	return CampaignC5Balance.load_default()
+
+
+## The mass-production frame a faction fields (balance file). "" when unset.
+static func frame_for_faction(faction_id: String) -> String:
+	return str(_balance().mass_frame_by_faction.get(faction_id, ""))
 
 
 ## Extra pilot slots from upgrades and perks. 0 until those systems exist.
@@ -67,7 +73,11 @@ static func hire(count: int) -> Dictionary:
 	var cost := count * maxi(_balance().pilot_hire_cost, 0)
 	if cost > 0 and not GlobalData.currency.try_spend_credits(cost):
 		return {"ok": false, "reason": "insufficient_credits", "cost": cost}
-	_pool.append_array(PilotGenerator.generate_hire_pool(count))
+	var frame := frame_for_faction(FactionSystem.get_player_faction())
+	var hired := PilotGenerator.generate_hire_pool(count)
+	for p in hired:
+		(p as Dictionary)["mech_frame"] = frame
+	_pool.append_array(hired)
 	return {"ok": true, "reason": "", "hired": count, "cost": cost, "capacity": cap}
 
 

@@ -64,6 +64,10 @@ func _ready() -> void:
 		var first: Dictionary = pool[0]
 		_check(str(first.get("name", "")) != "" and str(first.get("trait", "")) != "", "C: each pilot has a name and a trait")
 
+	# F: every hired pilot is given the faction's mass-production frame.
+	_check(str((pool[0] as Dictionary).get("mech_frame", "")) == CampaignPilotPool.frame_for_faction("federation") and str((pool[0] as Dictionary).get("mech_frame", "")) != "", "F: a hired pilot gets the faction's mass-production frame")
+	_check(CampaignPilotPool.frame_for_faction("zeon") == "heavy", "F: zeon also fields a mass-production frame")
+
 	# D: assign the first pilot as leader of a squad on the home base.
 	RunStartSystem.start_campaign_scenario(CampaignMapBlocks.BLOCK_SCENARIO_ID)
 	var fid := "player_force_pilot_probe"

@@ -36,6 +36,10 @@ const DEFAULT_PATH := "res://resources/data/campaign/c5_balance.tres"
 @export var squad_max_grunts: int = 10
 ## Force strength of one Grunt in a squad (ADR 0004, PROVISIONAL).
 @export var grunt_strength: int = 10
+## Mass-production frame each faction fields (Valkren family, FrameVariantData id).
+## Picked at random 2026-12-04 from standard / heavy / extended (Valkyrion is the apex
+## type and not mass production). Every pilot a faction hires gets that frame.
+@export var mass_frame_by_faction: Dictionary = {"federation": "heavy", "zeon": "heavy"}
 ## Credits to hire one pilot (pilot pool, 2026-12-04).
 @export var pilot_hire_cost: int = 60
 ## Pilots the player may hold per held base (pilot pool, 2026-12-04).

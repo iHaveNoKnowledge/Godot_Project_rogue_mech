@@ -24,7 +24,7 @@ func _check(cond: bool, name: String) -> void:
 func _ready() -> void:
 	var spring: float = CameraRigScript.MECHA_SPRING_LENGTH
 	_check(spring <= 7.5, "mech camera spring is at most 7.5 m (got %.2f)" % spring)
-	_check(CameraRigScript.MECHA_OFFSET_X < 0.0, "camera offset puts the mech right of the crosshair")
+	_check(CameraRigScript.MECHA_OFFSET_X > 0.0, "camera offset puts the mech left of the crosshair")
 	var close_spring := 6.2 # literal: camera_rig._on_combat_mode_toggled("close_combat") has no constant to read
 	_check(close_spring < spring, "close-combat preset stays closer than the default")
 	var cc: Dictionary = MechaScaleSystem.get_combat_cam()

@@ -20,11 +20,11 @@ var shake_amount: float = 0.0
 var shake_decay: float = 4.5
 
 # Camera Presets - matches MechaScaleSystem.COMBAT_CAM (true 6.4m) — newest
-# Pulled in again (9.0 -> 7.0): the mech sat too far away. Negative offset_x puts the camera left of
-# the mech, so the mech sits in the lower right of the screen and the crosshair area stays clear.
+# Pulled in again (9.0 -> 7.0): the mech sat too far away. Positive offset_x puts the camera right of
+# the mech, so the mech sits on the left of the screen and the crosshair area stays clear.
 # Still farther than the close-combat preset (6.2) so that mode keeps its punch-in.
 const MECHA_SPRING_LENGTH: float = 7.0
-const MECHA_OFFSET_X: float = -3.0
+const MECHA_OFFSET_X: float = 3.0
 const MECHA_OFFSET_Y: float = 5.0
 const MECHA_FOV: float = 76.0
 
@@ -90,7 +90,7 @@ func _on_combat_mode_toggled(mode: String) -> void:
 		return
 	if mode == "close_combat":
 		_target_spring_length = 6.2
-		_target_offset_x = -2.7
+		_target_offset_x = 2.7
 		_target_offset_y = 4.6
 		_target_fov = 78.0
 		add_shake(0.25)

@@ -86,7 +86,7 @@ const HANGAR_CAM: Dictionary = {
 # Combat camera (pulled back so back doesn't block center)
 const COMBAT_CAM: Dictionary = {
 	"spring": 7.0,
-	"offset_x": -3.0,
+	"offset_x": 3.0,
 	"offset_y": 5.0,
 	"fov": 76.0,
 	"close_spring": 6.2,

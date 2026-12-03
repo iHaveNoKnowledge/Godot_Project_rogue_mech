@@ -86,16 +86,23 @@ func _hide_all_legacy_models() -> void:
 			_hide_legacy_slot_meshes(l_node)
 
 
-## Skinned full-body model for this mech, or "" when the pivot meshes should draw it. Every visual
-## section must carry a frame of the same type, and that type must have a model in
-## FrameVariantData.SKINNED_MODEL_BY_FRAME_TYPE. Mixed frames (a Heavy leg under a Standard body)
-## keep the pivot meshes: one skinned model cannot show two frame types.
-func skinned_frame_model() -> String:
-	var model := ""
+## Visual sections whose frame type has a skinned model (FrameVariantData), in VISUAL_SECTIONS order.
+## The skinned model draws only these sections; every other section keeps its pivot frame and armour.
+func skinned_sections() -> Array:
+	var out: Array = []
 	for section in GlobalData.VISUAL_SECTIONS:
 		var m := FrameVariantData.skinned_model_for_frame_type(String(slot_frame_types.get(section, "")))
-		if m == "":
-			return ""
+		if m != "":
+			out.append(section)
+	return out
+
+
+## Skinned model shared by the skinned sections, or "" when no section is skinned or two skinned
+## sections name different models (one rig cannot draw two models; those sections stay on pivots).
+func skinned_frame_model() -> String:
+	var model := ""
+	for section in skinned_sections():
+		var m := FrameVariantData.skinned_model_for_frame_type(String(slot_frame_types.get(section, "")))
 		if model == "":
 			model = m
 		elif m != model:

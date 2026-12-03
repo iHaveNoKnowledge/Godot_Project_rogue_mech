@@ -14,6 +14,7 @@ extends Node
 const AttackRigDisplayScript := preload("res://scripts/mecha/attack_rig_display.gd")
 const MechaAnimationScript := preload("res://scripts/mecha/mecha_animation.gd")
 const PartMeshManagerScript := preload("res://scripts/mecha/part_mesh_manager.gd")
+const ALL_SECTIONS_TEST: Array = ["body", "head", "arm_left", "arm_right", "leg_left", "leg_right"]
 
 var _fails := 0
 var _checks := 0
@@ -42,9 +43,16 @@ func _ready() -> void:
 		pmm.slot_frame_types[s] = "Standard Frame"
 	_check(pmm.skinned_frame_model() == path, "all-Standard mech uses the skinned model")
 	pmm.slot_frame_types["leg_left"] = "Heavy Frame"
-	_check(pmm.skinned_frame_model() == "", "one Heavy section keeps the pivot meshes")
+	_check(pmm.skinned_frame_model() == path, "one Heavy section keeps the model for the Standard sections")
+	_check(not pmm.skinned_sections().has("leg_left") and pmm.skinned_sections().size() == 5,
+		"the Heavy section is left out of the skinned sections")
 	pmm.slot_frame_types["leg_left"] = ""
-	_check(pmm.skinned_frame_model() == "", "a section without a frame keeps the pivot meshes")
+	_check(pmm.skinned_frame_model() == path and not pmm.skinned_sections().has("leg_left"),
+		"a section without a frame is left out, the others stay skinned")
+	for s2 in GlobalData.VISUAL_SECTIONS:
+		pmm.slot_frame_types[s2] = "Heavy Frame"
+	_check(pmm.skinned_frame_model() == "" and pmm.skinned_sections().is_empty(),
+		"no Standard section at all leaves the whole mech on pivots")
 	pmm.free()
 
 	# Fake mech: Standard pivots, turned and scaled so the space conversions are exercised.
@@ -203,13 +211,13 @@ func _ready() -> void:
 
 	# 7. Lost sections.
 	var hidden := {"arm_left": true}
-	display.sync_sections(func(s): return bool(hidden.get(s, false)))
+	display.sync_sections(func(s): return bool(hidden.get(s, false)), ALL_SECTIONS_TEST)
 	var arm_l := _find_mesh(display, "Arm_L_")
 	var arm_r := _find_mesh(display, "Arm_R_")
 	_check(arm_l != null and not arm_l.visible, "lost left arm hides Arm_L_ meshes")
 	_check(arm_r != null and arm_r.visible, "right arm stays visible")
 	hidden = {"body": true}
-	display.sync_sections(func(s): return bool(hidden.get(s, false)))
+	display.sync_sections(func(s): return bool(hidden.get(s, false)), ALL_SECTIONS_TEST)
 	var body_mesh := _find_mesh(display, "Body")
 	_check(body_mesh != null and not body_mesh.visible and not arm_r.visible, "lost body hides the whole model")
 

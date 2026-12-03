@@ -58,19 +58,38 @@ const MOUNT_PIVOTS: Array = [
 	["ArmRight", "Bone_UpperArm_R"],
 ]
 
-# Section -> mesh-name prefixes in the GLB (names are per part: Arm_L_*, Leg_R_*, Head*, ...).
-# "body" hides the whole model: no body, no mech.
+# Section -> mesh-name prefixes in the GLB. Every mesh of the model belongs to one section, so a
+# section that is not skinned (its frame is a different type) hides only its own meshes.
+# The body section also owns the hip, waist and monitor meshes.
 const SECTION_MESH_PREFIXES: Dictionary = {
-	"arm_left": ["Arm_L_"],
-	"arm_right": ["Arm_R_"],
+	"arm_left": ["Arm_L_", "ShoulderBall_L", "JointBallBody_L", "JointBracket_L"],
+	"arm_right": ["Arm_R_", "ShoulderBall_R", "JointBallBody_R", "JointBracket_R"],
 	"leg_left": ["Leg_L_"],
 	"leg_right": ["Leg_R_"],
 	"head": ["Head"],
+	"body": ["Body", "AbsInner", "CockpitSeat", "body_", "Bridge_", "pelvis", "monitor"],
 }
 
-# Pivot-owned visuals hidden while this model is the frame. Weapon mounts and the armour
+## Pivot path -> the visual section that owns it.
+static func section_of_pivot(path: String) -> String:
+	if path == "Head":
+		return "head"
+	if path == "Body":
+		return "body"
+	if path.begins_with("ArmLeft"):
+		return "arm_left"
+	if path.begins_with("ArmRight"):
+		return "arm_right"
+	if path.begins_with("LegLeft"):
+		return "leg_left"
+	if path.begins_with("LegRight"):
+		return "leg_right"
+	return ""
+
+# Pivot-owned visuals hidden while the model draws their section. Weapon mounts and the armour
 # (ArmorMesh, carried onto the bones by follow_armor) are not in the list.
 const PIVOT_VISUAL_NAMES: Array = ["FrameMesh", "ScrapPatch"]
+const ALL_SECTIONS: Array = ["body", "head", "arm_left", "arm_right", "leg_left", "leg_right"]
 
 const ArmorFrameFit = preload("res://scripts/mecha/armor_frame_fit.gd")
 const ARMOR_NODE := "ArmorMesh"
@@ -111,6 +130,9 @@ var _rig_meshes: Array = []
 
 
 var _skin_mode: bool = false
+# Sections the model draws in the current frame (others keep their pivot frame and armour).
+var _skinned_sections: Array = ALL_SECTIONS.duplicate()
+var _skinned_key: String = ""
 
 
 ## Skinned frame model of `mecha` from its PartMeshManager, or "" when the pivots draw it.
@@ -138,17 +160,46 @@ func sync_skinned_frame(mecha: Node3D, joints: Dictionary, clip_on: bool) -> boo
 			_skin_mode = false
 			release_mounts(mecha)
 			release_armor(mecha)
+		if _skinned_key != "":
+			_skinned_key = ""
+			_skinned_sections = []
+			var pmm_off := mecha.get_node_or_null("PartMeshManager")
+			var lost_off := Callable(pmm_off, "is_section_hidden") if pmm_off != null else Callable()
+			hide_pivot_visuals(mecha, [], lost_off)
 		if not clip_on:
 			hide_rig()
 		return false
 	_skin_mode = true
+	var skinned := skinned_sections_of(mecha)
+	var key := ",".join(PackedStringArray(skinned))
+	if key != _skinned_key:
+		# The section split changed: undo the last layout before applying the new one.
+		release_mounts(mecha)
+		release_armor(mecha)
+		_skinned_key = key
+	_skinned_sections = skinned
 	var pmm := mecha.get_node_or_null("PartMeshManager")
-	if pmm != null and pmm.has_method("is_section_hidden"):
-		sync_sections(Callable(pmm, "is_section_hidden"))
+	var lost := Callable(pmm, "is_section_hidden") if pmm != null and pmm.has_method("is_section_hidden") else Callable()
+	if lost.is_valid():
+		sync_sections(lost, skinned)
 	follow_mounts(mecha)
 	follow_armor(mecha)
-	hide_pivot_visuals(mecha)
+	hide_pivot_visuals(mecha, skinned, lost)
 	return true
+
+
+## Visual sections of `mecha` whose frame is drawn by the skinned model (PartMeshManager decides).
+static func skinned_sections_of(mecha: Node) -> Array:
+	if mecha == null:
+		return []
+	var pmm := mecha.get_node_or_null("PartMeshManager")
+	if pmm == null or not pmm.has_method("skinned_sections"):
+		return []
+	return Array(pmm.skinned_sections())
+
+
+func _section_skinned(section: String) -> bool:
+	return _skinned_sections.has(section)
 
 
 ## Switches the model this display draws. Frees the current instance when the path changes.
@@ -280,7 +331,7 @@ func follow_mounts(mecha: Node3D) -> void:
 	for entry in MOUNT_PIVOTS:
 		var pivot := mecha.get_node_or_null(String(entry[0])) as Node3D
 		var idx := sk.find_bone(String(entry[1]))
-		if pivot == null or idx < 0:
+		if pivot == null or idx < 0 or not _section_skinned(section_of_pivot(String(entry[0]))):
 			continue
 		var frame := _bone_frame(mecha, idx)
 		for child in pivot.get_children():
@@ -331,7 +382,7 @@ func follow_armor(mecha: Node3D) -> void:
 	for entry in ARMOR_FOLLOW:
 		var pivot := mecha.get_node_or_null(String(entry[0])) as Node3D
 		var idx := sk.find_bone(String(entry[1]))
-		if pivot == null or idx < 0:
+		if pivot == null or idx < 0 or not _section_skinned(section_of_pivot(String(entry[0]))):
 			continue
 		var armor := pivot.get_node_or_null(ARMOR_NODE) as Node3D
 		if armor == null:
@@ -429,19 +480,21 @@ static func is_mount(node: Node) -> bool:
 
 ## Hides the parts of the model whose section the mech has lost. `is_hidden` maps a visual section
 ## to true when that section draws nothing (PartMeshManager.is_section_hidden).
-func sync_sections(is_hidden: Callable) -> void:
+func sync_sections(is_hidden: Callable, skinned: Array) -> void:
 	if _rig == null:
 		return
-	var body_gone := bool(is_hidden.call("body"))
 	var changed := false
+	# A lost body hides the whole model, as before.
+	var whole := bool(is_hidden.call("body"))
+	if bool(_hidden_sections.get("_whole", false)) != whole:
+		_hidden_sections["_whole"] = whole
+		changed = true
 	for section in SECTION_MESH_PREFIXES:
-		var h := body_gone or bool(is_hidden.call(section))
+		# Hidden when the section is lost, or when its frame is not the skinned model's.
+		var h := bool(is_hidden.call(section)) or not skinned.has(section)
 		if bool(_hidden_sections.get(section, false)) != h:
 			_hidden_sections[section] = h
 			changed = true
-	if bool(_hidden_sections.get("body", false)) != body_gone:
-		_hidden_sections["body"] = body_gone
-		changed = true
 	if changed:
 		_apply_section_visibility(_rig)
 
@@ -454,7 +507,7 @@ func _apply_section_visibility(node: Node) -> void:
 
 
 func _mesh_hidden(mesh_name: String) -> bool:
-	if bool(_hidden_sections.get("body", false)):
+	if bool(_hidden_sections.get("_whole", false)):
 		return true
 	for section in SECTION_MESH_PREFIXES:
 		if not bool(_hidden_sections.get(section, false)):
@@ -468,15 +521,18 @@ func _mesh_hidden(mesh_name: String) -> bool:
 ## Hides the pivot-owned frame visuals of `mecha` (this model draws the frame instead). The armour,
 ## weapon mounts and child pivots stay visible (armour rides the bones, see follow_armor).
 ## Idempotent; PartMeshManager rebuilds re-show them.
-static func hide_pivot_visuals(mecha: Node3D) -> void:
+static func hide_pivot_visuals(mecha: Node3D, skinned: Array = ALL_SECTIONS, is_hidden: Callable = Callable()) -> void:
 	for path in PIVOT_NODES:
+		var section := section_of_pivot(String(path))
+		var lost := is_hidden.is_valid() and bool(is_hidden.call(section))
+		var show := not skinned.has(section) and not lost
 		var pivot := mecha.get_node_or_null(String(path))
 		if pivot == null:
 			continue
 		for vis_name in PIVOT_VISUAL_NAMES:
 			var n := pivot.get_node_or_null(String(vis_name)) as Node3D
-			if n != null and n.visible:
-				n.visible = false
+			if n != null and n.visible != show:
+				n.visible = show
 
 
 ## Hides the skinned model. The pivot pose takes over again.

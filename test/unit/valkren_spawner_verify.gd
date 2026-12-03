@@ -79,7 +79,7 @@ func _ready() -> void:
 		_check(expected != "", "Standard Frame has a skinned model")
 		_check(String(pmm.call("skinned_frame_model")) == expected, "skinned_frame_model equals the Standard Frame model")
 
-	# Heavy left arm dressed on the same mech: mixed frames fall back to pivot meshes
+	# Heavy left arm dressed on the same mech: only that arm falls back to its pivot mesh
 	var heavy: Valkren = _mk1()
 	if heavy != null:
 		_setup_ok(heavy.remove_frame("arm_left"), "remove standard left arm")
@@ -87,7 +87,9 @@ func _ready() -> void:
 		_check(ValkrenSpawner.dress(mech, heavy), "re-dress same mech with heavy-arm Valkren")
 		_check(ValkrenSpawner.valkren_of(mech) == heavy, "same mech now reports the heavy-arm Valkren")
 		var hpmm: Node = mech.get_node_or_null("PartMeshManager")
-		_check(hpmm != null and String(hpmm.call("skinned_frame_model")) == "", "heavy left arm gives skinned_frame_model empty")
+		var skinned_secs: Array = hpmm.call("skinned_sections") if hpmm != null else []
+		_check(hpmm != null and String(hpmm.call("skinned_frame_model")) != "", "heavy left arm keeps the skinned model for the other sections")
+		_check(not skinned_secs.has("arm_left") and skinned_secs.size() == 5, "heavy left arm is the only section left on its pivot")
 
 	# WeaponManager: right hand set, left hand null
 	var armed: Valkren = _mk1()

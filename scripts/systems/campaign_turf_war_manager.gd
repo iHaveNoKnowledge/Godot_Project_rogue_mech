@@ -232,6 +232,21 @@ static func squad_war(force_id: String) -> String:
 	return ""
 
 
+## Takes a squad out of a war it is fighting in (a broken squad falls back).
+## Its remaining units leave attacker_units. Atomic.
+static func withdraw_squad(war_id: String, force_id: String) -> Dictionary:
+	if not _wars.has(war_id):
+		return {"ok": false, "reason": "unknown_war"}
+	var w: Dictionary = _wars[war_id]
+	var ledger := _squad_ledger(w)
+	if not ledger.has(force_id):
+		return {"ok": false, "reason": "not_in_war"}
+	var units := int(ledger[force_id])
+	ledger.erase(force_id)
+	w["attacker_units"] = maxi(0, int(w.get("attacker_units", 0)) - units)
+	return {"ok": true, "reason": "", "units": units}
+
+
 static func squads_in_war(war_id: String) -> Dictionary:
 	if not _wars.has(war_id):
 		return {}

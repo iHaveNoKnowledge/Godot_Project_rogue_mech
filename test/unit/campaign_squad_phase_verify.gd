@@ -114,7 +114,8 @@ func _test_e_walk_to_base() -> void:
 	CampaignSquadPhase.set_parts(GARRISON, 10, 10, 10)
 	var r := CampaignSquadPhase.run(99)
 	var now := str(CampaignPlayerForce.get_detachment(GARRISON).get("node_id", ""))
-	_check(r["moved"].size() == 1 and CampaignNodeRegistry.get_connected_node_ids(far).has(now), "E: the squad walks one hop toward the base")
+	# At 10 readiness the squad is broken, so it falls back (a fall-back is a walk toward base).
+	_check(r["fell_back"].size() + r["moved"].size() == 1 and CampaignNodeRegistry.get_connected_node_ids(far).has(now), "E: the squad walks one hop toward the base")
 	_check(now != far and CampaignNodeRegistry.get_connected_node_ids(now).has(start) or now == start, "E: the hop brings it closer to blk_01")
 	CampaignPlayerForce.set_node(GARRISON, start)
 	CampaignSquadPhase.set_parts(GARRISON, 100, 100, 100)
@@ -180,6 +181,7 @@ func _test_h_save_and_turn() -> void:
 	_check(receipt.get("squad_phase", {}).has("turn"), "H: the turn executive runs the squad phase")
 	_test_i_panel_controls()
 	_test_j_supply_line()
+	_test_k_break_and_withdraw()
 
 
 func _test_i_panel_controls() -> void:
@@ -223,3 +225,42 @@ func _test_j_supply_line() -> void:
 	CampaignPlayerForce.set_node(probe, "blk_01")
 	CampaignSquadPhase.set_parts(probe, 100, 100, 100)
 	CampaignSquadPhase.set_threshold(probe, 40)
+
+
+func _test_k_break_and_withdraw() -> void:
+	# K. Break point comes from the leader's trait; a broken squad leaves its war.
+	CampaignSquadPhase.reset()
+	CampaignTurfWarManager.reset()
+	var fid := "player_force_break_probe"
+	CampaignPlayerForce.register_detachment(fid, "blk_01", "", 4, 40)
+	CampaignSquadPhase.set_leader_trait(fid, "aggressive")
+	_check(CampaignSquadPhase.break_point(fid) == 10, "K: an aggressive leader breaks at 10% readiness")
+	CampaignSquadPhase.set_leader_trait(fid, "cautious")
+	_check(CampaignSquadPhase.break_point(fid) == 45, "K: a cautious leader breaks at 45% readiness")
+	CampaignSquadPhase.set_leader_trait(fid, "")
+	_check(CampaignSquadPhase.break_point(fid) == 25, "K: with no leader the standard break is 25%")
+
+	# A squad at 30% is fine for the standard leader but broken for a cautious one.
+	CampaignSquadPhase.set_threshold(fid, 0)
+	CampaignSquadPhase.set_parts(fid, 30, 30, 30)
+	var ok := CampaignSquadPhase.run(99)
+	_check(not ok["broken"].has(fid), "K: 30% is not broken for the standard leader")
+	CampaignSquadPhase.set_leader_trait(fid, "cautious")
+	CampaignSquadPhase.set_parts(fid, 30, 30, 30)
+	var broke := CampaignSquadPhase.run(99)
+	_check(broke["broken"].has(fid), "K: a cautious leader at 30% is broken")
+
+	# A broken squad inside a war leaves that war.
+	CampaignTerritory.set_controlled("terr_blk_05", "zeon")
+	var wid := str(CampaignTurfWarManager.start_war("terr_blk_05", 6, 1).get("war_id", ""))
+	CampaignPlayerForce.set_node(fid, "blk_05")
+	CampaignSquadPhase.set_leader_trait(fid, "")
+	CampaignSquadPhase.set_parts(fid, 100, 100, 100)
+	CampaignSquadPhase.set_threshold(fid, 0)
+	CampaignSquadPhase.run(99)
+	_check(CampaignTurfWarManager.squad_war(fid) == wid, "K: a healthy squad on the war's block joins it")
+	var attackers := int(CampaignTurfWarManager.get_war(wid).get("attacker_units", 0))
+	CampaignSquadPhase.set_parts(fid, 5, 5, 5)
+	var w := CampaignSquadPhase.run(99)
+	_check(w["withdrew"].has(fid) and CampaignTurfWarManager.squad_war(fid) == "", "K: a broken squad withdraws from the war")
+	_check(int(CampaignTurfWarManager.get_war(wid).get("attacker_units", 0)) < attackers, "K: its units leave the war's attackers")

@@ -32,6 +32,7 @@ const CampaignTerritory = preload("res://scripts/systems/campaign_territory.gd")
 const CampaignTurfWarManager = preload("res://scripts/systems/campaign_turf_war_manager.gd")
 const CampaignSupply = preload("res://scripts/systems/campaign_supply.gd")
 const CampaignHiring = preload("res://scripts/systems/campaign_hiring.gd")
+const AIPilotTraits = preload("res://scripts/mecha/ai/ai_pilot_traits.gd")
 const FactionSystem = preload("res://scripts/systems/faction_system.gd")
 
 const DEFAULT_RELIEF_THRESHOLD := 40
@@ -45,7 +46,8 @@ const READINESS_HP_WEIGHT := 50
 const READINESS_AMMO_WEIGHT := 30
 const READINESS_ENERGY_WEIGHT := 20
 
-## force_id -> {"hp": int, "ammo": int, "energy": int, "threshold": int, "locked": bool}
+## force_id -> {"hp", "ammo", "energy", "threshold", "locked", "leader": trait name}
+## The leader's trait sets the break point (AIPilotTraits flee_hp_threshold).
 static var _rows: Dictionary = {}
 
 
@@ -56,7 +58,7 @@ static func reset() -> void:
 static func _row(force_id: String) -> Dictionary:
 	if not _rows.has(force_id):
 		_rows[force_id] = {"hp": 100, "ammo": 100, "energy": 100,
-			"threshold": DEFAULT_RELIEF_THRESHOLD, "locked": false}
+			"threshold": DEFAULT_RELIEF_THRESHOLD, "locked": false, "leader": ""}
 	return _rows[force_id]
 
 
@@ -92,6 +94,20 @@ static func set_threshold(force_id: String, percent: int) -> bool:
 	return true
 
 
+## Sets the squad leader's personality trait (e.g. "aggressive", "cautious").
+static func set_leader_trait(force_id: String, trait_name: String) -> bool:
+	if not CampaignPlayerForce.has_detachment(force_id):
+		return false
+	_row(force_id)["leader"] = trait_name.strip_edges()
+	return true
+
+
+## Break point in percent of readiness: the leader's flee threshold.
+static func break_point(force_id: String) -> int:
+	var profile := AIPilotTraits.get_personality_profile(str(_row(force_id).get("leader", "")))
+	return int(round(float(profile.get("flee_hp_threshold", 0.25)) * 100.0))
+
+
 static func set_locked(force_id: String, locked: bool) -> bool:
 	if not CampaignPlayerForce.has_detachment(force_id):
 		return false
@@ -101,7 +117,7 @@ static func set_locked(force_id: String, locked: bool) -> bool:
 
 ## Runs the squad phase for one END TURN. Returns a receipt with what happened.
 static func run(turn: int) -> Dictionary:
-	var receipt := {"turn": turn, "moved": [], "refilled": [], "joined": [], "supply_short": [], "fighting": [], "cut_off": []}
+	var receipt := {"turn": turn, "moved": [], "refilled": [], "joined": [], "supply_short": [], "fighting": [], "cut_off": [], "withdrew": [], "fell_back": [], "broken": []}
 	var player := FactionSystem.get_player_faction()
 	var held := _held_nodes(player)
 	for d in CampaignPlayerForce.get_detachments():
@@ -109,6 +125,23 @@ static func run(turn: int) -> Dictionary:
 		if int((d as Dictionary).get("state", -1)) != CampaignPlayerForce.ForceState.ACTIVE:
 			continue
 		var r := _row(fid)
+		if readiness(fid) < break_point(fid) and not bool(r["locked"]):
+			# Broken: leave any war and fall back toward a base, at once.
+			receipt["broken"].append(fid)
+			var wid := CampaignTurfWarManager.squad_war(fid)
+			if wid != "":
+				CampaignTurfWarManager.withdraw_squad(wid, fid)
+				receipt["withdrew"].append(fid)
+			var from_node := str((d as Dictionary).get("node_id", ""))
+			var base_node := _nearest_held_base_node(from_node, player)
+			if base_node == "":
+				continue
+			if base_node != from_node:
+				var step := _next_hop(from_node, base_node)
+				if step != "" and CampaignPlayerForce.set_node(fid, step):
+					receipt["fell_back"].append({"force_id": fid, "to": step})
+				continue
+			# Already at a base: fall through to the refill below.
 		if CampaignTurfWarManager.squad_war(fid) != "":
 			# Fighting: the squad stays where it is and takes wear each turn.
 			for part in ["hp", "ammo", "energy"]:

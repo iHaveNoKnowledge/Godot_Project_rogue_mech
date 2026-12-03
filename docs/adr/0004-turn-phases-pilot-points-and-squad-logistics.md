@@ -95,3 +95,12 @@ These closed or recorded behaviours are replaced:
 - **C5-10:** the Battle Segment clock and timed Grunt travel are removed.
 - **C5-E/F UI:** HIRE +5 and COMMIT +5 in the Turf War panel are replaced by hiring at bases and squads walking in.
 - **C8-B:** RAISE DETACHMENT at a flat 120 credits is replaced by forming a squad from hired Grunts.
+
+## Implementation notes (2026-12-03)
+- **Dead Grunts** are removed from the squad and are not returned to the Manpower Pool.
+- **Supply line** (built): a squad is supplied when its block is held by the player and a route of held blocks leads to a block with a player base. A cut-off squad loses 5 points per part at each END TURN and cannot refill.
+- **Joined squads** stay on the map and share war losses (built); each END TURN in a war costs them 10 points per part.
+- **Open decisions:**
+  - Repair cost for the squads' mechs: not decided. Options are free, paid from SUPPLY, or paid from credits.
+  - The SEND MECHA result does not yet change squad readiness.
+- **Still to build:** the squad management window (partly built as LOCK / RELIEF), AI routing and the ambush roll, and the Outland map AI (steps 2 to 6 in the build order).

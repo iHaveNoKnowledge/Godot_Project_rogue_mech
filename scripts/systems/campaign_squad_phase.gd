@@ -37,6 +37,8 @@ const FactionSystem = preload("res://scripts/systems/faction_system.gd")
 const DEFAULT_RELIEF_THRESHOLD := 40
 ## Wear each part takes every END TURN a squad is fighting in a war.
 const SIEGE_WEAR_PER_TURN := 10
+## Wear each part takes every END TURN while a squad has no supply line (ADR 0004).
+const CUT_OFF_WEAR_PER_TURN := 5
 const REFILL_PER_TURN := 30
 const SUPPLY_PER_10_POINTS := 1
 const READINESS_HP_WEIGHT := 50
@@ -99,8 +101,9 @@ static func set_locked(force_id: String, locked: bool) -> bool:
 
 ## Runs the squad phase for one END TURN. Returns a receipt with what happened.
 static func run(turn: int) -> Dictionary:
-	var receipt := {"turn": turn, "moved": [], "refilled": [], "joined": [], "supply_short": [], "fighting": []}
+	var receipt := {"turn": turn, "moved": [], "refilled": [], "joined": [], "supply_short": [], "fighting": [], "cut_off": []}
 	var player := FactionSystem.get_player_faction()
+	var held := _held_nodes(player)
 	for d in CampaignPlayerForce.get_detachments():
 		var fid := str((d as Dictionary).get("id", ""))
 		if int((d as Dictionary).get("state", -1)) != CampaignPlayerForce.ForceState.ACTIVE:
@@ -112,9 +115,14 @@ static func run(turn: int) -> Dictionary:
 				r[part] = maxi(0, int(r[part]) - SIEGE_WEAR_PER_TURN)
 			receipt["fighting"].append(fid)
 			continue
+		var node := str((d as Dictionary).get("node_id", ""))
+		if not _has_supply_line(node, held, player):
+			# Cut off: no supply line, so it loses readiness every turn and cannot refill.
+			for part in ["hp", "ammo", "energy"]:
+				r[part] = maxi(0, int(r[part]) - CUT_OFF_WEAR_PER_TURN)
+			receipt["cut_off"].append(fid)
 		if bool(r["locked"]):
 			continue
-		var node := str((d as Dictionary).get("node_id", ""))
 		if readiness(fid) < int(r["threshold"]):
 			var base_node := _nearest_held_base_node(node, player)
 			if base_node == "":
@@ -179,6 +187,43 @@ static func _join_war_if_any(fid: String, node: String, player: String, receipt:
 				return
 			receipt["joined"].append({"force_id": fid, "war_id": wid, "units": units})
 			return
+
+
+## Nodes whose territory the player controls.
+static func _held_nodes(player: String) -> Dictionary:
+	var out := {}
+	for n in CampaignNodeRegistry.get_nodes():
+		var nid := str((n as Dictionary).get("id", ""))
+		for t in CampaignTerritory.get_territories_for_node(nid):
+			if str((t as Dictionary).get("controller", "")) == player:
+				out[nid] = true
+				break
+	return out
+
+
+## A squad is supplied when its block is held and a route of held blocks leads
+## to a block with one of the player's bases (ADR 0004 supply line).
+static func _has_supply_line(node: String, held: Dictionary, player: String) -> bool:
+	if node == "" or not held.has(node):
+		return false
+	var base_nodes := {}
+	for b in CampaignBase.get_bases():
+		var bd: Dictionary = b
+		if str(bd.get("controller", "")) == player 				and int(bd.get("state", CampaignBase.BaseState.DESTROYED)) != CampaignBase.BaseState.DESTROYED:
+			base_nodes[str(bd.get("node_id", ""))] = true
+	var seen := {node: true}
+	var queue: Array = [node]
+	while not queue.is_empty():
+		var cur: String = queue.pop_front()
+		if base_nodes.has(cur):
+			return true
+		for nb in CampaignNodeRegistry.get_connected_node_ids(cur):
+			var n := str(nb)
+			if seen.has(n) or not held.has(n):
+				continue
+			seen[n] = true
+			queue.append(n)
+	return false
 
 
 ## Nearest node (by route hops) that holds one of the player's bases. "" if none.

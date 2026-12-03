@@ -179,6 +179,7 @@ func _test_h_save_and_turn() -> void:
 	var receipt := CampaignTurnExecutive.advance_campaign_turn("squad_phase_test")
 	_check(receipt.get("squad_phase", {}).has("turn"), "H: the turn executive runs the squad phase")
 	_test_i_panel_controls()
+	_test_j_supply_line()
 
 
 func _test_i_panel_controls() -> void:
@@ -199,3 +200,26 @@ func _test_i_panel_controls() -> void:
 	panel._on_relief_pressed()
 	_check(int(CampaignSquadPhase.get_parts(fid)["threshold"]) == 0, "I: RELIEF wraps from 100 back to 0")
 	panel.queue_free()
+
+
+func _test_j_supply_line() -> void:
+	# J. Supply line: a squad on a held block that reaches a base is supplied; on
+	# an enemy block it is cut off and loses CUT_OFF_WEAR_PER_TURN per part.
+	CampaignSquadPhase.reset()
+	CampaignTurfWarManager.reset()
+	# Test G wiped the garrison out, so J uses its own squad.
+	var probe := "player_force_supply_probe"
+	CampaignPlayerForce.register_detachment(probe, "blk_01", "", 2, 20)  # test G's war is still open; J is about supply, not war
+	CampaignPlayerForce.set_node(probe, "blk_01")
+	CampaignSquadPhase.set_parts(probe, 100, 100, 100)
+	CampaignSquadPhase.set_threshold(probe, 0)
+	var supplied := CampaignSquadPhase.run(99)
+	_check(not supplied["cut_off"].has(probe), "J: a squad on the home base is supplied")
+	CampaignPlayerForce.set_node(probe, "blk_24")
+	CampaignSquadPhase.set_parts(probe, 100, 100, 100)
+	var cut := CampaignSquadPhase.run(99)
+	_check(cut["cut_off"].has(probe), "J: a squad on the enemy block (blk_24) is cut off")
+	_check(int(CampaignSquadPhase.get_parts(probe)["readiness"]) == 95, "J: a cut-off squad loses 5 per part each turn")
+	CampaignPlayerForce.set_node(probe, "blk_01")
+	CampaignSquadPhase.set_parts(probe, 100, 100, 100)
+	CampaignSquadPhase.set_threshold(probe, 40)

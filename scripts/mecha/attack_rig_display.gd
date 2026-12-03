@@ -44,6 +44,7 @@ const PIVOT_BONES: Array = [
 	["LegRight/ShinRight/FootRight", ["Bone_Ankle_R", "Bone_Foot_R"]],
 ]
 const HIP_BONE := "Bone_Hip"
+const SPINE_BONE := "Bone_Spine1"
 # Bones the hip bridge meshes are skinned to; the thighs hang from Bone.003.*. Rotated about the hip.
 const SWING_BONES: Array = ["Bone.003.L", "Bone.003.R", "Bone.008.L", "Bone.008.R", "Bone.004.R"]
 
@@ -212,7 +213,20 @@ func _swing_lower_body(mecha: Node3D, joints: Dictionary) -> void:
 	var up_skel: Vector3 = (sk.global_transform.basis.orthonormalized().inverse() * mecha.global_transform.basis.orthonormalized() * Vector3.UP).normalized()
 	var swing := Basis(up_skel, yaw)
 	var hip_pose: Transform3D = sk.get_bone_global_pose(hip)
-	var hip_basis: Basis = hip_pose.basis.orthonormalized()
+	# The pelvis is part of the lower body: Bone_Hip itself yaws about its own origin, so the pelvis shell,
+	# the hip bridge collar brackets and pins (skinned to it) and the bridge bones all turn together.
+	# The spine counter-turns to keep its pre-swing global pose, so the torso and everything above keep
+	# their place and aim.
+	var spine := sk.find_bone(SPINE_BONE)
+	var spine_before: Transform3D = sk.get_bone_global_pose(spine) if spine >= 0 else Transform3D.IDENTITY
+	var hip_parent := sk.get_bone_parent(hip)
+	var hip_parent_pose := sk.get_bone_global_pose(hip_parent) if hip_parent >= 0 else Transform3D.IDENTITY
+	var hip_turned := Transform3D(swing * hip_pose.basis.orthonormalized(), hip_pose.origin)
+	sk.set_bone_pose_rotation(hip, (hip_parent_pose.affine_inverse() * hip_turned).basis.orthonormalized().get_rotation_quaternion())
+	if spine >= 0 and sk.get_bone_parent(spine) == hip:
+		var spine_local := sk.get_bone_global_pose(hip).affine_inverse() * spine_before
+		sk.set_bone_pose_position(spine, spine_local.origin)
+		sk.set_bone_pose_rotation(spine, spine_local.basis.orthonormalized().get_rotation_quaternion())
 	for bone_name in SWING_BONES:
 		var idx := sk.find_bone(String(bone_name))
 		if idx < 0:

@@ -165,6 +165,7 @@ func _ready() -> void:
 		back_ok = back_ok and _bone_world(sk, b).distance_to(rest_w[b]) < 0.01
 	_check(back_ok and _bone_world(sk, "Bone_Thigh_L").distance_to(thigh_l0) < 0.01
 		and _bone_world(sk, "Bone_Thigh_R").distance_to(thigh_r0) < 0.01, "zero yaw returns thighs and bridge bones to rest")
+	_check_pelvis_turns_with_legs(display, sk, mecha, joints, pivots, anim)
 	anim.free()
 
 	# 5. Weapon mount follows the skinned hand.
@@ -212,6 +213,57 @@ func _ready() -> void:
 	_check(body_mesh != null and not body_mesh.visible and not arm_r.visible, "lost body hides the whole model")
 
 	_finish()
+
+
+## 4c. The pelvis (Bone_Hip) turns with the legs: its skinned collar brackets/pins, the bridges they
+## hold, and the pelvis shell are one rigid unit; the spine counter-rotates so the chest keeps its aim.
+func _check_pelvis_turns_with_legs(display, sk: Skeleton3D, mecha: Node3D, joints: Dictionary, pivots: Dictionary, anim) -> void:
+	var mech_up: Vector3 = mecha.global_transform.basis.orthonormalized() * Vector3.UP
+	var yaw_w := Basis(mech_up, deg_to_rad(90.0))
+	var tracked := ["Bone_Hip", "Bone.003.L", "Bone.003.R", "Bone.008.L", "Bone.008.R", "Bone_Thigh_L", "Bone_Thigh_R"]
+	anim._apply_leg_yaw(0.0)
+	display.show_pivot_pose(mecha, joints)
+	var hip_rest: Transform3D = sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Bone_Hip"))
+	var rest_w := {}
+	for b in tracked:
+		rest_w[b] = sk.global_transform * sk.get_bone_global_pose(sk.find_bone(b))
+	var torso_fwd_rest: Vector3 = (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Bone_Torso"))).basis.orthonormalized() * Vector3.FORWARD
+	var torso_o_rest := _bone_world(sk, "Bone_Torso")
+	anim._apply_leg_yaw(deg_to_rad(90.0))
+	display.show_pivot_pose(mecha, joints)
+	# (a) Bone_Hip itself turns by the leg yaw about its own origin (pelvis, brackets, pins skin to it).
+	var hip_now: Transform3D = sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Bone_Hip"))
+	_check(hip_now.origin.distance_to(hip_rest.origin) < 0.01, "hip origin stays put under the waist swing")
+	var want_basis: Basis = yaw_w * hip_rest.basis.orthonormalized()
+	var basis_err: float = (hip_now.basis.orthonormalized() * Vector3.FORWARD).angle_to(want_basis * Vector3.FORWARD)
+	_check(basis_err < 0.02 and (hip_now.basis.orthonormalized() * Vector3.RIGHT).angle_to(want_basis * Vector3.RIGHT) < 0.02,
+		"pelvis bone turns with the legs (err %.3f rad)" % basis_err)
+	# The collar brackets and pins are skinned to Bone_Hip, so they turn by that bone's rigid turn.
+	var meshes_ok := true
+	for prefix in ["Leg_L_hip_bridge_collar_bracket", "Leg_R_hip_bridge_collar_bracket", "Leg_L_hip_bridge_collar_pin", "Leg_R_hip_bridge_collar_pin"]:
+		var mi := _find_mesh(display, prefix)
+		meshes_ok = meshes_ok and mi != null
+	_check(meshes_ok, "collar brackets and pins exist on the model (they follow Bone_Hip)")
+	# (b) Bridge inner ends stay attached to the hip: distance hip -> bridge bone is unchanged.
+	for b in ["Bone.003.L", "Bone.003.R", "Bone.008.L", "Bone.008.R"]:
+		var d0: float = (rest_w[b] as Transform3D).origin.distance_to(hip_rest.origin)
+		var d1: float = _bone_world(sk, b).distance_to(hip_now.origin)
+		var rel0: Vector3 = hip_rest.basis.orthonormalized().inverse() * ((rest_w[b] as Transform3D).origin - hip_rest.origin)
+		var rel1: Vector3 = hip_now.basis.orthonormalized().inverse() * (_bone_world(sk, b) - hip_now.origin)
+		_check(absf(d0 - d1) < 0.02 and rel0.distance_to(rel1) < 0.02,
+			"%s stays attached to the pelvis frame (gap %.3f)" % [b, rel0.distance_to(rel1)])
+	# (c) The torso keeps its aim and place.
+	var torso_fwd: Vector3 = (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Bone_Torso"))).basis.orthonormalized() * Vector3.FORWARD
+	_check(torso_fwd.angle_to(torso_fwd_rest) < 0.02, "torso keeps its aim at 90 degree yaw (%.3f rad)" % torso_fwd.angle_to(torso_fwd_rest))
+	_check(_bone_world(sk, "Bone_Torso").distance_to(torso_o_rest) < 0.01, "torso stays in place at 90 degree yaw")
+	# (d) Zero yaw restores everything.
+	anim._apply_leg_yaw(0.0)
+	display.show_pivot_pose(mecha, joints)
+	var back := true
+	for b in tracked:
+		var t: Transform3D = sk.global_transform * sk.get_bone_global_pose(sk.find_bone(b))
+		back = back and t.origin.distance_to((rest_w[b] as Transform3D).origin) < 0.01 				and t.basis.orthonormalized().get_rotation_quaternion().angle_to((rest_w[b] as Transform3D).basis.orthonormalized().get_rotation_quaternion()) < 0.01
+	_check(back, "zero yaw restores the pelvis and lower-body bones")
 
 
 func _finish() -> void:

@@ -11,7 +11,7 @@ The owner settled this design tree on 2026-12-05, one question per round. Not bu
 
 ### Research
 - **Start:** the player begins with **Standard** only. Every pilot hired before Heavy is researched gets the highest unlocked standard model, which is Standard at the start.
-- **Tree:** research grows as **lines** from Standard. Standard branches into **two lines** (armour and mobility; names to be confirmed). Each line has **three steps**.
+- **Tree:** research grows as **lines** from Standard. Standard branches into **two lines**: **BASTION** (armour) and **RAPTOR** (mobility). Each line has **three steps**.
 - **Naming:** continuing a line gives a revision (MKII, MKIII). Branching gives a new model name.
 - **Cost:** each step costs **data cores**. Costs rise with each step: the first step is cheap, later steps are expensive.
 - **Gating:** research does **not** depend on base level. (The alternative, base-level gating, is kept for later.)

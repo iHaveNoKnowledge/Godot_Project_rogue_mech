@@ -310,17 +310,17 @@ static func _get_cached_spark_material(color: Color) -> StandardMaterial3D:
 		return _cached_spark_mats[key]
 	var mat := StandardMaterial3D.new()
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.blend_mode = BaseMaterial3D.BLEND_MODE_MIX
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	# Albedo and emission share the spark hue (orange-yellow grinding sparks).
-	# White albedo + 7x emission under additive blend saturated every channel
-	# to near-white (and additive vanishes on pale floors), so use mix blend, keep the energy modest and tint the albedo.
+	# Additive blend + HDR emission so the streaks brighten the scene and bloom
+	# (glow). The albedo stays orange-tinted so the core never clips to white.
 	mat.albedo_color = Color(color.r, color.g, color.b, 0.95)
 	mat.vertex_color_use_as_albedo = true
 	mat.emission_enabled = true
 	mat.emission = color
-	mat.emission_energy_multiplier = 1.6
+	mat.emission_energy_multiplier = 7.0
 	_cached_spark_mats[key] = mat
 	return mat
 

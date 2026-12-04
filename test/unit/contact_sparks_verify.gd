@@ -6,6 +6,7 @@ extends Node
 ## 2. A melee hit (enemy and bare wall), a pile bunker hit, a projectile hit and
 ##    a roller-dash scrape each increment EffectManager.contact_spark_count.
 
+const TrainingRoomScript = preload("res://scripts/ui/training_room_controller.gd")
 var _fails := 0
 
 
@@ -49,9 +50,20 @@ func _ready() -> void:
 		var e := smat.emission
 		_check(a.r > 0.9 and a.g > 0.35 and a.g < 0.85 and a.b < 0.4, "spark albedo orange-yellow, not white")
 		_check(smat.emission_enabled and e.r > 0.9 and e.g > 0.35 and e.g < 0.85 and e.b < 0.4, "spark emission orange-yellow")
-		_check(smat.emission_energy_multiplier <= 3.0, "spark not overexposed")
+		_check(smat.blend_mode == BaseMaterial3D.BLEND_MODE_ADD, "spark streak blend is additive")
+		_check(smat.emission_enabled and smat.emission_energy_multiplier >= 4.0, "spark emission HDR energy >= 4 so it blooms")
 		var ramp := streaks.color_ramp
 		_check(ramp != null and ramp.colors[ramp.colors.size() - 1].is_equal_approx(Color(1.0, 0.4, 0.1, 0.0)) and ramp.colors[0].is_equal_approx(Color(1.0, 0.85, 0.45, 1.0)), "spark hot head fades to dim orange tail alpha 0")
+	# Glow-enabled training room environment so the HDR streaks bloom.
+	var tr := TrainingRoomScript.new()
+	add_child(tr)
+	await get_tree().process_frame
+	var tr_env: Environment = null
+	for c in tr.get_children():
+		if c is WorldEnvironment:
+			tr_env = (c as WorldEnvironment).environment
+	_check(tr_env != null and tr_env.glow_enabled, "training room environment has glow enabled")
+	tr.queue_free()
 	var n2: Node3D = EffectManager.spawn_hit_spark(Vector3.ZERO, Vector3.UP, "kinetic", Vector3(1, 0, 0))
 	var s2: CPUParticles3D = n2.get_node_or_null("Streaks")
 	_check(s2 != null and s2.direction.is_equal_approx(Vector3(1, 0, 0)), "explicit direction honoured")

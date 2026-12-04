@@ -318,6 +318,13 @@ func _build_world() -> void:
 	env.ambient_light_energy = 1.0
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	AtmosphereScript.grade_environment(env)
+	# Moderate bloom: only HDR emissive effects (contact sparks) glow.
+	env.glow_enabled = true
+	env.glow_intensity = 0.8
+	env.glow_bloom = 0.1
+	env.glow_hdr_threshold = 1.2
+	env.glow_hdr_scale = 2.0
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
 	var world_env := WorldEnvironment.new()
 	world_env.environment = env
 	add_child(world_env)

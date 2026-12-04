@@ -26,7 +26,31 @@ _Avoid_: Ownership (when referring to the control state)
 
 **Campaign Clock**:
 The single in-game day timeline. Every timed activity in the campaign, including battles, advances it.
-_Avoid_: Turn, timer (for the campaign day)
+_Avoid_: Timer (for the campaign day)
+
+**Turn**:
+One day on the **Campaign Clock**, played as four **Phases**.
+_Avoid_: Round (that is a battle), MP turn
+
+**Phase**:
+One of the four parts of a **Turn**, always in this order: War Phase, Pilot Phase, Squad Phase, Enemy Phase.
+_Avoid_: Step, stage
+
+**Action Points**:
+The pilot's budget for one **Turn**, spent on moving between blocks and on map actions. **Squads** never spend them.
+_Avoid_: MP, moves
+
+**Home Base**:
+The base a faction starts the campaign with.
+_Avoid_: HQ, main base
+
+**Forward Base**:
+A base away from the **Home Base** that factions can capture. A held Forward Base lets the holder hire, refill **Squads**, and raises the Grunt cap.
+_Avoid_: Outpost
+
+**Supply Line**:
+A connection from a **Squad** to a base its faction holds, through blocks that faction holds. A Squad without one is **Cut Off**.
+_Avoid_: Supply route
 
 ## Forces & Manpower
 
@@ -39,15 +63,47 @@ A standard mass-production soldier. Counts as one unit in a Force Count. A Grunt
 _Avoid_: Infantry, trooper
 
 **Manpower Pool**:
-The player's reserve of Grunts that are not currently committed to a battle.
+The player's hired Grunts that are not in a **Squad**.
 _Avoid_: Roster, army
+
+**Squad**:
+A group of Grunts formed from the **Manpower Pool**. It stands on the map as a token and moves along Routes.
+_Avoid_: Detachment, unit (for the group)
+
+**Readiness**:
+How fit a **Squad** is to fight: a percentage combining the Squad's HP, ammo and energy. Dead members count as zero.
+_Avoid_: Morale, condition
+
+**Relief Threshold**:
+The **Readiness** below which a **Squad** asks for **Relief** and holds until it arrives. The player sets it for each Squad.
+_Avoid_: Retreat threshold
+
+**Break Threshold**:
+The **Readiness** at which a **Squad** must **Fall Back** at once, without waiting for **Relief**. It comes from the Squad leader's personality.
+_Avoid_: Rout point
+
+**Relief**:
+A **Squad** sent to take the place of a Squad that is below its **Relief Threshold**.
+_Avoid_: Replacement, swap
+
+**Fall Back**:
+A **Squad** leaving a Turf War to refill at a base.
+_Avoid_: Withdrawal (that is the Mecha), retreat
+
+**Locked Squad**:
+A **Squad** the AI never reassigns. Only the player gives it orders.
+_Avoid_: Reserved, pinned
+
+**Lead Time**:
+The number of **Turns** before a moving **Squad** reaches its destination.
+_Avoid_: ETA, travel days
 
 **Force Count**:
 The number of units one side has in a battle at a given moment: Grunts plus a piloted Mecha. This is the number that decides victory and defeat.
 _Avoid_: Strength, HP
 
 **In Transit**:
-Units that have been dispatched toward a battle but have not yet arrived. They are not part of the Force Count until they arrive.
+A **Squad** moving toward a destination it has not reached yet. It is not part of a Force Count until it arrives.
 _Avoid_: Incoming (ambiguous with arrival)
 
 ## Turf War
@@ -61,15 +117,11 @@ The choice made when committing to a Turf War: either deploy the **Mecha** into 
 _Avoid_: Deploy (alone, ambiguous), mission
 
 **Round**:
-One **Battle Segment** of a Turf War. Force Counts carry over from one round to the next.
-_Avoid_: Turn, phase
-
-**Battle Segment**:
-A fixed amount of in-battle time. When it elapses, the Campaign Clock advances by that amount, other campaign events happen, and the Turf War continues unless it has been decided.
-_Avoid_: Timer (alone, ambiguous with the Campaign Clock)
+The one battle a Turf War fights in the War Phase of each **Turn**. Force Counts and **Readiness** carry over from one Round to the next.
+_Avoid_: Turn, phase, Battle Segment
 
 **Reinforcement**:
-Units that arrive at an ongoing Turf War's Node during a Battle Segment boundary, either from an NPC squad or from the player's Manpower Pool. An NPC reinforcement joins the side of the faction it belongs to.
+A **Squad** that walks into a block where a Turf War is unfinished. It joins its own faction's side from the next **Round**.
 _Avoid_: Backup, support
 
 **Defender**:
@@ -86,7 +138,7 @@ _Avoid_: Loss (alone)
 
 **Withdrawal**:
 The player leaves the Mecha mid-battle and continues as a Grunt until the Turf War is decided. A Withdrawal adds a small amount of **Strategic Heat**. It does not trigger an immediate counter-attack.
-_Avoid_: Retreat (ambiguous with leaving the battle entirely)
+_Avoid_: Retreat (ambiguous with leaving the battle entirely), Fall Back (that is a Squad)
 
 **Strategic Heat**:
 A campaign-level measure of how much attention the player has drawn. Defined in the C4 heat and detection design.

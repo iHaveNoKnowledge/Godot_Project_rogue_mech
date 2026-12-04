@@ -16,7 +16,7 @@ func _ready() -> void:
 	_get_cached_explosion_particle_mat()
 	_get_cached_explosion_smoke_mat()
 	_get_cached_hit_material(Color(1.0, 0.95, 0.6))
-	_get_cached_spark_material(Color(1.0, 0.88, 0.4))
+	_get_cached_spark_material(Color(1.0, 0.75, 0.25))
 
 
 static var _muzzle_mesh_cache: Dictionary = {}
@@ -294,19 +294,33 @@ static func _get_cached_hit_material(flash_color: Color) -> StandardMaterial3D:
 	_cached_hit_mats[key] = mat
 	return mat
 
+static var _cached_spark_ramp: Gradient = null
+
+## Hot orange-yellow core fading to orange-red before the spark dies.
+static func _get_cached_spark_ramp() -> Gradient:
+	if _cached_spark_ramp == null:
+		_cached_spark_ramp = Gradient.new()
+		_cached_spark_ramp.offsets = PackedFloat32Array([0.0, 1.0])
+		_cached_spark_ramp.colors = PackedColorArray([Color(1.0, 0.75, 0.25, 1.0), Color(1.0, 0.4, 0.1, 1.0)])
+	return _cached_spark_ramp
+
 static func _get_cached_spark_material(color: Color) -> StandardMaterial3D:
 	var key := color.to_rgba32()
 	if _cached_spark_mats.has(key):
 		return _cached_spark_mats[key]
 	var mat := StandardMaterial3D.new()
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_MIX
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.albedo_color = Color(1.0, 1.0, 1.0, 0.95)
+	# Albedo and emission share the spark hue (orange-yellow grinding sparks).
+	# White albedo + 7x emission under additive blend saturated every channel
+	# to near-white (and additive vanishes on pale floors), so use mix blend, keep the energy modest and tint the albedo.
+	mat.albedo_color = Color(color.r, color.g, color.b, 0.95)
+	mat.vertex_color_use_as_albedo = true
 	mat.emission_enabled = true
 	mat.emission = color
-	mat.emission_energy_multiplier = 7.0
+	mat.emission_energy_multiplier = 2.0
 	_cached_spark_mats[key] = mat
 	return mat
 
@@ -450,6 +464,7 @@ static func spawn_hit_spark(position: Vector3, normal: Vector3 = Vector3.UP, dam
 	streaks.scale_amount_curve = _get_cached_streak_scale_curve()
 	streaks.mesh = _get_cached_streak_mesh()
 	streaks.material_override = _get_cached_spark_material(spark_color)
+	streaks.color_ramp = _get_cached_spark_ramp()
 	root.add_child(streaks)
 	streaks.emitting = true
 

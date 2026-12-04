@@ -36,6 +36,15 @@ func _ready() -> void:
 		_check(streaks.lifetime >= 0.3 and streaks.lifetime <= 0.6, "lifetime 0.3-0.6 s")
 		_check(streaks.direction.is_equal_approx(Vector3(0, 0, 1)), "direction defaults to normal")
 		_check(streaks.scale_amount_curve != null, "streaks shrink over life")
+	if streaks != null:
+		var smat := streaks.material_override as StandardMaterial3D
+		var a := smat.albedo_color
+		var e := smat.emission
+		_check(a.r > 0.9 and a.g > 0.35 and a.g < 0.85 and a.b < 0.4, "spark albedo orange-yellow, not white")
+		_check(smat.emission_enabled and e.r > 0.9 and e.g > 0.35 and e.g < 0.85 and e.b < 0.4, "spark emission orange-yellow")
+		_check(smat.emission_energy_multiplier <= 3.0, "spark not overexposed")
+		var ramp := streaks.color_ramp
+		_check(ramp != null and ramp.colors[ramp.colors.size() - 1].is_equal_approx(Color(1.0, 0.4, 0.1)), "spark fades to orange-red")
 	var n2: Node3D = EffectManager.spawn_hit_spark(Vector3.ZERO, Vector3.UP, "kinetic", Vector3(1, 0, 0))
 	var s2: CPUParticles3D = n2.get_node_or_null("Streaks")
 	_check(s2 != null and s2.direction.is_equal_approx(Vector3(1, 0, 0)), "explicit direction honoured")

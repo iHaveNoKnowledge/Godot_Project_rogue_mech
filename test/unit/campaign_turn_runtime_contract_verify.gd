@@ -140,7 +140,10 @@ func _test_a_single_authority() -> void:
 	var source_code := _code_without_comments("res://scripts/systems/campaign_turn_executive.gd")
 	var sched_scrubbed := source_code.replace("CampaignBaseDefense.process_assault_turn", "")
 	_check(not source_code.contains("CampaignForce"), "A6: CampaignTurnExecutive has no CampaignForce coupling")
-	_check(not source_code.contains("CampaignTerritory"), "A7: CampaignTurnExecutive has no CampaignTerritory coupling")
+	# Sanctioned exception (C5-D, user-approved 2026-12-02): the passive income
+	# owner is settled at the day boundary. Any direct CampaignTerritory use fails.
+	var terr_scrubbed := source_code.replace("CampaignTerritoryIncome.", "")
+	_check(not terr_scrubbed.contains("CampaignTerritory"), "A7: CampaignTurnExecutive has no CampaignTerritory coupling")
 	_check(source_code.count("CampaignBaseDefense.process_assault_turn") == 1, "A8a: Assault-scheduling call occurs at exactly one site")
 	_check(not sched_scrubbed.contains("CampaignBase"), "A8: CampaignTurnExecutive has no other CampaignBase coupling")
 	_check(not source_code.contains("CampaignBattle"), "A9: CampaignTurnExecutive has no CampaignBattle coupling")

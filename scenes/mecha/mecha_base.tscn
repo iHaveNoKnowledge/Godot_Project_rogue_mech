@@ -64,6 +64,18 @@ mesh = SubResource("ThrusterNozzle")
 [node name="DropTankVisuals" type="Node3D" parent="Body/Backpack"]
 script = ExtResource("drop_tank_visuals")
 
+[node name="Socket_Shoulder_L" type="Marker3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.1424, 0.42, 0)
+
+[node name="Socket_Shoulder_R" type="Marker3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.1424, 0.42, 0)
+
+[node name="Socket_Neck" type="Marker3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.536, -0.16)
+
+[node name="Socket_Waist" type="Marker3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.84, 0)
+
 [node name="ArmLeft" type="Node3D" parent="." unique_id=163684479]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.1424, 4.261, 0)
 
@@ -137,3 +149,14 @@ root_node = NodePath("..")
 
 [node name="FootIKSystem" type="Node3D" parent="." unique_id=982736415]
 script = ExtResource("11_footik")
+
+[node name="LegUnit" type="Node3D" parent="."]
+
+[node name="Socket_Waist" type="Marker3D" parent="LegUnit"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.001, 0)
+
+[node name="Socket_Hip_L" type="Marker3D" parent="LegUnit"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.6384, 3.001, 0)
+
+[node name="Socket_Hip_R" type="Marker3D" parent="LegUnit"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.6384, 3.001, 0)

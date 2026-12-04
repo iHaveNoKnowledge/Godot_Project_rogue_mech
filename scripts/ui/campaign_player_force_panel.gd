@@ -2,7 +2,8 @@ class_name CampaignPlayerForcePanel
 extends Control
 
 ## ---------------------------------------------------------------------------
-## CAMPAIGN PLAYER FORCE PANEL — Phase C8-B (raise / move / station UI).
+## CAMPAIGN PLAYER FORCE PANEL — Phase C8-B (move / station UI). Squads are
+## formed in CampaignHiring (ADR 0004); this panel no longer raises detachments.
 ##
 ## Audit evidence (do not re-decide lightly):
 ##   - `campaign_node_map.gd` is the single campaign screen and builds its
@@ -34,13 +35,14 @@ var _built := false
 var _header_label: Label
 var _detachment_option: OptionButton
 var _info_label: Label
-var _raise_button: Button
 var _destination_option: OptionButton
 var _move_button: Button
 var _attack_target_option: OptionButton
 var _attack_button: Button
 var _station_button: Button
 var _unstation_button: Button
+var _lock_button: Button
+var _relief_button: Button
 var _result_label: Label
 
 
@@ -57,7 +59,7 @@ func _ready() -> void:
 
 	_header_label = Label.new()
 	_header_label.name = "HeaderLabel"
-	# Wrap: the credits / raise-cost line is wider than the sidebar.
+	# Wrap: the header line is wider than the sidebar.
 	_header_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	root.add_child(_header_label)
 
@@ -70,12 +72,6 @@ func _ready() -> void:
 	_info_label.name = "DetachmentInfo"
 	_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	root.add_child(_info_label)
-
-	_raise_button = Button.new()
-	_raise_button.name = "RaiseButton"
-	_raise_button.text = "RAISE DETACHMENT"
-	root.add_child(_raise_button)
-	_raise_button.pressed.connect(_on_raise_pressed)
 
 	_destination_option = OptionButton.new()
 	_destination_option.name = "DestinationOption"
@@ -110,6 +106,17 @@ func _ready() -> void:
 	_unstation_button.text = "UNSTATION"
 	root.add_child(_unstation_button)
 	_unstation_button.pressed.connect(_on_unstation_pressed)
+
+	# ADR 0004: lock the squad (the AI never moves it) and set its relief threshold.
+	_lock_button = Button.new()
+	_lock_button.name = "LockButton"
+	root.add_child(_lock_button)
+	_lock_button.pressed.connect(_on_lock_pressed)
+
+	_relief_button = Button.new()
+	_relief_button.name = "ReliefButton"
+	root.add_child(_relief_button)
+	_relief_button.pressed.connect(_on_relief_pressed)
 
 	_result_label = Label.new()
 	_result_label.name = "ResultLabel"
@@ -211,17 +218,6 @@ func attack_selected() -> Dictionary:
 	return _last_result.duplicate(true)
 
 
-## Raises a detachment at the player's current node using a deterministic slug.
-func raise_at_current_node() -> Dictionary:
-	var slug := "aux_%d" % (CampaignPlayerForce.get_detachments().size() + 1)
-	_last_result = CampaignPlayerForceAction.raise_player_detachment(slug)
-	if bool(_last_result.get("ok", false)):
-		_selected_force_id = str(_last_result.get("force_id", ""))
-		GlobalData.save_run()
-	refresh()
-	return _last_result.duplicate(true)
-
-
 func execute_move() -> Dictionary:
 	if _selected_force_id == "" or _selected_destination_node_id == "":
 		_last_result = {"ok": false, "reason": "no_selection"}
@@ -299,14 +295,16 @@ func _refresh_widgets() -> void:
 		return
 	_sync_destination_widget()
 	_sync_attack_widget()
-	_header_label.text = "DETACHMENTS  |  Credits: %d  |  Raise cost: %d" % [
-		int(GlobalData.currency.credits),
-		CampaignPlayerForceAction.get_raise_cost(),
-	]
+	_header_label.text = "DETACHMENTS  |  Credits: %d" % int(GlobalData.currency.credits)
 	var selected := CampaignPlayerForce.get_detachment(_selected_force_id)
+	_lock_button.disabled = selected.is_empty()
+	_relief_button.disabled = selected.is_empty()
+	if not selected.is_empty():
+		var sq := CampaignSquadPhase.get_parts(_selected_force_id)
+		_lock_button.text = "UNLOCK SQUAD" if bool(sq["locked"]) else "LOCK SQUAD"
+		_relief_button.text = "RELIEF BELOW %d%%  (+10)" % int(sq["threshold"])
 	if selected.is_empty():
 		_info_label.text = "No detachment selected"
-		_raise_button.disabled = true
 		_move_button.disabled = true
 		_attack_button.disabled = true
 		_station_button.disabled = true
@@ -314,6 +312,11 @@ func _refresh_widgets() -> void:
 	else:
 		var can_move := CampaignPlayerForceAction.get_moves_left(_selected_force_id) > 0
 		_info_label.text = CampaignPlayerForceAction.describe_detachment(_selected_force_id)
+		var parts := CampaignSquadPhase.get_parts(_selected_force_id)
+		_info_label.text += "
+READINESS %d%%  (HP %d / AMMO %d / EN %d)  RELIEF < %d%%%s" % [
+			int(parts["readiness"]), int(parts["hp"]), int(parts["ammo"]), int(parts["energy"]),
+			int(parts["threshold"]), "  LOCKED" if bool(parts["locked"]) else ""]
 		if not can_move:
 			_info_label.text += "  - moved this turn"
 		_move_button.disabled = _selected_destination_node_id == "" or not can_move
@@ -321,19 +324,7 @@ func _refresh_widgets() -> void:
 			or not CampaignPlayerForce.is_active(_selected_force_id)
 		_station_button.disabled = _stationable_base(_selected_force_id).is_empty()
 		_unstation_button.disabled = str(selected.get("base_id", "")) == ""
-		var current_node := CampaignPlayerMovement.get_current_node_id()
-		var at_current := current_node != "" and current_node == str(selected.get("node_id", ""))
-		_raise_button.disabled = not at_current \
-			or int(GlobalData.currency.credits) < CampaignPlayerForceAction.get_raise_cost()
 	_result_label.text = get_result_line()
-
-
-## True when the panel can raise a detachment right now (used by tests/UI).
-func can_raise_now() -> bool:
-	var current_node := CampaignPlayerMovement.get_current_node_id()
-	if current_node == "" or not CampaignNodeInspection.is_player_at_node(current_node):
-		return false
-	return int(GlobalData.currency.credits) >= CampaignPlayerForceAction.get_raise_cost()
 
 
 func _stationable_base(force_id: String) -> Dictionary:
@@ -390,10 +381,6 @@ func _on_destination_selected(index: int) -> void:
 	select_destination(_destination_option.get_item_text(index))
 
 
-func _on_raise_pressed() -> void:
-	raise_at_current_node()
-
-
 func _on_move_pressed() -> void:
 	execute_move()
 
@@ -412,6 +399,25 @@ func _on_station_pressed() -> void:
 
 func _on_unstation_pressed() -> void:
 	unstation()
+
+
+func _on_lock_pressed() -> void:
+	if _selected_force_id == "":
+		return
+	var locked := bool(CampaignSquadPhase.get_parts(_selected_force_id)["locked"])
+	CampaignSquadPhase.set_locked(_selected_force_id, not locked)
+	GlobalData.save_run()
+	refresh()
+
+
+## Cycles the relief threshold 0 -> 10 -> ... -> 100 -> 0.
+func _on_relief_pressed() -> void:
+	if _selected_force_id == "":
+		return
+	var t := int(CampaignSquadPhase.get_parts(_selected_force_id)["threshold"])
+	CampaignSquadPhase.set_threshold(_selected_force_id, (t + 10) % 110 if t < 100 else 0)
+	GlobalData.save_run()
+	refresh()
 
 
 ## Keeps this panel as tall as its content so parent containers never overlap it.

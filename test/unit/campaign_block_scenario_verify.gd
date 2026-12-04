@@ -88,6 +88,21 @@ func _ready() -> void:
 	_check(assign.size() == 24 and str(assign.get("blk_07")) == "terr_blk_07", "every block maps to its own territory")
 	_check(FactionSystem.has_faction("federation") and FactionSystem.has_faction("zeon"), "the block scenario uses registered factions")
 
+	# Bases (ADR 0004): a home base per side and three unowned forward bases.
+	_check(CampaignBase.get_bases().size() == 5, "the block scenario has five bases")
+	var fed_home := CampaignBase.get_base_at_node("blk_01")
+	_check(str(fed_home.get("id")) == "base_federation_home" and str(fed_home.get("controller")) == "federation", "federation has a home base on blk_01")
+	var zeon_home := CampaignBase.get_base_at_node("blk_24")
+	_check(str(zeon_home.get("id")) == "base_zeon_home" and str(zeon_home.get("controller")) == "zeon", "zeon has a home base on blk_24")
+	var fwd_ok := true
+	for nid in ["blk_12", "blk_21", "blk_09"]:
+		var fb := CampaignBase.get_base_at_node(nid)
+		if fb.is_empty() or str(fb.get("controller", "x")) != "" or not str(fb.get("id")).begins_with("base_forward_"):
+			fwd_ok = false
+	_check(fwd_ok, "three unowned forward bases sit on blk_12, blk_21 and blk_09")
+	_check(JSON.stringify(scn.get("initial_base_specs")) == JSON.stringify(fresh.get("initial_base_specs")), "saved bases match a fresh generation")
+	CampaignBase.clear()
+
 	CampaignNodeRegistry.clear()
 	CampaignTerritory.clear()
 	CampaignForce.clear()

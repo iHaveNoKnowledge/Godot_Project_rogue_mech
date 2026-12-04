@@ -55,6 +55,11 @@ static func apply_rest(mecha: Node3D, v: Dictionary) -> void:
 		var n := mecha.get_node_or_null(String(path)) as Node3D
 		if n != null:
 			n.position = rest[path]
+	# Socket markers (Body/Socket_*, LegUnit/Socket_*) follow the same data,
+	# so the scene always shows the sockets its rest was derived from.
+	var sockets: Dictionary = v.get("sockets", {})
+	if not sockets.is_empty():
+		MechSocketLayout.apply_markers(mecha, sockets.get("body", {}), sockets.get("legs", {}))
 
 
 static func apply_footik(mecha: Node3D, v: Dictionary) -> void:

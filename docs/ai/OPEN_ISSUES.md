@@ -182,6 +182,7 @@ Source design: `docs/ai/C5_CAMPAIGN_TERRITORY_TURFWAR_PLAN.md` (Section 4.3 and 
 - **Options:** (a) approve a one-file allowlist entry for `campaign_mission_registry.gd`; (b) rename the owner; (c) narrow the pattern.
 
 ### Issue C5-9: Rare persistence flake
+- **2026-12-04:** `campaign_turn_player_entry_verify` failed once in a full regression at `[U] Load run succeeds` and `[U] Turn survives save/load exactly`. It passed three runs in isolation, `run_tests.sh`, and a second full regression (131/131). Same kind of flake as above; the cause is still unknown.
 - **Status:** OPEN, unexplained.
 - In one full regression run, `campaign_c5_persistence_verify` restored an empty node registry and empty territories after `load_run`. It passed on repeat runs and when run in the same order as the failing run. The root cause is not known.
 
@@ -212,11 +213,36 @@ Source design: `docs/ai/C5_CAMPAIGN_TERRITORY_TURFWAR_PLAN.md` (Section 4.3 and 
 - **Step 2 (move by clicking): RESOLVED (C5-TOK2).** Moves go through the detachment panel and the convoy's TRAVEL.
 - **Move limit: RESOLVED (C5-TOK3).** User decision 2026-12-02: each squad and the convoy move one block per campaign turn, and moving costs nothing. `CampaignMoveLedger` counts moves per turn; the player orders `CampaignPlayerForceAction.order_move` and `CampaignPlayerMovement.order_move` enforce it. The one-hop primitives stay unlimited for internal callers; a guard test keeps player UI on the orders.
 - **Step 3 (Outland arrivals): RESOLVED (C5-TOK4).** User decision 2026-12-02: a small owner may create NPC squads during play. `CampaignArrivals` holds the scenario's arrival schedule (`ScenarioDefinition.scheduled_arrival_specs`) and registers each squad through `CampaignForce.register_force` when its turn begins. block_frontier: Outland enters at blk_03 on turn 3 and at blk_10 on turn 6 (2 units, 20 strength each, PROVISIONAL). This is a fixed schedule, not random events: a strategic event system is still C9.
-- **Open decision (ADR 0003):** ADR 0003 (Proposed, written in parallel the same day) describes a different time model: a shared pool of about 3 to 4 action points per day, where moving one block costs one point. Its point 4 still says moves are unlimited, which C5-TOK3 has since changed. The design owner must choose: per-unit moves (built) or a shared daily action-point pool. All player moves go through the two `order_move` functions, so either model only changes `CampaignMoveLedger` and those two orders.
-- **Follow-ups (not started):** arrived squads do not move (NPC squads have no AI yet); Outland is NEUTRAL to everyone in block_frontier, so the player cannot attack it; Outland's yellow is close to the convoy's gold on the map (the shapes differ).
+- **Decision made (ADR 0004, 2026-12-02):** the pilot gets 4 action points per turn, and squads keep one hop per turn without spending them. The convoy's one move per turn (C5-TOK3) will be replaced by action points. The earlier conflict note follows. ADR 0003 (Proposed, written in parallel the same day) describes a different time model: a shared pool of about 3 to 4 action points per day, where moving one block costs one point. Its point 4 still says moves are unlimited, which C5-TOK3 has since changed. The design owner must choose: per-unit moves (built) or a shared daily action-point pool. All player moves go through the two `order_move` functions, so either model only changes `CampaignMoveLedger` and those two orders.
+- **Follow-ups:**
+  - Arrived squads do not move yet. NPC squads have no AI; this is ADR 0004 step 6.
+  - **Resolved 2026-12-02 (C5-MAPREAD):** Outland is now hostile to every faction in block_frontier.
+  - **Resolved 2026-12-02 (C5-MAPREAD):** map colours follow faction slots (the player is always blue, then red, green, yellow), so the convoy and Outland no longer look alike.
+  - Recorded for the battle scene (not started): mass-production mechs keep their default paint, custom mechs may use custom paint, and a squad leader gets red (or another standout colour) shoulder armour.
+
+### Issue C5-21: Pilots replace Grunts (ADR 0005, accepted 2026-12-04)
+- **Status:** OPEN, not implemented. Grunts become pilots with HP. The pilot is the only troop; the cap stays at 20 per base; the squad leader's trait sets the break point; rounds use random-target shots until HP is 0. Replaces the Grunt rules in C5-E/F/G and the flat hire buttons. Build order is in ADR 0005.
+
+### Issue C5-19: ADR 0004 not implemented yet
+- **Status:** OPEN (design accepted 2026-12-02, no code yet). ADR 0004 sets the turn phases (War, Pilot, Squad, Enemy), the pilot's 4 action points, hiring Grunts at bases, forming Squads, Readiness and Relief, Supply Lines, and bases on `block_frontier`. It lists a six-step build order. It replaces C5-TOK3 (convoy move), C5-10 (Battle Segments), the HIRE/COMMIT buttons in the Turf War panel, and RAISE DETACHMENT (C8-B). Each replaced behaviour needs a regression test when it changes.
+- **Progress:** step 1 is partly done (2026-12-02).
+  - Bases on block_frontier: federation home on blk_01, Zeon home on blk_24, three unowned forward bases on blk_12, blk_21 and blk_09 (`campaign_block_scenario_verify` 24/24).
+  - Pilot action points: `CampaignPilotPoints` gives 4 per turn. The convoy move, map orders, claim, Turf War start and SEND MECHA each cost 1 point through `run_order` / `dispatch_order`. The convoy no longer uses `CampaignMoveLedger` (`campaign_pilot_points_verify` 30/30).
+  - Hiring and forming squads: `CampaignHiring` (`campaign_hiring_verify` 20/20). Hire from any held base, cap 20 per held base counting squads and the garrison, squads of 1-10 Grunts at 10 strength each. The Turf War panel's HIRE/COMMIT is gone.
+  - RAISE DETACHMENT is retired from the UI (2026-12-03): the panel no longer has the button, and `raise_player_detachment` stays as an internal primitive, guarded by `campaign_player_force_action_verify`.
+  - Squad phase (2026-12-03): `CampaignSquadPhase` runs at END TURN. Readiness (HP 50 / ammo 30 / energy 20), relief threshold (default 40%), lock, walking one hop toward the nearest held base, paid refill at base, and joining a war on the squad's block. `campaign_squad_phase_verify` 23/23.
+  - Joined squads now STAY on the map and fight in the war. Their units count in the war, round and auto-battle losses are shared back onto them (`CampaignTurfWarManager._apply_attacker_losses`), and each END TURN in a war costs them 10 points per part (`SIEGE_WEAR_PER_TURN`). When the war is decided they are free again.
+  - Pilot pool built 2026-12-04 (`CampaignPilotPool`): pay credits (60 each by default) to hire pilots, choose how many up to the cap (2 per held base; base upgrades and perks will add to it via `extra_capacity`). Hired pilots are generated by `PilotGenerator.generate_hire_pool` (random name, trait, perk). A pooled pilot can lead a squad, which takes the pilot's trait and so its break point. `campaign_pilot_pool_verify` 13/13. Not yet built: pilots dying, healing, and the pilot's own HP; base upgrades raising the cap.
+  - Built 2026-12-04: break point from the leader's trait (`AIPilotTraits` flee threshold; aggressive 10%, cautious 45%, standard 25%). A broken, unlocked squad leaves its war (`CampaignTurfWarManager.withdraw_squad`) and falls back to the nearest base; at base it refills. Checked by `campaign_squad_phase_verify` (K). No UI yet to set the leader's trait.
+  - Decided 2026-12-04: squads' repair costs come from the central SUPPLY pool (built as the base refill).
+  - Still open: a squad's units are not returned to the Manpower Pool when it dies; the war's `mecha` battle result does not yet write squad readiness; supply-line cuts and the ambush roll are not built. The panel now has LOCK / UNLOCK SQUAD and a RELIEF threshold button (steps 0 to 100 by 10), checked in `campaign_squad_phase_verify` (I).
+
+### Issue C5-20: A test overwrites the player's save file
+- **Status:** OPEN. During a full regression run, some suite writes `user://savegame.json` and does not restore it: it clears `active_hangar_mech_id` and regenerates armour uids. Running tests on a machine with a real save changes that save. Find the suite and make it back up and restore the save, like the campaign suites do.
 
 ### Issue C5-18: Route lines cross other blocks
-- **Status:** OPEN (visual). Routes are drawn centre to centre, so some lines pass over other blocks. A cleaner look would draw each route through the street the two blocks share. Topology is correct; only the drawing is affected.
+- **Status:** RESOLVED 2026-12-02 (C5-MAPREAD). An exact geometry check on the current map found no centre-to-centre line actually crossing a third block's outline. The lines did cut diagonally across street corners, so it was hard to see which street linked two blocks. Each route now runs from the block centre to its edge, crosses the shared street straight across, and runs on to the other centre (`CampaignMapBlocks.route_path`). `campaign_map_readability_verify` checks every route and finds no crossings.
+- **Remaining:** the Detachments panel still uses its own large fonts. ADR 0004 step 1 rebuilds it as squad management.
 
 ---
 

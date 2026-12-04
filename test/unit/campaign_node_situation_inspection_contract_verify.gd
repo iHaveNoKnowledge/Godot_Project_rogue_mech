@@ -259,6 +259,9 @@ func _test_j_canonical_depot_coexistence() -> void:
 
 	RunStartSystem.start_campaign_scenario("frontier_skirmish", FrontierFixture.catalog())
 	GlobalData.board.current_tile = Vector2i(5, 3) # at depot
+	# The strategic node id is the player position authority (C2.6); the board
+	# tile alone is only a fallback when no node id is set.
+	CampaignPlayerMovement.set_current_node_id("node_frontier_depot")
 
 	var result := CampaignNodeInspection.inspect_node("node_frontier_depot")
 	_check(bool(result.get("ok", false)), "J1: Canonical depot inspects successfully")

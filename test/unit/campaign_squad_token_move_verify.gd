@@ -189,10 +189,19 @@ func _test_convoy(map) -> void:
 	_check(str(mv.get("action")) == "moved" and CampaignPlayerMovement.get_current_node_id() == dest, "clicking a green block moves the convoy there (%s)" % dest)
 	_check(_token_pos(map, CampaignSquadTokens.CONVOY_ID).is_equal_approx(_node_pos(dest) + CampaignSquadTokens.CONVOY_OFFSET), "the convoy marker follows the convoy")
 	_check(map.get_selected_node_id() == dest, "the convoy's new block is selected")
-	_check(_token_spent(map, CampaignSquadTokens.CONVOY_ID), "the convoy that moved is marked spent")
-	var second: Dictionary = map.travel_to_node("blk_01")
-	_check(str(second.get("reason")) == "already_moved_this_turn" and CampaignPlayerMovement.get_current_node_id() == dest, "the convoy cannot travel twice in one turn")
-	_check(map._feedback_label.text.contains("already moved this turn"), "the refused travel says the convoy already moved this turn")
+	# ADR 0004: the convoy (the pilot) pays one action point per hop, 4 per turn.
+	_check(not _token_spent(map, CampaignSquadTokens.CONVOY_ID), "after one hop the convoy still has points and is not spent")
+	_check(map._header_turn_label.text.contains("PILOT AP 3/4"), "the header shows 3 of 4 pilot points left")
+	for target in ["blk_01", dest, "blk_01"]:
+		map.travel_to_node(target)
+	_check(CampaignPlayerMovement.get_current_node_id() == "blk_01" and CampaignPilotPoints.points_left() == 0, "four hops use all 4 pilot points")
+	_check(_token_spent(map, CampaignSquadTokens.CONVOY_ID), "a convoy with no points left is marked spent")
+	var fifth: Dictionary = map.travel_to_node(dest)
+	_check(str(fifth.get("reason")) == "no_action_points" and CampaignPlayerMovement.get_current_node_id() == "blk_01", "a fifth hop in one turn is refused")
+	_check(map._feedback_label.text.contains("no action points"), "the refused travel says the pilot has no action points left")
+	map.handle_map_click(_token_pos(map, CampaignSquadTokens.CONVOY_ID))
+	_check(map.get_move_targets().is_empty(), "a convoy with no points left shows no green blocks")
+	map.cancel_token_pick()
 
 
 func _test_enemy_token(map) -> void:

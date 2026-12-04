@@ -33,6 +33,25 @@
 
 ---
 
+## 1b. Socket แบบ Gunpla (ADR 0006)
+
+body กับ leg unit ต้องมี socket ครบเสมอ แขน ขา และหัวจะเสียบเข้าที่ socket เหล่านี้
+
+| ชิ้น | socket ที่ต้องมี | พิกัด |
+| --- | --- | --- |
+| Body | `Socket_Shoulder_L`, `Socket_Shoulder_R`, `Socket_Neck`, `Socket_Waist` | วัดจาก pivot ของ body |
+| Leg unit | `Socket_Waist`, `Socket_Hip_L`, `Socket_Hip_R` | วัดจากพื้นใต้เท้า (y = 0) |
+
+- **ขาเป็นตัวกำหนดความสูง:** ตำแหน่ง body = `Socket_Waist` ของขา ลบ `Socket_Waist` ของ body
+  ส่วนแขนและหัววางต่อจาก socket ของ body ห้ามกำหนดความสูงของชิ้นที่อยู่เหนือเอวเอง
+- ใน Blender ให้ใส่ Empty ตั้งชื่อตามตารางนี้ทุกตัว ตอน import Godot จะได้ Node3D ชื่อเดียวกัน
+  (อ่านได้ด้วย `MechSocketLayout.sockets_from_scene`)
+- ค่า socket ของแต่ละ frame อยู่ใน `FrameVariantData` (`BODY_SOCKETS_*`, `LEG_UNIT_SOCKETS_*`)
+  ตาราง `*_REST` สร้างจาก socket อัตโนมัติ ห้ามแก้ตารางนี้ด้วยมือ
+- ใน `mecha_base.tscn` จะเห็น marker อยู่ที่ `Body/Socket_*` และ `LegUnit/Socket_*`
+
+---
+
 ## 2. วิธีที่เกมรู้จัก "พาร์ตหนึ่งชิ้น" — ไฟล์ ArmorPart
 
 ทุกพาร์ตถูกนิยามด้วยไฟล์ Resource ชนิด `ArmorPart`

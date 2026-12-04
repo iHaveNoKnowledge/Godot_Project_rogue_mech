@@ -151,6 +151,19 @@ static func dispatch_intent(intent: Dictionary) -> Dictionary:
 	}
 
 
+## Player-facing ORDER (ADR 0004): the same dispatch, paid for with the
+## pilot's action points. The intent is validated first, so a bad order keeps
+## its own reason; then CampaignPilotPoints.run_order refuses it with
+## "no_action_points" or runs dispatch_intent and charges the cost only on
+## success. dispatch_intent itself stays unlimited for internal callers.
+static func dispatch_order(intent: Dictionary) -> Dictionary:
+	var validation := validate_intent(intent)
+	if not bool(validation.get("ok", false)):
+		return validation
+	var action_id := str(intent.get("action_id", "")).strip_edges()
+	return CampaignPilotPoints.run_order(action_id, func() -> Dictionary: return dispatch_intent(intent))
+
+
 ## Records the strategic exposure of one successfully committed action
 ## (C4-B6). Values follow the C4 design exposure matrix (provisional
 ## balance values, documented here — not balanced game design):

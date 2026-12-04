@@ -130,10 +130,12 @@ func _test_fills_whole_blocks() -> void:
 
 func _test_styles() -> void:
 	var layout := _layout()
-	var fed: Color = FactionSystem.get_faction_paint("federation")["base"]
+	# Map slot colour (user decision 2026-12-02): the player is blue on the map;
+	# battle paint is no longer used for block tints.
+	var fed: Color = CampaignMapColors.color_for("federation")
 	var alpha_fill: Color = _entry(layout, "blk_01").get("fill", Color())
 	_check(absf(alpha_fill.r - fed.r) < 0.001 and absf(alpha_fill.g - fed.g) < 0.001 and absf(alpha_fill.b - fed.b) < 0.001,
-		"controlled block fill uses federation faction colour")
+		"controlled block fill uses the player's map colour")
 	_check(absf(alpha_fill.a - CampaignTerritoryVisualizer.CONTROLLED_FILL_ALPHA) < 0.001, "controlled block fill uses the controlled alpha")
 	_check(_entry(layout, "blk_10").get("fill") == CampaignTerritoryVisualizer.CONTESTED_FILL, "contested block uses the warning amber")
 	var neutral := CampaignTerritoryVisualizer.style_for({"control": CampaignTerritory.ControlState.UNCONTROLLED, "controller": ""})

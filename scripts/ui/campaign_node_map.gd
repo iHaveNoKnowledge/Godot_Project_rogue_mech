@@ -36,6 +36,8 @@ const CampaignC5Balance = preload("res://scripts/data/campaign_c5_balance.gd")
 const FactionSystem = preload("res://scripts/systems/faction_system.gd")
 const CampaignTerritoryClaimAction = preload("res://scripts/systems/campaign_territory_claim_action.gd")
 const CampaignBase = preload("res://scripts/systems/campaign_base.gd")
+const MonoTacticalStyle = preload("res://scripts/ui/mono_tactical_style.gd")
+const CampaignHiring = preload("res://scripts/systems/campaign_hiring.gd")
 const CampaignResupplyAction = preload("res://scripts/systems/campaign_resupply_action.gd")
 const CampaignTradeAction = preload("res://scripts/systems/campaign_trade_action.gd")
 
@@ -43,13 +45,13 @@ const FONT_SEMIBOLD = preload("res://resources/fonts/ChakraPetch-SemiBold.ttf")
 const FONT_MEDIUM = preload("res://resources/fonts/ChakraPetch-Medium.ttf")
 const FONT_REGULAR = preload("res://resources/fonts/ChakraPetch-Regular.ttf")
 
-const COLOR_BG = Color(0.05, 0.05, 0.06, 1.0)
-const COLOR_PANEL_BG = Color(0.08, 0.09, 0.10, 0.95)
-const COLOR_BORDER = Color(0.20, 0.22, 0.25, 1.0)
-const COLOR_BORDER_HIGHLIGHT = Color(0.20, 0.70, 0.90, 1.0)
-const COLOR_TEXT_MAIN = Color(0.92, 0.94, 0.96, 1.0)
-const COLOR_TEXT_MUTED = Color(0.55, 0.58, 0.62, 1.0)
-const COLOR_REACHABLE = Color(0.18, 0.75, 0.85, 1.0)
+const COLOR_BG = MonoTacticalStyle.BG
+const COLOR_PANEL_BG = Color(0.09, 0.09, 0.09, 0.97)
+const COLOR_BORDER = MonoTacticalStyle.HAIRLINE
+const COLOR_BORDER_HIGHLIGHT = MonoTacticalStyle.HAIRLINE_STRONG
+const COLOR_TEXT_MAIN = MonoTacticalStyle.TEXT_MAIN
+const COLOR_TEXT_MUTED = MonoTacticalStyle.TEXT_MUTED
+const COLOR_REACHABLE = Color(0.72, 0.74, 0.76, 0.9)
 const COLOR_CURRENT_PLAYER = Color(0.95, 0.78, 0.25, 1.0)
 const COLOR_UNREACHABLE = Color(0.35, 0.38, 0.42, 1.0)
 const COLOR_SUCCESS = Color(0.28, 0.85, 0.45, 1.0)
@@ -96,6 +98,7 @@ var _picked_token_id: String = ""
 const CONVOY_TOKEN_ID := CampaignSquadTokens.CONVOY_ID
 ## Shown when a unit that already moved this turn is picked or ordered.
 const MOVED_THIS_TURN_TEXT := "%s has already moved this turn. End the turn to move again."
+const NO_POINTS_TEXT := "The pilot has no action points left. End the turn to continue."
 var _territory_title: Label
 var _territory_info: Label
 var _territory_buttons: VBoxContainer
@@ -247,11 +250,7 @@ func _create_ui_structure() -> void:
 	sidebar_scroll.add_child(sidebar_vbox)
 
 	# --- Sidebar Section 1: Selected Node Header & Situation ---
-	var sec1_label := Label.new()
-	sec1_label.text = "LOCATION INTELLIGENCE"
-	sec1_label.add_theme_font_override("font", FONT_SEMIBOLD)
-	sec1_label.add_theme_font_size_override("font_size", 11)
-	sec1_label.add_theme_color_override("font_color", COLOR_TEXT_MUTED)
+	var sec1_label := _hud_section_label("LOCATION INTELLIGENCE")
 	sidebar_vbox.add_child(sec1_label)
 
 	_info_title = Label.new()
@@ -295,11 +294,7 @@ func _create_ui_structure() -> void:
 	sidebar_vbox.add_child(_create_separator())
 
 	# --- Sidebar Section 2: Strategic Navigation & Actions ---
-	var sec2_label := Label.new()
-	sec2_label.text = "STRATEGIC OPERATIONS"
-	sec2_label.add_theme_font_override("font", FONT_SEMIBOLD)
-	sec2_label.add_theme_font_size_override("font_size", 11)
-	sec2_label.add_theme_color_override("font_color", COLOR_TEXT_MUTED)
+	var sec2_label := _hud_section_label("STRATEGIC OPERATIONS")
 	sidebar_vbox.add_child(sec2_label)
 
 	_travel_button = _create_button("TRAVEL TO NODE", true, false, Vector2(0, 36))
@@ -322,11 +317,7 @@ func _create_ui_structure() -> void:
 	sidebar_vbox.add_child(_create_separator())
 
 	# --- Sidebar Section 2b: Player Detachments (Phase C8-B) ---
-	var sec_forces_label := Label.new()
-	sec_forces_label.text = "YOUR DETACHMENTS"
-	sec_forces_label.add_theme_font_override("font", FONT_SEMIBOLD)
-	sec_forces_label.add_theme_font_size_override("font_size", 11)
-	sec_forces_label.add_theme_color_override("font_color", COLOR_TEXT_MUTED)
+	var sec_forces_label := _hud_section_label("YOUR DETACHMENTS")
 	sidebar_vbox.add_child(sec_forces_label)
 
 	_player_force_panel = CampaignPlayerForcePanel.new()
@@ -336,11 +327,7 @@ func _create_ui_structure() -> void:
 	_player_force_panel.refreshed.connect(_on_player_force_panel_refreshed)
 
 	# --- Sidebar Section 3: Campaign Turn Progression ---
-	var sec3_label := Label.new()
-	sec3_label.text = "CAMPAIGN SIMULATION"
-	sec3_label.add_theme_font_override("font", FONT_SEMIBOLD)
-	sec3_label.add_theme_font_size_override("font_size", 11)
-	sec3_label.add_theme_color_override("font_color", COLOR_TEXT_MUTED)
+	var sec3_label := _hud_section_label("CAMPAIGN SIMULATION")
 	sidebar_vbox.add_child(sec3_label)
 
 	_turn_label = Label.new()
@@ -382,7 +369,8 @@ func _update_header() -> void:
 		var s_id := GlobalData.current_campaign_scenario_id if GlobalData else ""
 		_header_scenario_label.text = "SCENARIO: %s" % (s_id.to_upper() if s_id != "" else "TACTICAL CAMPAIGN")
 	if _header_turn_label:
-		_header_turn_label.text = "TURN: %d" % CampaignTurnExecutive.get_turn()
+		_header_turn_label.text = "TURN: %d  ·  PILOT AP %d/%d" % [
+			CampaignTurnExecutive.get_turn(), CampaignPilotPoints.points_left(), CampaignPilotPoints.points_per_turn()]
 	# The sidebar turn line was set once to "Turn: 1" and never updated.
 	if _turn_label:
 		_turn_label.text = "Turn: %d" % CampaignTurnExecutive.get_turn()
@@ -537,14 +525,26 @@ func _rebuild_routes_data() -> void:
 			_rendered_routes.append({ "a": a, "b": b })
 
 
+## HUD section heading for the sidebar: "// TITLE", bright, semibold, 11 px.
+func _hud_section_label(text: String) -> Label:
+	var lbl := Label.new()
+	lbl.text = "// " + text
+	lbl.add_theme_font_override("font", FONT_SEMIBOLD)
+	lbl.add_theme_font_size_override("font_size", 11)
+	lbl.add_theme_color_override("font_color", Color(0.85, 0.85, 0.85, 1.0))
+	return lbl
+
+
 func _on_map_canvas_draw() -> void:
+	MonoTacticalStyle.draw_glow(_map_canvas, _map_canvas.size)
+	MonoTacticalStyle.draw_tactical_grid(_map_canvas, _map_canvas.size)
 	if not _map_canvas:
 		return
 
 	var player_node_id := CampaignPlayerMovement.get_current_node_id()
 	# Routes out of the convoy's block are drawn cyan ("you can travel here")
-	# only while the convoy still has its move this turn.
-	var convoy_can_move := CampaignMoveLedger.can_move(CampaignMoveLedger.CONVOY_ID)
+	# only while the pilot can still pay for a move (ADR 0004 action points).
+	var convoy_can_move := CampaignPilotPoints.can_afford("move")
 
 	# Draw block-based territory layer (read-only; beneath routes)
 	var district_layout := CampaignTerritoryVisualizer.build_layout(
@@ -561,8 +561,7 @@ func _on_map_canvas_draw() -> void:
 		if not _rendered_nodes.has(a_id) or not _rendered_nodes.has(b_id):
 			continue
 
-		var pos_a: Vector2 = _rendered_nodes[a_id]["position"]
-		var pos_b: Vector2 = _rendered_nodes[b_id]["position"]
+		var path := get_route_path(a_id, b_id)
 
 		var is_connected_to_player := convoy_can_move and (a_id == player_node_id or b_id == player_node_id)
 		var is_selected_route := (is_connected_to_player and (a_id == _selected_node_id or b_id == _selected_node_id))
@@ -571,16 +570,16 @@ func _on_map_canvas_draw() -> void:
 		var line_width := 2.0
 
 		if is_selected_route:
-			line_color = Color(0.35, 0.95, 1.0, 1.0)
+			line_color = Color(1.0, 1.0, 1.0, 1.0)
 			line_width = 4.0
 		elif is_connected_to_player:
 			line_color = COLOR_REACHABLE
 			line_width = 3.0
 
-		_map_canvas.draw_line(pos_a, pos_b, line_color, line_width, true)
+		_map_canvas.draw_polyline(path, line_color, line_width, true)
 
-		# Midpoint waypoint indicator
-		var mid := (pos_a + pos_b) * 0.5
+		# Waypoint indicator: the street crossing (or the midpoint of a straight line)
+		var mid := (path[1] + path[2]) * 0.5 if path.size() == 4 else (path[0] + path[path.size() - 1]) * 0.5
 		_map_canvas.draw_circle(mid, 3.0, line_color)
 
 	# With a token picked, outline where it can move (green); otherwise outline
@@ -612,6 +611,26 @@ func _on_map_canvas_draw() -> void:
 	CampaignSquadTokens.draw(_map_canvas, tokens, FONT_SEMIBOLD)
 
 
+## Points used to draw the route between two rendered nodes. Two blocks of the
+## block map get a path through their shared street (C5-18), so the line never
+## crosses a third block; anything else is a straight line between the nodes.
+func get_route_path(a_id: String, b_id: String) -> PackedVector2Array:
+	if _is_block_node(a_id) and _is_block_node(b_id):
+		var ba := {}
+		var bb := {}
+		for b in _map_blocks():
+			var bid := str((b as Dictionary).get("id", ""))
+			if bid == a_id:
+				ba = b
+			elif bid == b_id:
+				bb = b
+		if not ba.is_empty() and not bb.is_empty():
+			return CampaignMapBlocks.route_path(ba, bb)
+	if not _rendered_nodes.has(a_id) or not _rendered_nodes.has(b_id):
+		return PackedVector2Array()
+	return PackedVector2Array([_rendered_nodes[a_id]["position"], _rendered_nodes[b_id]["position"]])
+
+
 func _draw_block_outline(block: Dictionary, color: Color, width: float) -> void:
 	var outline: PackedVector2Array = block["polygon"]
 	var closed := outline.duplicate()
@@ -625,8 +644,10 @@ func _draw_block_outline(block: Dictionary, color: Color, width: float) -> void:
 func get_squad_tokens() -> Array:
 	var spent := {}
 	for mid in CampaignMoveLedger.get_spent_ids():
-		var token_id := CONVOY_TOKEN_ID if str(mid) == CampaignMoveLedger.CONVOY_ID else str(mid)
-		spent[token_id] = true
+		spent[str(mid)] = true
+	# The convoy is spent when the pilot cannot pay for another move.
+	if not CampaignPilotPoints.can_afford("move"):
+		spent[CONVOY_TOKEN_ID] = true
 	return CampaignSquadTokens.build_tokens(
 		_token_positions(),
 		CampaignForce.get_forces(),
@@ -913,7 +934,7 @@ func travel_to_node(destination_node_id: String) -> Dictionary:
 			_feedback_label.add_theme_color_override("font_color", COLOR_TEXT_MUTED)
 		return fail_res
 
-	# The player-facing order: one hop per campaign turn (CampaignMoveLedger).
+	# The player-facing order: one hop for one pilot action point (ADR 0004).
 	var receipt := CampaignPlayerMovement.order_move(destination_node_id)
 	if bool(receipt.get("ok", false)) and bool(receipt.get("changed", false)):
 		if _feedback_label:
@@ -927,8 +948,8 @@ func travel_to_node(destination_node_id: String) -> Dictionary:
 	else:
 		var reason := str(receipt.get("reason", "failed"))
 		if _feedback_label:
-			if reason == "already_moved_this_turn":
-				_feedback_label.text = MOVED_THIS_TURN_TEXT % "The convoy"
+			if reason == "no_action_points":
+				_feedback_label.text = NO_POINTS_TEXT
 			else:
 				_feedback_label.text = "Travel rejected: %s" % reason
 			_feedback_label.add_theme_color_override("font_color", COLOR_DANGER)
@@ -943,7 +964,8 @@ func travel_to_node(destination_node_id: String) -> Dictionary:
 
 func dispatch_node_action(action_id: String, payload: Dictionary = {}) -> Dictionary:
 	var intent := CampaignPlayerDispatch.create_intent(action_id, _selected_node_id, payload)
-	var result := CampaignPlayerDispatch.dispatch_intent(intent)
+	# Player-facing order: costs pilot action points (ADR 0004).
+	var result := CampaignPlayerDispatch.dispatch_order(intent)
 	_last_action_result = result.duplicate(true)
 
 	if bool(result.get("ok", false)):
@@ -953,7 +975,10 @@ func dispatch_node_action(action_id: String, payload: Dictionary = {}) -> Dictio
 		refresh_map()
 	else:
 		var reason := str(result.get("reason", "failed"))
-		_feedback_label.text = "Action '%s' rejected: %s" % [action_id.to_upper(), reason]
+		if reason == "no_action_points":
+			_feedback_label.text = NO_POINTS_TEXT
+		else:
+			_feedback_label.text = "Action '%s' rejected: %s" % [action_id.to_upper(), reason]
 		_feedback_label.add_theme_color_override("font_color", COLOR_DANGER)
 
 	return result
@@ -1132,33 +1157,9 @@ func _create_button(text: String, is_primary: bool = false, is_ghost: bool = fal
 	btn.mouse_filter = Control.MOUSE_FILTER_STOP
 	btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
 
-	var bg := Color(0.10, 0.11, 0.12, 1.0)
-	var border := COLOR_BORDER
-	var text_col := COLOR_TEXT_MAIN
-
-	if is_primary:
-		bg = Color(0.12, 0.22, 0.28, 1.0)
-		border = COLOR_REACHABLE
-		text_col = Color(0.95, 0.98, 1.0, 1.0)
-	elif is_ghost:
-		bg = Color(0, 0, 0, 0)
-		border = Color(0, 0, 0, 0)
-		text_col = COLOR_TEXT_MUTED
-
-	var normal := _create_flat_stylebox(bg, border, 0, 1)
-	var hover := _create_flat_stylebox(bg.lightened(0.15) if not is_ghost else Color(0.15, 0.15, 0.15, 1.0), COLOR_BORDER_HIGHLIGHT, 0, 1)
-	var pressed := _create_flat_stylebox(bg.lightened(0.25), COLOR_BORDER_HIGHLIGHT, 0, 1)
-	var disabled := _create_flat_stylebox(Color(0.06, 0.06, 0.06, 1.0), Color(0.12, 0.12, 0.12, 1.0), 0, 1)
-
-	btn.add_theme_stylebox_override("normal", normal)
-	btn.add_theme_stylebox_override("hover", hover)
-	btn.add_theme_stylebox_override("pressed", pressed)
-	btn.add_theme_stylebox_override("disabled", disabled)
-	btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-
+	MonoTacticalStyle.style_button(btn, "primary" if is_primary else ("ghost" if is_ghost else "normal"))
 	btn.add_theme_font_override("font", FONT_MEDIUM)
 	btn.add_theme_font_size_override("font_size", 11)
-	btn.add_theme_color_override("font_color", text_col)
 
 	return btn
 
@@ -1197,9 +1198,16 @@ func _create_separator() -> HSeparator:
 # -----------------------------------------------------------------------------
 func _build_territory_panel() -> Control:
 	var box := VBoxContainer.new()
+	# Same fonts and sizes as the rest of the sidebar (title 14, details 11).
 	_territory_title = Label.new()
+	_territory_title.add_theme_font_override("font", FONT_SEMIBOLD)
+	_territory_title.add_theme_font_size_override("font_size", 14)
+	_territory_title.add_theme_color_override("font_color", COLOR_TEXT_MAIN)
 	box.add_child(_territory_title)
 	_territory_info = Label.new()
+	_territory_info.add_theme_font_override("font", FONT_REGULAR)
+	_territory_info.add_theme_font_size_override("font_size", 11)
+	_territory_info.add_theme_color_override("font_color", COLOR_TEXT_MAIN)
 	_territory_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(_territory_info)
 	_territory_buttons = VBoxContainer.new()
@@ -1234,10 +1242,12 @@ func handle_map_click(pos: Vector2) -> Dictionary:
 			cancel_token_pick()
 			return {"action": "unpicked", "token_id": tid}
 		pick_token(tid)
-		var left := CampaignMoveLedger.moves_left(_ledger_id(tid))
+		var left := _moves_left(tid)
 		if left <= 0 and _feedback_label:
-			var who := "The convoy" if tid == CONVOY_TOKEN_ID else "Squad %s" % tid
-			_feedback_label.text = MOVED_THIS_TURN_TEXT % who
+			if tid == CONVOY_TOKEN_ID:
+				_feedback_label.text = NO_POINTS_TEXT
+			else:
+				_feedback_label.text = MOVED_THIS_TURN_TEXT % ("Squad %s" % tid)
 			_feedback_label.add_theme_color_override("font_color", COLOR_TEXT_MUTED)
 		return {"action": "picked", "token_id": tid, "moves_left": left}
 
@@ -1284,14 +1294,15 @@ func get_picked_token_id() -> String:
 
 
 ## Nodes the picked token can move to now: one route hop from where it is.
-## Empty when nothing is picked, the picked squad cannot move, or it already
-## used its move this turn (CampaignMoveLedger).
+## Empty when nothing is picked, the picked squad cannot move, it already used
+## its move this turn (CampaignMoveLedger), or (convoy) the pilot has no action
+## point left for a move.
 func get_move_targets() -> Array:
 	if _picked_token_id == "":
 		return []
 	if _picked_token_id != CONVOY_TOKEN_ID and not CampaignPlayerForce.is_active(_picked_token_id):
 		return []
-	if not CampaignMoveLedger.can_move(_ledger_id(_picked_token_id)):
+	if _moves_left(_picked_token_id) <= 0:
 		return []
 	var node_id := _node_of_token(_picked_token_id)
 	if node_id == "" or not CampaignNodeRegistry.has_node(node_id):
@@ -1339,9 +1350,13 @@ func move_picked_token(destination_node_id: String) -> Dictionary:
 	return receipt
 
 
-## Map token id -> CampaignMoveLedger unit id (only the convoy differs).
-func _ledger_id(token_id: String) -> String:
-	return CampaignMoveLedger.CONVOY_ID if token_id == CONVOY_TOKEN_ID else token_id
+## Moves a token can still make this turn: the convoy as many as the pilot's
+## points pay for, a squad what CampaignMoveLedger allows (one hop per turn).
+func _moves_left(token_id: String) -> int:
+	if token_id == CONVOY_TOKEN_ID:
+		var cost := CampaignPilotPoints.cost_of("move")
+		return CampaignPilotPoints.points_left() / cost if cost > 0 else 99
+	return CampaignMoveLedger.moves_left(token_id)
 
 
 func _node_of_token(token_id: String) -> String:
@@ -1407,6 +1422,7 @@ func _refresh_territory_panel() -> void:
 
 
 func _build_idle_buttons(tid: String) -> void:
+	_build_hiring_buttons()
 	var claim := CampaignTerritoryClaimAction.check_claim(tid)
 	if bool(claim.get("ok", false)):
 		var claim_btn := _create_button("CLAIM TERRITORY (%d cr)" % int(claim.get("cost", 0)), false, false, Vector2(0, 32))
@@ -1419,18 +1435,31 @@ func _build_idle_buttons(tid: String) -> void:
 		_territory_buttons.add_child(war_btn)
 
 
+## ADR 0004: hiring works from any place once the player holds a base. A squad
+## can be formed on a held base's block.
+func _build_hiring_buttons() -> void:
+	var pilot_btn := _create_button("HIRE 1 PILOT (%d cr)" % CampaignC5Balance.load_default().pilot_hire_cost, false, false, Vector2(0, 32))
+	pilot_btn.pressed.connect(_on_hire_pilot_pressed)
+	_territory_buttons.add_child(pilot_btn)
+	var hire_btn := _create_button("HIRE +5 GRUNTS (%d cr each)" % CampaignC5Balance.load_default().hire_cost_per_grunt, false, false, Vector2(0, 32))
+	hire_btn.pressed.connect(_on_hire_pressed.bind(5))
+	_territory_buttons.add_child(hire_btn)
+	var base := CampaignBase.get_base_at_node(_selected_block_id)
+	if base.is_empty() or not CampaignHiring.held_bases().has(base):
+		return
+	var form_btn := _create_button("FORM SQUAD: 5 GRUNTS ON THIS BASE", false, false, Vector2(0, 32))
+	form_btn.pressed.connect(_on_form_squad_pressed.bind(str(base.get("id", "")), 5))
+	_territory_buttons.add_child(form_btn)
+
+
+
 func _build_war_buttons(w: Dictionary) -> void:
 	var wid := str(w.get("id", ""))
 	var balance := CampaignC5Balance.load_default()
 	_territory_info.text += "\nTURF WAR %s: ผู้โจม %d (รอทาง %d) | ผู้ป้องกัน %d | segment %d/%d" % [
 		wid, int(w.get("attacker_units", 0)), int(w.get("pending_grunts", 0)),
 		int(w.get("defender_units", 0)), int(w.get("segment_days_elapsed", 0)), int(w.get("segment_length", 1))]
-	var hire_btn := _create_button("HIRE +5 GRUNTS (%d cr each)" % balance.hire_cost_per_grunt, false, false, Vector2(0, 32))
-	hire_btn.pressed.connect(_on_hire_pressed.bind(5, balance.hire_cost_per_grunt))
-	_territory_buttons.add_child(hire_btn)
-	var commit_btn := _create_button("COMMIT +5 GRUNTS", false, false, Vector2(0, 32))
-	commit_btn.pressed.connect(_on_commit_pressed.bind(wid, 5, balance.grunt_travel_days))
-	_territory_buttons.add_child(commit_btn)
+	_build_hiring_buttons()
 	var auto_btn := _create_button("AUTO-RESOLVE (ให้ระบบสรุป)", false, false, Vector2(0, 32))
 	auto_btn.pressed.connect(_on_auto_resolve_pressed.bind(wid, balance.auto_config()))
 	_territory_buttons.add_child(auto_btn)
@@ -1451,35 +1480,45 @@ func _set_territory_feedback(text: String, ok: bool) -> void:
 
 
 func _on_territory_claim_pressed(tid: String) -> void:
-	var r := CampaignTerritoryClaimAction.claim(tid)
+	var r := CampaignPilotPoints.run_order("claim", func() -> Dictionary: return CampaignTerritoryClaimAction.claim(tid))
 	var ok := bool(r.get("ok", false))
 	_set_territory_feedback("Claim %s: %s" % [tid, "ok" if ok else str(r.get("reason", "rejected"))], ok)
 
 
 func _on_start_war_pressed(tid: String) -> void:
 	var balance := CampaignC5Balance.load_default()
-	var r := CampaignTurfWarManager.start_war(tid, balance.default_defender_units, balance.segment_days)
+	var r := CampaignPilotPoints.run_order("start_turf_war", func() -> Dictionary:
+		return CampaignTurfWarManager.start_war(tid, balance.default_defender_units, balance.segment_days))
 	var ok := bool(r.get("ok", false))
 	_set_territory_feedback("Turf War %s: %s" % [tid, "started" if ok else str(r.get("reason", "rejected"))], ok)
 
 
-func _on_hire_pressed(count: int, cost_each: int) -> void:
-	var r := CampaignPlayerManpowerPool.hire(count, cost_each)
+func _on_hire_pressed(count: int) -> void:
+	var r := CampaignPilotPoints.run_order("hire", func() -> Dictionary: return CampaignHiring.hire(count))
 	var ok := bool(r.get("ok", false))
 	_set_territory_feedback("Hire %d Grunts: %s" % [count, "ok" if ok else str(r.get("reason", "rejected"))], ok)
 
 
-func _on_commit_pressed(wid: String, count: int, travel_days: int) -> void:
-	var r := CampaignTurfWarManager.commit_grunts(wid, count, travel_days)
+func _on_hire_pilot_pressed() -> void:
+	var r := CampaignPilotPool.hire(1)
 	var ok := bool(r.get("ok", false))
-	_set_territory_feedback("Commit %d Grunts: %s" % [count, "ok" if ok else str(r.get("reason", "rejected"))], ok)
+	_set_territory_feedback("Hire pilot: %s" % ("ok" if ok else str(r.get("reason", "rejected"))), ok)
+
+
+func _on_form_squad_pressed(base_id: String, count: int) -> void:
+	var r := CampaignHiring.form_squad(base_id, count)
+	var ok := bool(r.get("ok", false))
+	var detail := "squad %s formed" % str(r.get("force_id", "")) if ok else str(r.get("reason", "rejected"))
+	_set_territory_feedback("Form squad: %s" % detail, ok)
+	refresh_map()
 
 
 ## C5-H: deploys the Mecha into the war and enters tactical combat. The bridge
 ## records the engagement first; the result returns through combat_ended /
 ## combat_escaped / the GameManager exit funnels.
 func _on_send_mecha_pressed(wid: String, config: Dictionary) -> void:
-	var r := CampaignTurfCombatBridge.begin_engagement(wid, config)
+	var r := CampaignPilotPoints.run_order("send_mecha", func() -> Dictionary:
+		return CampaignTurfCombatBridge.begin_engagement(wid, config))
 	if not bool(r.get("ok", false)):
 		_set_territory_feedback("Send Mecha: %s" % str(r.get("reason", "rejected")), false)
 		return

@@ -22,55 +22,77 @@ const HEAVY_ID := "heavy"
 const EXTENDED_ID := "extended"
 ## Valkyrion: apex type inside the Valkren family (family "valkren", type "valkyrion").
 ## Its rest pose is NOT designed yet, so it reuses STANDARD_REST and is marked
-## rest_status "placeholder". Replace VALKYRION_REST when the numbers exist.
+## rest_status "placeholder". Replace its sockets when the numbers exist.
 const VALKYRION_ID := "valkyrion"
-const VALKYRION_REST := STANDARD_REST
 
-## Production Standard rest (mecha_base.tscn pivot transforms, verbatim).
-const STANDARD_REST := {
-	"Head": Vector3(0, 4.377, -0.16),
-	"Body": Vector3(0, 3.841, 0),
-	"ArmLeft": Vector3(-1.1424, 4.261, 0),
-	"ArmRight": Vector3(1.1424, 4.261, 0),
+## ---------------------------------------------------------------------------
+## SOCKETS (Gunpla-style, see MechSocketLayout). These are the source of the
+## rest tables below: the leg unit sets the height, the body sockets place
+## arms and head, limb joints are internal to each limb part.
+##   BODY_SOCKETS_*:     body-local (origin = Body pivot)
+##   LEG_UNIT_SOCKETS_*: mecha-local (origin = ground under the leg unit)
+## ---------------------------------------------------------------------------
+
+## Standard body. Heavy keeps it but with a wider shoulder span.
+const BODY_SOCKETS_STANDARD := {
+	"Socket_Shoulder_L": Vector3(-1.1424, 0.42, 0),
+	"Socket_Shoulder_R": Vector3(1.1424, 0.42, 0),
+	"Socket_Neck": Vector3(0, 0.536, -0.16),
+	"Socket_Waist": Vector3(0, -0.84, 0),
+}
+
+const BODY_SOCKETS_HEAVY := {
+	"Socket_Shoulder_L": Vector3(-1.30, 0.42, 0),
+	"Socket_Shoulder_R": Vector3(1.30, 0.42, 0),
+	"Socket_Neck": Vector3(0, 0.536, -0.16),
+	"Socket_Waist": Vector3(0, -0.84, 0),
+}
+
+const LEG_UNIT_SOCKETS_STANDARD := {
+	"Socket_Waist": Vector3(0, 3.001, 0),
+	"Socket_Hip_L": Vector3(-0.6384, 3.001, 0),
+	"Socket_Hip_R": Vector3(0.6384, 3.001, 0),
+}
+
+## Heavy legs: taller hips and a wider stance.
+const LEG_UNIT_SOCKETS_HEAVY := {
+	"Socket_Waist": Vector3(0, 3.30, 0),
+	"Socket_Hip_L": Vector3(-0.72, 3.30, 0),
+	"Socket_Hip_R": Vector3(0.72, 3.30, 0),
+}
+
+## Extended legs: Standard stance width, hips raised for +20% segments.
+const LEG_UNIT_SOCKETS_EXTENDED := {
+	"Socket_Waist": Vector3(0, 3.527, 0),
+	"Socket_Hip_L": Vector3(-0.6384, 3.527, 0),
+	"Socket_Hip_R": Vector3(0.6384, 3.527, 0),
+}
+
+## Joints inside the limb parts (elbow, knee, ankle).
+const LIMB_JOINTS_STANDARD := {
 	"ArmLeft/ForearmLeft": Vector3(0, -0.6384, 0),
 	"ArmRight/ForearmRight": Vector3(0, -0.6384, 0),
-	"LegLeft": Vector3(-0.6384, 3.001, 0),
-	"LegRight": Vector3(0.6384, 3.001, 0),
 	"LegLeft/ShinLeft": Vector3(0, -1.34, 0),
 	"LegRight/ShinRight": Vector3(0, -1.34, 0),
 	"LegLeft/ShinLeft/FootLeft": Vector3(0, -1.291, 0),
 	"LegRight/ShinRight/FootRight": Vector3(0, -1.291, 0),
 }
 
-## Heavy: +~14% limbs, wider stance, taller hips so lengthened legs still
-## plant feet at the Standard ankle height (local ankle 0.37, as Standard:
-## 3.30 - 1.51 - 1.42 == 3.001 - 1.34 - 1.291).
-const HEAVY_REST := {
-	"Head": Vector3(0, 4.676, -0.16),
-	"Body": Vector3(0, 4.14, 0),
-	"ArmLeft": Vector3(-1.30, 4.56, 0),
-	"ArmRight": Vector3(1.30, 4.56, 0),
+## Heavy: +~14% limbs; feet still plant at the Standard ankle height
+## (local ankle 0.37: 3.30 - 1.51 - 1.42 == 3.001 - 1.34 - 1.291).
+const LIMB_JOINTS_HEAVY := {
 	"ArmLeft/ForearmLeft": Vector3(0, -0.72, 0),
 	"ArmRight/ForearmRight": Vector3(0, -0.72, 0),
-	"LegLeft": Vector3(-0.72, 3.30, 0),
-	"LegRight": Vector3(0.72, 3.30, 0),
 	"LegLeft/ShinLeft": Vector3(0, -1.51, 0),
 	"LegRight/ShinRight": Vector3(0, -1.51, 0),
 	"LegLeft/ShinLeft/FootLeft": Vector3(0, -1.42, 0),
 	"LegRight/ShinRight/FootRight": Vector3(0, -1.42, 0),
 }
 
-## Extended: +20% limb segments, same joint widths as Standard. Hips raised
-## so the ankle stays at local 0.37 (3.527 - 1.608 - 1.5492 == 0.3698).
-const EXTENDED_REST := {
-	"Head": Vector3(0, 4.903, -0.16),
-	"Body": Vector3(0, 4.367, 0),
-	"ArmLeft": Vector3(-1.1424, 4.787, 0),
-	"ArmRight": Vector3(1.1424, 4.787, 0),
+## Extended: +20% limb segments (3.527 - 1.608 - 1.5492 == 0.3698).
+const LIMB_JOINTS_EXTENDED := {
 	"ArmLeft/ForearmLeft": Vector3(0, -0.7661, 0),
 	"ArmRight/ForearmRight": Vector3(0, -0.7661, 0),
-	"LegLeft": Vector3(-0.6384, 3.527, 0),
-	"LegRight": Vector3(0.6384, 3.527, 0),
 	"LegLeft/ShinLeft": Vector3(0, -1.608, 0),
 	"LegRight/ShinRight": Vector3(0, -1.608, 0),
 	"LegLeft/ShinLeft/FootLeft": Vector3(0, -1.5492, 0),
@@ -90,6 +112,40 @@ static func skinned_model_for_frame_type(frame_type: String) -> String:
 	return String(SKINNED_MODEL_BY_FRAME_TYPE.get(frame_type, ""))
 
 
+## ---------------------------------------------------------------------------
+## REST TABLES — pivot node path -> local rest position. DERIVED from the
+## sockets above by MechSocketLayout.compose_rest; never edit them directly.
+## STANDARD_REST reproduces the mecha_base.tscn pivot transforms verbatim
+## (pinned by hangar_posture_parity_verify and mech_socket_layout_verify).
+## ---------------------------------------------------------------------------
+static var STANDARD_REST: Dictionary = _frozen(MechSocketLayout.compose_rest(
+	BODY_SOCKETS_STANDARD, LEG_UNIT_SOCKETS_STANDARD, LIMB_JOINTS_STANDARD))
+
+static var HEAVY_REST: Dictionary = _frozen(MechSocketLayout.compose_rest(
+	BODY_SOCKETS_HEAVY, LEG_UNIT_SOCKETS_HEAVY, LIMB_JOINTS_HEAVY))
+
+## Extended: same body (and joint widths) as Standard, longer legs and arms.
+static var EXTENDED_REST: Dictionary = _frozen(MechSocketLayout.compose_rest(
+	BODY_SOCKETS_STANDARD, LEG_UNIT_SOCKETS_EXTENDED, LIMB_JOINTS_EXTENDED))
+
+static var VALKYRION_REST: Dictionary = STANDARD_REST
+
+
+static func _frozen(d: Dictionary) -> Dictionary:
+	d.make_read_only()
+	return d
+
+
+## Socket sets per variant: {"body": BODY_SOCKETS_*, "legs": LEG_UNIT_SOCKETS_*}.
+static func sockets_for(vid: String) -> Dictionary:
+	match String(vid):
+		HEAVY_ID:
+			return {"body": BODY_SOCKETS_HEAVY, "legs": LEG_UNIT_SOCKETS_HEAVY}
+		EXTENDED_ID:
+			return {"body": BODY_SOCKETS_STANDARD, "legs": LEG_UNIT_SOCKETS_EXTENDED}
+		_:
+			return {"body": BODY_SOCKETS_STANDARD, "legs": LEG_UNIT_SOCKETS_STANDARD}
+
 static func _variant(vid: String, display: String, rest: Dictionary, mounts: Dictionary, locomotion: Dictionary, footik: Dictionary, body: Dictionary) -> Dictionary:
 	return {
 		"id": vid,
@@ -103,6 +159,12 @@ static func _variant(vid: String, display: String, rest: Dictionary, mounts: Dic
 
 
 static func get_variant(vid: String) -> Dictionary:
+	var v := _variant_base(vid)
+	v["sockets"] = sockets_for(String(v["id"]))
+	return v
+
+
+static func _variant_base(vid: String) -> Dictionary:
 	match String(vid):
 		HEAVY_ID:
 			return _variant(HEAVY_ID, "Heavy Frame",

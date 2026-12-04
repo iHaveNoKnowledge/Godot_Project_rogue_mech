@@ -103,10 +103,7 @@ func collapse() -> void:
 	remove_from_group("concealment")
 
 	# 1. Trigger building collapse audio / explosion effect if available
-	if has_node("/root/EffectManager"):
-		var em = get_node("/root/EffectManager")
-		if em and em.has_method("spawn_explosion"):
-			em.spawn_explosion(global_position + Vector3(0, building_size.y * 0.3, 0), 1.6)
+	EffectManager.spawn_explosion(global_position + Vector3(0, building_size.y * 0.3, 0), 1.6)
 
 	# 2. Shrink building into low rubble mound
 	var rubble_height: float = 1.6

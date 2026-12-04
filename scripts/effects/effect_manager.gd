@@ -370,6 +370,7 @@ static func spawn_sparks(position: Vector3, count: int = 16) -> void:
 
 ## Spy counter: incremented by every spawn_hit_spark call (tests reset it).
 static var contact_spark_count: int = 0
+static var explosion_count: int = 0
 ## Spark budget: concurrent live spark nodes, and distance LOD thresholds (metres).
 const MAX_LIVE_SPARKS := 64
 const SPARK_LOD_HALF_DISTANCE := 60.0
@@ -548,6 +549,7 @@ static func spawn_damage_number(position: Vector3, damage: float, color: Color =
 
 
 static func spawn_explosion(position: Vector3, radius: float = 8.0) -> void:
+	explosion_count += 1
 	if instance == null:
 		return
 

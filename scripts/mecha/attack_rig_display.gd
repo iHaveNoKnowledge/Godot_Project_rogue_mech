@@ -130,6 +130,11 @@ var _rig_meshes: Array = []
 
 
 var _skin_mode: bool = false
+# Authored arms (set_authored_arms): clip-posed source skeleton and per-arm weight.
+const ARM_ROOTS: Dictionary = {"left": "Bone_Collar_L", "right": "Bone_Collar_R"}
+var _arm_source: Skeleton3D = null
+var _arm_weight: Dictionary = {"left": 0.0, "right": 0.0}
+var _arm_bones: Dictionary = {}
 # Sections the model draws in the current frame (others keep their pivot frame and armour).
 var _skinned_sections: Array = ALL_SECTIONS.duplicate()
 var _skinned_key: String = ""
@@ -213,6 +218,7 @@ func use_model(path: String) -> void:
 	_player = null
 	_skeleton = null
 	_rig_meshes.clear()
+	_arm_bones.clear()
 	_clip = ""
 
 
@@ -266,7 +272,61 @@ func show_pivot_pose(mecha: Node3D, joints: Dictionary) -> bool:
 				continue
 			var rest_global: Basis = sk.get_bone_global_rest(idx).basis.orthonormalized()
 			_set_bone_global_rotation(sk, idx, d_skel * rest_global)
+	_apply_authored_arms()
 	return true
+
+
+## Authored arms: `source` is a skeleton posed by the locomotion clip itself (MechaClipRetarget's
+## source, same rig and rests as this model). Each arm shows that pose by `w_left` / `w_right`
+## (0 = the pivot pose, 1 = the clip's pose exactly, whole chain from the collar to the fingers).
+## MechaAnimation sets the weights from whether anything else (aim, weapon handling, shield) moved
+## that arm this frame. Pass null to turn it off.
+func set_authored_arms(source: Skeleton3D, w_left: float, w_right: float) -> void:
+	_arm_source = source
+	_arm_weight["left"] = clampf(w_left, 0.0, 1.0)
+	_arm_weight["right"] = clampf(w_right, 0.0, 1.0)
+
+
+func _apply_authored_arms() -> void:
+	if _arm_source == null or not is_instance_valid(_arm_source) or _skeleton == null:
+		return
+	var sk := _skeleton
+	for side in ARM_ROOTS:
+		var w: float = _arm_weight[side]
+		if w <= 0.001:
+			continue
+		for bone_name in _arm_bone_names(side):
+			var ri := sk.find_bone(bone_name)
+			var si := _arm_source.find_bone(bone_name)
+			if ri < 0 or si < 0:
+				continue
+			var q := _arm_source.get_bone_pose_rotation(si)
+			var pos := _arm_source.get_bone_pose_position(si)
+			var scl := _arm_source.get_bone_pose_scale(si)
+			if w < 0.999:
+				q = sk.get_bone_pose_rotation(ri).slerp(q, w)
+				pos = sk.get_bone_pose_position(ri).lerp(pos, w)
+				scl = sk.get_bone_pose_scale(ri).lerp(scl, w)
+			sk.set_bone_pose_rotation(ri, q)
+			sk.set_bone_pose_position(ri, pos)
+			sk.set_bone_pose_scale(ri, scl)
+
+
+## Bones of one arm, root first: the collar and everything under it (shoulder, arm, hand, fingers).
+func _arm_bone_names(side: String) -> PackedStringArray:
+	if _arm_bones.has(side):
+		return _arm_bones[side]
+	var out := PackedStringArray()
+	var root := _skeleton.find_bone(String(ARM_ROOTS[side]))
+	if root >= 0:
+		var queue: Array = [root]
+		while not queue.is_empty():
+			var b: int = queue.pop_front()
+			out.append(_skeleton.get_bone_name(b))
+			for c in _skeleton.get_bone_children(b):
+				queue.append(c)
+	_arm_bones[side] = out
+	return out
 
 
 ## Waist swing: when MechaAnimation yaws the legs around the waist (the leg pivots' x/z turn about their

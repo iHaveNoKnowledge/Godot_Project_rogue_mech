@@ -152,11 +152,56 @@ func _animate_pose(delta: float) -> void:
 	var leg_yaw := _update_legs_facing(delta)
 	# The gait must see its own hip yaw, not last frame's offset on top of it (see _strip_leg_yaw).
 	_strip_leg_yaw()
+	_arm_clip_owned = {"left": false, "right": false}
 	if use_clip_animation:
 		_update_clip_animation(delta)
 	else:
 		_run_procedural(delta)
 	_apply_leg_yaw(leg_yaw)
+	_update_authored_arms(delta)
+
+
+# Authored run arms. The pivot round trip (clip -> pivot angles -> bones) cannot carry an arm's twist
+# or its forearm and hand, so an arm the run clip still owns at the end of the frame (no aim, weapon
+# handling, shield or action pose moved it) is shown on the skinned model exactly as the clip has it.
+# The weight eases in and out so handing an arm to aiming or back does not pop.
+const AUTHORED_ARM_BLEND_SPEED := 6.0
+const ARM_PIVOT_KEYS: Dictionary = {"left": ["arm_left", "forearm_left"], "right": ["arm_right", "forearm_right"]}
+var _authored_arm_w: Dictionary = {"left": 0.0, "right": 0.0}
+var _arm_clip_owned: Dictionary = {"left": false, "right": false}
+
+
+func _arm_pivot_snapshot() -> Dictionary:
+	var out := {}
+	for pair in [["arm_left", arm_left], ["forearm_left", forearm_left], ["arm_right", arm_right], ["forearm_right", forearm_right]]:
+		if pair[1] != null:
+			out[pair[0]] = (pair[1] as Node3D).transform
+	return out
+
+
+## Per arm: true when both of its pivots are where the clip put them (`before`) at the end of the frame.
+static func arms_still_owned(before: Dictionary, after: Dictionary) -> Dictionary:
+	var out := {}
+	for side in ARM_PIVOT_KEYS:
+		var same := true
+		for key in ARM_PIVOT_KEYS[side]:
+			if not before.has(key) or not after.has(key) 					or not (before[key] as Transform3D).is_equal_approx(after[key] as Transform3D):
+				same = false
+		out[side] = same
+	return out
+
+
+static func step_arm_weight(w: float, owned: bool, delta: float) -> float:
+	return move_toward(w, 1.0 if owned else 0.0, AUTHORED_ARM_BLEND_SPEED * delta)
+
+
+func _update_authored_arms(delta: float) -> void:
+	for side in _authored_arm_w:
+		_authored_arm_w[side] = step_arm_weight(float(_authored_arm_w[side]), bool(_arm_clip_owned[side]), delta)
+	if attack_display == null or not is_instance_valid(attack_display):
+		return
+	var src: Skeleton3D = clip_retarget.skeleton if clip_retarget != null else null
+	attack_display.set_authored_arms(src, float(_authored_arm_w["left"]), float(_authored_arm_w["right"]))
 
 
 # Lower body follows travel while the root (upper body) follows aim. Only the
@@ -301,6 +346,7 @@ func _update_clip_animation(delta: float) -> void:
 	var joints := _build_joints_dict()
 	var h_speed := Vector2(mecha.velocity.x, mecha.velocity.z).length()
 	clip_retarget.advance_and_apply(delta * MechaClipRetarget.rate_for_variant(h_speed, FrameVariantResolver.natural_speed_for(mecha)), joints, _original_body_pos.y)
+	var arm_snapshot := _arm_pivot_snapshot()
 	var step_events: Array = clip_retarget.poll_step_events()
 	_update_clip_footsteps(step_events, clip_retarget.poll_lift_events())
 	# Decoupled legs already turn the stride toward sideways travel, so the
@@ -313,6 +359,7 @@ func _update_clip_animation(delta: float) -> void:
 	if action_animator:
 		action_animator.update(delta)
 		_apply_action_pose(joints, false)
+	_arm_clip_owned = arms_still_owned(arm_snapshot, _arm_pivot_snapshot())
 
 
 # Lateral sidestep overlay for strafing. The run clip only knows forward,

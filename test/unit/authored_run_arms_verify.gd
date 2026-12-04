@@ -7,6 +7,10 @@ extends Node
 ##     torso; weight 0 leaves the pivot pose; weight 0.5 lands between the two.
 ##  4. In game: a mech running with free hands reaches weight 1 on both arms and its skinned arms
 ##     match the run clip within half a degree.
+##  5. Every arm part moves the same: the arm and forearm PIVOTS (which carry pivot-drawn arms of any
+##     frame type) turn exactly as the clip's upper-arm and lower-arm bones, twist included.
+##  6. Gunpla sockets: while the body leans and bobs, each arm pivot stays on its body shoulder socket
+##     and the head on the neck socket.
 
 const MechaAnimationScript := preload("res://scripts/mecha/mecha_animation.gd")
 const ARM_BONES: Array = ["Bone_Collar_L", "Bone_UpperArm_L", "Bone_LowerArm_L", "Bone_Hand_L",
@@ -118,6 +122,32 @@ func _ready() -> void:
 	_check(is_equal_approx(float(weights["left"]), 1.0) and is_equal_approx(float(weights["right"]), 1.0),
 		"free hands: both arms reach weight 1 (%s)" % str(weights))
 	_check(worst < 0.5, "running skinned arms match the clip (worst %.3f deg over 80 frames)" % worst)
+
+	# 5 + 6. Pivots follow the clip exactly and stay on the body sockets.
+	var rt2: Node = run_anim.get("clip_retarget")
+	var worst_pivot := 0.0
+	var worst_socket := 0.0
+	var max_lean := 0.0
+	var body := runner.get_node("Body") as Node3D
+	for i in 60:
+		runner.set_drive_commands(Vector3(0, 0, -1), Vector3.ZERO)
+		await get_tree().physics_frame
+		for side in [["ArmLeft", "ArmLeft/ForearmLeft", "Bone_UpperArm_L", "Bone_LowerArm_L"],
+				["ArmRight", "ArmRight/ForearmRight", "Bone_UpperArm_R", "Bone_LowerArm_R"]]:
+			var arm_q := (runner.get_node(String(side[0])) as Node3D).quaternion
+			var fore_q := (runner.get_node(String(side[1])) as Node3D).quaternion
+			var up_d: Basis = rt2.call("_bone_delta", String(side[2]))
+			var lo_d: Basis = rt2.call("_bone_delta", String(side[3]))
+			worst_pivot = maxf(worst_pivot, rad_to_deg(arm_q.angle_to(up_d.get_rotation_quaternion())))
+			worst_pivot = maxf(worst_pivot, rad_to_deg(fore_q.angle_to((up_d.inverse() * lo_d).get_rotation_quaternion())))
+		for pair in [["ArmLeft", "Socket_Shoulder_L"], ["ArmRight", "Socket_Shoulder_R"], ["Head", "Socket_Neck"]]:
+			var limb := runner.get_node(String(pair[0])) as Node3D
+			var sock := body.get_node(String(pair[1])) as Node3D
+			worst_socket = maxf(worst_socket, limb.global_position.distance_to(sock.global_position))
+		max_lean = maxf(max_lean, rad_to_deg(body.quaternion.angle_to(Quaternion.IDENTITY)))
+	_check(worst_pivot < 0.5, "arm and forearm pivots turn exactly as the clip bones (worst %.3f deg)" % worst_pivot)
+	_check(max_lean > 5.0, "the body leans while running (max %.1f deg), so the socket check means something" % max_lean)
+	_check(worst_socket < 0.001, "arms and head stay on the body sockets (worst %.5f m)" % worst_socket)
 	_finish()
 
 

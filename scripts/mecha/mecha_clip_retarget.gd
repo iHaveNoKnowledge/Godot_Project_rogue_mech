@@ -131,10 +131,6 @@ var _rest_flex: Dictionary = {}
 var _rest_hip_y: float = 0.0
 var _orig_body_y: float = 0.0
 var _body_seeded: bool = false
-# Elbow bend direction, held across frames: the sagittal reading is unreliable when an arm points
-# out to the side, so the sign only changes when that reading is clearly defined.
-var _elbow_sign: float = 1.0
-var _elbow_locked: bool = false
 # Rest position of each arm pivot, captured before the first attack moves it.
 var _pivot_rest: Dictionary = {}
 
@@ -241,8 +237,6 @@ func _use_source(clip_name: String) -> void:
 		return
 	if active_clip != clip_name:
 		_store_position()
-		if clip_name.begins_with("Mech_Attack"):
-			_elbow_locked = false # a new swing re-reads its elbow bend direction
 	skeleton = src["skeleton"]
 	player = src["player"]
 	active_clip = clip_name
@@ -388,25 +382,18 @@ func _apply_pose(joints: Dictionary, body_base_y: float) -> void:
 		if pivot == null:
 			continue
 		var pair: Array = HINGE_JOINTS[key]
-		var flex: float
-		if _is_attack() and key.begins_with("forearm"):
-			flex = _elbow_flex_attack(pair[0], pair[1])
-		else:
-			var flex_now := _hinge_angle(_pose_dir(pair[0], pair[1]), pair[0], pair[1], false)
-			flex = wrapf(flex_now - float(_rest_flex.get(key, 0.0)), -PI, PI)
+		# Forearm: exactly the lower-arm bone's rotation, relative to the upper arm (its parent pivot
+		# carries the upper arm's), so the elbow bends and twists as authored.
+		if key == "forearm_left" or key == "forearm_right":
+			pivot.quaternion = (_bone_delta(pair[0]).inverse() * _bone_delta(pair[1])).get_rotation_quaternion()
+			continue
+		var flex_now := _hinge_angle(_pose_dir(pair[0], pair[1]), pair[0], pair[1], false)
+		var flex := wrapf(flex_now - float(_rest_flex.get(key, 0.0)), -PI, PI)
 		if key == "shin_left" or key == "shin_right":
 			flex = maxf(flex * SHIN_BOOST, SHIN_MIN)
 		if key == "foot_left" or key == "foot_right":
 			flex = clampf(flex, FOOT_MIN, FOOT_MAX)
 		pivot.rotation.x = flex
-		if key == "forearm_left":
-			var flex_ratio := clampf(absf(flex) / 1.4, 0.0, 1.0)
-			pivot.rotation.y = -flex_ratio * deg_to_rad(75.0)
-			pivot.rotation.z = 0.0
-		elif key == "forearm_right":
-			var flex_ratio := clampf(absf(flex) / 1.4, 0.0, 1.0)
-			pivot.rotation.y = flex_ratio * deg_to_rad(75.0)
-			pivot.rotation.z = 0.0
 	# Hip bob onto the body (delta only; skeleton is already at game scale).
 	var body: Node3D = joints.get("body")
 	if body != null:
@@ -439,13 +426,11 @@ func _apply_torso(pivot: Node3D) -> void:
 		pivot.rotation.z = clampf(pivot.rotation.z, -ATTACK_TORSO_TWIST_MAX, ATTACK_TORSO_TWIST_MAX)
 
 
-func _apply_arm(pivot: Node3D, bone: String, child: String) -> void:
-	var r_dir := _rest_dir(bone, child)
-	var p_dir := _pose_dir(bone, child)
-	if r_dir.length_squared() < 0.0001 or p_dir.length_squared() < 0.0001:
-		return
-	var q := Quaternion(r_dir, p_dir)
-	pivot.quaternion = q
+## Arm pivot = exactly the upper-arm bone's rotation away from its rest (twist included). A
+## direction-to-direction arc loses the twist, and every arm part (skinned or on the pivot, any frame
+## type) must move the way the clip was authored.
+func _apply_arm(pivot: Node3D, bone: String, _child: String) -> void:
+	pivot.quaternion = _bone_delta(bone).get_rotation_quaternion()
 	if _is_attack():
 		_follow_shoulder(pivot, bone)
 	else:
@@ -478,27 +463,6 @@ func _restore_pivot_rest(pivot: Node3D) -> void:
 		pivot.position = _pivot_rest[key]
 
 
-## Elbow flexion for attack clips: the bend magnitude (angle between upper arm and forearm, minus
-## rest) with a stable sign. The sign follows the sagittal reading only when that reading is clearly
-## defined; otherwise the last sign is kept, so the elbow never flips across the strike.
-func _elbow_flex_attack(prox: String, mid: String) -> float:
-	var mag := _angle_between(_pose_dir(prox, mid), _pose_dir(mid, _distal_of(mid)))
-	var mag_rest := _angle_between(_rest_dir(prox, mid), _rest_dir(mid, _distal_of(mid)))
-	var sag := wrapf(_segment_pitch(_pose_dir(mid, _distal_of(mid))) - _segment_pitch(_pose_dir(prox, mid)), -PI, PI)
-	var sag_rest := wrapf(_segment_pitch(_rest_dir(mid, _distal_of(mid))) - _segment_pitch(_rest_dir(prox, mid)), -PI, PI)
-	var sag_rel := wrapf(sag - sag_rest, -PI, PI)
-	# A real elbow keeps its bend direction through one swing, so the sign is locked from the first
-	# clearly defined reading and not revised while the swing plays.
-	if not _elbow_locked and absf(sag_rel) > 0.35:
-		_elbow_sign = signf(sag_rel)
-		_elbow_locked = true
-	return _elbow_sign * (mag - mag_rest)
-
-
-static func _angle_between(a: Vector3, b: Vector3) -> float:
-	return acos(clampf(a.dot(b), -1.0, 1.0))
-
-
 func _apply_head(pivot: Node3D) -> void:
 	var idx := _bone_idx(MechaRig.BONE_HEAD)
 	if idx < 0:
@@ -512,6 +476,15 @@ func _apply_head(pivot: Node3D) -> void:
 
 
 ## Direction from `bone` toward `child` in skeleton space (current pose).
+## Rotation of `bone` away from its rest, in the skeleton frame (the frame the pivot tree shares,
+## see _pose_dir): pose basis times the inverse rest basis.
+func _bone_delta(bone: String) -> Basis:
+	var i := _bone_idx(bone)
+	if i < 0:
+		return Basis.IDENTITY
+	return skeleton.get_bone_global_pose(i).basis.orthonormalized() 		* skeleton.get_bone_global_rest(i).basis.orthonormalized().inverse()
+
+
 func _pose_dir(bone: String, child: String) -> Vector3:
 	var bi := _bone_idx(bone)
 	var ci := _bone_idx(child)

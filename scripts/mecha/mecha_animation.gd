@@ -158,7 +158,29 @@ func _animate_pose(delta: float) -> void:
 	else:
 		_run_procedural(delta)
 	_apply_leg_yaw(leg_yaw)
+	attach_limbs_to_sockets()
 	_update_authored_arms(delta)
+
+
+# Gunpla sockets (ADR 0006): the arms hang from the body's shoulder sockets and the head sits on its
+# neck socket, whatever moved the body this frame (lean, hip bob, kneel). Only positions are set; the
+# rotations stay what the pose wrote. At rest the sockets are exactly the limbs' rest positions.
+const SOCKET_LIMBS: Array = [["ArmLeft", "Socket_Shoulder_L"], ["ArmRight", "Socket_Shoulder_R"], ["Head", "Socket_Neck"]]
+
+
+func attach_limbs_to_sockets() -> void:
+	if mecha == null:
+		return
+	var body := mecha.get_node_or_null("Body") as Node3D
+	if body == null:
+		return
+	for pair in SOCKET_LIMBS:
+		var limb := mecha.get_node_or_null(String(pair[0])) as Node3D
+		var sock := body.get_node_or_null(String(pair[1])) as Node3D
+		if limb == null or sock == null:
+			continue
+		var parent := limb.get_parent() as Node3D
+		limb.position = parent.global_transform.affine_inverse() * sock.global_position if parent != null else sock.global_position
 
 
 # Authored run arms. The pivot round trip (clip -> pivot angles -> bones) cannot carry an arm's twist

@@ -40,6 +40,12 @@ const DEFAULT_PATH := "res://resources/data/campaign/c5_balance.tres"
 ## Picked at random 2026-12-04 from standard / heavy / extended (Valkyrion is the apex
 ## type and not mass production). Every pilot a faction hires gets that frame.
 @export var mass_frame_by_faction: Dictionary = {"federation": "heavy", "zeon": "heavy"}
+## Volleys fought in one War Phase round (pilot rounds, ADR 0005 step 4, PROVISIONAL).
+@export var round_volleys: int = 3
+## Damage of one pilot shot (ADR 0005 step 4, PROVISIONAL).
+@export var pilot_shot_damage: int = 40
+## HP of one defender (its mech and pilot together, PROVISIONAL).
+@export var defender_hp: int = 200
 ## Credits to hire one pilot (pilot pool, 2026-12-04).
 @export var pilot_hire_cost: int = 60
 ## Pilots the player may hold per held base (pilot pool, 2026-12-04).

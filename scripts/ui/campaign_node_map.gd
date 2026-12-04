@@ -38,6 +38,7 @@ const CampaignTerritoryClaimAction = preload("res://scripts/systems/campaign_ter
 const CampaignBase = preload("res://scripts/systems/campaign_base.gd")
 const MonoTacticalStyle = preload("res://scripts/ui/mono_tactical_style.gd")
 const CampaignHiring = preload("res://scripts/systems/campaign_hiring.gd")
+const CampaignSquadPhase = preload("res://scripts/systems/campaign_squad_phase.gd")
 const CampaignResupplyAction = preload("res://scripts/systems/campaign_resupply_action.gd")
 const CampaignTradeAction = preload("res://scripts/systems/campaign_trade_action.gd")
 
@@ -1457,6 +1458,9 @@ func _build_war_buttons(w: Dictionary) -> void:
 		wid, int(w.get("attacker_units", 0)), int(w.get("pending_grunts", 0)),
 		int(w.get("defender_units", 0)), int(w.get("segment_days_elapsed", 0)), int(w.get("segment_length", 1))]
 	_build_hiring_buttons()
+	var round_btn := _create_button("FIGHT ROUND (pilots)", false, false, Vector2(0, 32))
+	round_btn.pressed.connect(_on_fight_round_pressed.bind(wid))
+	_territory_buttons.add_child(round_btn)
 	var auto_btn := _create_button("AUTO-RESOLVE (ให้ระบบสรุป)", false, false, Vector2(0, 32))
 	auto_btn.pressed.connect(_on_auto_resolve_pressed.bind(wid, balance.auto_config()))
 	_territory_buttons.add_child(auto_btn)
@@ -1517,6 +1521,15 @@ func _on_send_mecha_pressed(wid: String, config: Dictionary) -> void:
 		_set_territory_feedback("Send Mecha: %s" % str(r.get("reason", "rejected")), false)
 		return
 	GameManager.enter_combat("grunt")
+
+
+## ADR 0005 step 4: one round with the pilots in the war.
+func _on_fight_round_pressed(wid: String) -> void:
+	var r := CampaignSquadPhase.resolve_war_round(wid)
+	var ok := bool(r.get("ok", false))
+	var detail := "round: %s, pilots left %d, defenders left %d" % [str(r.get("outcome", "")), int(r.get("attackers_left", 0)), int(r.get("defenders_left", 0))] if ok else str(r.get("reason", "rejected"))
+	_set_territory_feedback("Fight round: %s" % detail, ok)
+	refresh_map()
 
 
 func _on_auto_resolve_pressed(wid: String, config: Dictionary) -> void:

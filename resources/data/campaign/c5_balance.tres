@@ -21,6 +21,9 @@ mass_frame_by_faction = {
 "zeon": "heavy"
 }
 pilot_cap_per_base = 20
+round_volleys = 3
+pilot_shot_damage = 40
+defender_hp = 200
 squad_max_grunts = 10
 grunt_strength = 10
 pilot_action_costs = {

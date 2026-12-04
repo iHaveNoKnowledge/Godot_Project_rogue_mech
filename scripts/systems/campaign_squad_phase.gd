@@ -33,6 +33,8 @@ const CampaignTurfWarManager = preload("res://scripts/systems/campaign_turf_war_
 const CampaignSupply = preload("res://scripts/systems/campaign_supply.gd")
 const CampaignHiring = preload("res://scripts/systems/campaign_hiring.gd")
 const AIPilotTraits = preload("res://scripts/mecha/ai/ai_pilot_traits.gd")
+const CampaignPilotCombat = preload("res://scripts/systems/campaign_pilot_combat.gd")
+const CampaignC5Balance = preload("res://scripts/data/campaign_c5_balance.gd")
 const FactionSystem = preload("res://scripts/systems/faction_system.gd")
 
 const DEFAULT_RELIEF_THRESHOLD := 40
@@ -161,6 +163,76 @@ static func _remove_one_unit(force_id: String) -> void:
 		return
 	var per := int(d.get("strength", 0)) / units
 	CampaignPlayerForce.apply_casualties(force_id, per)
+
+
+## One War Phase round for a war the player is fighting (ADR 0005 step 4).
+## Every pilot in the war's squads fires at the defenders, and they fire back, for
+## round_volleys volleys. Losses are written back: mechs first, pilots at 0 HP die
+## and leave their squad. The war's counts then settle (CampaignTurfWarManager.settle_counts).
+static func resolve_war_round(war_id: String) -> Dictionary:
+	var war := CampaignTurfWarManager.get_war(war_id)
+	if war.is_empty() or str(war.get("state", "")) != CampaignTurfWarManager.STATE_ACTIVE:
+		return {"ok": false, "reason": "war_not_active"}
+	var bal := CampaignC5Balance.load_default()
+	var ledger := CampaignTurfWarManager.squads_in_war(war_id)
+	var fids: Array = ledger.keys()
+	fids.sort()
+	var attackers: Array = []
+	var owner := {}
+	for fid in fids:
+		var crew_list := crew(fid)
+		if crew_list.is_empty():
+			# A squad formed before crews existed: one pilot per unit, full HP.
+			for i in range(int(ledger[fid])):
+				var cid := "%s#%d" % [fid, i]
+				attackers.append({"id": cid, "mech": MECH_HP_PER_PILOT, "hp": PILOT_HP})
+				owner[cid] = fid
+		else:
+			for c in crew_list:
+				var cd: Dictionary = c
+				attackers.append({"id": str(cd.get("id", "")), "mech": int(cd.get("mech_hp", 0)), "hp": int(cd.get("hp", 0))})
+				owner[str(cd.get("id", ""))] = fid
+	var pre_attackers := int(war.get("attacker_units", 0))
+	var pre_ledger := 0
+	for fid in fids:
+		pre_ledger += int(ledger[fid])
+	var defenders: Array = []
+	for _i in range(int(war.get("defender_units", 0))):
+		defenders.append(maxi(bal.defender_hp, 1))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(war_id) + int(war.get("rounds", 0))
+	var res := CampaignPilotCombat.run_round(attackers, defenders, maxi(bal.round_volleys, 1), maxi(bal.pilot_shot_damage, 1), rng)
+	var survivors := {}
+	for a in res["attackers"]:
+		survivors[str((a as Dictionary).get("id", ""))] = a
+	# Write back: each squad's crew keeps the survivors' HP and mech HP.
+	for fid in fids:
+		var crew_list := crew(fid)
+		if crew_list.is_empty():
+			for i in range(int(ledger[fid])):
+				var cid := "%s#%d" % [fid, i]
+				if not survivors.has(cid):
+					_remove_one_unit(fid)
+			continue
+		var kept: Array = []
+		for c in crew_list:
+			var cd: Dictionary = c
+			var cid := str(cd.get("id", ""))
+			if survivors.has(cid):
+				var sv: Dictionary = survivors[cid]
+				cd["hp"] = int(sv.get("hp", 0))
+				cd["mech_hp"] = int(sv.get("mech", 0))
+				kept.append(cd)
+			else:
+				_remove_one_unit(fid)
+		_row(fid)["crew"] = kept
+		_sync_hp(fid)
+	var living := survivors.size()
+	var new_attackers := pre_attackers - pre_ledger + living
+	var outcome := CampaignTurfWarManager.settle_counts(war_id, new_attackers, res["defenders"].size())
+	return {"ok": true, "reason": "", "outcome": str(outcome.get("outcome", "ongoing")),
+		"attacker_deaths": (res["attacker_deaths"] as Array).size(), "defender_deaths": int(res["defender_deaths"]),
+		"attackers_left": living, "defenders_left": (res["defenders"] as Array).size()}
 
 
 ## Stores the leader pilot record on a squad (CampaignPilotPool.assign_leader).

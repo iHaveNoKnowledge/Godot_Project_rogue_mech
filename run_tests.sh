@@ -40,6 +40,7 @@ fi
 "$GODOT_EXE" --headless "res://test/unit/campaign_squad_phase_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/campaign_pilot_pool_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/campaign_pilot_crew_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/campaign_pilot_round_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/mech_factory_enemy_profile_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/mech_factory_loadout_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/mech_factory_weapon_profile_verify.tscn"

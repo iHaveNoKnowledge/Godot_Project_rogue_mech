@@ -83,6 +83,16 @@ static func hire(count: int) -> Dictionary:
 
 ## Assigns a pooled pilot as a squad's leader. The squad's leader trait becomes
 ## the pilot's trait, so the break point follows the pilot.
+## Removes one pilot from the pool (used when the pilot joins a squad).
+static func take(pilot_id: String) -> Dictionary:
+	for i in range(_pool.size()):
+		if str((_pool[i] as Dictionary).get("id", "")) == pilot_id:
+			var p: Dictionary = _pool[i]
+			_pool.remove_at(i)
+			return p
+	return {}
+
+
 static func assign_leader(force_id: String, pilot_id: String) -> Dictionary:
 	if not CampaignPlayerForce.has_detachment(force_id):
 		return {"ok": false, "reason": "unknown_squad"}

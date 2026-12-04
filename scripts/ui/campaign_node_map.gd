@@ -1435,23 +1435,20 @@ func _build_idle_buttons(tid: String) -> void:
 		_territory_buttons.add_child(war_btn)
 
 
-## ADR 0004: hiring works from any place once the player holds a base. A squad
-## can be formed on a held base's block.
+## ADR 0005: troops are pilots. Hire 1 or 5 pilots (any place once a base is held);
+## a squad of pilots is formed on a held base's block, first pilot = leader.
 func _build_hiring_buttons() -> void:
-	var pilot_btn := _create_button("HIRE 1 PILOT (%d cr)" % CampaignC5Balance.load_default().pilot_hire_cost, false, false, Vector2(0, 32))
-	pilot_btn.pressed.connect(_on_hire_pilot_pressed)
-	_territory_buttons.add_child(pilot_btn)
-	var hire_btn := _create_button("HIRE +5 GRUNTS (%d cr each)" % CampaignC5Balance.load_default().hire_cost_per_grunt, false, false, Vector2(0, 32))
-	hire_btn.pressed.connect(_on_hire_pressed.bind(5))
-	_territory_buttons.add_child(hire_btn)
+	var price := CampaignC5Balance.load_default().pilot_hire_cost
+	for count in [1, 5]:
+		var hire_btn := _create_button("HIRE %d PILOT%s (%d cr each)" % [count, "S" if count > 1 else "", price], false, false, Vector2(0, 32))
+		hire_btn.pressed.connect(_on_hire_pilot_pressed.bind(count))
+		_territory_buttons.add_child(hire_btn)
 	var base := CampaignBase.get_base_at_node(_selected_block_id)
 	if base.is_empty() or not CampaignHiring.held_bases().has(base):
 		return
-	var form_btn := _create_button("FORM SQUAD: 5 GRUNTS ON THIS BASE", false, false, Vector2(0, 32))
+	var form_btn := _create_button("FORM SQUAD: UP TO 5 PILOTS ON THIS BASE", false, false, Vector2(0, 32))
 	form_btn.pressed.connect(_on_form_squad_pressed.bind(str(base.get("id", "")), 5))
 	_territory_buttons.add_child(form_btn)
-
-
 
 func _build_war_buttons(w: Dictionary) -> void:
 	var wid := str(w.get("id", ""))
@@ -1493,29 +1490,26 @@ func _on_start_war_pressed(tid: String) -> void:
 	_set_territory_feedback("Turf War %s: %s" % [tid, "started" if ok else str(r.get("reason", "rejected"))], ok)
 
 
-func _on_hire_pressed(count: int) -> void:
-	var r := CampaignPilotPoints.run_order("hire", func() -> Dictionary: return CampaignHiring.hire(count))
+func _on_hire_pilot_pressed(count: int) -> void:
+	var r := CampaignPilotPool.hire(count)
 	var ok := bool(r.get("ok", false))
-	_set_territory_feedback("Hire %d Grunts: %s" % [count, "ok" if ok else str(r.get("reason", "rejected"))], ok)
-
-
-func _on_hire_pilot_pressed() -> void:
-	var r := CampaignPilotPool.hire(1)
-	var ok := bool(r.get("ok", false))
-	_set_territory_feedback("Hire pilot: %s" % ("ok" if ok else str(r.get("reason", "rejected"))), ok)
-
+	_set_territory_feedback("Hire %d pilot(s): %s" % [count, "ok" if ok else str(r.get("reason", "rejected"))], ok)
 
 func _on_form_squad_pressed(base_id: String, count: int) -> void:
-	var r := CampaignHiring.form_squad(base_id, count)
+	var ids: Array = []
+	for p in CampaignPilotPool.get_pool():
+		if ids.size() >= count:
+			break
+		ids.append(str((p as Dictionary).get("id", "")))
+	if ids.is_empty():
+		_set_territory_feedback("Form squad: no pilots waiting in the pool", false)
+		return
+	var r := CampaignHiring.form_squad(base_id, ids)
 	var ok := bool(r.get("ok", false))
-	var detail := "squad %s formed" % str(r.get("force_id", "")) if ok else str(r.get("reason", "rejected"))
+	var detail := "squad %s formed, leader %s" % [str(r.get("force_id", "")), str(r.get("leader_id", ""))] if ok else str(r.get("reason", "rejected"))
 	_set_territory_feedback("Form squad: %s" % detail, ok)
 	refresh_map()
 
-
-## C5-H: deploys the Mecha into the war and enters tactical combat. The bridge
-## records the engagement first; the result returns through combat_ended /
-## combat_escaped / the GameManager exit funnels.
 func _on_send_mecha_pressed(wid: String, config: Dictionary) -> void:
 	var r := CampaignPilotPoints.run_order("send_mecha", func() -> Dictionary:
 		return CampaignTurfCombatBridge.begin_engagement(wid, config))

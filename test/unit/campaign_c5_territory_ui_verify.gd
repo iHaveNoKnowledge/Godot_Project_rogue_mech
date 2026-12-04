@@ -132,12 +132,14 @@ func _test_war_buttons(map) -> void:
 	_check(_button_with(map, "COMMIT") == null, "the Turf War panel no longer has COMMIT")
 	# Hiring needs a held base: give the player one where they stand.
 	CampaignBase.register_base("base_ui_test_home", CampaignPlayerMovement.get_current_node_id(), "OUTPOST", "federation", "")
-	var hire := _button_with(map, "HIRE +5")
+	# ADR 0005: the troops are pilots; the grunt hire button is gone.
+	_check(_button_with(map, "HIRE +5") == null, "no grunt hire button (troops are pilots)")
+	var hire := _button_with(map, "HIRE 1 PILOT")
 	var before := GlobalData.currency.credits
 	hire.pressed.emit()
-	_check(int(CampaignPlayerManpowerPool.get_state()["available"]) == 5 and GlobalData.currency.credits < before, "HIRE adds Grunts to the pool and spends credits")
+	_check(CampaignPilotPool.get_pool().size() == 1 and GlobalData.currency.credits < before, "HIRE 1 PILOT adds a pilot to the pool and spends credits")
 	var war_now: Dictionary = CampaignTurfWarManager.get_war_for_territory("terr_frontier_sector_beta")[0]
-	_check(int(war_now.get("attacker_units", 0)) == 0, "hiring does not put Grunts into the war by itself (squads walk in)")
+	_check(int(war_now.get("attacker_units", 0)) == 0, "hiring does not put troops into the war by itself (squads walk in)")
 
 	var auto := _button_with(map, "AUTO-RESOLVE")
 	auto.pressed.emit()

@@ -370,6 +370,11 @@ static func spawn_sparks(position: Vector3, count: int = 16) -> void:
 
 ## Spy counter: incremented by every spawn_hit_spark call (tests reset it).
 static var contact_spark_count: int = 0
+## Spark budget: concurrent live spark nodes, and distance LOD thresholds (metres).
+const MAX_LIVE_SPARKS := 64
+const SPARK_LOD_HALF_DISTANCE := 60.0
+const SPARK_CULL_DISTANCE := 120.0
+static var _live_sparks: int = 0
 static var _cached_streak_mesh: BoxMesh = null
 static var _cached_streak_scale_curve: Curve = null
 
@@ -399,6 +404,18 @@ static func spawn_hit_spark(position: Vector3, normal: Vector3 = Vector3.UP, dam
 	contact_spark_count += 1
 	if instance == null or not is_instance_valid(instance) or not instance.is_inside_tree():
 		return null
+	if _live_sparks >= MAX_LIVE_SPARKS:
+		return null
+	var lod_scale := 1.0
+	var cam := instance.get_viewport().get_camera_3d()
+	if cam != null:
+		if not cam.is_position_in_frustum(position):
+			return null
+		var dist := cam.global_position.distance_to(position)
+		if dist > SPARK_CULL_DISTANCE:
+			return null
+		if dist > SPARK_LOD_HALF_DISTANCE:
+			lod_scale = 0.5
 
 	var norm := normal.normalized() if normal.length_squared() > 0.001 else Vector3.UP
 	var dir := direction.normalized() if direction.length_squared() > 0.001 else norm
@@ -409,10 +426,12 @@ static func spawn_hit_spark(position: Vector3, normal: Vector3 = Vector3.UP, dam
 	root.name = "ContactSparks"
 	instance.add_child(root)
 	root.global_position = position
+	_live_sparks += 1
+	root.tree_exited.connect(func() -> void: _live_sparks = maxi(0, _live_sparks - 1))
 
 	var streaks := CPUParticles3D.new()
 	streaks.name = "Streaks"
-	streaks.amount = maxi(4, int(round(16.0 * intensity)))
+	streaks.amount = maxi(4, int(round(16.0 * intensity * lod_scale)))
 	streaks.lifetime = 0.45
 	streaks.one_shot = true
 	streaks.explosiveness = 1.0

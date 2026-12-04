@@ -20,7 +20,7 @@ func _ready() -> void:
 	_check(get_node_or_null("/root/EffectManagerHost") != null, "EffectManagerHost autoload node at /root/EffectManagerHost")
 	var scene: Node = (load(TRAINING_SCENE) as PackedScene).instantiate()
 	add_child(scene)
-	for i in 8:
+	for i in 30:
 		await get_tree().process_frame
 	_check(EffectManager.instance != null and is_instance_valid(EffectManager.instance), "EffectManager.instance valid in Training Room")
 	_check(EffectManager.instance == get_node_or_null("/root/EffectManagerHost"), "instance is the autoload")

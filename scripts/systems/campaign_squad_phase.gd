@@ -34,14 +34,17 @@ const CampaignSupply = preload("res://scripts/systems/campaign_supply.gd")
 const CampaignHiring = preload("res://scripts/systems/campaign_hiring.gd")
 const AIPilotTraits = preload("res://scripts/mecha/ai/ai_pilot_traits.gd")
 const CampaignPilotCombat = preload("res://scripts/systems/campaign_pilot_combat.gd")
+const PilotSystem = preload("res://scripts/systems/pilot_system.gd")
 const CampaignC5Balance = preload("res://scripts/data/campaign_c5_balance.gd")
 const FactionSystem = preload("res://scripts/systems/faction_system.gd")
 
 const DEFAULT_RELIEF_THRESHOLD := 40
-## Each pilot's mass-production mech HP (ADR 0005 step 3, PROVISIONAL). The mech
+## Each pilot's mass-production mech HP: the standard Heavy set, frame_*_04 (376)
+## plus vanguard_* Heavy armour (425) from mech_catalogs.tres = 801. The mech
 ## takes damage first; the pilot's own HP drops only when the mech is destroyed.
-const MECH_HP_PER_PILOT := 100
-const PILOT_HP := 100
+const MECH_HP_PER_PILOT := 801
+## The pilot's HP is the game's own pilot maximum (PilotSystem).
+const PILOT_HP := int(PilotSystem.PILOT_MAX_HP_DEFAULT)
 ## Wear each part takes every END TURN a squad is fighting in a war.
 const SIEGE_WEAR_PER_TURN := 10
 ## Wear each part takes every END TURN while a squad has no supply line (ADR 0004).

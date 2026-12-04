@@ -243,6 +243,13 @@ func show_pivot_pose(mecha: Node3D, joints: Dictionary) -> bool:
 	if not _ensure_rig() or _skeleton == null:
 		return false
 	_rig.visible = true
+	# The model's body is drawn at the Standard body height; a body that the worn legs lift (ADR 0006,
+	# Heavy legs) lifts the skinned model by the same amount so it stays on the pivot body.
+	var body_node := mecha.get_node_or_null("Body") as Node3D
+	var body_lift := 0.0
+	if body_node != null and FrameVariantData.STANDARD_REST.has("Body"):
+		body_lift = body_node.position.y - float((FrameVariantData.STANDARD_REST["Body"] as Vector3).y)
+	_rig.position.y = DISPLAY_Y_OFFSET + body_lift
 	_clip = "" # the next show_clip restarts its clip; the player is manual, so nothing replays
 	var sk := _skeleton
 	sk.reset_bone_poses()

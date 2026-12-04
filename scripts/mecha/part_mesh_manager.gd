@@ -935,6 +935,7 @@ func refresh_slots() -> void:
 				hide_slot_completely(slot)
 			continue
 		_rebuild_slot(slot, GlobalData.weapons.equipped_frames.get(data_slot), GlobalData.weapons.equipped_parts.get(data_slot), true)
+	_apply_composed_rest()
 
 
 # Builds every armor slot from explicit per-slot frame + armor dictionaries —
@@ -946,6 +947,44 @@ func refresh_from_loadout(loadout: Dictionary) -> void:
 	for slot in GlobalData.VISUAL_SECTIONS:
 		var entry: Dictionary = loadout.get(GlobalData.data_slot_for_section(slot), {})
 		_rebuild_slot(slot, entry.get("frame"), entry.get("armor"), false)
+	_apply_composed_rest()
+
+
+## ADR 0006 phase 2: the mech's rest pose follows the sockets of the frames it wears. Body height comes
+## from the leg unit's waist socket, arms and head from the body's sockets, legs from the hip sockets
+## (MechSocketLayout.compose_rest). Standard frames compose exactly the Standard rest. When the rest
+## changes, the animation, foot IK and clip retarget forget the rest they captured and take the new one.
+func _apply_composed_rest() -> void:
+	var mecha := get_parent() as Node3D
+	if mecha == null:
+		return
+	var sockets := FrameVariantData.sockets_for_frames(
+		String(slot_frame_types.get("body", "")),
+		[String(slot_frame_types.get("leg_left", "")), String(slot_frame_types.get("leg_right", ""))],
+		String(slot_frame_types.get("arm_left", "")),
+		String(slot_frame_types.get("arm_right", "")))
+	var rest := MechSocketLayout.compose_rest(sockets["body"], sockets["legs"], sockets["limb"])
+	if rest.is_empty():
+		return
+	var before := _rest_snapshot(mecha, rest)
+	FrameVariantResolver.apply_rest(mecha, {"rest": rest, "sockets": {"body": sockets["body"], "legs": sockets["legs"]}})
+	if _rest_snapshot(mecha, rest) == before:
+		return
+	var anim = mecha.get_node_or_null("MechaAnimation")
+	if anim != null and anim.has_method("recapture_rest"):
+		anim.recapture_rest()
+	var fk = mecha.get_node_or_null("FootIKSystem")
+	if fk != null and fk.has_method("recapture_rest"):
+		fk.recapture_rest()
+
+
+## Current local positions of every pivot the rest table names, in table order (for change detection).
+static func _rest_snapshot(mecha: Node3D, rest: Dictionary) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for path in rest:
+		var n := mecha.get_node_or_null(String(path)) as Node3D
+		out.append(n.position if n != null else Vector3.ZERO)
+	return out
 
 
 # Core per-slot rebuild shared by refresh_slots() and refresh_from_loadout().

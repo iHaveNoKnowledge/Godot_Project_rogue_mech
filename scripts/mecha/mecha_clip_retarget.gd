@@ -348,6 +348,13 @@ func _cache_rest() -> void:
 		_rest_hip_y = skeleton.get_bone_global_rest(hip_idx).origin.y
 
 
+## The pivot rests changed (ADR 0006): re-seed the body base on the next pose and re-read the shoulder
+## rests (the shoulder follow measures from them).
+func recapture_rest() -> void:
+	_body_seeded = false
+	_pivot_rest.clear()
+
+
 func _apply_pose(joints: Dictionary, body_base_y: float) -> void:
 	if not _body_seeded:
 		_orig_body_y = body_base_y

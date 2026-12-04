@@ -43,6 +43,16 @@ var _orig_leg_left_pos: Vector3 = Vector3.ZERO
 var _orig_leg_right_pos: Vector3 = Vector3.ZERO
 
 
+
+## The leg rests changed (ADR 0006 socket layout): take the current hip positions as the new rests.
+func recapture_rest() -> void:
+	if mecha == null:
+		return
+	var l := mecha.get_node_or_null("LegLeft") as Node3D
+	var r := mecha.get_node_or_null("LegRight") as Node3D
+	_orig_leg_left_pos = l.position if l != null else Vector3.ZERO
+	_orig_leg_right_pos = r.position if r != null else Vector3.ZERO
+
 func _ready() -> void:
 	mecha = get_parent() as CharacterBody3D
 	_setup_raycasts()

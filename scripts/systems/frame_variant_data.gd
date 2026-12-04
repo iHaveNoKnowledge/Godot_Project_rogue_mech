@@ -136,6 +136,35 @@ static func _frozen(d: Dictionary) -> Dictionary:
 	return d
 
 
+## Frame type names that pick the Heavy socket tables. Any other type (Standard, Medium, Valkyrion,
+## Pre-Cog, or a missing frame) uses the Standard tables until its own sockets are written.
+const HEAVY_FRAME_TYPE := "Heavy Frame"
+
+
+## ADR 0006 phase 2: the socket tables the worn frames call for. Body: Heavy body frame = Heavy body
+## sockets. Legs: one leg-unit table for the whole mech; if either leg is Heavy both legs use the Heavy
+## table, so the feet stay on the ground (a shorter leg under a taller hip would float). Arms: each
+## arm's own Heavy limb table. Missing or non-Heavy frames give the Standard tables.
+static func sockets_for_frames(body_type: String, leg_types: Array, arm_left_type: String, arm_right_type: String) -> Dictionary:
+	var heavy_legs := false
+	for t in leg_types:
+		if String(t) == HEAVY_FRAME_TYPE:
+			heavy_legs = true
+	var limb: Dictionary = LIMB_JOINTS_STANDARD.duplicate()
+	if heavy_legs:
+		for key in ["LegLeft/ShinLeft", "LegRight/ShinRight", "LegLeft/ShinLeft/FootLeft", "LegRight/ShinRight/FootRight"]:
+			limb[key] = LIMB_JOINTS_HEAVY[key]
+	if arm_left_type == HEAVY_FRAME_TYPE:
+		limb["ArmLeft/ForearmLeft"] = LIMB_JOINTS_HEAVY["ArmLeft/ForearmLeft"]
+	if arm_right_type == HEAVY_FRAME_TYPE:
+		limb["ArmRight/ForearmRight"] = LIMB_JOINTS_HEAVY["ArmRight/ForearmRight"]
+	return {
+		"body": BODY_SOCKETS_HEAVY if body_type == HEAVY_FRAME_TYPE else BODY_SOCKETS_STANDARD,
+		"legs": LEG_UNIT_SOCKETS_HEAVY if heavy_legs else LEG_UNIT_SOCKETS_STANDARD,
+		"limb": limb,
+	}
+
+
 ## Socket sets per variant: {"body": BODY_SOCKETS_*, "legs": LEG_UNIT_SOCKETS_*}.
 static func sockets_for(vid: String) -> Dictionary:
 	match String(vid):

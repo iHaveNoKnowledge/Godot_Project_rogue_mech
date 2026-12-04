@@ -111,6 +111,20 @@ func _refresh_node_refs() -> void:
 		_original_leg_left_pos = leg_left.position
 	if leg_right and _original_leg_right_pos == Vector3.ZERO:
 		_original_leg_right_pos = leg_right.position
+## The pivot rest changed (a frame swap changed the socket layout, ADR 0006): take the current pivot
+## positions as the new rests, so the gait, hip bob and clip retarget work from the new height.
+func recapture_rest() -> void:
+	_refresh_node_refs()
+	_original_head_pos = head_mesh.position if head_mesh else Vector3.ZERO
+	_original_body_pos = body_mesh.position if body_mesh else Vector3.ZERO
+	_original_arm_left_pos = arm_left.position if arm_left else Vector3.ZERO
+	_original_arm_right_pos = arm_right.position if arm_right else Vector3.ZERO
+	_original_leg_left_pos = leg_left.position if leg_left else Vector3.ZERO
+	_original_leg_right_pos = leg_right.position if leg_right else Vector3.ZERO
+	if clip_retarget != null:
+		clip_retarget.recapture_rest()
+
+
 # Occupied mechs stand normally; an empty mech (pilot ejected, or a backup
 # machine waiting on the field) kneels until someone boards it.
 func _on_occupancy_changed(occupied: bool) -> void:

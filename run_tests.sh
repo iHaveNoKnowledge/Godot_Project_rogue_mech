@@ -62,6 +62,7 @@ fi
 "$GODOT_EXE" --headless "res://test/unit/skinned_standard_frame_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/per_section_skinned_frame_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/authored_run_arms_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/socket_rest_follows_frames_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/armor_frame_fit_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/skinned_armor_follow_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/hangar_skinned_frame_verify.tscn"

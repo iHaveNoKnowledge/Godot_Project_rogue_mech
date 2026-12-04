@@ -169,3 +169,25 @@ _Avoid_: Mobile suit (in code)
 **Valkyrion**:
 The apex type inside the Valkren family (`family "valkren"`, `type "valkyrion"`). Uses rare technology and materials, so it is expensive to maintain and repair, and hard to replicate. Its stats are far above a standard Valkren, and it receives new technology and modules before standard Valkren of the same generation (for example an efficient reactor core). Its rest pose is not designed yet. Until it is, `FrameVariantData` marks it `rest_status "placeholder"`. Repair cost is tied to SUPPLY with a x2 multiplier over a standard Valkren (decided, not yet wired: `RepairSystem.get_professional_repair_supply_cost` takes only a slot today).
 _Avoid_: Valkyrie (spelling in code and docs)
+
+## Research & Models
+
+**Research Line**:
+A chain of research steps that grows from Standard. A line continues as revisions (MKII, MKIII) and may branch into a new model name.
+_Avoid_: Tree branch, track
+
+**Model**:
+A mass-production mech that a squad can use, unlocked by research or available from the start.
+_Avoid_: Version, mark (in game text)
+
+**Template**:
+A saved complete mech (model and weapons) built in the custom hangar, shared by all of the player's squads.
+_Avoid_: Preset, build (for the saved item)
+
+**Data Core**:
+The currency that pays for research steps. Found at data core points on blocks.
+_Avoid_: Core, research point
+
+**Data Core Point**:
+A marker on a block that says a data core can be taken there. Entering may be random, and it may be guarded.
+_Avoid_: Cache, bubble (in documents)

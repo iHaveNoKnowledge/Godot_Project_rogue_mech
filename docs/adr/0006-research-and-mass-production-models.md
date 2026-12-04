@@ -1,29 +1,46 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-05
 ---
 
-# ADR 0006: Base Upgrades, Research and Mass-Production Models
+# ADR 0006: Research Lines, Models and Templates
 
-Design direction from the owner, 2026-12-05. Not built yet. Several points are still open (see below).
+The owner settled this design tree on 2026-12-05, one question per round. Not built yet.
 
-## Decision (as stated)
+## Decision
 
-- **Base upgrades** make the troops stronger or move them to a newer model.
-- **Retrofit at base:** a squad outside a base that has been upgraded must go back to a base before it receives the new model. It is not updated in the field.
-- **Model naming:** a new model may keep the same frame and armour name with a revision suffix (for example MKII, MKIII, MKIV), or be a different model name. Which one is decided by the research direction.
-- **Research:** the research screen lets the player choose which model becomes the faction's mass-production model. Research sets the direction: the armour, the frame, or a new line.
-- **Pilots and squads** keep their existing HP (ADR 0005). A model change changes the mech, not the pilot.
+### Research
+- **Start:** the player begins with **Standard** only. Every pilot hired before Heavy is researched gets the highest unlocked standard model, which is Standard at the start.
+- **Tree:** research grows as **lines** from Standard. Standard branches into **two lines** (armour and mobility; names to be confirmed). Each line has **three steps**.
+- **Naming:** continuing a line gives a revision (MKII, MKIII). Branching gives a new model name.
+- **Cost:** each step costs **data cores**. Costs rise with each step: the first step is cheap, later steps are expensive.
+- **Gating:** research does **not** depend on base level. (The alternative, base-level gating, is kept for later.)
 
-## Open questions (need the owner)
+### Using models in squads
+- There is **no single mass-production model** per faction. Each squad chooses its model in the squad management window, from the models unlocked in research.
+- A squad can use a **template** or the **standard default**.
+  - **Template:** built in the custom hangar. It stores the whole mech (model and weapons) and is saved for squads. Templates are **shared** across all the player's squads. A template can mix modules from different lines; the set bonus is lost in that case, which is accepted.
+  - **Standard default:** the highest unlocked model on any line. The player can pick it with one button, with no template needed.
+- **Switching** a squad's model is done **only at a base**, in the Valkren management panel of that squad. The cost is credit per pilot changed.
+- A squad **outside** a base does **not** change model when research unlocks something new. The player chooses at the base.
 
-1. When a base is upgraded, do pilots already in the field get the new model when they return to a base (retrofit), or only pilots hired and formed after the upgrade?
-2. Does research pick the model directly (a tree with choices), or does it unlock parts that the player then assembles into a model?
-3. Is the mass-production model per faction, or shared by the player's whole army?
-4. Are upgrade costs in credits, SUPPLY, materials, or a mix?
+### Data cores
+- Data cores are the research currency. This ADR does not change the existing currency.
+- In the first version, data cores come from **points on blocks**. A point appears as a marker or bubble on a block (player's or enemy's) saying that a data core is here. Entering may be a random roll; some points are guarded by Outland troops that must be fought first.
+- Looting, scanning missions across a wider map, and other sources come later.
+
+### Enemies
+- Zeon and Outland use **fixed models per faction**. They do not use research. A research system for them is a later decision.
+
+## Not decided (later)
+- Base-level gating of research (alternative B): kept for later.
+- Enemy research: later.
+- Exact data core amounts and credit cost per pilot switch: balance values, to be tuned.
+- Stats of each model (armour, speed, HP) come from the catalog parts of each model.
+- The research screen layout and the template screen layout.
+- Data core events beyond the block points.
 
 ## Consequences
-
-- Needs a model record (frame, armour, HP, name, revision) that the squad rows point to, instead of the constant 801 in `CampaignSquadPhase`.
-- The base upgrade raises pilot capacity (ADR 0005, `extra_capacity`) and changes the model used at formation.
-- `mass_frame_by_faction` in the balance file becomes the research result, not a fixed setting.
+- The constant 801 mech HP in `CampaignSquadPhase` is replaced by the HP of the squad's chosen model. Standard is the starting model.
+- `mass_frame_by_faction` in the balance file is no longer the rule. New hires receive the highest unlocked standard model (see above).
+- Template storage belongs to the player, not to a squad.

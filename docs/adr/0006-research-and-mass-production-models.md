@@ -14,6 +14,7 @@ The owner settled this design tree on 2026-12-05, one question per round. Not bu
 - **Tree:** research grows as **lines** from Standard. Standard branches into **two lines**: **BASTION** (armour) and **RAPTOR** (mobility). Each line has **three steps**.
 - **Naming:** the first model of each line is named after the line (BASTION, RAPTOR). Continuing a line gives a revision (BASTION MKII, BASTION MKIII). Branching gives a new model name.
 - **Cost:** each step costs **data cores**. Costs rise with each step: the first step is cheap, later steps are expensive.
+- **Line roles:** BASTION is the armour line: its models are tougher and cost more to switch to and to repair. RAPTOR is the mobility line: a squad of RAPTOR moves **2** route hops per turn, while BASTION and Standard move **1**.
 - **Gating:** research does **not** depend on base level. (The alternative, base-level gating, is kept for later.)
 
 ### Using models in squads

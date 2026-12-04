@@ -36,6 +36,10 @@ const AIPilotTraits = preload("res://scripts/mecha/ai/ai_pilot_traits.gd")
 const FactionSystem = preload("res://scripts/systems/faction_system.gd")
 
 const DEFAULT_RELIEF_THRESHOLD := 40
+## Each pilot's mass-production mech HP (ADR 0005 step 3, PROVISIONAL). The mech
+## takes damage first; the pilot's own HP drops only when the mech is destroyed.
+const MECH_HP_PER_PILOT := 100
+const PILOT_HP := 100
 ## Wear each part takes every END TURN a squad is fighting in a war.
 const SIEGE_WEAR_PER_TURN := 10
 ## Wear each part takes every END TURN while a squad has no supply line (ADR 0004).
@@ -58,7 +62,8 @@ static func reset() -> void:
 static func _row(force_id: String) -> Dictionary:
 	if not _rows.has(force_id):
 		_rows[force_id] = {"hp": 100, "ammo": 100, "energy": 100,
-			"threshold": DEFAULT_RELIEF_THRESHOLD, "locked": false, "leader": "", "leader_pilot": {}}
+			"threshold": DEFAULT_RELIEF_THRESHOLD, "locked": false, "leader": "", "leader_pilot": {},
+			"crew": []}
 	return _rows[force_id]
 
 
@@ -93,6 +98,69 @@ static func set_threshold(force_id: String, percent: int) -> bool:
 		return false
 	_row(force_id)["threshold"] = percent
 	return true
+
+
+## The squad's pilots, each with HP and a mech. `pilots` are pool records.
+static func set_crew(force_id: String, pilots: Array) -> bool:
+	if not CampaignPlayerForce.has_detachment(force_id):
+		return false
+	var crew: Array = []
+	for p in pilots:
+		crew.append({"id": str((p as Dictionary).get("id", "")), "hp": PILOT_HP, "mech_hp": MECH_HP_PER_PILOT})
+	_row(force_id)["crew"] = crew
+	_sync_hp(force_id)
+	return true
+
+
+static func crew(force_id: String) -> Array:
+	return (_row(force_id).get("crew", []) as Array).duplicate(true)
+
+
+## Damage to one pilot: the mech takes it first; the overflow goes to the pilot.
+## A pilot at 0 HP dies: he leaves the crew and the squad loses one Grunt-sized
+## unit. Returns {ok, mech_hp, pilot_hp, dead}.
+static func damage_pilot(force_id: String, pilot_id: String, amount: int) -> Dictionary:
+	var crew_list: Array = _row(force_id).get("crew", [])
+	for i in range(crew_list.size()):
+		var c: Dictionary = crew_list[i]
+		if str(c.get("id", "")) != pilot_id:
+			continue
+		var left := maxi(amount, 0)
+		var mech := int(c.get("mech_hp", 0))
+		var absorbed := mini(mech, left)
+		mech -= absorbed
+		left -= absorbed
+		c["mech_hp"] = mech
+		if left > 0:
+			c["hp"] = maxi(0, int(c.get("hp", 0)) - left)
+		var dead := int(c.get("hp", 0)) <= 0
+		if dead:
+			crew_list.remove_at(i)
+			_remove_one_unit(force_id)
+		_row(force_id)["crew"] = crew_list
+		_sync_hp(force_id)
+		return {"ok": true, "mech_hp": mech, "pilot_hp": int(c.get("hp", 0)), "dead": dead}
+	return {"ok": false, "reason": "not_in_crew", "pilot_id": pilot_id}
+
+
+## Squad HP is the average HP of its living pilots (ADR 0005). Without a crew it is left as it is.
+static func _sync_hp(force_id: String) -> void:
+	var crew_list: Array = _row(force_id).get("crew", [])
+	if crew_list.is_empty():
+		return
+	var total := 0
+	for c in crew_list:
+		total += int((c as Dictionary).get("hp", 0))
+	_row(force_id)["hp"] = total / crew_list.size()
+
+
+static func _remove_one_unit(force_id: String) -> void:
+	var d := CampaignPlayerForce.get_detachment(force_id)
+	var units := int(d.get("unit_count", 0))
+	if units <= 0:
+		return
+	var per := int(d.get("strength", 0)) / units
+	CampaignPlayerForce.apply_casualties(force_id, per)
 
 
 ## Stores the leader pilot record on a squad (CampaignPilotPool.assign_leader).
@@ -343,4 +411,5 @@ static func deserialize(data: Variant) -> void:
 				"locked": bool((row as Dictionary).get("locked", false)),
 				"leader": str((row as Dictionary).get("leader", "")),
 				"leader_pilot": (row as Dictionary).get("leader_pilot", {}) if (row as Dictionary).get("leader_pilot") is Dictionary else {},
+				"crew": (row as Dictionary).get("crew", []) if (row as Dictionary).get("crew") is Array else [],
 			}

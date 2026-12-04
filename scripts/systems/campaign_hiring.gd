@@ -79,6 +79,10 @@ static func form_squad(base_id: String, pilot_ids: Array) -> Dictionary:
 	var leader: Dictionary = waiting[str(pilot_ids[0])]
 	CampaignSquadPhase.set_leader_pilot(registered, leader)
 	CampaignSquadPhase.set_leader_trait(registered, str(leader.get("trait", "")))
+	var crew_pilots: Array = []
+	for pid in pilot_ids:
+		crew_pilots.append(waiting[str(pid)])
+	CampaignSquadPhase.set_crew(registered, crew_pilots)
 	for pid in pilot_ids:
 		CampaignPilotPool.take(str(pid))
 	return {"ok": true, "reason": "squad_formed", "force_id": registered,

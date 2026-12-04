@@ -621,8 +621,15 @@ func _apply_movement(delta: float) -> void:
 func emit_roller_scrape_spark(slide_velocity: Vector3) -> void:
 	var slide := Vector3(slide_velocity.x, 0.0, slide_velocity.z)
 	var back := -slide.normalized() if slide.length_squared() > 0.001 else Vector3.UP
-	var spark_pos := global_position + Vector3(randf_range(-0.3, 0.3), 0.05, randf_range(-0.3, 0.3))
-	EffectManager.spawn_hit_spark(spark_pos, Vector3.UP, "kinetic", (back + Vector3.UP * 0.6).normalized(), 0.7)
+	var dir := (back + Vector3.UP * 0.6).normalized()
+	# One spark per leg contact (LegLeft / LegRight); a missing pivot is skipped.
+	for leg_name in ["LegLeft", "LegRight"]:
+		var leg := get_node_or_null(leg_name) as Node3D
+		if leg == null or not is_instance_valid(leg):
+			continue
+		var spark_pos := Vector3(leg.global_position.x, global_position.y + 0.05, leg.global_position.z)
+		spark_pos += Vector3(randf_range(-0.1, 0.1), 0.0, randf_range(-0.1, 0.1))
+		EffectManager.spawn_hit_spark(spark_pos, Vector3.UP, "kinetic", dir, 0.7)
 
 
 func _recoil_decay_rate() -> float:

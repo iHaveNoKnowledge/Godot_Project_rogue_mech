@@ -104,7 +104,17 @@ func _ready() -> void:
 	# Roller-dash scrape.
 	EffectManager.contact_spark_count = 0
 	mech.emit_roller_scrape_spark(Vector3(0, 0, -8))
-	_check(EffectManager.contact_spark_count >= 1, "roller-dash scrape emits a contact spark")
+	var legs_present := mech.get_node_or_null("LegLeft") != null and mech.get_node_or_null("LegRight") != null
+	_check(legs_present, "mech has both leg pivots")
+	_check(EffectManager.contact_spark_count == 2, "roller-dash scrape emits one spark per leg (got %d)" % EffectManager.contact_spark_count)
+	var right_leg := mech.get_node_or_null("LegRight")
+	if right_leg != null:
+		mech.remove_child(right_leg)
+		EffectManager.contact_spark_count = 0
+		mech.emit_roller_scrape_spark(Vector3(0, 0, -8))
+		_check(EffectManager.contact_spark_count == 1, "one leg pivot missing: one spark, no crash")
+		mech.add_child(right_leg)
+		right_leg.owner = null
 
 	# Part-break contact.
 	var hs = mech.get_node_or_null("HealthSystem")

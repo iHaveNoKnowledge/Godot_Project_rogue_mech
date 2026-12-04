@@ -37,7 +37,7 @@ func _ready() -> void:
 		var before: int = EffectManager.contact_spark_count
 		var kids_before: int = EffectManager.instance.get_child_count()
 		mecha.emit_roller_scrape_spark(Vector3(5, 0, 0))
-		_check(EffectManager.contact_spark_count == before + 1, "roller scrape counted")
-		_check(EffectManager.instance.get_child_count() == kids_before + 1, "roller scrape yields a spark node")
+		_check(EffectManager.contact_spark_count == before + 2, "roller scrape counted (one per leg)")
+		_check(EffectManager.instance.get_child_count() == kids_before + 2, "roller scrape yields a spark node per leg")
 	print("EFFECT_AUTOLOAD DONE fails=%d" % _fails)
 	get_tree().quit(1 if _fails > 0 else 0)

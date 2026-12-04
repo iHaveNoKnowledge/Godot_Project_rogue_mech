@@ -41,8 +41,8 @@ func _ready() -> void:
 	var near_n: Node3D = EffectManager.spawn_hit_spark(fwd * 30.0)
 	var mid_n: Node3D = EffectManager.spawn_hit_spark(fwd * 90.0)
 	var far_n: Node3D = EffectManager.spawn_hit_spark(fwd * 150.0)
-	_check(near_n != null and _amount(near_n) == 16, "near spark has full amount")
-	_check(mid_n != null and _amount(mid_n) == 8, "spark past 60 m has half amount")
+	_check(near_n != null and _amount(near_n) == 12, "near spark has full amount")
+	_check(mid_n != null and _amount(mid_n) == 6, "spark past 60 m has half amount")
 	_check(far_n == null, "spark past 120 m spawns nothing")
 
 	# --- Cap ---

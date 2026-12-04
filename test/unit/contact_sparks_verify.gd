@@ -2,7 +2,7 @@ extends Node
 ## CONTACT SPARKS VERIFY: one spark function for every contact source.
 ##
 ## 1. spawn_hit_spark creates exactly one spark node per call; its streak
-##    particles fall (gravity > 0), live 0.3-0.6 s; direction defaults to normal.
+##    particles fall (gravity > 0), live 0.2-0.35 s; direction defaults to normal.
 ## 2. A melee hit (enemy and bare wall), a pile bunker hit, a projectile hit and
 ##    a roller-dash scrape each increment EffectManager.contact_spark_count.
 
@@ -33,7 +33,14 @@ func _ready() -> void:
 	_check(streaks != null, "streak particles exist")
 	if streaks != null:
 		_check(streaks.gravity.y < 0.0, "streaks fall under gravity")
-		_check(streaks.lifetime >= 0.3 and streaks.lifetime <= 0.6, "lifetime 0.3-0.6 s")
+		_check(streaks.lifetime >= 0.2 and streaks.lifetime <= 0.35, "lifetime 0.2-0.35 s")
+		_check(streaks.particle_flag_align_y, "streaks aligned/stretched along velocity")
+		var sm := streaks.mesh as BoxMesh
+		var ratio := sm.size.y / maxf(sm.size.x, 0.0001) if sm != null else 0.0
+		_check(ratio >= 4.0 and ratio <= 8.0, "streak length 4-8x width (got %.1f)" % ratio)
+		_check(streaks.amount >= 8 and streaks.amount <= 14, "8-14 streaks per hit (got %d)" % streaks.amount)
+		_check(streaks.spread <= 20.0, "narrow cone (spread %.0f)" % streaks.spread)
+		_check(streaks.gravity.length() >= 15.0 and streaks.initial_velocity_min >= 8.0, "high speed + strong gravity")
 		_check(streaks.direction.is_equal_approx(Vector3(0, 0, 1)), "direction defaults to normal")
 		_check(streaks.scale_amount_curve != null, "streaks shrink over life")
 	if streaks != null:
@@ -44,7 +51,7 @@ func _ready() -> void:
 		_check(smat.emission_enabled and e.r > 0.9 and e.g > 0.35 and e.g < 0.85 and e.b < 0.4, "spark emission orange-yellow")
 		_check(smat.emission_energy_multiplier <= 3.0, "spark not overexposed")
 		var ramp := streaks.color_ramp
-		_check(ramp != null and ramp.colors[ramp.colors.size() - 1].is_equal_approx(Color(1.0, 0.4, 0.1)), "spark fades to orange-red")
+		_check(ramp != null and ramp.colors[ramp.colors.size() - 1].is_equal_approx(Color(1.0, 0.4, 0.1, 0.0)) and ramp.colors[0].is_equal_approx(Color(1.0, 0.85, 0.45, 1.0)), "spark hot head fades to dim orange tail alpha 0")
 	var n2: Node3D = EffectManager.spawn_hit_spark(Vector3.ZERO, Vector3.UP, "kinetic", Vector3(1, 0, 0))
 	var s2: CPUParticles3D = n2.get_node_or_null("Streaks")
 	_check(s2 != null and s2.direction.is_equal_approx(Vector3(1, 0, 0)), "explicit direction honoured")

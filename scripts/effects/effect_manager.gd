@@ -296,12 +296,12 @@ static func _get_cached_hit_material(flash_color: Color) -> StandardMaterial3D:
 
 static var _cached_spark_ramp: Gradient = null
 
-## Hot orange-yellow core fading to orange-red before the spark dies.
+## Hot yellow head fading to a dim orange tail (alpha to 0) before the spark dies.
 static func _get_cached_spark_ramp() -> Gradient:
 	if _cached_spark_ramp == null:
 		_cached_spark_ramp = Gradient.new()
 		_cached_spark_ramp.offsets = PackedFloat32Array([0.0, 1.0])
-		_cached_spark_ramp.colors = PackedColorArray([Color(1.0, 0.75, 0.25, 1.0), Color(1.0, 0.4, 0.1, 1.0)])
+		_cached_spark_ramp.colors = PackedColorArray([Color(1.0, 0.85, 0.45, 1.0), Color(1.0, 0.4, 0.1, 0.0)])
 	return _cached_spark_ramp
 
 static func _get_cached_spark_material(color: Color) -> StandardMaterial3D:
@@ -320,7 +320,7 @@ static func _get_cached_spark_material(color: Color) -> StandardMaterial3D:
 	mat.vertex_color_use_as_albedo = true
 	mat.emission_enabled = true
 	mat.emission = color
-	mat.emission_energy_multiplier = 2.0
+	mat.emission_energy_multiplier = 1.6
 	_cached_spark_mats[key] = mat
 	return mat
 
@@ -398,7 +398,7 @@ static func _get_cached_streak_mesh() -> BoxMesh:
 	if _cached_streak_mesh == null:
 		_cached_streak_mesh = BoxMesh.new()
 		# Long axis is Y so particle_flag_align_y stretches it along its velocity.
-		_cached_streak_mesh.size = Vector3(0.035, 0.34, 0.035)
+		_cached_streak_mesh.size = Vector3(0.03, 0.21, 0.03)
 	return _cached_streak_mesh
 
 
@@ -413,7 +413,7 @@ static func _get_cached_streak_scale_curve() -> Curve:
 ## THE contact spark. Sparks belong to the contact (melee, projectile, pile
 ## bunker, roller scrape, part break), never to the weapon: short bright
 ## orange-yellow grinding streaks thrown along `direction` (defaults to the
-## surface normal), falling under gravity, shrinking and dying in ~0.5 s.
+## surface normal), falling under gravity, shrinking and dying in ~0.3 s.
 ## Returns the one spark node it creates (null when no EffectManager exists).
 static func spawn_hit_spark(position: Vector3, normal: Vector3 = Vector3.UP, damage_type: String = "kinetic", direction: Vector3 = Vector3.ZERO, intensity: float = 1.0) -> Node3D:
 	contact_spark_count += 1
@@ -446,18 +446,18 @@ static func spawn_hit_spark(position: Vector3, normal: Vector3 = Vector3.UP, dam
 
 	var streaks := CPUParticles3D.new()
 	streaks.name = "Streaks"
-	streaks.amount = maxi(4, int(round(16.0 * intensity * lod_scale)))
-	streaks.lifetime = 0.45
+	streaks.amount = maxi(4, int(round(12.0 * intensity * lod_scale)))
+	streaks.lifetime = 0.28
 	streaks.one_shot = true
 	streaks.explosiveness = 1.0
 	streaks.randomness = 0.6
 	streaks.direction = dir
-	streaks.spread = 32.0
-	streaks.initial_velocity_min = 4.0 * clampf(intensity, 0.5, 2.0)
-	streaks.initial_velocity_max = 10.0 * clampf(intensity, 0.5, 2.0)
-	streaks.gravity = Vector3(0.0, -14.0, 0.0)
-	streaks.damping_min = 1.0
-	streaks.damping_max = 3.0
+	streaks.spread = 14.0
+	streaks.initial_velocity_min = 9.0 * clampf(intensity, 0.5, 2.0)
+	streaks.initial_velocity_max = 16.0 * clampf(intensity, 0.5, 2.0)
+	streaks.gravity = Vector3(0.0, -24.0, 0.0)
+	streaks.damping_min = 2.0
+	streaks.damping_max = 4.0
 	streaks.particle_flag_align_y = true
 	streaks.scale_amount_min = 0.7
 	streaks.scale_amount_max = 1.3
@@ -469,7 +469,7 @@ static func spawn_hit_spark(position: Vector3, normal: Vector3 = Vector3.UP, dam
 	streaks.emitting = true
 
 	var t := root.create_tween()
-	t.tween_interval(0.65)
+	t.tween_interval(0.5)
 	t.tween_callback(root.queue_free)
 	return root
 

@@ -38,6 +38,9 @@ const CampaignTerritoryClaimAction = preload("res://scripts/systems/campaign_ter
 const CampaignBase = preload("res://scripts/systems/campaign_base.gd")
 const MonoTacticalStyle = preload("res://scripts/ui/mono_tactical_style.gd")
 const CampaignHiring = preload("res://scripts/systems/campaign_hiring.gd")
+const CampaignResearch = preload("res://scripts/systems/campaign_research.gd")
+var _research_info: Label
+var _research_buttons: VBoxContainer
 const CampaignSquadPhase = preload("res://scripts/systems/campaign_squad_phase.gd")
 const CampaignResupplyAction = preload("res://scripts/systems/campaign_resupply_action.gd")
 const CampaignTradeAction = preload("res://scripts/systems/campaign_trade_action.gd")
@@ -318,6 +321,18 @@ func _create_ui_structure() -> void:
 	sidebar_vbox.add_child(_create_separator())
 
 	# --- Sidebar Section 2b: Player Detachments (Phase C8-B) ---
+	# ADR 0006: research lines (BASTION, RAPTOR) and the data cores that pay for them.
+	var sec_research := _hud_section_label("RESEARCH")
+	sidebar_vbox.add_child(sec_research)
+	_research_info = Label.new()
+	_research_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_research_info.add_theme_font_override("font", FONT_REGULAR)
+	_research_info.add_theme_font_size_override("font_size", 11)
+	_research_info.add_theme_color_override("font_color", COLOR_TEXT_MAIN)
+	sidebar_vbox.add_child(_research_info)
+	_research_buttons = VBoxContainer.new()
+	sidebar_vbox.add_child(_research_buttons)
+	_refresh_research_panel()
 	var sec_forces_label := _hud_section_label("YOUR DETACHMENTS")
 	sidebar_vbox.add_child(sec_forces_label)
 
@@ -356,6 +371,7 @@ func _create_ui_structure() -> void:
 # -----------------------------------------------------------------------------
 func refresh_map() -> void:
 	_update_header()
+	_refresh_research_panel()
 	_rebuild_node_widgets()
 	_rebuild_routes_data()
 	if _map_canvas:
@@ -1492,6 +1508,38 @@ func _on_start_war_pressed(tid: String) -> void:
 		return CampaignTurfWarManager.start_war(tid, balance.default_defender_units, balance.segment_days))
 	var ok := bool(r.get("ok", false))
 	_set_territory_feedback("Turf War %s: %s" % [tid, "started" if ok else str(r.get("reason", "rejected"))], ok)
+
+
+## Shows the research lines: the data-core balance, unlocked models, and one button per
+## next step (ADR 0006). A step is researched through CampaignResearch.
+func _refresh_research_panel() -> void:
+	if _research_info == null or _research_buttons == null:
+		return
+	for c in _research_buttons.get_children():
+		c.queue_free()
+	var unlocked := CampaignResearch.get_unlocked()
+	_research_info.text = "DATA CORES: %d  |  UNLOCKED: %s
+DEFAULT MODEL: %s" % [
+		int(GlobalData.currency.data_cores), ", ".join(unlocked),
+		str(CampaignResearch.MODELS[CampaignResearch.default_model()]["name"])]
+	for line in CampaignResearch.LINES.keys():
+		var step := CampaignResearch.next_step(str(line))
+		if step == "":
+			continue
+		var model: Dictionary = CampaignResearch.MODELS[step]
+		var btn := _create_button("RESEARCH %s (%d DC)" % [str(model["name"]), int(model["cost"])], false, false, Vector2(0, 32))
+		btn.pressed.connect(_on_research_pressed.bind(step))
+		_research_buttons.add_child(btn)
+
+
+func _on_research_pressed(model_id: String) -> void:
+	var r := CampaignResearch.research(model_id)
+	var ok := bool(r.get("ok", false))
+	var name := str(CampaignResearch.MODELS[model_id]["name"])
+	_set_territory_feedback("Research %s: %s" % [name, "unlocked" if ok else str(r.get("reason", "rejected"))], ok)
+	_refresh_research_panel()
+	if GlobalData:
+		GlobalData.save_run()
 
 
 func _on_hire_pilot_pressed(count: int) -> void:

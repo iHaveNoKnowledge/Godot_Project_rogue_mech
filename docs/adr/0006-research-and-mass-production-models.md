@@ -42,6 +42,7 @@ The owner settled this design tree on 2026-12-05, one question per round. Not bu
 
 ### Other sources of parts (owner, 2026-12-06)
 - **Frames, weapons, backpacks and modules** can also be **bought** from a dealer that appears as an event on the map (an arms dealer). Bought parts can be **installed at once** (a limited number), or **sent to research** to start production. During that research nobody can use that part; production starts only after research finishes. Starting-kit weapons can be researched too, to move along their lines. A researched purchase costs the same data cores as the line step it equals (the player chose this, 2026-12-06).
+- **Carrying:** parts bought from a dealer are carried to a base by the **convoy** (the player's existing convoy on the map). The convoy moves and carries them.
 - **Dealer stock:** a dealer may sell any type (frame, weapon, backpack or module).
 - **One part per dealer visit.** Each visit sells one part, so the player must find the dealer again to get more.
 - **Dealer prices** are paid in credits per part, more than the price of one hired pilot. Data cores are kept for research.

@@ -23,6 +23,7 @@ The owner settled this design tree on 2026-12-05, one question per round. Not bu
   - **Template:** built in the custom hangar. It stores the whole mech (model and weapons) and is saved for squads. Templates are **shared** across all the player's squads. A template can mix modules from different lines; the set bonus is lost in that case, which is accepted.
   - **Standard default:** the highest unlocked model on any line. The player can pick it with one button, with no template needed.
 - **Template HP** is the sum of the HP of the frame and armour actually installed (the same rule as models).
+- **Choice of model or template:** the one chosen last applies. Choosing a model after a template replaces the template, and choosing a template replaces the model.
 - **Editing a template** does not change squads that already use it. A squad gets the edited template only when it is chosen again at a base.
 - **Switching** a squad's model is done **only at a base**, in the Valkren management panel of that squad. The cost is credit per pilot changed.
 - A squad **outside** a base does **not** change model when research unlocks something new. The player chooses at the base.

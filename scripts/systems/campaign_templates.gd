@@ -18,11 +18,22 @@ const ArmorSystem = preload("res://scripts/systems/armor_system.gd")
 ## Records: {id, name, hp, snapshot: {frames: {...}, parts: {...}}}
 static var _templates: Array = []
 static var _next_id: int = 1
+## The design being worked on in the hangar (a snapshot), kept between visits.
+static var _draft: Dictionary = {}
 
 
 static func reset() -> void:
 	_templates.clear()
 	_next_id = 1
+	_draft = {}
+
+
+static func get_draft() -> Dictionary:
+	return _draft.duplicate(true)
+
+
+static func set_draft(snapshot: Dictionary) -> void:
+	_draft = snapshot.duplicate(true)
 
 
 ## HP of one design snapshot: the frames and armour it has installed.
@@ -78,7 +89,7 @@ static func remove(template_id: String) -> bool:
 
 
 static func serialize() -> Dictionary:
-	return {"templates": _templates.duplicate(true), "next_id": _next_id}
+	return {"templates": _templates.duplicate(true), "next_id": _next_id, "draft": _draft.duplicate(true)}
 
 
 static func deserialize(data: Variant) -> void:
@@ -89,3 +100,5 @@ static func deserialize(data: Variant) -> void:
 		if t is Dictionary and str((t as Dictionary).get("id", "")) != "":
 			_templates.append((t as Dictionary).duplicate(true))
 	_next_id = maxi(int((data as Dictionary).get("next_id", 1)), _templates.size() + 1)
+	var draft: Variant = (data as Dictionary).get("draft", {})
+	_draft = (draft as Dictionary).duplicate(true) if draft is Dictionary else {}

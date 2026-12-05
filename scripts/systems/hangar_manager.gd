@@ -558,6 +558,13 @@ static func load_mech_state(mech_id: String) -> bool:
 	var target := _find(mech_id)
 	if target.is_empty():
 		return false
+	return apply_snapshot_to_live(target)
+
+
+# Loads any loadout snapshot (a berth entry, or a template design) into the live working set.
+static func apply_snapshot_to_live(target: Dictionary) -> bool:
+	if target.is_empty():
+		return false
 
 	# Release the old armor instances before attaching the target references.
 	for old_part in GlobalData.weapons.equipped_parts.values():

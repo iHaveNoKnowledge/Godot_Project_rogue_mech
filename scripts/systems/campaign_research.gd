@@ -27,6 +27,24 @@ const MODELS := {
 	"raptor_3": {"name": "RAPTOR MKIII", "line": "raptor", "tier": 3, "cost": 3},
 }
 
+## Mech HP of each model = frame HP + armour HP (sums of catalog parts, PROVISIONAL, ADR 0006).
+##   frame: standard 130 (arm 15+15, body 40, head 20, legs 20+20),
+##          medium 254 (arm 32+32, body 75, head 35, High-Mobility legs 40+40),
+##          heavy 376 (arm 48+48, body 110, head 50, legs 60+60).
+##   armour: line (Standard Armor) 300, vanguard (Heavy Armor) 425,
+##           hero3 (Heavy Armor) 445, tankhead (Super Heavy Armor) 480.
+const FRAME_HP := {"standard": 130, "medium": 254, "heavy": 376}
+const ARMOUR_HP := {"line": 300, "vanguard": 425, "hero3": 445, "tankhead": 480}
+const MODEL_PARTS := {
+	"standard": {"frame": "standard", "armour": "line"},
+	"bastion_1": {"frame": "heavy", "armour": "vanguard"},
+	"bastion_2": {"frame": "heavy", "armour": "hero3"},
+	"bastion_3": {"frame": "heavy", "armour": "tankhead"},
+	"raptor_1": {"frame": "medium", "armour": "line"},
+	"raptor_2": {"frame": "medium", "armour": "vanguard"},
+	"raptor_3": {"frame": "medium", "armour": "tankhead"},
+}
+
 ## Each line in order; a step needs the step before it in the same line.
 const LINES := {
 	"bastion": ["bastion_1", "bastion_2", "bastion_3"],
@@ -81,6 +99,12 @@ static func research(model_id: String) -> Dictionary:
 		return {"ok": false, "reason": "insufficient_data_cores", "cost": cost}
 	_unlocked.append(model_id)
 	return {"ok": true, "reason": "", "model_id": model_id, "cost": cost}
+
+
+## Full mech HP of a model (frame + armour).
+static func mech_hp(model_id: String) -> int:
+	var parts: Dictionary = MODEL_PARTS.get(model_id, MODEL_PARTS[STANDARD])
+	return int(FRAME_HP[str(parts["frame"])]) + int(ARMOUR_HP[str(parts["armour"])])
 
 
 ## The model a squad uses by default: the highest tier unlocked. Among equal tiers

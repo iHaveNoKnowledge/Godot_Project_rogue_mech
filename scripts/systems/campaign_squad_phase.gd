@@ -40,10 +40,8 @@ const CampaignResearch = preload("res://scripts/systems/campaign_research.gd")
 const FactionSystem = preload("res://scripts/systems/faction_system.gd")
 
 const DEFAULT_RELIEF_THRESHOLD := 40
-## Each pilot's mass-production mech HP: the standard Heavy set, frame_*_04 (376)
-## plus vanguard_* Heavy armour (425) from mech_catalogs.tres = 801. The mech
+## Each pilot's mech HP follows the squad's model (CampaignResearch.mech_hp). The mech
 ## takes damage first; the pilot's own HP drops only when the mech is destroyed.
-const MECH_HP_PER_PILOT := 801
 ## The pilot's HP is the game's own pilot maximum (PilotSystem).
 const PILOT_HP := int(PilotSystem.PILOT_MAX_HP_DEFAULT)
 ## Wear each part takes every END TURN a squad is fighting in a war.
@@ -112,7 +110,7 @@ static func set_crew(force_id: String, pilots: Array) -> bool:
 		return false
 	var crew: Array = []
 	for p in pilots:
-		crew.append({"id": str((p as Dictionary).get("id", "")), "hp": PILOT_HP, "mech_hp": MECH_HP_PER_PILOT})
+		crew.append({"id": str((p as Dictionary).get("id", "")), "hp": PILOT_HP, "mech_hp": CampaignResearch.mech_hp(model_of(force_id))})
 	_row(force_id)["crew"] = crew
 	_sync_hp(force_id)
 	return true
@@ -189,7 +187,7 @@ static func resolve_war_round(war_id: String) -> Dictionary:
 			# A squad formed before crews existed: one pilot per unit, full HP.
 			for i in range(int(ledger[fid])):
 				var cid := "%s#%d" % [fid, i]
-				attackers.append({"id": cid, "mech": MECH_HP_PER_PILOT, "hp": PILOT_HP})
+				attackers.append({"id": cid, "mech": CampaignResearch.mech_hp(model_of(fid)), "hp": PILOT_HP})
 				owner[cid] = fid
 		else:
 			for c in crew_list:
@@ -271,6 +269,9 @@ static func set_model(force_id: String, model_id: String) -> Dictionary:
 	if cost > 0 and not GlobalData.currency.try_spend_credits(cost):
 		return {"ok": false, "reason": "insufficient_credits", "cost": cost}
 	_row(force_id)["model"] = model_id
+	# New model, new mechs: every pilot in the squad gets a full mech of the new model.
+	for c in _row(force_id).get("crew", []):
+		(c as Dictionary)["mech_hp"] = CampaignResearch.mech_hp(model_id)
 	return {"ok": true, "reason": "model_changed", "cost": cost, "model_id": model_id}
 
 

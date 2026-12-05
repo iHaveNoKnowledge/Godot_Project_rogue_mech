@@ -114,6 +114,11 @@ func _close_swap_confirm() -> void:
 
 
 func equip_part(slot: String, info: Dictionary) -> void:
+	# ADR 0006: a fielded mech changes only at a held base during a campaign.
+	var base_rule := CampaignFieldMechRule.check()
+	if not bool(base_rule.get("ok", false)):
+		controller.status_message_label.text = str(base_rule.get("reason", ""))
+		return
 	# Delegate equip authorization and physical compatibility validation to LoadoutSystem authority
 	var validation := LoadoutSystem.validate_equip_request(slot, info)
 	if not bool(validation.get("can_equip", false)):
@@ -756,6 +761,11 @@ func _transfer_frame_from_other_mechs(slot: String, info: Dictionary) -> void:
 
 
 func unequip_part(slot: String) -> void:
+	# ADR 0006: a fielded mech changes only at a held base during a campaign.
+	var base_rule := CampaignFieldMechRule.check()
+	if not bool(base_rule.get("ok", false)):
+		controller.status_message_label.text = str(base_rule.get("reason", ""))
+		return
 	# Same mode-independence rule as equip_part(): weapon slots must be handled
 	# before the frame-mode branch, or UNEQUIP on a weapon while in frame mode
 	# would erase a frames-dict key and leave the weapon in the loadout.
@@ -821,6 +831,11 @@ func update_currently_equipped() -> void:
 
 
 func on_equip_pressed() -> void:
+	# ADR 0006: a fielded mech changes only at a held base during a campaign.
+	var base_rule := CampaignFieldMechRule.check()
+	if not bool(base_rule.get("ok", false)):
+		controller.status_message_label.text = str(base_rule.get("reason", ""))
+		return
 	if controller.current_mode == "upgrade":
 		var cost = controller._get_upgrade_cost()
 		if GlobalData.currency.try_spend_credits(cost):

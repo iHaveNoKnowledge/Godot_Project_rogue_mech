@@ -45,6 +45,7 @@ fi
 "$GODOT_EXE" --headless "res://test/unit/campaign_research_panel_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/campaign_model_choice_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/campaign_model_stats_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/campaign_hangar_base_rule_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/mech_factory_enemy_profile_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/mech_factory_loadout_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/mech_factory_weapon_profile_verify.tscn"

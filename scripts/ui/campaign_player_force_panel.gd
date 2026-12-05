@@ -41,7 +41,12 @@ var _attack_target_option: OptionButton
 var _attack_button: Button
 var _station_button: Button
 var _unstation_button: Button
+const CampaignResearch = preload("res://scripts/systems/campaign_research.gd")
+const CampaignC5Balance = preload("res://scripts/data/campaign_c5_balance.gd")
+const CampaignBase = preload("res://scripts/systems/campaign_base.gd")
+const FactionSystem = preload("res://scripts/systems/faction_system.gd")
 var _lock_button: Button
+var _model_button: Button
 var _relief_button: Button
 var _result_label: Label
 
@@ -117,6 +122,12 @@ func _ready() -> void:
 	_relief_button.name = "ReliefButton"
 	root.add_child(_relief_button)
 	_relief_button.pressed.connect(_on_relief_pressed)
+
+	# ADR 0006: the squad's model. Changed only at a held base; cycles the unlocked models.
+	_model_button = Button.new()
+	_model_button.name = "ModelButton"
+	root.add_child(_model_button)
+	_model_button.pressed.connect(_on_model_pressed)
 
 	_result_label = Label.new()
 	_result_label.name = "ResultLabel"
@@ -299,6 +310,11 @@ func _refresh_widgets() -> void:
 	var selected := CampaignPlayerForce.get_detachment(_selected_force_id)
 	_lock_button.disabled = selected.is_empty()
 	_relief_button.disabled = selected.is_empty()
+	_model_button.disabled = selected.is_empty()
+	if not selected.is_empty():
+		var current := CampaignSquadPhase.model_of(_selected_force_id)
+		_model_button.text = "MODEL: %s  (%d cr per pilot)" % [str(CampaignResearch.MODELS[current]["name"]), int(CampaignC5Balance.load_default().model_switch_cost_per_pilot)]
+		_model_button.disabled = not _squad_at_held_base(_selected_force_id)
 	if not selected.is_empty():
 		var sq := CampaignSquadPhase.get_parts(_selected_force_id)
 		_lock_button.text = "UNLOCK SQUAD" if bool(sq["locked"]) else "LOCK SQUAD"
@@ -411,6 +427,31 @@ func _on_lock_pressed() -> void:
 
 
 ## Cycles the relief threshold 0 -> 10 -> ... -> 100 -> 0.
+## Cycles to the next unlocked model and asks the squad owner to change it (base only).
+func _on_model_pressed() -> void:
+	if _selected_force_id == "":
+		return
+	var unlocked := CampaignResearch.get_unlocked()
+	var current := CampaignSquadPhase.model_of(_selected_force_id)
+	var idx := unlocked.find(current)
+	var next_model := str(unlocked[(idx + 1) % unlocked.size()])
+	var r := CampaignSquadPhase.set_model(_selected_force_id, next_model)
+	_last_result = r
+	if bool(r.get("ok", false)):
+		GlobalData.save_run()
+	refresh()
+
+
+func _squad_at_held_base(force_id: String) -> bool:
+	var d := CampaignPlayerForce.get_detachment(force_id)
+	var node := str(d.get("node_id", ""))
+	for b in CampaignBase.get_bases():
+		var bd: Dictionary = b
+		if str(bd.get("node_id", "")) == node and str(bd.get("controller", "")) == FactionSystem.get_player_faction() 				and int(bd.get("state", CampaignBase.BaseState.DESTROYED)) != CampaignBase.BaseState.DESTROYED:
+			return true
+	return false
+
+
 func _on_relief_pressed() -> void:
 	if _selected_force_id == "":
 		return

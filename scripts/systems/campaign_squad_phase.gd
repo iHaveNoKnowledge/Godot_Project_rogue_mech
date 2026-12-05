@@ -36,6 +36,7 @@ const AIPilotTraits = preload("res://scripts/mecha/ai/ai_pilot_traits.gd")
 const CampaignPilotCombat = preload("res://scripts/systems/campaign_pilot_combat.gd")
 const PilotSystem = preload("res://scripts/systems/pilot_system.gd")
 const CampaignC5Balance = preload("res://scripts/data/campaign_c5_balance.gd")
+const CampaignResearch = preload("res://scripts/systems/campaign_research.gd")
 const FactionSystem = preload("res://scripts/systems/faction_system.gd")
 
 const DEFAULT_RELIEF_THRESHOLD := 40
@@ -68,7 +69,7 @@ static func _row(force_id: String) -> Dictionary:
 	if not _rows.has(force_id):
 		_rows[force_id] = {"hp": 100, "ammo": 100, "energy": 100,
 			"threshold": DEFAULT_RELIEF_THRESHOLD, "locked": false, "leader": "", "leader_pilot": {},
-			"crew": []}
+			"crew": [], "model": ""}
 	return _rows[force_id]
 
 
@@ -236,6 +237,41 @@ static func resolve_war_round(war_id: String) -> Dictionary:
 	return {"ok": true, "reason": "", "outcome": str(outcome.get("outcome", "ongoing")),
 		"attacker_deaths": (res["attacker_deaths"] as Array).size(), "defender_deaths": int(res["defender_deaths"]),
 		"attackers_left": living, "defenders_left": (res["defenders"] as Array).size()}
+
+
+## The model a squad uses: its chosen one, or the research default when none chosen (ADR 0006).
+static func model_of(force_id: String) -> String:
+	var chosen := str(_row(force_id).get("model", ""))
+	return chosen if chosen != "" else CampaignResearch.default_model()
+
+
+## Changes a squad's model. Only at a held base where the squad stands, only to an
+## unlocked model, and paid per pilot changed. Atomic.
+static func set_model(force_id: String, model_id: String) -> Dictionary:
+	if not CampaignPlayerForce.has_detachment(force_id):
+		return {"ok": false, "reason": "unknown_squad"}
+	var d := CampaignPlayerForce.get_detachment(force_id)
+	var node := str(d.get("node_id", ""))
+	var at_base := false
+	var player := FactionSystem.get_player_faction()
+	for b in CampaignBase.get_bases():
+		var bd: Dictionary = b
+		if str(bd.get("node_id", "")) == node and str(bd.get("controller", "")) == player 				and int(bd.get("state", CampaignBase.BaseState.DESTROYED)) != CampaignBase.BaseState.DESTROYED:
+			at_base = true
+	if not at_base:
+		return {"ok": false, "reason": "not_at_base"}
+	if not CampaignResearch.MODELS.has(model_id):
+		return {"ok": false, "reason": "unknown_model"}
+	if not CampaignResearch.is_unlocked(model_id):
+		return {"ok": false, "reason": "model_locked"}
+	if model_of(force_id) == model_id:
+		return {"ok": true, "reason": "unchanged", "cost": 0}
+	var pilots := int(d.get("unit_count", 0))
+	var cost := pilots * maxi(CampaignC5Balance.load_default().model_switch_cost_per_pilot, 0)
+	if cost > 0 and not GlobalData.currency.try_spend_credits(cost):
+		return {"ok": false, "reason": "insufficient_credits", "cost": cost}
+	_row(force_id)["model"] = model_id
+	return {"ok": true, "reason": "model_changed", "cost": cost, "model_id": model_id}
 
 
 ## Stores the leader pilot record on a squad (CampaignPilotPool.assign_leader).
@@ -487,4 +523,5 @@ static func deserialize(data: Variant) -> void:
 				"leader": str((row as Dictionary).get("leader", "")),
 				"leader_pilot": (row as Dictionary).get("leader_pilot", {}) if (row as Dictionary).get("leader_pilot") is Dictionary else {},
 				"crew": (row as Dictionary).get("crew", []) if (row as Dictionary).get("crew") is Array else [],
+				"model": str((row as Dictionary).get("model", "")),
 			}

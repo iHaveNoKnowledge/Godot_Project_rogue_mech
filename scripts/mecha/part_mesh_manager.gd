@@ -968,6 +968,9 @@ func _apply_composed_rest() -> void:
 		return
 	var before := _rest_snapshot(mecha, rest)
 	FrameVariantResolver.apply_rest(mecha, {"rest": rest, "sockets": {"body": sockets["body"], "legs": sockets["legs"]}})
+	var body := mecha.get_node_or_null("Body") as Node3D
+	if body != null:
+		FrameVariantResolver.apply_height_lift(mecha, body.position.y - FrameVariantResolver.STANDARD_BODY_Y)
 	if _rest_snapshot(mecha, rest) == before:
 		return
 	var anim = mecha.get_node_or_null("MechaAnimation")

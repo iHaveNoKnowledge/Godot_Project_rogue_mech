@@ -76,14 +76,28 @@ func _ready() -> void:
 	if display != null:
 		display.call("show_pivot_pose", mecha, {"original_body_pos": anim.get("_original_body_pos")})
 		var rig_y := (display.get("_rig") as Node3D).position.y if display.get("_rig") != null else -99.0
-		var body_now := (mecha.get_node("Body") as Node3D).position.y
-		_check(absf(rig_y - (-0.03 + (body_now - 3.841))) < 0.005,
-			"skinned model lifts with the body (rig y %.3f, body %.3f)" % [rig_y, body_now])
+		_check(absf(rig_y - (-0.03 + float(mecha.get_meta("rest_lift", 0.0)))) < 0.005,
+			"skinned model lifts with the rest, not the idle bob (rig y %.3f)" % rig_y)
 	_check(_dress_legs(pmm, mecha, "frame_leg_left_01"), "standard legs dressed again")
 	await get_tree().process_frame
 	_check(absf((mecha.get_node("Body") as Node3D).position.y - 3.841) <= bob + 0.01, "back to Standard: body rides at 3.841")
 	_check(absf((anim.get("_original_body_pos") as Vector3).y - 3.841) < 0.005, "animation recaptured the Standard rest")
 
+	# 6. Height lift: collision and the camera follow the standing height; the base stays on the ground.
+	_check(absf(float(mecha.get_meta("rest_lift", 0.0)) - 0.0) < 0.001, "Standard legs: no lift")
+	_check(absf(float(mecha.get_meta("rest_lift", 0.0)) - 0.0) < 0.001, "Standard legs: lift is zero again")
+	var col := mecha.get_node("CollisionShape3D") as CollisionShape3D
+	var cap := col.shape as CapsuleShape3D
+	_check(absf(cap.height - 5.5) < 0.001 and absf(col.position.y - 2.75) < 0.001, "Standard capsule: 5.5 tall, base on the ground")
+	_dress_legs(pmm, mecha, "frame_leg_left_04")
+	await get_tree().process_frame
+	var lift := float(mecha.get_meta("rest_lift", 0.0))
+	_check(absf(lift - 0.299) < 0.005, "Heavy legs: lift 0.299 (got %.3f)" % lift)
+	var hcap := (mecha.get_node("CollisionShape3D") as CollisionShape3D).shape as CapsuleShape3D
+	var hcol := mecha.get_node("CollisionShape3D") as CollisionShape3D
+	_check(absf(hcap.height - (5.5 + lift)) < 0.001, "Heavy capsule grows by the lift (%.3f)" % hcap.height)
+	_check(absf((hcol.position.y - hcap.height * 0.5)) < 0.001, "Heavy capsule base stays on the ground")
+	_check(absf(mecha.get_meta("rest_lift", 0.0) - lift) < 0.0001, "camera reads the same lift")
 	print("SOCKET_REST SUMMARY: %d checks, %d failures" % [_checks, _fails])
 	get_tree().quit(0 if _fails == 0 else 1)
 

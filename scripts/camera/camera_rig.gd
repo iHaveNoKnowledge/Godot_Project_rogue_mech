@@ -125,6 +125,8 @@ func _physics_process(delta: float) -> void:
 	var eff_offset_x := _target_offset_x
 	var eff_offset_y := _target_offset_y
 	var eff_fov := _target_fov
+	if target and not target.is_in_group("pilot"):
+		eff_offset_y += float(target.get_meta(FrameVariantResolver.LIFT_KEY, 0.0))
 
 	if target and target.is_in_group("pilot"):
 		if Input.is_action_pressed("fire_right"):

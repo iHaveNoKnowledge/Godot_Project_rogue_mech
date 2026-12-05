@@ -62,6 +62,28 @@ static func apply_rest(mecha: Node3D, v: Dictionary) -> void:
 		MechSocketLayout.apply_markers(mecha, sockets.get("body", {}), sockets.get("legs", {}))
 
 
+## Meta key: how far the composed body rest lifts the mech above the Standard body height (metres).
+const LIFT_KEY := "rest_lift"
+const BASE_CAPSULE_KEY := "capsule_base_height"
+const STANDARD_BODY_Y := 3.841
+
+
+## The mech stands `lift` metres above the Standard height (ADR 0006: the legs set the height). The
+## collision capsule keeps its feet on the ground and grows by the lift; the camera reads LIFT_KEY.
+static func apply_height_lift(mecha: Node3D, lift: float) -> void:
+	mecha.set_meta(LIFT_KEY, lift)
+	var col := mecha.get_node_or_null("CollisionShape3D") as CollisionShape3D
+	if col == null or not (col.shape is CapsuleShape3D):
+		return
+	if not mecha.has_meta(BASE_CAPSULE_KEY):
+		mecha.set_meta(BASE_CAPSULE_KEY, (col.shape as CapsuleShape3D).height)
+	var base := float(mecha.get_meta(BASE_CAPSULE_KEY))
+	var capsule := (col.shape as CapsuleShape3D).duplicate() as CapsuleShape3D
+	capsule.height = base + lift
+	col.shape = capsule
+	col.position.y = capsule.height * 0.5
+
+
 static func apply_footik(mecha: Node3D, v: Dictionary) -> void:
 	var fk = mecha.get_node_or_null("FootIKSystem")
 	if fk == null:

@@ -42,6 +42,7 @@ The owner settled this design tree on 2026-12-05, one question per round. Not bu
 
 ### Other sources of parts (owner, 2026-12-06)
 - **Frames, weapons, backpacks and modules** can also be **bought** from a dealer that appears as an event on the map (an arms dealer). Bought parts can be **installed at once** (a limited number), or **sent to research** to start production. During that research nobody can use that part; production starts only after research finishes. Starting-kit weapons can be researched too, to move along their lines. A researched purchase costs the same data cores as the line step it equals (the player chose this, 2026-12-06).
+- **Dealer prices** are paid in credits per part, more than the price of one hired pilot. Data cores are kept for research.
 - **Dealer appearances** are occasional and random during play. The player must find the dealer; there is no fixed schedule.
 - **Buying must cost time** (balance), so one purchase cannot equip the whole squad at once.
 - **Armour carries built-in modules.** A module sits inside the frame, so it is removed and fitted only in the hangar, at a base (the same rule as any change to a mech). A module can be removed from a model and fitted onto another frame. Removing a module costs credits per module (the owner chose credit over free or over damage to the armour). This lets an older frame take a newer model's ability (the Gundam 00 Exia idea: a Gen 3 machine rebuilt until it stands beside Gen 5 machines).

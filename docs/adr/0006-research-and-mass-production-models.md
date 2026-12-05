@@ -41,7 +41,7 @@ The owner settled this design tree on 2026-12-05, one question per round. Not bu
 - Zeon and Outland use **fixed models per faction**. They do not use research. A research system for them is a later decision.
 
 ### Other sources of parts (owner, 2026-12-06)
-- **Frames, weapons, backpacks and modules** can also be **bought** from a dealer that appears as an event on the map (an arms dealer). Bought parts can be installed, but they **cannot be taken apart for research**.
+- **Frames, weapons, backpacks and modules** can also be **bought** from a dealer that appears as an event on the map (an arms dealer). Bought parts can be **installed at once** (a limited number), or **sent to research** to start production. During that research nobody can use that part; production starts only after research finishes. Starting-kit weapons can be researched too, to move along their lines.
 - **Buying must cost time** (balance), so one purchase cannot equip the whole squad at once.
 - **Armour carries built-in modules.** A module can be removed from a model and fitted onto another frame. This lets an older frame take a newer model's ability (the Gundam 00 Exia idea: a Gen 3 machine rebuilt until it stands beside Gen 5 machines).
 

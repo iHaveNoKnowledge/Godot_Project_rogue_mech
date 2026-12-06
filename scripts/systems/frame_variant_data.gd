@@ -136,6 +136,32 @@ static func _frozen(d: Dictionary) -> Dictionary:
 	return d
 
 
+## Frame models that carry their own socket empties (Socket_*, ADR 0006 phase 2). A frame type listed here
+## reads its sockets from that model; a model missing a required socket falls back to the table.
+const BODY_MODEL_BY_FRAME_TYPE := {"Heavy Frame": "res://assets/models/frames/heavy_body_frame.glb"}
+const LEG_UNIT_MODEL_BY_FRAME_TYPE := {"Heavy Frame": "res://assets/models/frames/heavy_leg_unit.glb"}
+static var _model_sockets: Dictionary = {}
+
+
+## Socket positions read from a frame model (cached per path). Empty when the model cannot load or lacks a
+## required socket, so the caller falls back to the table.
+static func sockets_from_model(path: String, required: Array[String]) -> Dictionary:
+	# Cache the raw sockets per file; the required list is checked on every call.
+	if not _model_sockets.has(path):
+		var raw := {}
+		var packed := load(path) as PackedScene
+		if packed != null:
+			var root := packed.instantiate() as Node3D
+			if root != null:
+				raw = MechSocketLayout.sockets_from_scene(root)
+				root.free()
+		_model_sockets[path] = raw
+	var out: Dictionary = _model_sockets[path]
+	if out.is_empty() or not MechSocketLayout.missing(out, required).is_empty():
+		return {}
+	return out
+
+
 ## Frame type names that pick the Heavy socket tables. Any other type (Standard, Medium, Valkyrion,
 ## Pre-Cog, or a missing frame) uses the Standard tables until its own sockets are written.
 const HEAVY_FRAME_TYPE := "Heavy Frame"
@@ -158,11 +184,17 @@ static func sockets_for_frames(body_type: String, leg_types: Array, arm_left_typ
 		limb["ArmLeft/ForearmLeft"] = LIMB_JOINTS_HEAVY["ArmLeft/ForearmLeft"]
 	if arm_right_type == HEAVY_FRAME_TYPE:
 		limb["ArmRight/ForearmRight"] = LIMB_JOINTS_HEAVY["ArmRight/ForearmRight"]
-	return {
-		"body": BODY_SOCKETS_HEAVY if body_type == HEAVY_FRAME_TYPE else BODY_SOCKETS_STANDARD,
-		"legs": LEG_UNIT_SOCKETS_HEAVY if heavy_legs else LEG_UNIT_SOCKETS_STANDARD,
-		"limb": limb,
-	}
+	var body_sockets: Dictionary = BODY_SOCKETS_HEAVY if body_type == HEAVY_FRAME_TYPE else BODY_SOCKETS_STANDARD
+	if BODY_MODEL_BY_FRAME_TYPE.has(body_type):
+		var from_body := sockets_from_model(String(BODY_MODEL_BY_FRAME_TYPE[body_type]), MechSocketLayout.BODY_REQUIRED)
+		if not from_body.is_empty():
+			body_sockets = from_body
+	var leg_sockets: Dictionary = LEG_UNIT_SOCKETS_HEAVY if heavy_legs else LEG_UNIT_SOCKETS_STANDARD
+	if heavy_legs and LEG_UNIT_MODEL_BY_FRAME_TYPE.has(HEAVY_FRAME_TYPE):
+		var from_legs := sockets_from_model(String(LEG_UNIT_MODEL_BY_FRAME_TYPE[HEAVY_FRAME_TYPE]), MechSocketLayout.LEG_UNIT_REQUIRED)
+		if not from_legs.is_empty():
+			leg_sockets = from_legs
+	return {"body": body_sockets, "legs": leg_sockets, "limb": limb}
 
 
 ## Socket sets per variant: {"body": BODY_SOCKETS_*, "legs": LEG_UNIT_SOCKETS_*}.

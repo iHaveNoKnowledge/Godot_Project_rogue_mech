@@ -106,6 +106,7 @@ func _test_selection_and_panel(map) -> void:
 	_check(str(map._selected_block_id) == "blk_09", "a click on a block selects it")
 	_check(str(map._territory_title.text) == "terr_frontier_sector_beta", "the panel titles the block's territory")
 	_check(str(map._territory_info.text).contains(FactionSystem.get_faction_name("zeon")), "the panel names the controlling faction")
+	_check(str(map._territory_info.text).contains("นักบินว่าง: %d" % CampaignPilotPool.get_pool().size()) and not str(map._territory_info.text).contains("Grunt"), "the panel counts the pilots available to form squads, not the old Grunt pool")
 	_check(_button_with(map, "START TURF WAR") != null, "an enemy territory next to the player offers START TURF WAR")
 	_check(_button_with(map, "CLAIM TERRITORY") == null, "an enemy-held territory offers no claim")
 

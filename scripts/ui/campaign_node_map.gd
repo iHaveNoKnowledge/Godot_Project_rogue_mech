@@ -31,7 +31,6 @@ const CampaignTerritoryVisualizer = preload("res://scripts/ui/campaign_territory
 const CampaignSquadTokens = preload("res://scripts/ui/campaign_squad_tokens.gd")
 const CampaignMapBlocks = preload("res://scripts/systems/campaign_map_blocks.gd")
 const CampaignTurfWarManager = preload("res://scripts/systems/campaign_turf_war_manager.gd")
-const CampaignPlayerManpowerPool = preload("res://scripts/systems/campaign_player_manpower_pool.gd")
 const CampaignC5Balance = preload("res://scripts/data/campaign_c5_balance.gd")
 const FactionSystem = preload("res://scripts/systems/faction_system.gd")
 const CampaignTerritoryClaimAction = preload("res://scripts/systems/campaign_territory_claim_action.gd")
@@ -1428,9 +1427,9 @@ func _refresh_territory_panel() -> void:
 	var controller := CampaignTerritory.get_controller(tid)
 	var owner_name := FactionSystem.get_faction_name(controller) if controller != "" else "ไม่มีเจ้าของ"
 	var state := CampaignTerritory.control_to_name(CampaignTerritory.get_control_state(tid))
-	var pool := CampaignPlayerManpowerPool.get_state()
 	_territory_title.text = tid
-	_territory_info.text = "สถานะ: %s\nเจ้าของ: %s\nGrunt ว่าง: %d" % [state, owner_name, int(pool["available"])]
+	# The pilots hired at bases are the pool squads are formed from (ADR 0005); the old Grunt pool is not shown.
+	_territory_info.text = "สถานะ: %s\nเจ้าของ: %s\nนักบินว่าง: %d" % [state, owner_name, CampaignPilotPool.get_pool().size()]
 	var wars := CampaignTurfWarManager.get_war_for_territory(tid)
 	if not wars.is_empty():
 		_build_war_buttons(wars[0])

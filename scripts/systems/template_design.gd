@@ -56,6 +56,7 @@ static func open_design() -> Dictionary:
 	if not HangarManager.apply_snapshot_to_live(target):
 		return {"ok": false, "reason": "load_failed"}
 	_open = true
+	HangarManager.set_design_frozen(true)
 	return {"ok": true, "reason": ""}
 
 
@@ -68,14 +69,29 @@ static func capture_live() -> Dictionary:
 	return out
 
 
-## Closes the workspace: keeps the draft and loads the fielded mech back.
+## Closes the workspace: keeps the draft and loads the fielded mech back. Unpaid stock is
+## never kept: a preview adds nothing to the inventory (ADR 0006), so the stock pieces are
+## dropped from the inventory and out of the draft. Presets are applied again on reopen.
 static func close_design() -> Dictionary:
 	if not _open:
 		return {"ok": true, "reason": "not_open"}
-	CampaignTemplates.set_draft(capture_live())
-	_drop_unused_stock()
+	var stock_uids := {}
+	for inst in GlobalData.weapons.armor_inventory:
+		if bool((inst as Dictionary).get("design_stock", false)):
+			stock_uids[str((inst as Dictionary).get("uid", ""))] = true
+	var draft := capture_live()
+	var parts: Dictionary = draft.get("parts", {})
+	for slot in parts.keys():
+		var p: Variant = parts[slot]
+		if p is Dictionary and stock_uids.has(str((p as Dictionary).get("uid", ""))):
+			parts.erase(slot)
+	draft["parts"] = parts
+	CampaignTemplates.set_draft(draft)
+	_drop_all_stock()
 	var active := str(HangarManager.get_active_mech().get("id", ""))
+	HangarManager.set_design_frozen(false)
 	if active != "" and not HangarManager.load_mech_state(active):
+		HangarManager.set_design_frozen(true)
 		return {"ok": false, "reason": "restore_failed"}
 	_open = false
 	return {"ok": true, "reason": ""}
@@ -204,6 +220,17 @@ static func _stock_in_snapshot(snapshot: Dictionary) -> Array:
 			if not inst.is_empty() and bool(inst.get("design_stock", false)):
 				out.append(inst)
 	return out
+
+
+## Removes every unpaid stock piece from the inventory (closing a design without saving).
+static func _drop_all_stock() -> int:
+	var removed := 0
+	var inv: Array = GlobalData.weapons.armor_inventory
+	for i in range(inv.size() - 1, -1, -1):
+		if bool((inv[i] as Dictionary).get("design_stock", false)):
+			inv.remove_at(i)
+			removed += 1
+	return removed
 
 
 ## Removes stock armour that no part refers to any more (previews not saved).

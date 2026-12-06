@@ -196,7 +196,22 @@ static func get_active_mech() -> Dictionary:
 	return _find(GlobalData.hangar.active_hangar_mech_id)
 
 
+## While a template design is open (ADR 0006) the live working set holds the draft, not the
+## fielded mech. Nothing may write the live set into a roster entry, or switch mechs, until it closes.
+static var _design_frozen := false
+
+
+static func set_design_frozen(on: bool) -> void:
+	_design_frozen = on
+
+
+static func is_design_frozen() -> bool:
+	return _design_frozen
+
+
 static func save_active() -> bool:
+	if _design_frozen:
+		return false
 	ensure_roster()
 	var active := _find(GlobalData.hangar.active_hangar_mech_id)
 	if active.is_empty():
@@ -539,6 +554,8 @@ static func set_archetype(mech_id: String, archetype: int) -> bool:
 
 
 static func switch_mech(mech_id: String) -> bool:
+	if _design_frozen:
+		return false
 	ensure_roster()
 	var target := _find(mech_id)
 	if target.is_empty() or mech_id == GlobalData.hangar.active_hangar_mech_id:
@@ -554,6 +571,8 @@ static func switch_mech(mech_id: String) -> bool:
 # Used by the customize page so the player can edit another berth's mech while
 # the mech they will actually pilot in combat stays untouched.
 static func load_mech_state(mech_id: String) -> bool:
+	if _design_frozen:
+		return false
 	ensure_roster()
 	var target := _find(mech_id)
 	if target.is_empty():
@@ -601,6 +620,8 @@ static func apply_snapshot_to_live(target: Dictionary) -> bool:
 # save_active (which writes to the active driver's mech), this targets any berth
 # so the customize page can persist edits made to a non-active mech.
 static func save_mech_state(mech_id: String) -> bool:
+	if _design_frozen:
+		return false
 	ensure_roster()
 	var target := _find(mech_id)
 	if target.is_empty():

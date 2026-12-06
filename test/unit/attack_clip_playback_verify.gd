@@ -124,8 +124,15 @@ func _ready() -> void:
 			ao.anim_time = ao.anim_length * 0.45
 			ao.blend_weight = 1.0
 			mech_anim._sync_attack_visuals()
-			_check(not body.visible and mech_anim.attack_display.is_showing(),
-				"swing hides the armor sockets and shows the skinned rig")
+			# Per-section frames: a pivot-drawn mech keeps its own sections and swings them itself (the
+			# skinned model never stands in for a frame type it does not draw).
+			var swing_arm := mecha.get_node("ArmLeft") as Node3D
+			var arm_rest := swing_arm.quaternion
+			mech_anim._apply_action_pose(mech_anim._build_joints_dict(), true)
+			_check(body.visible and not mech_anim.attack_display.is_showing(),
+				"pivot-drawn mech: swing keeps the sockets and does not show the skinned rig")
+			_check(swing_arm.quaternion.angle_to(arm_rest) > 0.05,
+				"pivot-drawn mech: the swing poses the arm pivot")
 			# The swing ends while the mech is kneeling: the kneel branch never reaches the pose path,
 			# so only the per-frame sync can bring the sockets back.
 			ao.is_active = false

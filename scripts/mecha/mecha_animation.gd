@@ -121,6 +121,7 @@ func recapture_rest() -> void:
 	_original_arm_right_pos = arm_right.position if arm_right else Vector3.ZERO
 	_original_leg_left_pos = leg_left.position if leg_left else Vector3.ZERO
 	_original_leg_right_pos = leg_right.position if leg_right else Vector3.ZERO
+	_kneel_shift_cache = NAN
 	if clip_retarget != null:
 		clip_retarget.recapture_rest()
 
@@ -316,6 +317,20 @@ func _swing_legs_around_waist(yaw: float) -> void:
 		var leg := legs[i] as Node3D
 		leg.position.x = waist.x + offset.x
 		leg.position.z = waist.z + offset.z
+	_sync_leg_unit(yaw)
+
+
+## The Leg Unit (the pelvis and its waist/hip sockets, ADR 0006) turns with the hips about the waist
+## axis and rides their height, so the pelvis stays between the legs while the body above keeps the
+## aim yaw: the body turns on the waist socket, the pelvis follows the running legs.
+func _sync_leg_unit(yaw: float) -> void:
+	if mecha == null or leg_left == null or leg_right == null:
+		return
+	var unit := mecha.get_node_or_null(MechSocketLayout.LEG_UNIT_NODE) as Node3D
+	if unit == null:
+		return
+	unit.rotation.y = yaw
+	unit.position.y = ((leg_left.position.y - _original_leg_left_pos.y) + (leg_right.position.y - _original_leg_right_pos.y)) * 0.5
 # Clip-driven entry point. The retargeted run clip owns grounded locomotion
 # (legs, arms, torso, hip bob); aim/shield overlays still apply on top so
 # guns and guard poses keep tracking. FootIK is skipped while the clip
@@ -755,23 +770,84 @@ func _update_combat_idle_posture(delta: float) -> void:
 # kneeling (not a symmetric squat/yob): torso drops and bows, head stays
 # level, arms hang relaxed.
 func _update_kneel_posture(delta: float) -> void:
+	var shift := _kneel_shift()
 	_apply_pose({
 		"body_tilt": -deg_to_rad(10.0),
 		"head_tilt": -deg_to_rad(4.0),
-		"drop": -0.68,
+		"drop": KNEEL_BODY_DROP - shift,
 		"arm_left": deg_to_rad(10.0),
 		"arm_right": deg_to_rad(10.0),
 		"forearm_left": deg_to_rad(60.0),
 		"forearm_right": deg_to_rad(60.0),
-		"thigh_left": deg_to_rad(85.0),
+		"thigh_left": KNEEL_THIGH_LEFT,
 		"thigh_left_yaw": deg_to_rad(6.0),
-		"shin_left": -deg_to_rad(95.0),
-		"leg_left_drop": -0.40,
-		"thigh_right": deg_to_rad(20.0),
+		"shin_left": KNEEL_SHIN_LEFT,
+		"leg_left_drop": KNEEL_LEG_LEFT_DROP - shift,
+		"thigh_right": KNEEL_THIGH_RIGHT,
 		"thigh_right_yaw": -deg_to_rad(6.0),
-		"shin_right": -deg_to_rad(130.0),
-		"leg_right_drop": -0.68,
+		"shin_right": KNEEL_SHIN_RIGHT,
+		"leg_right_drop": KNEEL_LEG_RIGHT_DROP - shift,
 	}, 10.0 * delta)
+	# Pivot legs: the planted (left) foot stands flat, so its sole, not its toe claw, meets the ground.
+	if shift != 0.0 and foot_left != null and leg_left != null and shin_left != null:
+		var flat := -(leg_left.rotation.x + shin_left.rotation.x)
+		foot_left.rotation.x = lerp_angle(foot_left.rotation.x, flat, 10.0 * delta)
+
+
+# Kneel pose targets (shared by the pose and by kneel_ground_shift).
+const KNEEL_BODY_DROP := -0.68
+const KNEEL_LEG_LEFT_DROP := -0.40
+const KNEEL_LEG_RIGHT_DROP := -0.68
+const KNEEL_THIGH_LEFT := 1.4835298641951802 # 85 deg
+const KNEEL_SHIN_LEFT := -1.6580627893946132 # -95 deg
+const KNEEL_THIGH_RIGHT := 0.3490658503988659 # 20 deg
+const KNEEL_SHIN_RIGHT := -2.2689280275926285 # -130 deg
+# How far the knee guard reaches below the knee pivot when kneeling (mech-local, measured on the
+# Heavy pivot legs by heavy_frame_fixes_verify): the kneeling knee rests on the guard.
+const KNEEL_KNEE_CLEARANCE := 0.41
+var _kneel_shift_cache: float = NAN
+
+
+## How far the whole kneel pose must go down (mech-local) so the kneeling knee and the planted foot
+## touch the ground, for pivot legs with this rest (keys as MechSocketLayout.compose_rest). The fixed
+## drops alone leave pivot legs in the air (Heavy: about 1.0); with the shift, legs of any length
+## kneel on the ground. Pure math: forward kinematics of the kneel targets in the leg plane.
+static func kneel_ground_shift(rest: Dictionary) -> float:
+	var lowest := INF
+	for side in [["LegLeft", "LegLeft/ShinLeft", "LegLeft/ShinLeft/FootLeft", KNEEL_LEG_LEFT_DROP, KNEEL_THIGH_LEFT, KNEEL_SHIN_LEFT],
+			["LegRight", "LegRight/ShinRight", "LegRight/ShinRight/FootRight", KNEEL_LEG_RIGHT_DROP, KNEEL_THIGH_RIGHT, KNEEL_SHIN_RIGHT]]:
+		if not rest.has(side[0]) or not rest.has(side[1]) or not rest.has(side[2]):
+			return 0.0
+		var hip_y: float = (rest[side[0]] as Vector3).y
+		var knee_off: float = (rest[side[1]] as Vector3).y
+		var ankle_off: float = (rest[side[2]] as Vector3).y
+		# Standing ankle height = sole-to-ankle distance (the foot stays level in the kneel).
+		var ankle_height: float = hip_y + knee_off + ankle_off
+		var thigh: float = side[4]
+		var shin: float = side[5]
+		var knee_y: float = hip_y + float(side[3]) + knee_off * cos(thigh)
+		var sole_y: float = knee_y + ankle_off * cos(thigh + shin) - ankle_height
+		lowest = minf(lowest, minf(knee_y - KNEEL_KNEE_CLEARANCE, sole_y))
+	return lowest
+
+
+## Kneel shift for this mech, cached until the rest changes. Skinned legs are drawn by the skinned
+## model from the body drop alone, so they keep the authored pose (shift 0).
+func _kneel_shift() -> float:
+	if not is_nan(_kneel_shift_cache):
+		return _kneel_shift_cache
+	_kneel_shift_cache = 0.0
+	var skinned: Array = AttackRigDisplayScript.skinned_sections_of(mecha)
+	if skinned.has("leg_left") or skinned.has("leg_right"):
+		return 0.0
+	if leg_left == null or leg_right == null or shin_left == null or shin_right == null or foot_left == null or foot_right == null:
+		return 0.0
+	_kneel_shift_cache = kneel_ground_shift({
+		"LegLeft": _original_leg_left_pos, "LegRight": _original_leg_right_pos,
+		"LegLeft/ShinLeft": shin_left.position, "LegRight/ShinRight": shin_right.position,
+		"LegLeft/ShinLeft/FootLeft": foot_left.position, "LegRight/ShinRight/FootRight": foot_right.position,
+	})
+	return _kneel_shift_cache
 # High-impact dash phase timers (Blender ref: Mech_Dash_HighImpact).
 # _dash_t counts up while the dash is held; _dash_end_t counts up after
 # release so the stop-overshoot can play out before idle resumes.
@@ -1286,11 +1362,12 @@ func _sync_attack_visuals() -> void:
 		clip_on = attack_display.show_clip(action_animator.current_anim_name, action_animator.anim_time)
 	if _sync_skinned_frame(clip_on):
 		return
-	var on := clip_on
-	if attack_display != null and not on:
+	# No section is skinned: the pivots draw every section, so they carry the swing themselves (the
+	# action animator retargets the same clip onto them). The skinned model never stands in for them.
+	if attack_display != null:
 		attack_display.hide_rig()
-	_set_sockets_visible(not on)
-	_display_carries_pose = on
+	_set_sockets_visible(true)
+	_display_carries_pose = false
 
 
 ## Draws the frame once without running the animation, for a mech whose processing is off (the
@@ -1324,7 +1401,10 @@ func _sync_skinned_frame(clip_on: bool) -> bool:
 	if not _skin_mode:
 		return false
 	_set_sockets_visible(true)
-	_display_carries_pose = clip_on
+	# The model carries the swing alone only when it draws every section; pivot-drawn sections (another
+	# frame type) still need the clip pose on their pivots.
+	var all_skinned: bool = AttackRigDisplayScript.skinned_sections_of(mecha).size() >= AttackRigDisplayScript.ALL_SECTIONS.size()
+	_display_carries_pose = clip_on and all_skinned
 	return true
 
 

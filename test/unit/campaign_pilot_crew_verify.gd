@@ -45,12 +45,12 @@ func _ready() -> void:
 	_check(bool(f.get("ok", false)), "A: a squad of 3 pilots forms")
 	var crew := CampaignSquadPhase.crew(fid)
 	_check(crew.size() == 3, "A: the squad has one crew member per pilot")
-	_check(int((crew[0] as Dictionary).get("hp", 0)) == 100 and int((crew[0] as Dictionary).get("mech_hp", 0)) == 430, "A: each crew member starts with the pilot max HP (100) and the Standard model mech (430)")
+	_check(int((crew[0] as Dictionary).get("hp", 0)) == 100 and int((crew[0] as Dictionary).get("mech_hp", 0)) == 300, "A: each crew member starts with the pilot max HP (100) and the Standard model mech (300)")
 
 	var first: String = ids[0]
 	var r := CampaignSquadPhase.damage_pilot(fid, first, 60)
-	_check(int(r["mech_hp"]) == 370 and int(r["pilot_hp"]) == 100, "B: 60 damage takes the mech to 370; the pilot is untouched")
-	r = CampaignSquadPhase.damage_pilot(fid, first, 370 + 20)
+	_check(int(r["mech_hp"]) == 240 and int(r["pilot_hp"]) == 100, "B: 60 damage takes the mech to 240; the pilot is untouched")
+	r = CampaignSquadPhase.damage_pilot(fid, first, 240 + 20)
 	_check(int(r["mech_hp"]) == 0 and int(r["pilot_hp"]) == 80, "B: the rest of the mech's HP is taken, and 20 goes to the pilot")
 
 	# C: kill the pilot outright.
@@ -62,7 +62,7 @@ func _ready() -> void:
 
 	# D: the squad's HP is the average of the living pilots.
 	var second: String = ids[1]
-	CampaignSquadPhase.damage_pilot(fid, second, 430)  # mech gone, pilot untouched
+	CampaignSquadPhase.damage_pilot(fid, second, 300)  # mech gone, pilot untouched
 	CampaignSquadPhase.damage_pilot(fid, second, 50)   # pilot to 50
 	var hp := int(CampaignSquadPhase.get_parts(fid)["hp"])
 	_check(hp == 75, "D: squad HP is the average of the living pilots (50 and 100 gives 75; now %d)" % hp)

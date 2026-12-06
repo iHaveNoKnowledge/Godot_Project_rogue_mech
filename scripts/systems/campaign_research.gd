@@ -27,14 +27,15 @@ const MODELS := {
 	"raptor_3": {"name": "RAPTOR MKIII", "line": "raptor", "tier": 3, "cost": 3},
 }
 
-## Mech HP of each model = frame HP + armour HP (sums of catalog parts, PROVISIONAL, ADR 0006).
-##   frame: standard 130 (arm 15+15, body 40, head 20, legs 20+20),
-##          medium 254 (arm 32+32, body 75, head 35, High-Mobility legs 40+40),
-##          heavy 376 (arm 48+48, body 110, head 50, legs 60+60).
-##   armour: line (Standard Armor) 300, vanguard (Heavy Armor) 425,
-##           hero3 (Heavy Armor) 445, tankhead (Super Heavy Armor) 480.
-const FRAME_HP := {"standard": 130, "medium": 254, "heavy": 376}
-const ARMOUR_HP := {"line": 300, "vanguard": 425, "hero3": 445, "tankhead": 480}
+## Mech HP of each model = frame HP + armour HP over the four mech slots (body, arms, leg).
+## The head is part of the body (ADR 0001) and the legs are one slot, as in the hangar
+## (checked in the running game: BODY+HEAD, LEGS). Sums of catalog parts (PROVISIONAL).
+##   frame: standard 90 (body 40, arms 15+15, leg 20), medium 179 (body 75, arms 32+32, leg 40),
+##          heavy 266 (body 110, arms 48+48, leg 60).
+##   armour: line 210 (body 90, arms 35+35, leg 50), vanguard 300 (body 130, arms 50+50, leg 70),
+##           hero3 315 (body 140, arms 50+50, leg 75), tankhead 340 (body 150, arms 55+55, leg 80).
+const FRAME_HP := {"standard": 90, "medium": 179, "heavy": 266}
+const ARMOUR_HP := {"line": 210, "vanguard": 300, "hero3": 315, "tankhead": 340}
 const MODEL_PARTS := {
 	"standard": {"frame": "standard", "armour": "line"},
 	"bastion_1": {"frame": "heavy", "armour": "vanguard"},

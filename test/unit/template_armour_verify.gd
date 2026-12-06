@@ -60,6 +60,9 @@ func _ready() -> void:
 	_check(bool(saved.get("ok", false)) and CampaignTemplates.list().size() == 1, "D: with credits the template is saved")
 	_check(GlobalData.currency.credits == 1000 - 4 * price and int(saved.get("paid", -1)) == 4 * price, "D: the save pays %d credits (4 pieces x %d)" % [4 * price, price])
 	_check(_stock_count() == 0, "D: the pieces are owned after payment (no stock flags left)")
+	# The template built from BASTION I's presets has the same HP as the BASTION I model.
+	var from_model: Dictionary = CampaignTemplates.list()[0]
+	_check(int(from_model.get("hp", 0)) == CampaignResearch.mech_hp("bastion_1") and int(from_model.get("hp", 0)) == 566, "D: a BASTION I template's HP equals the BASTION I model's mech HP (566)")
 
 	# E: a stray stock piece nobody uses is dropped on save.
 	var stray := ArmorSystem_make_stray()

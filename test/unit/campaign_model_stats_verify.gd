@@ -28,7 +28,7 @@ func _check(cond: bool, name: String) -> void:
 
 func _ready() -> void:
 	await get_tree().process_frame
-	var expect := {"standard": 430, "bastion_1": 801, "bastion_2": 821, "bastion_3": 856, "raptor_1": 554, "raptor_2": 679, "raptor_3": 734}
+	var expect := {"standard": 300, "bastion_1": 566, "bastion_2": 581, "bastion_3": 606, "raptor_1": 389, "raptor_2": 479, "raptor_3": 519}
 	var all_ok := true
 	for m in expect:
 		if CampaignResearch.mech_hp(m) != expect[m]:
@@ -50,15 +50,15 @@ func _ready() -> void:
 		ids.append(str((p as Dictionary).get("id", "")))
 	var fid := str(CampaignHiring.form_squad(str(CampaignBase.get_base_at_node("blk_01").get("id", "")), ids).get("force_id", ""))
 	var crew := CampaignSquadPhase.crew(fid)
-	_check(int((crew[0] as Dictionary).get("mech_hp", 0)) == 801, "C: a new squad uses the default model (BASTION I, 801, since BASTION is researched)")
+	_check(int((crew[0] as Dictionary).get("mech_hp", 0)) == 566, "C: a new squad uses the default model (BASTION I, 566, since BASTION is researched)")
 	CampaignSquadPhase.damage_pilot(fid, str((crew[0] as Dictionary).get("id", "")), 200)
 	var r := CampaignSquadPhase.set_model(fid, "standard")
 	_check(bool(r.get("ok", false)), "C: the squad changes to Standard at a base")
 	var refit := true
 	for c in CampaignSquadPhase.crew(fid):
-		if int((c as Dictionary).get("mech_hp", 0)) != 430:
+		if int((c as Dictionary).get("mech_hp", 0)) != 300:
 			refit = false
-	_check(refit, "C: every mech in the squad is refitted to the new model's full HP (430)")
+	_check(refit, "C: every mech in the squad is refitted to the new model's full HP (300)")
 
 	print("CAMPAIGN_MODEL_STATS_VERIFY: checks=%d fails=%d" % [_checks, _fails])
 	get_tree().quit(1 if _fails > 0 else 0)

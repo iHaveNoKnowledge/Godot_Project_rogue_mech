@@ -275,23 +275,35 @@ func _rebuild_preset_buttons() -> void:
 	for c in _design_preset_box.get_children():
 		c.queue_free()
 	for model_id in CampaignResearch.get_unlocked():
-		if str(CampaignResearch.MODEL_PARTS.get(model_id, {}).get("frame", "")) == "":
-			continue
-		var btn := Button.new()
-		btn.text = "FRAME SET: %s" % str(CampaignResearch.MODELS[model_id]["name"])
-		btn.custom_minimum_size = Vector2(0, 30)
-		btn.focus_mode = Control.FOCUS_NONE
-		btn.pressed.connect(_on_frame_preset_pressed.bind(model_id))
-		_design_preset_box.add_child(btn)
+		var model_name := str(CampaignResearch.MODELS[model_id]["name"])
+		_add_preset_button("FRAME SET: %s" % model_name, model_id, "frame")
+		_add_preset_button("ARMOUR SET: %s (charged on save)" % model_name, model_id, "armour")
+		_add_preset_button("FULL SET: %s (charged on save)" % model_name, model_id, "full")
 
 
-func _on_frame_preset_pressed(model_id: String) -> void:
-	var r := TemplateDesign.apply_frame_preset(model_id)
+func _add_preset_button(text: String, model_id: String, kind: String) -> void:
+	var btn := Button.new()
+	btn.text = text
+	btn.custom_minimum_size = Vector2(0, 30)
+	btn.focus_mode = Control.FOCUS_NONE
+	btn.pressed.connect(_on_preset_pressed.bind(model_id, kind))
+	_design_preset_box.add_child(btn)
+
+
+func _on_preset_pressed(model_id: String, kind: String) -> void:
+	var r: Dictionary
+	match kind:
+		"armour":
+			r = TemplateDesign.apply_armour_preset(model_id)
+		"full":
+			r = TemplateDesign.apply_full_preset(model_id)
+		_:
+			r = TemplateDesign.apply_frame_preset(model_id)
 	if bool(r.get("ok", false)):
-		_set_status("Frame set applied: %s. Armour and weapons are unchanged." % str(CampaignResearch.MODELS[model_id]["name"]))
+		_set_status("%s set applied: %s. Armour from the factory is charged when you SAVE TEMPLATE." % [kind, str(CampaignResearch.MODELS[model_id]["name"])])
 		show_customize_page()
 	else:
-		_set_status("Frame set not applied: %s" % str(r.get("reason", "")))
+		_set_status("Preset not applied: %s" % str(r.get("reason", "")))
 
 
 func _on_save_template_pressed() -> void:

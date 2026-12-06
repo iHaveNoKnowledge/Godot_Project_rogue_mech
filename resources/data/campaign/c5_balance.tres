@@ -16,6 +16,7 @@ auto_battle_max_rounds = 5
 pilot_points_per_turn = 4
 grunt_cap_per_base = 20
 pilot_hire_cost = 60
+factory_armour_cost_per_piece = 15
 model_switch_cost_per_pilot = 20
 mass_frame_by_faction = {
 "federation": "heavy",

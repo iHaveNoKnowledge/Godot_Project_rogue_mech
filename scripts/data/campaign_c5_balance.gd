@@ -48,6 +48,8 @@ const DEFAULT_PATH := "res://resources/data/campaign/c5_balance.tres"
 @export var defender_hp: int = 200
 ## Credits per pilot when a squad changes model at a base (ADR 0006, PROVISIONAL).
 @export var model_switch_cost_per_pilot: int = 20
+## Credits per factory armour piece, charged when a template is saved (ADR 0006, PROVISIONAL).
+@export var factory_armour_cost_per_piece: int = 15
 ## Credits to hire one pilot (pilot pool, 2026-12-04).
 @export var pilot_hire_cost: int = 60
 ## Pilots the player may hold per held base (pilot pool, 2026-12-04).

@@ -16,6 +16,8 @@ extends RefCounted
 const HangarManager = preload("res://scripts/systems/hangar_manager.gd")
 const CampaignTemplates = preload("res://scripts/systems/campaign_templates.gd")
 const FrameSetSystem = preload("res://scripts/systems/frame_set_system.gd")
+const ArmorSystem = preload("res://scripts/systems/armor_system.gd")
+const CampaignC5Balance = preload("res://scripts/data/campaign_c5_balance.gd")
 const CampaignResearch = preload("res://scripts/systems/campaign_research.gd")
 
 static var _open: bool = false
@@ -71,6 +73,7 @@ static func close_design() -> Dictionary:
 	if not _open:
 		return {"ok": true, "reason": "not_open"}
 	CampaignTemplates.set_draft(capture_live())
+	_drop_unused_stock()
 	var active := str(HangarManager.get_active_mech().get("id", ""))
 	if active != "" and not HangarManager.load_mech_state(active):
 		return {"ok": false, "reason": "restore_failed"}
@@ -90,8 +93,6 @@ static func save_template(template_name: String, snapshot: Dictionary) -> Dictio
 
 
 ## Saves the live working set as a template (used by the hangar's SAVE button).
-static func save_live_as_template(template_name: String) -> Dictionary:
-	return save_template(template_name, capture_live())
 
 
 ## Catalog frame type names that count as each frame family, in order of preference per slot.
@@ -135,3 +136,111 @@ static func _frame_entry_of_family(slot: String, family: String) -> Dictionary:
 			if str((e as Dictionary).get("type", "")) == type_name:
 				return (e as Dictionary).duplicate(true)
 	return {}
+
+
+## Armour slots of the mech (weapons are separate). Each armour family names its parts with a prefix.
+# The head is part of the body (ADR 0001) and the legs are one leg slot, so four pieces.
+const ARMOUR_SLOTS := ["body", "arm_left", "arm_right", "leg"]
+const ARMOUR_FAMILY_PREFIX := {"line": "line_", "vanguard": "vanguard_", "hero3": "hero3_", "tankhead": "tankhead_"}
+
+
+## Fills the armour slots of the open design with the factory armour of an unlocked model.
+## Each piece is a stock instance flagged design_stock until the template is saved and paid.
+static func apply_armour_preset(model_id: String) -> Dictionary:
+	if not _open:
+		return {"ok": false, "reason": "not_open"}
+	if not CampaignResearch.MODELS.has(model_id) or not CampaignResearch.is_unlocked(model_id):
+		return {"ok": false, "reason": "model_locked"}
+	var family := str(CampaignResearch.MODEL_PARTS.get(model_id, {}).get("armour", ""))
+	if not ARMOUR_FAMILY_PREFIX.has(family):
+		return {"ok": false, "reason": "no_armour_family"}
+	var prefix: String = ARMOUR_FAMILY_PREFIX[family]
+	var ids := {}
+	var missing: Array = []
+	for slot in ARMOUR_SLOTS:
+		var found := ""
+		for entry in GlobalData.armor_catalog.get(slot, []):
+			var pid := str((entry as Dictionary).get("id", ""))
+			if pid.begins_with(prefix):
+				found = pid
+				break
+		if found == "":
+			missing.append(slot)
+		else:
+			ids[slot] = found
+	if not missing.is_empty():
+		return {"ok": false, "reason": "no_catalog_armour", "missing": missing}
+	for slot in ids:
+		var old: Variant = GlobalData.weapons.equipped_parts.get(slot, null)
+		if old is Dictionary and old.has("uid"):
+			var old_inst := ArmorSystem.get_armor_instance(str(old["uid"]))
+			if not old_inst.is_empty():
+				old_inst["equipped"] = false
+		var inst := ArmorSystem.make_armor_instance_from_catalog(str(ids[slot]))
+		inst["design_stock"] = true
+		inst["equipped"] = true
+		GlobalData.weapons.equipped_parts[slot] = inst
+	return {"ok": true, "reason": "", "slots": ids.keys()}
+
+
+## Frame set and armour set together (a full set of an unlocked model).
+static func apply_full_preset(model_id: String) -> Dictionary:
+	var f := apply_frame_preset(model_id)
+	if not bool(f.get("ok", false)):
+		return f
+	return apply_armour_preset(model_id)
+
+
+## Stock armour instances that a snapshot's parts refer to.
+static func _stock_in_snapshot(snapshot: Dictionary) -> Array:
+	var out: Array = []
+	var parts: Variant = snapshot.get("parts", {})
+	if not (parts is Dictionary):
+		return out
+	for slot in parts:
+		var p: Variant = (parts as Dictionary)[slot]
+		if p is Dictionary and (p as Dictionary).has("uid"):
+			var inst := ArmorSystem.get_armor_instance(str((p as Dictionary)["uid"]))
+			if not inst.is_empty() and bool(inst.get("design_stock", false)):
+				out.append(inst)
+	return out
+
+
+## Removes stock armour that no part refers to any more (previews not saved).
+static func _drop_unused_stock() -> int:
+	var live_uids := {}
+	for slot in GlobalData.weapons.equipped_parts:
+		var p: Variant = GlobalData.weapons.equipped_parts[slot]
+		if p is Dictionary and (p as Dictionary).has("uid"):
+			live_uids[str((p as Dictionary)["uid"])] = true
+	var removed := 0
+	var inv: Array = GlobalData.weapons.armor_inventory
+	for i in range(inv.size() - 1, -1, -1):
+		var inst: Dictionary = inv[i]
+		if bool(inst.get("design_stock", false)) and not live_uids.has(str(inst.get("uid", ""))):
+			inv.remove_at(i)
+			removed += 1
+	return removed
+
+
+## Saves the live design as a template. The stock pieces in it are paid now (credits per piece);
+## unused stock is dropped; a refused save keeps everything as it was.
+static func save_live_as_template(template_name: String) -> Dictionary:
+	var snapshot := capture_live()
+	var missing := missing_slots(snapshot)
+	if not missing.is_empty():
+		return {"ok": false, "reason": "missing_slots", "missing": missing}
+	var stock := _stock_in_snapshot(snapshot)
+	var cost := stock.size() * maxi(CampaignC5Balance.load_default().factory_armour_cost_per_piece, 0)
+	if cost > 0 and not GlobalData.currency.try_spend_credits(cost):
+		return {"ok": false, "reason": "insufficient_credits", "cost": cost}
+	var made := save_template(template_name, snapshot)
+	if not bool(made.get("ok", false)):
+		if cost > 0:
+			GlobalData.currency.gain_credits(cost)
+		return made
+	for inst in stock:
+		inst["design_stock"] = false
+	_drop_unused_stock()
+	made["paid"] = cost
+	return made

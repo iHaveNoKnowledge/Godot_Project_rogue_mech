@@ -18,6 +18,9 @@ grunt_cap_per_base = 20
 pilot_hire_cost = 60
 factory_armour_cost_per_piece = 15
 model_switch_cost_per_pilot = 20
+raptor_hops_per_turn = 2
+bastion_switch_multiplier = 2.0
+bastion_repair_multiplier = 1.5
 mass_frame_by_faction = {
 "federation": "heavy",
 "zeon": "heavy"

@@ -50,6 +50,12 @@ const DEFAULT_PATH := "res://resources/data/campaign/c5_balance.tres"
 @export var model_switch_cost_per_pilot: int = 20
 ## Credits per factory armour piece, charged when a template is saved (ADR 0006, PROVISIONAL).
 @export var factory_armour_cost_per_piece: int = 15
+## Route hops per turn for a squad of RAPTOR models; BASTION and Standard move 1 (ADR 0006, PROVISIONAL).
+@export var raptor_hops_per_turn: int = 2
+## Model switch cost multiplier for a BASTION target (ADR 0006: BASTION costs more to switch to, PROVISIONAL).
+@export var bastion_switch_multiplier: float = 2.0
+## Repair (refill) cost multiplier for a squad of BASTION models (ADR 0006, PROVISIONAL).
+@export var bastion_repair_multiplier: float = 1.5
 ## Credits to hire one pilot (pilot pool, 2026-12-04).
 @export var pilot_hire_cost: int = 60
 ## Pilots the player may hold per held base (pilot pool, 2026-12-04).

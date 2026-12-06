@@ -238,6 +238,41 @@ static func resolve_war_round(war_id: String) -> Dictionary:
 		"attackers_left": living, "defenders_left": (res["defenders"] as Array).size()}
 
 
+## AUTO-RESOLVE for a war (ADR 0005 step 5). A war with squads fights with the pilots' own
+## rules: up to max_rounds War Phase rounds, stopped early when a side is gone. A war with only
+## counts (no squad in it) keeps the count formula of CampaignTurfWarManager.auto_resolve.
+static func auto_resolve_war(war_id: String, config: Dictionary) -> Dictionary:
+	var war := CampaignTurfWarManager.get_war(war_id)
+	if war.is_empty() or str(war.get("state", "")) != CampaignTurfWarManager.STATE_ACTIVE:
+		return {"ok": false, "reason": "war_not_active"}
+	if str(war.get("mecha_status", "none")) == "deployed":
+		return {"ok": false, "reason": "mecha_engaged"}
+	if CampaignTurfWarManager.squads_in_war(war_id).is_empty():
+		return CampaignTurfWarManager.auto_resolve(war_id, config)
+	var max_rounds := int(config.get("max_rounds", 0))
+	if max_rounds < 1:
+		return {"ok": false, "reason": "invalid_max_rounds"}
+	var attackers_before := int(war.get("attacker_units", 0))
+	var defenders_before := int(war.get("defender_units", 0))
+	var rounds := 0
+	var outcome := "ongoing"
+	while rounds < max_rounds and outcome == "ongoing":
+		var r := resolve_war_round(war_id)
+		if not bool(r.get("ok", false)):
+			return {"ok": false, "reason": str(r.get("reason", "round_refused"))}
+		outcome = str(r.get("outcome", "ongoing"))
+		rounds += 1
+	var after := CampaignTurfWarManager.get_war(war_id)
+	var winner: String = {"victory": "attacker", "defeat": "defender", "mutual": "mutual_destruction"}.get(outcome, "stalemate")
+	var final_outcome := outcome if outcome != "ongoing" else "stalemate"
+	return {
+		"ok": true, "reason": "", "outcome": final_outcome, "winner": winner, "rounds": rounds,
+		"attacker_remaining": int(after.get("attacker_units", 0)), "defender_remaining": int(after.get("defender_units", 0)),
+		"attacker_loss": attackers_before - int(after.get("attacker_units", 0)),
+		"defender_loss": defenders_before - int(after.get("defender_units", 0)),
+	}
+
+
 ## The model a squad uses: its chosen one, or the research default when none chosen (ADR 0006).
 static func model_of(force_id: String) -> String:
 	var chosen := str(_row(force_id).get("model", ""))
@@ -287,7 +322,8 @@ static func set_model(force_id: String, model_id: String) -> Dictionary:
 	if template_of(force_id) == "" and model_of(force_id) == model_id:
 		return {"ok": true, "reason": "unchanged", "cost": 0}
 	var pilots := int(CampaignPlayerForce.get_detachment(force_id).get("unit_count", 0))
-	var cost := pilots * maxi(CampaignC5Balance.load_default().model_switch_cost_per_pilot, 0)
+	var per_pilot := maxi(CampaignC5Balance.load_default().model_switch_cost_per_pilot, 0)
+	var cost := int(ceil(float(pilots * per_pilot) * CampaignResearch.switch_multiplier(model_id)))
 	if cost > 0 and not GlobalData.currency.try_spend_credits(cost):
 		return {"ok": false, "reason": "insufficient_credits", "cost": cost}
 	_row(force_id)["model"] = model_id
@@ -383,9 +419,9 @@ static func run(turn: int) -> Dictionary:
 			if base_node == "":
 				continue
 			if base_node != from_node:
-				var step := _next_hop(from_node, base_node)
-				if step != "" and CampaignPlayerForce.set_node(fid, step):
-					receipt["fell_back"].append({"force_id": fid, "to": step})
+				var stop := _walk(fid, from_node, base_node)
+				if stop != from_node:
+					receipt["fell_back"].append({"force_id": fid, "to": stop})
 				continue
 			# Already at a base: fall through to the refill below.
 		if CampaignTurfWarManager.squad_war(fid) != "":
@@ -407,15 +443,44 @@ static func run(turn: int) -> Dictionary:
 			if base_node == "":
 				continue
 			if node != base_node:
-				var step := _next_hop(node, base_node)
-				if step != "" and CampaignPlayerForce.set_node(fid, step):
-					receipt["moved"].append({"force_id": fid, "to": step})
+				var stop := _walk(fid, node, base_node)
+				if stop != node:
+					receipt["moved"].append({"force_id": fid, "to": stop})
 			else:
 				_refill(fid, receipt)
 				continue
 		if readiness(fid) >= int(r["threshold"]):
 			_join_war_if_any(fid, node, player, receipt)
 	return receipt
+
+
+## Route hops a squad walks per turn (ADR 0006): a template squad walks as Standard; a model
+## squad walks as its model's line allows.
+static func hops_of(fid: String) -> int:
+	if template_of(fid) != "":
+		return 1
+	return CampaignResearch.hops_per_turn(model_of(fid))
+
+
+## Walks a squad along the shortest route toward `to_node`, up to hops_of(fid) hops, and
+## returns the node it stops on (the start node when it cannot move).
+static func _walk(fid: String, from_node: String, to_node: String) -> String:
+	var here := from_node
+	for _i in range(hops_of(fid)):
+		if here == to_node:
+			break
+		var step := _next_hop(here, to_node)
+		if step == "" or not CampaignPlayerForce.set_node(fid, step):
+			break
+		here = step
+	return here
+
+
+## Supply multiplier for this squad's repairs: a BASTION squad repairs at a higher cost (ADR 0006).
+static func repair_multiplier_of(fid: String) -> float:
+	if template_of(fid) != "":
+		return 1.0
+	return CampaignResearch.repair_multiplier(model_of(fid))
 
 
 static func _refill(fid: String, receipt: Dictionary) -> void:
@@ -427,13 +492,14 @@ static func _refill(fid: String, receipt: Dictionary) -> void:
 		return
 	var want := mini(REFILL_PER_TURN * 3, missing)
 	var supply := CampaignSupply.get_amount(CampaignSupply.KEY_SUPPLY)
-	var affordable_points := (supply * 10) / SUPPLY_PER_10_POINTS
+	var per_ten := ceili(float(SUPPLY_PER_10_POINTS) * repair_multiplier_of(fid))
+	var affordable_points := (supply * 10) / maxi(per_ten, 1)
 	var points := mini(want, affordable_points)
 	if points < want:
 		receipt["supply_short"].append(fid)
 	if points <= 0:
 		return
-	var cost := ((points + 9) / 10) * SUPPLY_PER_10_POINTS
+	var cost := ((points + 9) / 10) * per_ten
 	CampaignSupply.set_amount(CampaignSupply.KEY_SUPPLY, supply - cost)
 	var share := points / 3
 	var left := points

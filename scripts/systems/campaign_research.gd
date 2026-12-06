@@ -52,6 +52,32 @@ const LINES := {
 	"raptor": ["raptor_1", "raptor_2", "raptor_3"],
 }
 
+
+## The line a model belongs to ("" for Standard).
+static func line_of(model_id: String) -> String:
+	return str(MODELS.get(model_id, {}).get("line", ""))
+
+
+## Route hops per turn of a squad that uses this model (ADR 0006: RAPTOR moves 2, the rest 1).
+static func hops_per_turn(model_id: String) -> int:
+	if line_of(model_id) == "raptor":
+		return maxi(CampaignC5Balance.load_default().raptor_hops_per_turn, 1)
+	return 1
+
+
+## Credit multiplier for switching a squad to this model (ADR 0006: BASTION costs more).
+static func switch_multiplier(model_id: String) -> float:
+	if line_of(model_id) == "bastion":
+		return CampaignC5Balance.load_default().bastion_switch_multiplier
+	return 1.0
+
+
+## Supply multiplier for repairing a squad of this model (ADR 0006: BASTION costs more to repair).
+static func repair_multiplier(model_id: String) -> float:
+	if line_of(model_id) == "bastion":
+		return CampaignC5Balance.load_default().bastion_repair_multiplier
+	return 1.0
+
 ## Unlocked model ids in unlock order (Standard first).
 static var _unlocked: Array = [STANDARD]
 

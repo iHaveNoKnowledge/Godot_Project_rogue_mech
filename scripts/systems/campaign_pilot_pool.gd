@@ -81,6 +81,22 @@ static func hire(count: int) -> Dictionary:
 	return {"ok": true, "reason": "", "hired": count, "cost": cost, "capacity": cap}
 
 
+## Free pilots from a reward (a daily mission, ADR 0005: pilots replace Grunts). As many as
+## the cap allows; the rest are lost. Nothing is paid.
+static func award(count: int) -> Dictionary:
+	if count <= 0:
+		return {"ok": false, "reason": "invalid_amount", "granted": 0, "lost": 0}
+	var room := maxi(capacity() - total_pilots(), 0)
+	var granted := mini(count, room)
+	if granted > 0:
+		var frame := frame_for_faction(FactionSystem.get_player_faction())
+		var awarded := PilotGenerator.generate_hire_pool(granted)
+		for p in awarded:
+			(p as Dictionary)["mech_frame"] = frame
+		_pool.append_array(awarded)
+	return {"ok": true, "reason": "", "granted": granted, "lost": count - granted}
+
+
 ## Assigns a pooled pilot as a squad's leader. The squad's leader trait becomes
 ## the pilot's trait, so the break point follows the pilot.
 ## Removes one pilot from the pool (used when the pilot joins a squad).

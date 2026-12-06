@@ -1580,7 +1580,7 @@ func _on_fight_round_pressed(wid: String) -> void:
 
 
 func _on_auto_resolve_pressed(wid: String, config: Dictionary) -> void:
-	var r := CampaignTurfWarManager.auto_resolve(wid, config)
+	var r := CampaignSquadPhase.auto_resolve_war(wid, config)
 	var ok := bool(r.get("ok", false))
 	var detail := str(r.get("outcome", "")) if ok else str(r.get("reason", "rejected"))
 	_set_territory_feedback("Auto-battle: %s" % detail, ok)

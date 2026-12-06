@@ -111,7 +111,7 @@ func _build_world() -> void:
 	var wid := str(CampaignTurfWarManager.start_war("terr_p_front", 9).get("war_id"))
 	CampaignTurfWarManager.commit_grunts(wid, 2)
 	CampaignTurfWarManager.resolve_round(wid, {"loss_rate": 0.1})
-	CampaignMissionRegistry.set_daily_templates([{"id": "t_p", "reward_credits": 10, "reward_scrap": 0, "reward_grunts": 0}])
+	CampaignMissionRegistry.set_daily_templates([{"id": "t_p", "reward_credits": 10, "reward_scrap": 0, "reward_pilots": 0}])
 	CampaignMissionRegistry.rotate_daily(5)
 	CampaignMissionRegistry.complete_daily("node_p_home", 5)
 	CampaignMissionRegistry.register_long_term("lt_p", 9, {"reward_credits": 1})

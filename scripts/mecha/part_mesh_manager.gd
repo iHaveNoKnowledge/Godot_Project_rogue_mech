@@ -971,6 +971,10 @@ func _apply_composed_rest() -> void:
 	var body := mecha.get_node_or_null("Body") as Node3D
 	if body != null:
 		FrameVariantResolver.apply_height_lift(mecha, body.position.y - FrameVariantResolver.STANDARD_BODY_Y)
+	# The leg unit model (pelvis and hip plates) is drawn under the LegUnit node while the legs are Heavy.
+	var heavy_legs := String(slot_frame_types.get("leg_left", "")) == FrameVariantData.HEAVY_FRAME_TYPE 		or String(slot_frame_types.get("leg_right", "")) == FrameVariantData.HEAVY_FRAME_TYPE
+	var unit_path := String(FrameVariantData.LEG_UNIT_MODEL_BY_FRAME_TYPE.get(FrameVariantData.HEAVY_FRAME_TYPE, "")) if heavy_legs else ""
+	_mount_leg_unit(mecha, unit_path)
 	if _rest_snapshot(mecha, rest) == before:
 		return
 	var anim = mecha.get_node_or_null("MechaAnimation")
@@ -979,6 +983,44 @@ func _apply_composed_rest() -> void:
 	var fk = mecha.get_node_or_null("FootIKSystem")
 	if fk != null and fk.has_method("recapture_rest"):
 		fk.recapture_rest()
+
+
+## Draws the leg unit model under LegUnit, or removes it when `path` is empty. Idempotent per path.
+func _mount_leg_unit(mecha: Node3D, path: String) -> void:
+	var unit := mecha.get_node_or_null("LegUnit") as Node3D
+	if unit == null:
+		return
+	var current := unit.get_node_or_null("LegUnitModel")
+	if path == "" or not ResourceLoader.exists(path):
+		if current != null:
+			unit.remove_child(current)
+			current.free()
+		return
+	if current != null and String(current.get_meta("model_path", "")) == path:
+		return
+	if current != null:
+		unit.remove_child(current)
+		current.free()
+	var packed := load(path) as PackedScene
+	if packed == null:
+		return
+	var inst := packed.instantiate() as Node3D
+	if inst == null:
+		return
+	inst.name = "LegUnitModel"
+	inst.set_meta("model_path", path)
+	unit.add_child(inst)
+	_fill_frame_material(inst)
+
+
+## Gives every mesh of a frame model the frame's dark gunmetal (the exported default material is not the
+## frame's look). Only used for frame models that are drawn as frames, never for armour.
+func _fill_frame_material(root: Node) -> void:
+	var dark := _get_dark_frame_material()
+	for c in root.find_children("*", "MeshInstance3D", true, false):
+		var mi := c as MeshInstance3D
+		if mi.mesh != null:
+			mi.material_override = dark
 
 
 ## Current local positions of every pivot the rest table names, in table order (for change detection).
@@ -1799,7 +1841,9 @@ func _build_procedural_inner_frame(slot_name: String, upper_container: Node3D, l
 					upper_container.add_child(b_tub)
 					b_inst.queue_free()
 				else:
+					# A frame model without its own cockpit parts is the whole cockpit shell (Heavy body).
 					b_inst.name = "CockpitTub"
+					_fill_frame_material(b_inst)
 					upper_container.add_child(b_inst)
 					b_tub = b_inst
 

@@ -1170,6 +1170,7 @@ frame_catalog = {
 "carry_bonus": 20.0,
 "hp": 110.0,
 "id": "frame_body_04",
+"model_path": "res://assets/models/frames/heavy_body_frame.glb",
 "name": "Fortress Heavy Structural Spine",
 "type": "Heavy Frame",
 "weight": 16.0

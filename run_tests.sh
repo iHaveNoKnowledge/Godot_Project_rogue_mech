@@ -65,6 +65,7 @@ fi
 "$GODOT_EXE" --headless "res://test/unit/socket_rest_follows_frames_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/heavy_legs_motion_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/frame_models_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/frame_models_in_game_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/armor_frame_fit_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/skinned_armor_follow_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/hangar_skinned_frame_verify.tscn"

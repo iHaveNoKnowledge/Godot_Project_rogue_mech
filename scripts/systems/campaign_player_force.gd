@@ -235,6 +235,16 @@ static func set_strength(force_id: String, strength: int) -> bool:
 ## Applies auto-battle casualties to one detachment: strength first, then a
 ## proportional unit loss (floor, never fabricating survivors). Returns a
 ## receipt; a wiped-out detachment ends DISABLED with 0 units.
+## Sets a squad's unit count and strength together (a squad that gains or loses pilots, ADR 0005).
+static func set_unit_count(force_id: String, units: int, strength: int) -> bool:
+	if not _detachments.has(force_id) or units < 0 or strength < 0:
+		return false
+	var d: Dictionary = _detachments[force_id]
+	d["unit_count"] = units
+	d["strength"] = strength
+	return true
+
+
 static func apply_casualties(force_id: String, strength_loss: int) -> Dictionary:
 	if not _detachments.has(force_id):
 		return {"ok": false, "reason": "unknown_detachment", "force_id": force_id}

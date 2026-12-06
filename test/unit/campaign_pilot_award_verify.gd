@@ -43,7 +43,8 @@ func _ready() -> void:
 	CampaignBase.set_controller(str(home.get("id", "")), FactionSystem.get_player_faction())
 
 	# B: with the home base held, the room is the cap per base.
-	var room := cap_per_base
+	# The starting garrison's pilots already count toward the cap, so the room is what is left.
+	var room := cap_per_base - CampaignPilotPool.total_pilots()
 	var credits_before := GlobalData.currency.credits
 	var big := CampaignPilotPool.award(room + 5)
 	_check(int(big.get("granted", -1)) == room and int(big.get("lost", -1)) == 5, "B: the reward grants the room under the cap (%d) and loses the rest" % room)

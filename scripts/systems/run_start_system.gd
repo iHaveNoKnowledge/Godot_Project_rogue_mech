@@ -343,6 +343,7 @@ static func start_campaign_scenario(
 		# Phase C8-A: the run starts with a small home garrison so strategic
 		# defence can resolve without tactical play (spec §9 starting force).
 		seed_player_garrison(starting_player_node)
+		CampaignSquadPhase.ensure_all_crews()
 
 	return {
 		"ok": true,

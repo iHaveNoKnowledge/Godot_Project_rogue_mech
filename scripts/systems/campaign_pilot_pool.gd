@@ -48,11 +48,12 @@ static func capacity() -> int:
 	return CampaignHiring.held_bases().size() * maxi(_balance().pilot_cap_per_base, 0) + extra_capacity()
 
 
-## Pilots the player has: waiting in the pool plus those already leading squads.
+## Pilots the player has (ADR 0005: the cap counts pilots in squads and in the pool): the pool
+## plus every unit of every squad, since each unit is a pilot.
 static func total_pilots() -> int:
 	var total := _pool.size()
-	for fid in _leader_ids():
-		total += 1
+	for d in CampaignPlayerForce.get_detachments():
+		total += int((d as Dictionary).get("unit_count", 0))
 	return total
 
 
@@ -109,15 +110,26 @@ static func take(pilot_id: String) -> Dictionary:
 	return {}
 
 
+## Puts a pilot back in the pool (he left a squad). Nothing is paid.
+static func give_back(pilot: Dictionary) -> void:
+	var pid := str(pilot.get("id", ""))
+	for p in _pool:
+		if str((p as Dictionary).get("id", "")) == pid:
+			return
+	_pool.append(pilot.duplicate(true))
+
+
+## A pooled pilot joins a squad as its leader (the squad takes his trait). He leaves the pool.
 static func assign_leader(force_id: String, pilot_id: String) -> Dictionary:
 	if not CampaignPlayerForce.has_detachment(force_id):
 		return {"ok": false, "reason": "unknown_squad"}
 	for i in range(_pool.size()):
 		var p: Dictionary = _pool[i]
 		if str(p.get("id", "")) == pilot_id:
+			_pool.remove_at(i)
+			CampaignSquadPhase._join_crew(force_id, p)
 			CampaignSquadPhase.set_leader_trait(force_id, str(p.get("trait", "")))
 			CampaignSquadPhase.set_leader_pilot(force_id, p)
-			_pool.remove_at(i)
 			return {"ok": true, "reason": "", "force_id": force_id, "pilot_id": pilot_id}
 	return {"ok": false, "reason": "unknown_pilot", "pilot_id": pilot_id}
 

@@ -77,9 +77,9 @@ func _ready() -> void:
 	_check(CampaignResearch.hops_per_turn("raptor_1") == 2 and CampaignResearch.hops_per_turn("raptor_3") == 2, "A: RAPTOR models move 2 hops per turn")
 	_check(CampaignResearch.hops_per_turn("bastion_1") == 1 and CampaignResearch.hops_per_turn("standard") == 1, "A: BASTION and Standard models move 1 hop per turn")
 
-	var std := _squad_of(3)
-	var bas := _squad_of(3)
-	var rap := _squad_of(3)
+	var std := _squad_of(2)
+	var bas := _squad_of(2)
+	var rap := _squad_of(2)
 	CampaignSquadPhase.set_model(std, "standard")
 	_check(CampaignSquadPhase.hops_of(std) == 1, "A: a Standard squad walks 1 hop")
 	CampaignSquadPhase.set_model(rap, "raptor_1")
@@ -95,19 +95,19 @@ func _ready() -> void:
 	var to_bastion := CampaignSquadPhase.set_model(bas, "bastion_1")
 	var bastion_cost := before - GlobalData.currency.credits
 	var per := int(CampaignC5Balance.load_default().model_switch_cost_per_pilot)
-	_check(bool(to_bastion.get("ok", false)) and bastion_cost == int(ceil(3.0 * per * 2.0)), "B: a switch to BASTION costs 2x per pilot (%d)" % bastion_cost)
-	var std2 := _squad_of(3)
+	_check(bool(to_bastion.get("ok", false)) and bastion_cost == int(ceil(2.0 * per * 2.0)), "B: a switch to BASTION costs 2x per pilot (%d)" % bastion_cost)
+	var std2 := _squad_of(2)
 	CampaignSquadPhase.set_model(std2, "bastion_1")
 	before = GlobalData.currency.credits
 	CampaignSquadPhase.set_model(std2, "standard")
 	var to_std := before - GlobalData.currency.credits
-	_check(to_std == 3 * per and to_std < bastion_cost, "B: a switch to Standard costs the plain per-pilot rate (%d)" % to_std)
+	_check(to_std == 2 * per and to_std < bastion_cost, "B: a switch to Standard costs the plain per-pilot rate (%d)" % to_std)
 
 	# C: repairs. The same damage on a Standard squad and on a BASTION squad at base. A locked
 	# squad is skipped, so each repair is measured on its own.
 	CampaignSupply.set_amount(CampaignSupply.KEY_SUPPLY, 500)
-	var std3 := _squad_of(3)
-	var bas3 := _squad_of(3)
+	var std3 := _squad_of(2)
+	var bas3 := _squad_of(2)
 	CampaignSquadPhase.set_model(std3, "standard")
 	CampaignSquadPhase.set_model(bas3, "bastion_1")
 	CampaignSquadPhase.set_threshold(std3, 100)
@@ -137,8 +137,8 @@ func _ready() -> void:
 			break
 	_check(far != "", "D: a node three hops from the base exists")
 	if far != "":
-		var walker_rap := _squad_of(3)
-		var walker_std := _squad_of(3)
+		var walker_rap := _squad_of(2)
+		var walker_std := _squad_of(2)
 		CampaignSquadPhase.set_model(walker_rap, "raptor_1")
 		CampaignSquadPhase.set_model(walker_std, "standard")
 		for w in [walker_rap, walker_std]:

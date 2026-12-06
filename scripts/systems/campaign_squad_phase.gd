@@ -110,11 +110,162 @@ static func set_crew(force_id: String, pilots: Array) -> bool:
 	if not CampaignPlayerForce.has_detachment(force_id):
 		return false
 	var crew: Array = []
+	var records := {}
 	for p in pilots:
-		crew.append({"id": str((p as Dictionary).get("id", "")), "hp": PILOT_HP, "mech_hp": mech_hp_of(force_id)})
+		var pid := str((p as Dictionary).get("id", ""))
+		crew.append({"id": pid, "hp": PILOT_HP, "mech_hp": mech_hp_of(force_id)})
+		records[pid] = (p as Dictionary).duplicate(true)
 	_row(force_id)["crew"] = crew
+	_row(force_id)["records"] = records
 	_sync_hp(force_id)
 	return true
+
+
+## Puts a pilot record into a squad's crew (ADR 0005). The pilot keeps his record, so he can
+## leave the squad and return to the pool. The crew size is the squad's unit count.
+static func _join_crew(force_id: String, pilot: Dictionary) -> void:
+	var pid := str(pilot.get("id", ""))
+	var crew: Array = _row(force_id).get("crew", [])
+	crew.append({"id": pid, "hp": PILOT_HP, "mech_hp": mech_hp_of(force_id)})
+	_row(force_id)["crew"] = crew
+	var records: Dictionary = _row(force_id).get("records", {})
+	records[pid] = pilot.duplicate(true)
+	_row(force_id)["records"] = records
+	_sync_units(force_id)
+	_sync_hp(force_id)
+
+
+## Keeps the detachment's unit count and strength equal to the crew (formation strength rule).
+static func _sync_units(force_id: String) -> void:
+	var units := (_row(force_id).get("crew", []) as Array).size()
+	CampaignPlayerForce.set_unit_count(force_id, units, units * maxi(CampaignC5Balance.load_default().grunt_strength, 1))
+
+
+## The leader pilot's record ("" id when none).
+static func leader_id_of(force_id: String) -> String:
+	return str((_row(force_id).get("leader_pilot", {}) as Dictionary).get("id", ""))
+
+
+## Adds a pilot from the pool to a squad at a held base (ADR 0005: the player chooses who is in a squad).
+static func add_pilot(force_id: String, pilot_id: String) -> Dictionary:
+	var guard := _manage_guard(force_id)
+	if not guard.is_empty():
+		return guard
+	if (_row(force_id).get("crew", []) as Array).size() >= maxi(CampaignC5Balance.load_default().squad_max_grunts, 1):
+		return {"ok": false, "reason": "squad_full"}
+	var pilot := CampaignPilotPool.take(pilot_id)
+	if pilot.is_empty():
+		return {"ok": false, "reason": "unknown_pilot", "pilot_id": pilot_id}
+	_join_crew(force_id, pilot)
+	return {"ok": true, "reason": "", "force_id": force_id, "pilot_id": pilot_id}
+
+
+## Takes a pilot out of a squad at a held base; he returns to the pool with his record. The
+## squad keeps at least one pilot. Leaving as leader hands the lead to the first pilot left.
+static func remove_pilot(force_id: String, pilot_id: String) -> Dictionary:
+	var guard := _manage_guard(force_id)
+	if not guard.is_empty():
+		return guard
+	var crew_list: Array = _row(force_id).get("crew", [])
+	var at := -1
+	for i in range(crew_list.size()):
+		if str((crew_list[i] as Dictionary).get("id", "")) == pilot_id:
+			at = i
+	if at == -1:
+		return {"ok": false, "reason": "not_in_crew", "pilot_id": pilot_id}
+	if crew_list.size() <= 1:
+		return {"ok": false, "reason": "last_pilot"}
+	crew_list.remove_at(at)
+	_row(force_id)["crew"] = crew_list
+	var records: Dictionary = _row(force_id).get("records", {})
+	if records.has(pilot_id):
+		CampaignPilotPool.give_back(records[pilot_id])
+		records.erase(pilot_id)
+	_row(force_id)["records"] = records
+	_promote_leader(force_id)
+	_sync_units(force_id)
+	_sync_hp(force_id)
+	return {"ok": true, "reason": "", "force_id": force_id, "pilot_id": pilot_id}
+
+
+## Makes a squad pilot the leader: the squad takes his trait, so his break point (ADR 0004).
+static func set_leader(force_id: String, pilot_id: String) -> Dictionary:
+	var guard := _manage_guard(force_id)
+	if not guard.is_empty():
+		return guard
+	var records: Dictionary = _row(force_id).get("records", {})
+	if not records.has(pilot_id):
+		return {"ok": false, "reason": "not_in_crew", "pilot_id": pilot_id}
+	_make_leader(force_id, records[pilot_id])
+	return {"ok": true, "reason": "", "force_id": force_id, "pilot_id": pilot_id}
+
+
+## The squad's pilots, in crew order, with their records (for the squad panel).
+static func pilots_of(force_id: String) -> Array:
+	var out: Array = []
+	var records: Dictionary = _row(force_id).get("records", {})
+	for c in _row(force_id).get("crew", []):
+		var pid := str((c as Dictionary).get("id", ""))
+		var rec: Dictionary = records.get(pid, {})
+		out.append({"id": pid, "name": str(rec.get("name", pid)), "trait": str(rec.get("trait", "")), "hp": int((c as Dictionary).get("hp", 0)), "leader": pid == leader_id_of(force_id)})
+	return out
+
+
+## Shared rules for changing a squad's people: a held base, no war, and the squad exists.
+static func _manage_guard(force_id: String) -> Dictionary:
+	if not CampaignPlayerForce.has_detachment(force_id):
+		return {"ok": false, "reason": "unknown_squad"}
+	if not _at_held_base(force_id):
+		return {"ok": false, "reason": "not_at_base"}
+	if CampaignTurfWarManager.squad_war(force_id) != "":
+		return {"ok": false, "reason": "in_war"}
+	ensure_crew(force_id)
+	return {}
+
+
+## Every unit of a squad is a pilot (ADR 0005). A squad that has units but no crew yet (the
+## starting garrison) gets pilots for them, the first of whom leads. Does nothing otherwise.
+static func ensure_crew(force_id: String) -> void:
+	if not (_row(force_id).get("crew", []) as Array).is_empty():
+		return
+	var units := int(CampaignPlayerForce.get_detachment(force_id).get("unit_count", 0))
+	if units <= 0:
+		return
+	var frame := CampaignPilotPool.frame_for_faction(FactionSystem.get_player_faction())
+	var made := PilotGenerator.generate_hire_pool(units)
+	for p in made:
+		(p as Dictionary)["mech_frame"] = frame
+	var people: Array = []
+	for p in made:
+		people.append(p)
+	set_crew(force_id, people)
+	_make_leader(force_id, people[0])
+
+
+## Gives every squad its pilots (run start, after the garrison is placed).
+static func ensure_all_crews() -> void:
+	for d in CampaignPlayerForce.get_detachments():
+		ensure_crew(str((d as Dictionary).get("id", "")))
+
+
+static func _make_leader(force_id: String, pilot: Dictionary) -> void:
+	set_leader_pilot(force_id, pilot)
+	set_leader_trait(force_id, str(pilot.get("trait", "")))
+
+
+## When the leader leaves or dies, the first pilot left leads (the break point follows him).
+static func _promote_leader(force_id: String) -> void:
+	var crew_list: Array = _row(force_id).get("crew", [])
+	if crew_list.is_empty():
+		return
+	var lead := leader_id_of(force_id)
+	for c in crew_list:
+		if str((c as Dictionary).get("id", "")) == lead:
+			return
+	var records: Dictionary = _row(force_id).get("records", {})
+	var first := str((crew_list[0] as Dictionary).get("id", ""))
+	if records.has(first):
+		_make_leader(force_id, records[first])
 
 
 static func crew(force_id: String) -> Array:
@@ -141,8 +292,13 @@ static func damage_pilot(force_id: String, pilot_id: String, amount: int) -> Dic
 		var dead := int(c.get("hp", 0)) <= 0
 		if dead:
 			crew_list.remove_at(i)
+			var records: Dictionary = _row(force_id).get("records", {})
+			records.erase(pilot_id)
+			_row(force_id)["records"] = records
 			_remove_one_unit(force_id)
 		_row(force_id)["crew"] = crew_list
+		if dead:
+			_promote_leader(force_id)
 		_sync_hp(force_id)
 		return {"ok": true, "mech_hp": mech, "pilot_hp": int(c.get("hp", 0)), "dead": dead}
 	return {"ok": false, "reason": "not_in_crew", "pilot_id": pilot_id}
@@ -641,4 +797,5 @@ static func deserialize(data: Variant) -> void:
 				"crew": (row as Dictionary).get("crew", []) if (row as Dictionary).get("crew") is Array else [],
 				"model": str((row as Dictionary).get("model", "")),
 				"template": str((row as Dictionary).get("template", "")),
+				"records": (row as Dictionary).get("records", {}) if (row as Dictionary).get("records") is Dictionary else {},
 			}

@@ -49,6 +49,9 @@ const FactionSystem = preload("res://scripts/systems/faction_system.gd")
 var _lock_button: Button
 var _model_button: Button
 var _template_button: Button
+var _add_pilot_button: Button
+var _remove_pilot_button: Button
+var _leader_button: Button
 var _relief_button: Button
 var _result_label: Label
 
@@ -136,6 +139,20 @@ func _ready() -> void:
 	_template_button.name = "TemplateButton"
 	root.add_child(_template_button)
 	_template_button.pressed.connect(_on_template_pressed)
+
+	# ADR 0005: who is in the squad and who leads it. Changed only at a held base.
+	_add_pilot_button = Button.new()
+	_add_pilot_button.name = "AddPilotButton"
+	root.add_child(_add_pilot_button)
+	_add_pilot_button.pressed.connect(_on_add_pilot_pressed)
+	_remove_pilot_button = Button.new()
+	_remove_pilot_button.name = "RemovePilotButton"
+	root.add_child(_remove_pilot_button)
+	_remove_pilot_button.pressed.connect(_on_remove_pilot_pressed)
+	_leader_button = Button.new()
+	_leader_button.name = "LeaderButton"
+	root.add_child(_leader_button)
+	_leader_button.pressed.connect(_on_leader_pressed)
 
 	_result_label = Label.new()
 	_result_label.name = "ResultLabel"
@@ -328,6 +345,7 @@ func _refresh_widgets() -> void:
 			tname = str(CampaignTemplates.get_template(tid)["name"])
 		_template_button.text = "TEMPLATE: %s" % tname
 		_template_button.disabled = not _squad_at_held_base(_selected_force_id) or CampaignTemplates.list().is_empty()
+		_refresh_pilot_buttons(_selected_force_id)
 	if not selected.is_empty():
 		var sq := CampaignSquadPhase.get_parts(_selected_force_id)
 		_lock_button.text = "UNLOCK SQUAD" if bool(sq["locked"]) else "LOCK SQUAD"
@@ -494,6 +512,71 @@ func _squad_at_held_base(force_id: String) -> bool:
 		if str(bd.get("node_id", "")) == node and str(bd.get("controller", "")) == FactionSystem.get_player_faction() 				and int(bd.get("state", CampaignBase.BaseState.DESTROYED)) != CampaignBase.BaseState.DESTROYED:
 			return true
 	return false
+
+
+## The pilot buttons: ADD takes the first waiting pilot, REMOVE sends the last pilot who is not the
+## leader back to the pool, LEADER cycles the squad's pilots.
+func _refresh_pilot_buttons(force_id: String) -> void:
+	var at_base := _squad_at_held_base(force_id) and CampaignSquadPhase.get_parts(force_id).has("leader")
+	var crew_size := CampaignSquadPhase.pilots_of(force_id).size()
+	var leader_name := "NONE"
+	for p in CampaignSquadPhase.pilots_of(force_id):
+		if bool((p as Dictionary).get("leader", false)):
+			leader_name = str((p as Dictionary).get("name", ""))
+	_add_pilot_button.text = "ADD PILOT (%d waiting)" % CampaignPilotPool.get_pool().size()
+	_add_pilot_button.disabled = not at_base or CampaignPilotPool.get_pool().is_empty() or crew_size >= CampaignC5Balance.load_default().squad_max_grunts
+	_remove_pilot_button.text = "REMOVE PILOT"
+	_remove_pilot_button.disabled = not at_base or crew_size <= 1
+	_leader_button.text = "LEADER: %s" % leader_name
+	_leader_button.disabled = not at_base or crew_size <= 1
+
+
+func _on_add_pilot_pressed() -> void:
+	if _selected_force_id == "":
+		return
+	var waiting := CampaignPilotPool.get_pool()
+	if waiting.is_empty():
+		_last_result = {"ok": false, "reason": "no_pilot_waiting"}
+	else:
+		_last_result = CampaignSquadPhase.add_pilot(_selected_force_id, str((waiting[0] as Dictionary).get("id", "")))
+	if bool(_last_result.get("ok", false)):
+		GlobalData.save_run()
+	refresh()
+
+
+func _on_remove_pilot_pressed() -> void:
+	if _selected_force_id == "":
+		return
+	var people := CampaignSquadPhase.pilots_of(_selected_force_id)
+	var pick := ""
+	for i in range(people.size() - 1, -1, -1):
+		if not bool((people[i] as Dictionary).get("leader", false)):
+			pick = str((people[i] as Dictionary).get("id", ""))
+			break
+	if pick == "":
+		_last_result = {"ok": false, "reason": "last_pilot"}
+	else:
+		_last_result = CampaignSquadPhase.remove_pilot(_selected_force_id, pick)
+	if bool(_last_result.get("ok", false)):
+		GlobalData.save_run()
+	refresh()
+
+
+func _on_leader_pressed() -> void:
+	if _selected_force_id == "":
+		return
+	var people := CampaignSquadPhase.pilots_of(_selected_force_id)
+	if people.size() < 2:
+		return
+	var at := 0
+	for i in range(people.size()):
+		if bool((people[i] as Dictionary).get("leader", false)):
+			at = i
+	var next := str((people[(at + 1) % people.size()] as Dictionary).get("id", ""))
+	_last_result = CampaignSquadPhase.set_leader(_selected_force_id, next)
+	if bool(_last_result.get("ok", false)):
+		GlobalData.save_run()
+	refresh()
 
 
 func _on_relief_pressed() -> void:

@@ -4,10 +4,12 @@ extends RefCounted
 const TemplateDesign = preload("res://scripts/systems/template_design.gd")
 const CampaignTemplates = preload("res://scripts/systems/campaign_templates.gd")
 const CampaignResearch = preload("res://scripts/systems/campaign_research.gd")
+var _design_bar: HBoxContainer
+var _preset_option: OptionButton
+var _preset_apply_btn: Button
+var _design_name_edit: LineEdit
 var _design_save_btn: Button
 var _design_close_btn: Button
-var _design_preset_box: VBoxContainer
-var _design_name_edit: LineEdit
 # Owns the hangar's submenu (landing list) + page navigation:
 #   * show_hangar()         — entry point: open the editor on the piloted mech
 #   * show_hangar_menu()    — landing screen: the long vertical sub-menu list
@@ -136,30 +138,6 @@ func build_landing_rail(root: Control) -> void:
 	rail_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	rail_box.add_child(rail_spacer)
 
-	# ADR 0006: shown only while a template design is open.
-	_design_preset_box = VBoxContainer.new()
-	_design_preset_box.add_theme_constant_override("separation", 4)
-	_design_preset_box.visible = false
-	rail_box.add_child(_design_preset_box)
-	_design_name_edit = LineEdit.new()
-	_design_name_edit.placeholder_text = "Template name"
-	_design_name_edit.visible = false
-	rail_box.add_child(_design_name_edit)
-	_design_save_btn = Button.new()
-	_design_save_btn.text = "SAVE TEMPLATE"
-	_design_save_btn.custom_minimum_size = Vector2(0, 36)
-	_design_save_btn.focus_mode = Control.FOCUS_NONE
-	_design_save_btn.pressed.connect(_on_save_template_pressed)
-	_design_save_btn.visible = false
-	rail_box.add_child(_design_save_btn)
-	_design_close_btn = Button.new()
-	_design_close_btn.text = "CLOSE DESIGN"
-	_design_close_btn.custom_minimum_size = Vector2(0, 36)
-	_design_close_btn.focus_mode = Control.FOCUS_NONE
-	_design_close_btn.pressed.connect(_on_close_design_pressed)
-	_design_close_btn.visible = false
-	rail_box.add_child(_design_close_btn)
-
 	var rail_exit = Button.new()
 	rail_exit.text = "EXIT HANGAR"
 	rail_exit.custom_minimum_size = Vector2(0, 40)
@@ -269,33 +247,66 @@ func _open_template_design() -> void:
 		return
 	show_customize_page()
 	_set_design_buttons(true)
-	_rebuild_preset_buttons()
-	_set_status("TEMPLATE DESIGN: edits are a draft. Fill every frame slot, then SAVE TEMPLATE. CLOSE DESIGN returns to your fielded mech.")
+	_rebuild_preset_options()
+	_set_status("TEMPLATE DESIGN: edits are a draft. Pick a preset or fill slots by hand, then SAVE TEMPLATE. CLOSE DESIGN returns to your fielded mech.")
 
 
-## One button per unlocked model that has a frame family: fills the four frame slots (ADR 0006).
-func _rebuild_preset_buttons() -> void:
-	if _design_preset_box == null:
+## The design toolbar sits under the customize page's status line.
+func _ensure_design_bar() -> void:
+	if _design_bar != null or controller == null or controller.status_message_label == null:
 		return
-	for c in _design_preset_box.get_children():
-		c.queue_free()
+	# Sits right under the status line (the top bar is already full and would clip it).
+	var status: Node = controller.status_message_label
+	var host: Node = status.get_parent()
+	_design_bar = HBoxContainer.new()
+	_design_bar.add_theme_constant_override("separation", 6)
+	_design_bar.visible = false
+	host.add_child(_design_bar)
+	host.move_child(_design_bar, status.get_index() + 1)
+	_preset_option = OptionButton.new()
+	_preset_option.custom_minimum_size = Vector2(260, 30)
+	_design_bar.add_child(_preset_option)
+	_preset_apply_btn = Button.new()
+	_preset_apply_btn.text = "APPLY PRESET"
+	_preset_apply_btn.focus_mode = Control.FOCUS_NONE
+	_preset_apply_btn.pressed.connect(_on_apply_preset_pressed)
+	_design_bar.add_child(_preset_apply_btn)
+	_design_name_edit = LineEdit.new()
+	_design_name_edit.placeholder_text = "Template name"
+	_design_name_edit.custom_minimum_size = Vector2(160, 30)
+	_design_bar.add_child(_design_name_edit)
+	_design_save_btn = Button.new()
+	_design_save_btn.text = "SAVE TEMPLATE"
+	_design_save_btn.focus_mode = Control.FOCUS_NONE
+	_design_save_btn.pressed.connect(_on_save_template_pressed)
+	_design_bar.add_child(_design_save_btn)
+	_design_close_btn = Button.new()
+	_design_close_btn.text = "CLOSE DESIGN"
+	_design_close_btn.focus_mode = Control.FOCUS_NONE
+	_design_close_btn.pressed.connect(_on_close_design_pressed)
+	_design_bar.add_child(_design_close_btn)
+
+
+## One entry per unlocked model and kind (frame, armour, full set) in the preset list.
+func _rebuild_preset_options() -> void:
+	_ensure_design_bar()
+	if _preset_option == null:
+		return
+	_preset_option.clear()
 	for model_id in CampaignResearch.get_unlocked():
 		var model_name := str(CampaignResearch.MODELS[model_id]["name"])
-		_add_preset_button("FRAME SET: %s" % model_name, model_id, "frame")
-		_add_preset_button("ARMOUR SET: %s (charged on save)" % model_name, model_id, "armour")
-		_add_preset_button("FULL SET: %s (charged on save)" % model_name, model_id, "full")
+		for kind in ["frame", "armour", "full"]:
+			var label: String = {"frame": "FRAME SET", "armour": "ARMOUR SET", "full": "FULL SET"}[kind]
+			_preset_option.add_item("%s: %s" % [label, model_name])
+			_preset_option.set_item_metadata(_preset_option.item_count - 1, [model_id, kind])
 
 
-func _add_preset_button(text: String, model_id: String, kind: String) -> void:
-	var btn := Button.new()
-	btn.text = text
-	btn.custom_minimum_size = Vector2(0, 30)
-	btn.focus_mode = Control.FOCUS_NONE
-	btn.pressed.connect(_on_preset_pressed.bind(model_id, kind))
-	_design_preset_box.add_child(btn)
-
-
-func _on_preset_pressed(model_id: String, kind: String) -> void:
+func _on_apply_preset_pressed() -> void:
+	if _preset_option == null or _preset_option.item_count == 0:
+		return
+	var meta: Array = _preset_option.get_item_metadata(_preset_option.selected)
+	var model_id := str(meta[0])
+	var kind := str(meta[1])
 	var r: Dictionary
 	match kind:
 		"armour":
@@ -305,7 +316,7 @@ func _on_preset_pressed(model_id: String, kind: String) -> void:
 		_:
 			r = TemplateDesign.apply_frame_preset(model_id)
 	if bool(r.get("ok", false)):
-		_set_status("%s set applied: %s. Armour from the factory is charged when you SAVE TEMPLATE." % [kind, str(CampaignResearch.MODELS[model_id]["name"])])
+		_set_status("%s applied. Factory armour is charged when you SAVE TEMPLATE." % _preset_option.get_item_text(_preset_option.selected))
 		show_customize_page()
 	else:
 		_set_status("Preset not applied: %s" % str(r.get("reason", "")))
@@ -316,9 +327,11 @@ func _on_save_template_pressed() -> void:
 	var name := typed if typed != "" else "Template %d" % (CampaignTemplates.list().size() + 1)
 	var r := TemplateDesign.save_live_as_template(name)
 	if bool(r.get("ok", false)):
-		_set_status("Saved %s (HP %d)." % [name, int(r.get("hp", 0))])
+		_set_status("Saved %s (HP %d). Paid %d credits for factory parts." % [name, int(r.get("hp", 0)), int(r.get("paid", 0))])
 	elif str(r.get("reason", "")) == "missing_slots":
 		_set_status("Fill every frame slot first. Missing: %s" % ", ".join(r.get("missing", [])))
+	elif str(r.get("reason", "")) == "insufficient_credits":
+		_set_status("Not enough credits for the factory parts (%d needed)." % int(r.get("cost", 0)))
 	else:
 		_set_status("Could not save: %s" % str(r.get("reason", "")))
 
@@ -334,16 +347,11 @@ func _on_close_design_pressed() -> void:
 
 
 func _set_design_buttons(on: bool) -> void:
-	if _design_name_edit:
-		_design_name_edit.visible = on
-		if not on:
-			_design_name_edit.text = ""
-	if _design_preset_box:
-		_design_preset_box.visible = on
-	if _design_save_btn:
-		_design_save_btn.visible = on
-	if _design_close_btn:
-		_design_close_btn.visible = on
+	_ensure_design_bar()
+	if _design_bar:
+		_design_bar.visible = on
+	if _design_name_edit and not on:
+		_design_name_edit.text = ""
 
 
 func _set_status(text: String) -> void:

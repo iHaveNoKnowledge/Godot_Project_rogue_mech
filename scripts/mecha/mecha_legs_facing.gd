@@ -17,8 +17,11 @@ const RECENTRE_RATE: float = 6.0    # smoothing weight per second back to aim wh
 # A pure strafe (A or D) is exactly 90 deg off the aim, the forward/reverse boundary. Without a
 # dead band, a one-degree wobble flips the target between +90 and -90 every frame, so the legs
 # whirl and the gait switches between the run clip and the procedural reverse each frame.
-# Reverse turns on past 90 + HYSTERESIS and off below 90 - HYSTERESIS.
-const HYSTERESIS: float = 0.35      # ~20 deg
+# Reverse is decided by the forward component of travel (cos of the angle off aim), not by an
+# angle band, so a pure strafe (cos ~ 0) is always forward and a held A or D after A+S / D+S
+# clears reverse. Enter past ~98.6 deg, leave back inside ~92.9 deg.
+const REVERSE_ENTER: float = -0.15
+const REVERSE_LEAVE: float = -0.05
 
 var leg_yaw: float = 0.0
 var is_reverse: bool = false
@@ -40,12 +43,12 @@ static func split(aim_yaw: float, travel: float) -> Dictionary:
 
 
 ## Same split, but the reverse flag only changes once travel is clearly past the 90 deg
-## boundary (see HYSTERESIS). Inside the band the previous mode is kept and the yaw is
+## boundary (see REVERSE_ENTER / REVERSE_LEAVE). Inside the band the previous mode is kept and the yaw is
 ## clamped to the front half, so legs never point more than 90 deg from the aim.
 static func split_stable(aim_yaw: float, travel: float, was_reverse: bool) -> Dictionary:
 	var rel := wrapf(travel - aim_yaw, -PI, PI)
-	var limit := PI * 0.5 - HYSTERESIS if was_reverse else PI * 0.5 + HYSTERESIS
-	var reverse := absf(rel) > limit
+	var fwd := cos(rel)
+	var reverse := fwd < REVERSE_ENTER if not was_reverse else fwd <= REVERSE_LEAVE
 	var yaw := rel - signf(rel) * PI if reverse else rel
 	return {"yaw": clampf(yaw, -PI * 0.5, PI * 0.5), "reverse": reverse}
 

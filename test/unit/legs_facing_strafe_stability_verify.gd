@@ -74,6 +74,22 @@ func _ready() -> void:
 		legs.step(1.0 / 60.0, 0.0, _vel_at(deg_to_rad(45.0)))
 	_check(not legs.is_reverse, "travel 45 deg off aim is forward again")
 
+	# Release regression: A+S (reverse) then pure A / D+S then pure D must leave reverse, so the
+	# forward run clip (not the procedural backward gait) is chosen.
+	for side in [1.0, -1.0]:
+		var rl := MechaLegsFacing.new()
+		for i in range(60):
+			rl.step(1.0 / 60.0, 0.0, _vel_at(side * deg_to_rad(135.0)))
+		_check(rl.is_reverse, "diagonal back (side %+d) is reverse" % int(side))
+		for i in range(60):
+			rl.step(1.0 / 60.0, 0.0, _vel_at(side * PI * 0.5))
+		_check(not rl.is_reverse, "pure strafe after diagonal back (side %+d) is forward / run clip" % int(side))
+		_check(absf(rl.leg_yaw - side * PI * 0.5) < 0.2, "pure strafe legs at %+d x 90 deg" % int(side))
+	var back_only := MechaLegsFacing.new()
+	for i in range(120):
+		back_only.step(1.0 / 60.0, 0.0, _vel_at(PI))
+	_check(back_only.is_reverse, "S alone stays reverse")
+
 	var max_abs := maxf(float(right["max_abs"]), float(left["max_abs"]))
 	_check(max_abs <= PI * 0.5 + 0.001, "legs stay within 90 deg of aim (max %.3f)" % max_abs)
 

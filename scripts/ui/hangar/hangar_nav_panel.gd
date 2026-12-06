@@ -3,8 +3,10 @@ extends RefCounted
 
 const TemplateDesign = preload("res://scripts/systems/template_design.gd")
 const CampaignTemplates = preload("res://scripts/systems/campaign_templates.gd")
+const CampaignResearch = preload("res://scripts/systems/campaign_research.gd")
 var _design_save_btn: Button
 var _design_close_btn: Button
+var _design_preset_box: VBoxContainer
 # Owns the hangar's submenu (landing list) + page navigation:
 #   * show_hangar()         — entry point: open the editor on the piloted mech
 #   * show_hangar_menu()    — landing screen: the long vertical sub-menu list
@@ -134,6 +136,10 @@ func build_landing_rail(root: Control) -> void:
 	rail_box.add_child(rail_spacer)
 
 	# ADR 0006: shown only while a template design is open.
+	_design_preset_box = VBoxContainer.new()
+	_design_preset_box.add_theme_constant_override("separation", 4)
+	_design_preset_box.visible = false
+	rail_box.add_child(_design_preset_box)
 	_design_save_btn = Button.new()
 	_design_save_btn.text = "SAVE TEMPLATE"
 	_design_save_btn.custom_minimum_size = Vector2(0, 36)
@@ -258,7 +264,34 @@ func _open_template_design() -> void:
 		return
 	show_customize_page()
 	_set_design_buttons(true)
+	_rebuild_preset_buttons()
 	_set_status("TEMPLATE DESIGN: edits are a draft. Fill every frame slot, then SAVE TEMPLATE. CLOSE DESIGN returns to your fielded mech.")
+
+
+## One button per unlocked model that has a frame family: fills the four frame slots (ADR 0006).
+func _rebuild_preset_buttons() -> void:
+	if _design_preset_box == null:
+		return
+	for c in _design_preset_box.get_children():
+		c.queue_free()
+	for model_id in CampaignResearch.get_unlocked():
+		if str(CampaignResearch.MODEL_PARTS.get(model_id, {}).get("frame", "")) == "":
+			continue
+		var btn := Button.new()
+		btn.text = "FRAME SET: %s" % str(CampaignResearch.MODELS[model_id]["name"])
+		btn.custom_minimum_size = Vector2(0, 30)
+		btn.focus_mode = Control.FOCUS_NONE
+		btn.pressed.connect(_on_frame_preset_pressed.bind(model_id))
+		_design_preset_box.add_child(btn)
+
+
+func _on_frame_preset_pressed(model_id: String) -> void:
+	var r := TemplateDesign.apply_frame_preset(model_id)
+	if bool(r.get("ok", false)):
+		_set_status("Frame set applied: %s. Armour and weapons are unchanged." % str(CampaignResearch.MODELS[model_id]["name"]))
+		show_customize_page()
+	else:
+		_set_status("Frame set not applied: %s" % str(r.get("reason", "")))
 
 
 func _on_save_template_pressed() -> void:
@@ -283,6 +316,8 @@ func _on_close_design_pressed() -> void:
 
 
 func _set_design_buttons(on: bool) -> void:
+	if _design_preset_box:
+		_design_preset_box.visible = on
 	if _design_save_btn:
 		_design_save_btn.visible = on
 	if _design_close_btn:

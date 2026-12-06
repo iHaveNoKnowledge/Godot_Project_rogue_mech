@@ -16,6 +16,7 @@ extends RefCounted
 const HangarManager = preload("res://scripts/systems/hangar_manager.gd")
 const CampaignTemplates = preload("res://scripts/systems/campaign_templates.gd")
 const FrameSetSystem = preload("res://scripts/systems/frame_set_system.gd")
+const CampaignResearch = preload("res://scripts/systems/campaign_research.gd")
 
 static var _open: bool = false
 
@@ -91,3 +92,46 @@ static func save_template(template_name: String, snapshot: Dictionary) -> Dictio
 ## Saves the live working set as a template (used by the hangar's SAVE button).
 static func save_live_as_template(template_name: String) -> Dictionary:
 	return save_template(template_name, capture_live())
+
+
+## Catalog frame type names that count as each frame family, in order of preference per slot.
+## The medium family's leg is called High-Mobility in the catalog.
+const FRAME_TYPE_NAMES := {
+	"standard": ["Standard Frame"],
+	"medium": ["Medium Frame", "High-Mobility"],
+	"heavy": ["Heavy Frame"],
+}
+
+
+## Fills the four frame slots of the open design with the catalog frames of an
+## unlocked model's frame family (a factory frame set). Armour is not touched.
+static func apply_frame_preset(model_id: String) -> Dictionary:
+	if not _open:
+		return {"ok": false, "reason": "not_open"}
+	if not CampaignResearch.MODELS.has(model_id) or not CampaignResearch.is_unlocked(model_id):
+		return {"ok": false, "reason": "model_locked"}
+	var family := str(CampaignResearch.MODEL_PARTS.get(model_id, {}).get("frame", ""))
+	if not FRAME_TYPE_NAMES.has(family):
+		return {"ok": false, "reason": "no_frame_family"}
+	var picked := {}
+	var missing: Array = []
+	for slot in GlobalData.MECHA_SLOTS:
+		var entry := _frame_entry_of_family(str(slot), family)
+		if entry.is_empty():
+			missing.append(str(slot))
+		else:
+			picked[str(slot)] = entry
+	if not missing.is_empty():
+		return {"ok": false, "reason": "no_catalog_frame", "missing": missing}
+	for slot in picked:
+		GlobalData.weapons.equipped_frames[slot] = GlobalData.ensure_frame_data_schema(picked[slot].duplicate(true), slot)
+	return {"ok": true, "reason": "", "slots": picked.keys()}
+
+
+static func _frame_entry_of_family(slot: String, family: String) -> Dictionary:
+	var entries: Array = GlobalData.frame_catalog.get(slot, [])
+	for type_name in FRAME_TYPE_NAMES[family]:
+		for e in entries:
+			if str((e as Dictionary).get("type", "")) == type_name:
+				return (e as Dictionary).duplicate(true)
+	return {}

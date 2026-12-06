@@ -15,6 +15,7 @@ const CampaignSquadPhase = preload("res://scripts/systems/campaign_squad_phase.g
 const CampaignResearch = preload("res://scripts/systems/campaign_research.gd")
 const CampaignTemplates = preload("res://scripts/systems/campaign_templates.gd")
 const CampaignC5Balance = preload("res://scripts/data/campaign_c5_balance.gd")
+const CampaignPlayerForcePanel = preload("res://scripts/ui/campaign_player_force_panel.gd")
 
 var _fails := 0
 var _checks := 0
@@ -73,6 +74,13 @@ func _ready() -> void:
 	_check(CampaignSquadPhase.template_of(fid) == "" and CampaignSquadPhase.mech_hp_of(fid) == 300, "C: a model choice replaces the template (Standard, 300 HP)")
 	CampaignSquadPhase.set_template(fid, tpl)
 	_check(CampaignSquadPhase.template_of(fid) == tpl and CampaignSquadPhase.mech_hp_of(fid) == tpl_hp, "C: a template choice replaces the model (the template HP applies)")
+
+	# The MODEL button never shows a model the squad is not fielding while a template is used.
+	CampaignSquadPhase.set_template(fid, tpl)
+	_check(CampaignPlayerForcePanel.model_label_for(fid).begins_with("MODEL: NONE, TEMPLATE IN USE"), "E: with a template in use the MODEL button reads NONE, TEMPLATE IN USE")
+	CampaignSquadPhase.set_model(fid, "standard")
+	_check(CampaignPlayerForcePanel.model_label_for(fid).begins_with("MODEL: Standard"), "E: with a model in use the MODEL button names the model")
+	CampaignSquadPhase.set_template(fid, tpl)
 
 	CampaignTemplates.remove(tpl)
 	_check(CampaignSquadPhase.mech_hp_of(fid) == CampaignResearch.mech_hp(CampaignResearch.default_model()), "D: with the template deleted, the squad falls back to the research default model (BASTION I, 566)")

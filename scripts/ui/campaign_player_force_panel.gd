@@ -320,8 +320,7 @@ func _refresh_widgets() -> void:
 	_relief_button.disabled = selected.is_empty()
 	_model_button.disabled = selected.is_empty()
 	if not selected.is_empty():
-		var current := CampaignSquadPhase.model_of(_selected_force_id)
-		_model_button.text = "MODEL: %s  (%d cr per pilot)" % [str(CampaignResearch.MODELS[current]["name"]), int(CampaignC5Balance.load_default().model_switch_cost_per_pilot)]
+		_model_button.text = model_label_for(_selected_force_id)
 		_model_button.disabled = not _squad_at_held_base(_selected_force_id)
 		var tid := CampaignSquadPhase.template_of(_selected_force_id)
 		var tname := "NONE"
@@ -474,6 +473,17 @@ func _on_template_pressed() -> void:
 	if bool(r.get("ok", false)):
 		GlobalData.save_run()
 	refresh()
+
+
+## The MODEL button text. While a template is in use the model is shown as NONE, so the
+## button never suggests a model the squad is not fielding (ADR 0006).
+static func model_label_for(force_id: String) -> String:
+	var cost := int(CampaignC5Balance.load_default().model_switch_cost_per_pilot)
+	var tid := CampaignSquadPhase.template_of(force_id)
+	if tid != "" and not CampaignTemplates.get_template(tid).is_empty():
+		return "MODEL: NONE, TEMPLATE IN USE  (%d cr per pilot)" % cost
+	var current := CampaignSquadPhase.model_of(force_id)
+	return "MODEL: %s  (%d cr per pilot)" % [str(CampaignResearch.MODELS[current]["name"]), cost]
 
 
 func _squad_at_held_base(force_id: String) -> bool:

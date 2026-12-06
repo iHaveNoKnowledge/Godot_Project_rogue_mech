@@ -164,7 +164,7 @@ static func sockets_from_model(path: String, required: Array[String]) -> Diction
 
 ## Hatch travel (metres, cockpit local) of a body frame model whose hatch must clear a tall opening. Models not
 ## listed keep the Standard travel (PartMeshManager.HATCH_OPEN_POS).
-const HATCH_TRAVEL_BY_MODEL := {"res://assets/models/frames/heavy_body_frame.glb": Vector3(0.0, -0.90, -0.25)}
+const HATCH_TRAVEL_BY_MODEL := {"res://assets/models/frames/heavy_body_frame.glb": Vector3(0.0, -0.536, -0.149)}
 
 
 static func hatch_travel_for_model(path: String, standard: Vector3) -> Vector3:

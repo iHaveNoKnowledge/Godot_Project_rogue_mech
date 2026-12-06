@@ -39,14 +39,14 @@ func _ready() -> void:
 	if shell != null:
 		var mat := shell.get_active_material(0)
 		_check(mat != null and String(mat.resource_name) == "HeavyFrame_Gunmetal", "the shell carries the frame's gunmetal material from its model")
-		_check(shell.get_aabb().size.x >= 2.8, "the shell is 2.8 m across with pauldrons (%.2f)" % shell.get_aabb().size.x)
+		_check(shell.get_aabb().size.x * MechaScaleSystem.WORLD_SCALE >= 2.8, "the shell is 2.8 m across in mecha units with pauldrons (%.2f)" % (shell.get_aabb().size.x * MechaScaleSystem.WORLD_SCALE))
 	# Cockpit: the chest plate is the hatch. It opens forward and down, and closes back over the opening.
 	var hatch := mecha.get_node_or_null("Body/FrameMesh/SlidingCarriage") as Node3D
 	_check(hatch != null, "the Heavy cockpit has a hatch (SlidingCarriage)")
 	if hatch != null:
 		mecha.get_node("PartMeshManager").call("set_cockpit_open", true, false)
 		var open_p := hatch.position
-		_check(open_p.distance_to(Vector3(0.0, -0.90, -0.25)) < 0.01, "the hatch slides clear of the opening, down and forward (%s)" % str(open_p))
+		_check(open_p.distance_to(Vector3(0.0, -0.536, -0.149)) < 0.01, "the hatch slides clear of the opening, down and forward (%s)" % str(open_p))
 		mecha.get_node("PartMeshManager").call("set_cockpit_open", false, false)
 		_check(hatch.position.length() < 0.01, "the hatch closes back over the opening")
 	_check(mecha.get_node_or_null("Body/FrameMesh/CockpitTub/Heavy_Body") != null, "the cockpit tub holds the Heavy shell")

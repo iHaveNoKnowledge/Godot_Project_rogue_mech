@@ -114,6 +114,33 @@ func _ready() -> void:
 	_check(stays, "C: the template stays on the squad during the war")
 	_check(outcome != "ongoing", "C: the war ends (%s after %d more rounds)" % [outcome, rounds])
 
+	# D: a squad that loses. One pilot on a template against twelve defenders cannot win:
+	# three volleys of 40 do not bring down twelve 200-HP defenders.
+	CampaignPilotPool.hire(1)
+	var lone_pool: Array = CampaignPilotPool.get_pool()
+	var lone_id := str((lone_pool[0] as Dictionary).get("id", "")) if not lone_pool.is_empty() else ""
+	var lone := str(CampaignHiring.form_squad(base_id, [lone_id]).get("force_id", ""))
+	_check(lone != "", "D: a one-pilot squad forms at the base")
+	_check(bool(CampaignSquadPhase.set_template(lone, tpl).get("ok", false)), "D: the one-pilot squad takes the template")
+	CampaignTerritory.set_controlled("terr_blk_05", "zeon")
+	var wid2 := str(CampaignTurfWarManager.start_war("terr_blk_05", 12, 1).get("war_id", ""))
+	CampaignPlayerForce.set_node(lone, "blk_05")
+	CampaignSquadPhase.set_parts(lone, 100, 100, 100)
+	CampaignSquadPhase.set_threshold(lone, 0)
+	CampaignSquadPhase.run(99)
+	_check(CampaignTurfWarManager.squad_war(lone) == wid2, "D: the lone squad joins the war")
+	var lost := ""
+	var n := 0
+	while n < 30 and lost == "":
+		var rr := CampaignSquadPhase.resolve_war_round(wid2)
+		n += 1
+		var o := str(rr.get("outcome", "ongoing"))
+		if o != "ongoing":
+			lost = o
+	_check(lost == "defeat", "D: twelve defenders beat the lone template squad (%s after %d rounds)" % [lost, n])
+	_check(CampaignTurfWarManager.squad_war(lone) == "", "D: the lone squad is freed after its defeat")
+	_check(CampaignSquadPhase.crew(lone).is_empty(), "D: the lone pilot is gone after the defeat (no crew left)")
+
 	if _save_backup != "":
 		var fh := FileAccess.open(GlobalData.SAVE_PATH, FileAccess.WRITE)
 		if fh != null:

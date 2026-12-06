@@ -55,6 +55,7 @@ fi
 "$GODOT_EXE" --headless "res://test/unit/campaign_auto_resolve_pilots_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/campaign_pilot_award_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/campaign_model_lines_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/campaign_data_core_points_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/mech_factory_enemy_profile_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/mech_factory_loadout_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/mech_factory_weapon_profile_verify.tscn"

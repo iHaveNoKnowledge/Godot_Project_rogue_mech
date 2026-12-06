@@ -35,7 +35,7 @@ const _DICT_FIELDS := [
 	"campaign_assaults", "campaign_supply", "campaign_player_forces",
 	"campaign_territory_income", "campaign_claim_receipts", "campaign_player_manpower",
 	"campaign_turf_wars", "campaign_missions", "campaign_move_ledger",
-	"campaign_arrivals", "campaign_pilot_points", "campaign_squad_phase", "campaign_pilot_pool", "campaign_research", "campaign_templates",
+	"campaign_arrivals", "campaign_pilot_points", "campaign_squad_phase", "campaign_pilot_pool", "campaign_research", "campaign_templates", "campaign_data_core_points",
 ]
 
 ## Root fields that must be Arrays when present (restore iterates them).
@@ -177,6 +177,7 @@ static func save_run() -> bool:
 		"campaign_pilot_points": CampaignPilotPoints.serialize(),
 		"campaign_squad_phase": CampaignSquadPhase.serialize(),
 		"campaign_pilot_pool": CampaignPilotPool.serialize(),
+		"campaign_data_core_points": CampaignDataCorePoints.serialize(),
 		"campaign_research": CampaignResearch.serialize(),
 		"campaign_templates": CampaignTemplates.serialize(),
 		"campaign_arrivals": CampaignArrivals.serialize(),
@@ -407,6 +408,7 @@ static func restore_from_dict(data: Dictionary) -> void:
 	CampaignPilotPoints.deserialize(data.get("campaign_pilot_points", {}))
 	CampaignSquadPhase.deserialize(data.get("campaign_squad_phase", {}))
 	CampaignPilotPool.deserialize(data.get("campaign_pilot_pool", {}))
+	CampaignDataCorePoints.deserialize(data.get("campaign_data_core_points", {}))
 	CampaignResearch.deserialize(data.get("campaign_research", {}))
 	CampaignTemplates.deserialize(data.get("campaign_templates", {}))
 	CampaignArrivals.deserialize(data.get("campaign_arrivals", {}))

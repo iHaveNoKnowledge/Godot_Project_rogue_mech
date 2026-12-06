@@ -134,6 +134,7 @@ static func move_player_to_node(destination_node_id: String) -> Dictionary:
 		"from_node_id": source,
 		"to_node_id": destination_node_id,
 		"reason": "moved",
+		"data_cores": CampaignDataCorePoints.on_arrival(destination_node_id),
 	}
 
 

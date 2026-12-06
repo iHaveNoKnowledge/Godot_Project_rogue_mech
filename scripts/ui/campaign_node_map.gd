@@ -618,6 +618,8 @@ func _on_map_canvas_draw() -> void:
 			if str((b as Dictionary).get("id", "")) == _selected_block_id:
 				_draw_block_outline(b, Color(1.0, 1.0, 1.0, 0.95), 4.0)
 
+	# Data core points (ADR 0006) sit under the tokens.
+	_draw_data_core_markers()
 	# Squad tokens and the convoy marker sit on top of everything
 	var tokens := get_squad_tokens()
 	for t in tokens:
@@ -645,6 +647,25 @@ func get_route_path(a_id: String, b_id: String) -> PackedVector2Array:
 	if not _rendered_nodes.has(a_id) or not _rendered_nodes.has(b_id):
 		return PackedVector2Array()
 	return PackedVector2Array([_rendered_nodes[a_id]["position"], _rendered_nodes[b_id]["position"]])
+
+
+## Data core points (ADR 0006): a gold disc on each open point's block, grey when guarded.
+func _draw_data_core_markers() -> void:
+	var stacked := {}
+	for p in CampaignDataCorePoints.get_points():
+		var d: Dictionary = p
+		if str(d.get("state", "")) != "open":
+			continue
+		var bid := str(d.get("block_id", ""))
+		if not _rendered_nodes.has(bid):
+			continue
+		var index := int(stacked.get(bid, 0))
+		stacked[bid] = index + 1
+		var at: Vector2 = _rendered_nodes[bid]["position"] + Vector2(-30.0, -30.0 - 16.0 * index)
+		var guarded := CampaignDataCorePoints.is_guarded(bid)
+		var fill := Color(0.55, 0.55, 0.55, 0.95) if guarded else Color(1.0, 0.82, 0.25, 0.95)
+		_map_canvas.draw_circle(at, 7.0, fill)
+		_map_canvas.draw_arc(at, 7.0, 0.0, TAU, 24, Color(0.0, 0.0, 0.0, 0.85), 1.5, true)
 
 
 func _draw_block_outline(block: Dictionary, color: Color, width: float) -> void:
@@ -954,7 +975,7 @@ func travel_to_node(destination_node_id: String) -> Dictionary:
 	var receipt := CampaignPlayerMovement.order_move(destination_node_id)
 	if bool(receipt.get("ok", false)) and bool(receipt.get("changed", false)):
 		if _feedback_label:
-			_feedback_label.text = "Traveled to %s" % destination_node_id
+			_feedback_label.text = "Traveled to %s%s" % [destination_node_id, _data_core_note(receipt)]
 			_feedback_label.add_theme_color_override("font_color", COLOR_SUCCESS)
 		select_node(destination_node_id)
 		refresh_map()
@@ -1411,6 +1432,14 @@ func _clear_territory_buttons() -> void:
 		c.queue_free()
 
 
+## The data core line of a block's panel (ADR 0006); empty when the block has no open point.
+func _data_core_text(block_id: String) -> String:
+	var n := CampaignDataCorePoints.open_points_at(block_id).size()
+	if n == 0:
+		return ""
+	return "\nData core points: %d%s" % [n, " (guarded: take the block first)" if CampaignDataCorePoints.is_guarded(block_id) else ""]
+
+
 func _refresh_territory_panel() -> void:
 	if _territory_title == null:
 		return
@@ -1423,13 +1452,15 @@ func _refresh_territory_panel() -> void:
 	if tid == "" or not CampaignTerritory.has_territory(tid):
 		_territory_title.text = "BLOCK %s" % _selected_block_id.to_upper()
 		_territory_info.text = "บล็อกนี้ยังไม่มีดินแดน"
+		_territory_info.text += _data_core_text(_selected_block_id)
 		return
 	var controller := CampaignTerritory.get_controller(tid)
 	var owner_name := FactionSystem.get_faction_name(controller) if controller != "" else "ไม่มีเจ้าของ"
 	var state := CampaignTerritory.control_to_name(CampaignTerritory.get_control_state(tid))
 	_territory_title.text = tid
 	# The pilots hired at bases are the pool squads are formed from (ADR 0005); the old Grunt pool is not shown.
-	_territory_info.text = "สถานะ: %s\nเจ้าของ: %s\nนักบินว่าง: %d" % [state, owner_name, CampaignPilotPool.get_pool().size()]
+	var dc_text := _data_core_text(_selected_block_id)
+	_territory_info.text = "สถานะ: %s\nเจ้าของ: %s\nนักบินว่าง: %d%s" % [state, owner_name, CampaignPilotPool.get_pool().size(), dc_text]
 	var wars := CampaignTurfWarManager.get_war_for_territory(tid)
 	if not wars.is_empty():
 		_build_war_buttons(wars[0])
@@ -1484,6 +1515,14 @@ func _build_war_buttons(w: Dictionary) -> void:
 		or CampaignTurfCombatBridge.get_pending_war_id() != ""
 	mecha_btn.pressed.connect(_on_send_mecha_pressed.bind(wid, balance.tactical_config()))
 	_territory_buttons.add_child(mecha_btn)
+
+
+## " | data cores +N" when the arrival collected data cores (ADR 0006), else "".
+func _data_core_note(receipt: Dictionary) -> String:
+	var found := 0
+	for c in Array((receipt.get("data_cores", {}) as Dictionary).get("collected", [])):
+		found += int((c as Dictionary).get("cores", 0))
+	return "" if found <= 0 else " | data cores +%d" % found
 
 
 func _set_territory_feedback(text: String, ok: bool) -> void:

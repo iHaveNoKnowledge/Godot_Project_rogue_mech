@@ -110,6 +110,10 @@ func _test_selection_and_panel(map) -> void:
 	_check(_button_with(map, "START TURF WAR") != null, "an enemy territory next to the player offers START TURF WAR")
 	_check(_button_with(map, "CLAIM TERRITORY") == null, "an enemy-held territory offers no claim")
 
+	# This test seeds its own map, so the block_frontier data core points are placed here.
+	CampaignDataCorePoints.reset_for_scenario("block_frontier")
+	_click(map, _center_of("blk_12"))
+	_check(str(map._territory_info.text).contains("Data core points: 2"), "a block with two data core points says so in its panel")
 	_click(map, _center_of("blk_01"))
 	_check(_button_with(map, "START TURF WAR") == null, "the player's own territory offers no war")
 	_click(map, _center_of("blk_05"))

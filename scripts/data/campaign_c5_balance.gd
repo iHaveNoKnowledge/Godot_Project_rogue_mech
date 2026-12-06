@@ -50,6 +50,10 @@ const DEFAULT_PATH := "res://resources/data/campaign/c5_balance.tres"
 @export var model_switch_cost_per_pilot: int = 20
 ## Credits per factory armour piece, charged when a template is saved (ADR 0006, PROVISIONAL).
 @export var factory_armour_cost_per_piece: int = 15
+## Chance that a data core point comes up when a squad or convoy enters its block (ADR 0006, PROVISIONAL).
+@export var data_core_point_chance: float = 0.5
+## Data cores one point pays (ADR 0006, PROVISIONAL).
+@export var data_cores_per_point: int = 1
 ## Route hops per turn for a squad of RAPTOR models; BASTION and Standard move 1 (ADR 0006, PROVISIONAL).
 @export var raptor_hops_per_turn: int = 2
 ## Model switch cost multiplier for a BASTION target (ADR 0006: BASTION costs more to switch to, PROVISIONAL).

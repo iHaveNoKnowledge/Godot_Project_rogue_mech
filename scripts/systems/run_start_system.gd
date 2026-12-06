@@ -165,6 +165,7 @@ static func roll_random_start() -> void:
 	CampaignPilotPool.reset()
 	CampaignResearch.reset()
 	CampaignTemplates.reset()
+	CampaignDataCorePoints.clear()
 	CampaignArrivals.clear()
 	CampaignNodeRegistry.clear()
 	CampaignTerritory.clear()
@@ -278,6 +279,7 @@ static func start_campaign_scenario(
 
 	# Prepare clean state before applying scenario to ensure atomicity
 	_clear_campaign_runtime_state()
+	CampaignDataCorePoints.reset_for_scenario(clean_id)
 
 	# Apply initial faction relationships from authored scenario
 	var rels: Dictionary = {}
@@ -411,6 +413,7 @@ static func _clear_campaign_runtime_state() -> void:
 	CampaignPilotPool.reset()
 	CampaignResearch.reset()
 	CampaignTemplates.reset()
+	CampaignDataCorePoints.clear()
 	CampaignArrivals.clear()
 	FactionSystem.reset_relations()
 	FactionEconomySystem.reset()

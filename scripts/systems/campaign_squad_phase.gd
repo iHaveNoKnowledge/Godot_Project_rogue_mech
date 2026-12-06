@@ -473,6 +473,7 @@ static func _walk(fid: String, from_node: String, to_node: String) -> String:
 		if step == "" or not CampaignPlayerForce.set_node(fid, step):
 			break
 		here = step
+		CampaignDataCorePoints.on_arrival(here)
 	return here
 
 

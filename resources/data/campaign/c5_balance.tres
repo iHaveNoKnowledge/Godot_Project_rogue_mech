@@ -20,6 +20,11 @@ factory_armour_cost_per_piece = 15
 model_switch_cost_per_pilot = 20
 raptor_hops_per_turn = 2
 data_core_point_chance = 0.5
+dealer_appear_chance = 0.3
+dealer_stay_turns = 3
+dealer_price = 180
+dealer_research_turns = 2
+dealer_install_per_turn = 1
 data_cores_per_point = 1
 bastion_switch_multiplier = 2.0
 bastion_repair_multiplier = 1.5
@@ -41,7 +46,7 @@ pilot_action_costs = {
 "investigate": 1,
 "move": 1,
 "resupply": 1,
-"send_mecha": 1,
+"send_mecha": 1, "buy_part": 1,
 "start_turf_war": 1,
 "trade": 1
 }

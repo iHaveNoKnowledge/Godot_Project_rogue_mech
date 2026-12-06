@@ -50,6 +50,14 @@ const DEFAULT_PATH := "res://resources/data/campaign/c5_balance.tres"
 @export var model_switch_cost_per_pilot: int = 20
 ## Credits per factory armour piece, charged when a template is saved (ADR 0006, PROVISIONAL).
 @export var factory_armour_cost_per_piece: int = 15
+## Arms dealer (ADR 0006, PROVISIONAL): chance a dealer appears per campaign day while none is out,
+## how many days it stays, its price per part in credits, the research days of a bought part, and
+## how many parts can be installed at once per day (the rest are researched).
+@export var dealer_appear_chance: float = 0.3
+@export var dealer_stay_turns: int = 3
+@export var dealer_price: int = 180
+@export var dealer_research_turns: int = 2
+@export var dealer_install_per_turn: int = 1
 ## Chance that a data core point comes up when a squad or convoy enters its block (ADR 0006, PROVISIONAL).
 @export var data_core_point_chance: float = 0.5
 ## Data cores one point pays (ADR 0006, PROVISIONAL).
@@ -72,7 +80,7 @@ const DEFAULT_PATH := "res://resources/data/campaign/c5_balance.tres"
 @export var pilot_action_costs: Dictionary = {
 	"move": 1, "investigate": 1, "claim": 1, "start_turf_war": 1,
 	"attack": 1, "capture": 1, "defend": 1, "resupply": 1, "trade": 1,
-	"send_mecha": 1,
+	"send_mecha": 1, "buy_part": 1,
 }
 
 

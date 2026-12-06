@@ -618,8 +618,9 @@ func _on_map_canvas_draw() -> void:
 			if str((b as Dictionary).get("id", "")) == _selected_block_id:
 				_draw_block_outline(b, Color(1.0, 1.0, 1.0, 0.95), 4.0)
 
-	# Data core points (ADR 0006) sit under the tokens.
+	# Data core points (ADR 0006) and the arms dealer (ADR 0006) sit under the tokens.
 	_draw_data_core_markers()
+	_draw_dealer_marker()
 	# Squad tokens and the convoy marker sit on top of everything
 	var tokens := get_squad_tokens()
 	for t in tokens:
@@ -647,6 +648,17 @@ func get_route_path(a_id: String, b_id: String) -> PackedVector2Array:
 	if not _rendered_nodes.has(a_id) or not _rendered_nodes.has(b_id):
 		return PackedVector2Array()
 	return PackedVector2Array([_rendered_nodes[a_id]["position"], _rendered_nodes[b_id]["position"]])
+
+
+## The arms dealer (ADR 0006): a magenta diamond on its block while it is out.
+func _draw_dealer_marker() -> void:
+	var node := CampaignDealer.dealer_node()
+	if node == "" or not _rendered_nodes.has(node):
+		return
+	var c: Vector2 = _rendered_nodes[node]["position"] + Vector2(30.0, -30.0)
+	var pts := PackedVector2Array([c + Vector2(0, -9), c + Vector2(9, 0), c + Vector2(0, 9), c + Vector2(-9, 0), c + Vector2(0, -9)])
+	_map_canvas.draw_colored_polygon(pts, Color(0.9, 0.3, 0.85, 0.95))
+	_map_canvas.draw_polyline(pts, Color(0.0, 0.0, 0.0, 0.85), 1.5, true)
 
 
 ## Data core points (ADR 0006): a gold disc on each open point's block, grey when guarded.
@@ -975,7 +987,7 @@ func travel_to_node(destination_node_id: String) -> Dictionary:
 	var receipt := CampaignPlayerMovement.order_move(destination_node_id)
 	if bool(receipt.get("ok", false)) and bool(receipt.get("changed", false)):
 		if _feedback_label:
-			_feedback_label.text = "Traveled to %s%s" % [destination_node_id, _data_core_note(receipt)]
+			_feedback_label.text = "Traveled to %s%s%s" % [destination_node_id, _data_core_note(receipt), _dealer_note(receipt)]
 			_feedback_label.add_theme_color_override("font_color", COLOR_SUCCESS)
 		select_node(destination_node_id)
 		refresh_map()
@@ -1453,6 +1465,7 @@ func _refresh_territory_panel() -> void:
 		_territory_title.text = "BLOCK %s" % _selected_block_id.to_upper()
 		_territory_info.text = "บล็อกนี้ยังไม่มีดินแดน"
 		_territory_info.text += _data_core_text(_selected_block_id)
+		_build_dealer_buttons(_selected_block_id)
 		return
 	var controller := CampaignTerritory.get_controller(tid)
 	var owner_name := FactionSystem.get_faction_name(controller) if controller != "" else "ไม่มีเจ้าของ"
@@ -1466,6 +1479,36 @@ func _refresh_territory_panel() -> void:
 		_build_war_buttons(wars[0])
 	else:
 		_build_idle_buttons(tid)
+	_build_dealer_buttons(_selected_block_id)
+
+
+## ADR 0006 arms dealer: its offer on this block, and the two ways to buy it when the convoy is here.
+func _build_dealer_buttons(block_id: String) -> void:
+	var offer := CampaignDealer.offer_at(block_id)
+	if offer.is_empty():
+		return
+	var price := int(offer.get("price", 0))
+	var label := str(offer.get("name", ""))
+	var here := str(CampaignPlayerMovement.get_current_node_id()) == block_id
+	_territory_info.text += "
+ARMS DEALER: %s, %d cr (%s)" % [label, price, "here" if here else "bring the convoy here to trade"]
+	if not here:
+		return
+	var install_btn := _create_button("BUY & INSTALL (%d cr)" % price, false, false, Vector2(0, 32))
+	install_btn.pressed.connect(_on_dealer_buy_pressed.bind(block_id, "install"))
+	_territory_buttons.add_child(install_btn)
+	var research_btn := _create_button("BUY & RESEARCH (%d cr, %d DC)" % [price, int(offer.get("cores", 1))], false, false, Vector2(0, 32))
+	research_btn.pressed.connect(_on_dealer_buy_pressed.bind(block_id, "research"))
+	_territory_buttons.add_child(research_btn)
+
+
+func _on_dealer_buy_pressed(block_id: String, mode: String) -> void:
+	var r := CampaignDealer.buy(block_id, mode)
+	var ok := bool(r.get("ok", false))
+	var detail := "Bought %s (%s); it reaches a base with the convoy" % [str(r.get("name", "")), mode] if ok else "Dealer: %s" % str(r.get("reason", "failed"))
+	if ok:
+		GlobalData.save_run()
+	_set_territory_feedback(detail, ok)
 
 
 func _build_idle_buttons(tid: String) -> void:
@@ -1515,6 +1558,12 @@ func _build_war_buttons(w: Dictionary) -> void:
 		or CampaignTurfCombatBridge.get_pending_war_id() != ""
 	mecha_btn.pressed.connect(_on_send_mecha_pressed.bind(wid, balance.tactical_config()))
 	_territory_buttons.add_child(mecha_btn)
+
+
+## " | N dealer parts delivered" when the convoy reached a base with bought parts (ADR 0006), else "".
+func _dealer_note(receipt: Dictionary) -> String:
+	var n := Array((receipt.get("dealer_delivery", {}) as Dictionary).get("delivered", [])).size()
+	return "" if n <= 0 else " | %d dealer part%s delivered" % [n, "" if n == 1 else "s"]
 
 
 ## " | data cores +N" when the arrival collected data cores (ADR 0006), else "".

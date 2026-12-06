@@ -26,6 +26,7 @@ The owner settled this design tree on 2026-12-05, one question per round. Not bu
 - **Template list starts empty.** Nothing is pre-made for the player.
 - **Building a template:** the player fills the design slots in the design workspace. Each slot (frame body, arms, legs, armour, weapons) offers the parts of the models unlocked by research. Presets add a whole set at once: a **full set** (frames and armour of one unlocked model), a **frame set** only, or an **armour set** only. A preset is a factory set; the player can change any part afterwards.
 - **Saving** a template needs every required part filled.
+- **Factory costs (owner, 2026-12-06):** the starting Standard set of each faction is free. Factory armour for a researched model costs credits **per armour piece, charged when the template is saved**, not when a preset is applied. Preview without saving costs nothing and adds nothing to the inventory. The price per piece is provisional (cheaper than a hired pilot, more for later models).
 - **Template HP** is the sum of the HP of the frame and armour actually installed (the same rule as models).
 - **Choice of model or template:** the one chosen last applies. Choosing a model after a template replaces the template, and choosing a template replaces the model.
 - **Editing a template** does not change squads that already use it. A squad gets the edited template only when it is chosen again at a base.

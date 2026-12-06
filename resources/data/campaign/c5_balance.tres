@@ -22,6 +22,7 @@ raptor_hops_per_turn = 2
 data_core_point_chance = 0.5
 ambush_chance = 0.3
 ambush_wear = 20
+module_removal_cost = 40
 dealer_appear_chance = 0.3
 dealer_stay_turns = 3
 dealer_price = 180

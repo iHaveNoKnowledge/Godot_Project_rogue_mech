@@ -555,7 +555,7 @@ static func set_locked(force_id: String, locked: bool) -> bool:
 
 ## Runs the squad phase for one END TURN. Returns a receipt with what happened.
 static func run(turn: int) -> Dictionary:
-	var receipt := {"turn": turn, "moved": [], "refilled": [], "joined": [], "supply_short": [], "fighting": [], "cut_off": [], "withdrew": [], "fell_back": [], "broken": []}
+	var receipt := {"turn": turn, "moved": [], "refilled": [], "joined": [], "supply_short": [], "fighting": [], "cut_off": [], "withdrew": [], "fell_back": [], "broken": [], "ambushed": []}
 	var player := FactionSystem.get_player_faction()
 	var held := _held_nodes(player)
 	for d in CampaignPlayerForce.get_detachments():
@@ -575,9 +575,12 @@ static func run(turn: int) -> Dictionary:
 			if base_node == "":
 				continue
 			if base_node != from_node:
-				var stop := _walk(fid, from_node, base_node)
+				var walked := _walk(fid, from_node, base_node)
+				var stop := str(walked.get("stop", from_node))
 				if stop != from_node:
 					receipt["fell_back"].append({"force_id": fid, "to": stop})
+				for n in walked.get("ambushed", []):
+					receipt["ambushed"].append({"force_id": fid, "at": n})
 				continue
 			# Already at a base: fall through to the refill below.
 		if CampaignTurfWarManager.squad_war(fid) != "":
@@ -599,9 +602,12 @@ static func run(turn: int) -> Dictionary:
 			if base_node == "":
 				continue
 			if node != base_node:
-				var stop := _walk(fid, node, base_node)
+				var walked := _walk(fid, node, base_node)
+				var stop := str(walked.get("stop", node))
 				if stop != node:
 					receipt["moved"].append({"force_id": fid, "to": stop})
+				for n in walked.get("ambushed", []):
+					receipt["ambushed"].append({"force_id": fid, "at": n})
 			else:
 				_refill(fid, receipt)
 				continue
@@ -620,8 +626,10 @@ static func hops_of(fid: String) -> int:
 
 ## Walks a squad along the shortest route toward `to_node`, up to hops_of(fid) hops, and
 ## returns the node it stops on (the start node when it cannot move).
-static func _walk(fid: String, from_node: String, to_node: String) -> String:
+static func _walk(fid: String, from_node: String, to_node: String) -> Dictionary:
 	var here := from_node
+	var ambushed: Array = []
+	var player := FactionSystem.get_player_faction()
 	for _i in range(hops_of(fid)):
 		if here == to_node:
 			break
@@ -630,7 +638,10 @@ static func _walk(fid: String, from_node: String, to_node: String) -> String:
 			break
 		here = step
 		CampaignDataCorePoints.on_arrival(here)
-	return here
+		if _is_garrisoned_enemy(here, player) and _ambush_roll():
+			_ambush(fid)
+			ambushed.append(here)
+	return {"stop": here, "ambushed": ambushed}
 
 
 ## Supply multiplier for this squad's repairs: a BASTION squad repairs at a higher cost (ADR 0006).
@@ -753,26 +764,80 @@ static func _nearest_held_base_node(from_node: String, player: String) -> String
 	return ""
 
 
-## First hop on a shortest route from `from_node` to `to_node`.
+## The AI's cost of entering a node for a squad (ADR 0004 safe routes): own block 1, unowned
+## block 2, enemy block with no garrison 3, enemy block with a garrison 6.
+static func route_cost(node_id: String, player: String) -> int:
+	var controller := ""
+	for t in CampaignTerritory.get_territories_for_node(node_id):
+		controller = CampaignTerritory.get_controller(str((t as Dictionary).get("id", "")) if t is Dictionary else str(t))
+	if controller == player:
+		return 1
+	if controller == "":
+		return 2
+	if CampaignForce.get_active_forces_at_node(node_id).is_empty():
+		return 3
+	return 6
+
+
+static func _is_garrisoned_enemy(node_id: String, player: String) -> bool:
+	return route_cost(node_id, player) == 6
+
+
+## First hop on the cheapest route from `from_node` to `to_node` (safe routes first, then fewest
+## blocks). Empty when there is no route.
 static func _next_hop(from_node: String, to_node: String) -> String:
+	var player := FactionSystem.get_player_faction()
+	var best := {from_node: 0}
 	var prev := {from_node: ""}
-	var queue: Array = [from_node]
-	while not queue.is_empty():
-		var cur: String = queue.pop_front()
+	var open: Array = [from_node]
+	while not open.is_empty():
+		var cur := ""
+		var cur_cost := 0
+		for o in open:
+			if cur == "" or int(best[o]) < cur_cost:
+				cur = str(o)
+				cur_cost = int(best[o])
+		open.erase(cur)
 		if cur == to_node:
 			break
 		for nb in CampaignNodeRegistry.get_connected_node_ids(cur):
 			var n := str(nb)
-			if prev.has(n):
-				continue
-			prev[n] = cur
-			queue.append(n)
+			var cost := cur_cost + route_cost(n, player)
+			if not best.has(n) or cost < int(best[n]):
+				best[n] = cost
+				prev[n] = cur
+				if not open.has(n):
+					open.append(n)
 	if not prev.has(to_node):
 		return ""
 	var step := to_node
 	while str(prev[step]) != from_node:
 		step = str(prev[step])
 	return step
+
+
+static var _ambush_rng := RandomNumberGenerator.new()
+static var _ambush_seeded := false
+
+
+## Seeds the ambush roll (tests). Without it the RNG is randomised once per run.
+static func set_ambush_seed(seed_value: int) -> void:
+	_ambush_rng.seed = seed_value
+	_ambush_seeded = true
+
+
+static func _ambush_roll() -> bool:
+	if not _ambush_seeded:
+		_ambush_rng.randomize()
+		_ambush_seeded = true
+	return _ambush_rng.randf() < clampf(CampaignC5Balance.load_default().ambush_chance, 0.0, 1.0)
+
+
+## An ambush wears every part of the squad (ADR 0004: a simple chance roll until events exist).
+static func _ambush(force_id: String) -> void:
+	var wear := maxi(CampaignC5Balance.load_default().ambush_wear, 0)
+	for part in ["hp", "ammo", "energy"]:
+		_row(force_id)[part] = maxi(0, int(_row(force_id)[part]) - wear)
 
 
 static func serialize() -> Dictionary:

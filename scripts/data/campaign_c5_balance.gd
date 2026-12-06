@@ -58,6 +58,11 @@ const DEFAULT_PATH := "res://resources/data/campaign/c5_balance.tres"
 @export var dealer_price: int = 180
 @export var dealer_research_turns: int = 2
 @export var dealer_install_per_turn: int = 1
+## AI routes (ADR 0004): a squad that the AI moves prefers its own blocks, then unowned ones, then enemy
+## blocks with no garrison; a garrisoned enemy block is the last resort. Stepping into a garrisoned
+## enemy block may spring an ambush (PROVISIONAL): chance per step, and the wear each part takes.
+@export var ambush_chance: float = 0.3
+@export var ambush_wear: int = 20
 ## Chance that a data core point comes up when a squad or convoy enters its block (ADR 0006, PROVISIONAL).
 @export var data_core_point_chance: float = 0.5
 ## Data cores one point pays (ADR 0006, PROVISIONAL).

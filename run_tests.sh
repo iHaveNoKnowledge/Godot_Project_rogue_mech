@@ -50,6 +50,7 @@ fi
 "$GODOT_EXE" --headless "res://test/unit/template_design_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/template_preset_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/template_armour_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/campaign_template_choice_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/mech_factory_enemy_profile_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/mech_factory_loadout_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/mech_factory_weapon_profile_verify.tscn"

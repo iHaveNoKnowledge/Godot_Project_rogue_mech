@@ -37,6 +37,7 @@ const CampaignPilotCombat = preload("res://scripts/systems/campaign_pilot_combat
 const PilotSystem = preload("res://scripts/systems/pilot_system.gd")
 const CampaignC5Balance = preload("res://scripts/data/campaign_c5_balance.gd")
 const CampaignResearch = preload("res://scripts/systems/campaign_research.gd")
+const CampaignTemplates = preload("res://scripts/systems/campaign_templates.gd")
 const FactionSystem = preload("res://scripts/systems/faction_system.gd")
 
 const DEFAULT_RELIEF_THRESHOLD := 40
@@ -67,7 +68,7 @@ static func _row(force_id: String) -> Dictionary:
 	if not _rows.has(force_id):
 		_rows[force_id] = {"hp": 100, "ammo": 100, "energy": 100,
 			"threshold": DEFAULT_RELIEF_THRESHOLD, "locked": false, "leader": "", "leader_pilot": {},
-			"crew": [], "model": ""}
+			"crew": [], "model": "", "template": ""}
 	return _rows[force_id]
 
 
@@ -110,7 +111,7 @@ static func set_crew(force_id: String, pilots: Array) -> bool:
 		return false
 	var crew: Array = []
 	for p in pilots:
-		crew.append({"id": str((p as Dictionary).get("id", "")), "hp": PILOT_HP, "mech_hp": CampaignResearch.mech_hp(model_of(force_id))})
+		crew.append({"id": str((p as Dictionary).get("id", "")), "hp": PILOT_HP, "mech_hp": mech_hp_of(force_id)})
 	_row(force_id)["crew"] = crew
 	_sync_hp(force_id)
 	return true
@@ -187,7 +188,7 @@ static func resolve_war_round(war_id: String) -> Dictionary:
 			# A squad formed before crews existed: one pilot per unit, full HP.
 			for i in range(int(ledger[fid])):
 				var cid := "%s#%d" % [fid, i]
-				attackers.append({"id": cid, "mech": CampaignResearch.mech_hp(model_of(fid)), "hp": PILOT_HP})
+				attackers.append({"id": cid, "mech": mech_hp_of(fid), "hp": PILOT_HP})
 				owner[cid] = fid
 		else:
 			for c in crew_list:
@@ -243,36 +244,83 @@ static func model_of(force_id: String) -> String:
 	return chosen if chosen != "" else CampaignResearch.default_model()
 
 
-## Changes a squad's model. Only at a held base where the squad stands, only to an
-## unlocked model, and paid per pilot changed. Atomic.
-static func set_model(force_id: String, model_id: String) -> Dictionary:
-	if not CampaignPlayerForce.has_detachment(force_id):
-		return {"ok": false, "reason": "unknown_squad"}
+## The HP of each mech in the squad: its template's HP when it uses a template that still
+## exists, otherwise its model's HP. The last choice applies (ADR 0006).
+static func mech_hp_of(force_id: String) -> int:
+	var tid := str(_row(force_id).get("template", ""))
+	if tid != "":
+		var t := CampaignTemplates.get_template(tid)
+		if not t.is_empty():
+			return int(t.get("hp", 0))
+	return CampaignResearch.mech_hp(model_of(force_id))
+
+
+## The template a squad uses, or "" when it uses a model.
+static func template_of(force_id: String) -> String:
+	return str(_row(force_id).get("template", ""))
+
+
+## True when the squad stands on a held base of the player.
+static func _at_held_base(force_id: String) -> bool:
 	var d := CampaignPlayerForce.get_detachment(force_id)
 	var node := str(d.get("node_id", ""))
-	var at_base := false
 	var player := FactionSystem.get_player_faction()
 	for b in CampaignBase.get_bases():
 		var bd: Dictionary = b
-		if str(bd.get("node_id", "")) == node and str(bd.get("controller", "")) == player 				and int(bd.get("state", CampaignBase.BaseState.DESTROYED)) != CampaignBase.BaseState.DESTROYED:
-			at_base = true
-	if not at_base:
+		if str(bd.get("node_id", "")) == node and str(bd.get("controller", "")) == player \
+				and int(bd.get("state", CampaignBase.BaseState.DESTROYED)) != CampaignBase.BaseState.DESTROYED:
+			return true
+	return false
+
+
+## Changes a squad's model. Only at a held base where the squad stands, only to an
+## unlocked model, and paid per pilot changed. Clears any template (the last choice applies).
+static func set_model(force_id: String, model_id: String) -> Dictionary:
+	if not CampaignPlayerForce.has_detachment(force_id):
+		return {"ok": false, "reason": "unknown_squad"}
+	if not _at_held_base(force_id):
 		return {"ok": false, "reason": "not_at_base"}
 	if not CampaignResearch.MODELS.has(model_id):
 		return {"ok": false, "reason": "unknown_model"}
 	if not CampaignResearch.is_unlocked(model_id):
 		return {"ok": false, "reason": "model_locked"}
-	if model_of(force_id) == model_id:
+	if template_of(force_id) == "" and model_of(force_id) == model_id:
 		return {"ok": true, "reason": "unchanged", "cost": 0}
-	var pilots := int(d.get("unit_count", 0))
+	var pilots := int(CampaignPlayerForce.get_detachment(force_id).get("unit_count", 0))
 	var cost := pilots * maxi(CampaignC5Balance.load_default().model_switch_cost_per_pilot, 0)
 	if cost > 0 and not GlobalData.currency.try_spend_credits(cost):
 		return {"ok": false, "reason": "insufficient_credits", "cost": cost}
 	_row(force_id)["model"] = model_id
-	# New model, new mechs: every pilot in the squad gets a full mech of the new model.
-	for c in _row(force_id).get("crew", []):
-		(c as Dictionary)["mech_hp"] = CampaignResearch.mech_hp(model_id)
+	_row(force_id)["template"] = ""
+	_refit(force_id)
 	return {"ok": true, "reason": "model_changed", "cost": cost, "model_id": model_id}
+
+
+## Changes a squad to a saved template. Same rules as set_model; the template's HP is used.
+static func set_template(force_id: String, template_id: String) -> Dictionary:
+	if not CampaignPlayerForce.has_detachment(force_id):
+		return {"ok": false, "reason": "unknown_squad"}
+	if not _at_held_base(force_id):
+		return {"ok": false, "reason": "not_at_base"}
+	if CampaignTemplates.get_template(template_id).is_empty():
+		return {"ok": false, "reason": "unknown_template"}
+	if template_of(force_id) == template_id:
+		return {"ok": true, "reason": "unchanged", "cost": 0}
+	var pilots := int(CampaignPlayerForce.get_detachment(force_id).get("unit_count", 0))
+	var cost := pilots * maxi(CampaignC5Balance.load_default().model_switch_cost_per_pilot, 0)
+	if cost > 0 and not GlobalData.currency.try_spend_credits(cost):
+		return {"ok": false, "reason": "insufficient_credits", "cost": cost}
+	_row(force_id)["template"] = template_id
+	_row(force_id)["model"] = ""
+	_refit(force_id)
+	return {"ok": true, "reason": "template_changed", "cost": cost, "template_id": template_id}
+
+
+## New mechs: every pilot in the squad gets a full mech of the squad's current source.
+static func _refit(force_id: String) -> void:
+	var hp := mech_hp_of(force_id)
+	for c in _row(force_id).get("crew", []):
+		(c as Dictionary)["mech_hp"] = hp
 
 
 ## Stores the leader pilot record on a squad (CampaignPilotPool.assign_leader).
@@ -525,4 +573,5 @@ static func deserialize(data: Variant) -> void:
 				"leader_pilot": (row as Dictionary).get("leader_pilot", {}) if (row as Dictionary).get("leader_pilot") is Dictionary else {},
 				"crew": (row as Dictionary).get("crew", []) if (row as Dictionary).get("crew") is Array else [],
 				"model": str((row as Dictionary).get("model", "")),
+				"template": str((row as Dictionary).get("template", "")),
 			}

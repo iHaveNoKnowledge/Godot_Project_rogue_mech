@@ -42,11 +42,13 @@ var _attack_button: Button
 var _station_button: Button
 var _unstation_button: Button
 const CampaignResearch = preload("res://scripts/systems/campaign_research.gd")
+const CampaignTemplates = preload("res://scripts/systems/campaign_templates.gd")
 const CampaignC5Balance = preload("res://scripts/data/campaign_c5_balance.gd")
 const CampaignBase = preload("res://scripts/systems/campaign_base.gd")
 const FactionSystem = preload("res://scripts/systems/faction_system.gd")
 var _lock_button: Button
 var _model_button: Button
+var _template_button: Button
 var _relief_button: Button
 var _result_label: Label
 
@@ -128,6 +130,12 @@ func _ready() -> void:
 	_model_button.name = "ModelButton"
 	root.add_child(_model_button)
 	_model_button.pressed.connect(_on_model_pressed)
+
+	# ADR 0006: a saved template the squad uses (chosen at a base). Cycles the templates, then NONE.
+	_template_button = Button.new()
+	_template_button.name = "TemplateButton"
+	root.add_child(_template_button)
+	_template_button.pressed.connect(_on_template_pressed)
 
 	_result_label = Label.new()
 	_result_label.name = "ResultLabel"
@@ -315,6 +323,12 @@ func _refresh_widgets() -> void:
 		var current := CampaignSquadPhase.model_of(_selected_force_id)
 		_model_button.text = "MODEL: %s  (%d cr per pilot)" % [str(CampaignResearch.MODELS[current]["name"]), int(CampaignC5Balance.load_default().model_switch_cost_per_pilot)]
 		_model_button.disabled = not _squad_at_held_base(_selected_force_id)
+		var tid := CampaignSquadPhase.template_of(_selected_force_id)
+		var tname := "NONE"
+		if tid != "" and not CampaignTemplates.get_template(tid).is_empty():
+			tname = str(CampaignTemplates.get_template(tid)["name"])
+		_template_button.text = "TEMPLATE: %s" % tname
+		_template_button.disabled = not _squad_at_held_base(_selected_force_id) or CampaignTemplates.list().is_empty()
 	if not selected.is_empty():
 		var sq := CampaignSquadPhase.get_parts(_selected_force_id)
 		_lock_button.text = "UNLOCK SQUAD" if bool(sq["locked"]) else "LOCK SQUAD"
@@ -436,6 +450,26 @@ func _on_model_pressed() -> void:
 	var idx := unlocked.find(current)
 	var next_model := str(unlocked[(idx + 1) % unlocked.size()])
 	var r := CampaignSquadPhase.set_model(_selected_force_id, next_model)
+	_last_result = r
+	if bool(r.get("ok", false)):
+		GlobalData.save_run()
+	refresh()
+
+
+## Cycles the saved templates for this squad; the step after the last one is NONE (back to the model).
+func _on_template_pressed() -> void:
+	if _selected_force_id == "":
+		return
+	var ids: Array = []
+	for t in CampaignTemplates.list():
+		ids.append(str((t as Dictionary).get("id", "")))
+	var current := CampaignSquadPhase.template_of(_selected_force_id)
+	var idx := ids.find(current)
+	var r: Dictionary
+	if idx + 1 < ids.size():
+		r = CampaignSquadPhase.set_template(_selected_force_id, str(ids[idx + 1]))
+	else:
+		r = CampaignSquadPhase.set_model(_selected_force_id, CampaignResearch.default_model())
 	_last_result = r
 	if bool(r.get("ok", false)):
 		GlobalData.save_run()

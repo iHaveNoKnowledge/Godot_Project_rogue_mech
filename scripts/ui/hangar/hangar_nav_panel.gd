@@ -1,5 +1,10 @@
 class_name HangarNavPanel
 extends RefCounted
+
+const TemplateDesign = preload("res://scripts/systems/template_design.gd")
+const CampaignTemplates = preload("res://scripts/systems/campaign_templates.gd")
+var _design_save_btn: Button
+var _design_close_btn: Button
 # Owns the hangar's submenu (landing list) + page navigation:
 #   * show_hangar()         — entry point: open the editor on the piloted mech
 #   * show_hangar_menu()    — landing screen: the long vertical sub-menu list
@@ -106,6 +111,7 @@ func build_landing_rail(root: Control) -> void:
 		{"id": "emergency", "label": "Emergency Repair"},
 		{"id": "craft", "label": "Craft"},
 		{"id": "catalog", "label": "Catalog"},
+		{"id": "template", "label": "Template Design"},
 	]
 	if controller.get("is_realtime_war_mode"):
 		submenu_items = [
@@ -126,6 +132,22 @@ func build_landing_rail(root: Control) -> void:
 	var rail_spacer = Control.new()
 	rail_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	rail_box.add_child(rail_spacer)
+
+	# ADR 0006: shown only while a template design is open.
+	_design_save_btn = Button.new()
+	_design_save_btn.text = "SAVE TEMPLATE"
+	_design_save_btn.custom_minimum_size = Vector2(0, 36)
+	_design_save_btn.focus_mode = Control.FOCUS_NONE
+	_design_save_btn.pressed.connect(_on_save_template_pressed)
+	_design_save_btn.visible = false
+	rail_box.add_child(_design_save_btn)
+	_design_close_btn = Button.new()
+	_design_close_btn.text = "CLOSE DESIGN"
+	_design_close_btn.custom_minimum_size = Vector2(0, 36)
+	_design_close_btn.focus_mode = Control.FOCUS_NONE
+	_design_close_btn.pressed.connect(_on_close_design_pressed)
+	_design_close_btn.visible = false
+	rail_box.add_child(_design_close_btn)
 
 	var rail_exit = Button.new()
 	rail_exit.text = "EXIT HANGAR"
@@ -228,6 +250,50 @@ func on_back_to_menu_pressed() -> void:
 	show_hangar_menu()
 
 
+## Opens the template design workspace over the customize page (ADR 0006).
+func _open_template_design() -> void:
+	var r := TemplateDesign.open_design()
+	if not bool(r.get("ok", false)):
+		_set_status("Could not open the design: %s" % str(r.get("reason", "")))
+		return
+	show_customize_page()
+	_set_design_buttons(true)
+	_set_status("TEMPLATE DESIGN: edits are a draft. Fill every frame slot, then SAVE TEMPLATE. CLOSE DESIGN returns to your fielded mech.")
+
+
+func _on_save_template_pressed() -> void:
+	var name := "Template %d" % (CampaignTemplates.list().size() + 1)
+	var r := TemplateDesign.save_live_as_template(name)
+	if bool(r.get("ok", false)):
+		_set_status("Saved %s (HP %d)." % [name, int(r.get("hp", 0))])
+	elif str(r.get("reason", "")) == "missing_slots":
+		_set_status("Fill every frame slot first. Missing: %s" % ", ".join(r.get("missing", [])))
+	else:
+		_set_status("Could not save: %s" % str(r.get("reason", "")))
+
+
+func _on_close_design_pressed() -> void:
+	var r := TemplateDesign.close_design()
+	_set_design_buttons(false)
+	if bool(r.get("ok", false)):
+		_set_status("Design closed. Your fielded mech is back.")
+	else:
+		_set_status("Could not close the design: %s" % str(r.get("reason", "")))
+	show_hangar_menu()
+
+
+func _set_design_buttons(on: bool) -> void:
+	if _design_save_btn:
+		_design_save_btn.visible = on
+	if _design_close_btn:
+		_design_close_btn.visible = on
+
+
+func _set_status(text: String) -> void:
+	if controller and controller.get("status_message_label"):
+		controller.status_message_label.text = text
+
+
 func select_submenu(id: String) -> void:
 	current_submenu = id
 	if controller.craft_panel:
@@ -267,6 +333,8 @@ func select_submenu(id: String) -> void:
 			_show_pilots_page()
 		"sortie":
 			_show_sortie_page()
+		"template":
+			_open_template_design()
 		_:
 			# "customize" (and any fallback): restore the standard editing view.
 			show_customize_page()

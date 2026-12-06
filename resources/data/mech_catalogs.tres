@@ -1095,6 +1095,7 @@ frame_catalog = {
 "carry_bonus": 9.0,
 "hp": 48.0,
 "id": "frame_arm_left_04",
+"model_path": "res://assets/models/frames/heavy_arm_left.glb",
 "name": "Heavy Reinforced Siege Arm Frame (L)",
 "type": "Heavy Frame",
 "weight": 8.0
@@ -1132,6 +1133,7 @@ frame_catalog = {
 "carry_bonus": 9.0,
 "hp": 48.0,
 "id": "frame_arm_right_04",
+"model_path": "res://assets/models/frames/heavy_arm_right.glb",
 "name": "Heavy Reinforced Siege Arm Frame (R)",
 "type": "Heavy Frame",
 "weight": 8.0

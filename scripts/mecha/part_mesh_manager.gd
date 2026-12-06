@@ -418,7 +418,12 @@ func initialize_slot(slot_name: String, part: ArmorPart, apply_player_damage: bo
 	if frame_mesh_foot: _clear_children(frame_mesh_foot)
 
 	var frame_ok := false
-	if use_blender_models and part and (part.inner_frame_scene != null or part.inner_frame_scene_lower != null):
+	# A frame model (catalog model_path) defines the arm's inner frame: upper arm on the shoulder, forearm
+	# on the elbow. Geometry stays in container units (no counter-scale), like the body frame model.
+	var arm_model := _frame_model_path(frame_data)
+	if (slot_name == "arm_left" or slot_name == "arm_right") and arm_model != "" and frame_mesh_lower != null:
+		frame_ok = _attach_frame_model(frame_mesh, frame_mesh_lower, arm_model)
+	if not frame_ok and use_blender_models and part and (part.inner_frame_scene != null or part.inner_frame_scene_lower != null):
 		frame_ok = _attach_custom_mesh_scene(frame_mesh, frame_mesh_lower, part.inner_frame_scene, part.inner_frame_scene_lower, frame_mesh_foot)
 	if not frame_ok:
 		# Ensure a failed Blender attach leaves no half-built nodes behind.
@@ -813,6 +818,40 @@ func _try_safe_instantiate(scene: PackedScene) -> Node3D:
 
 
 # True when the container (or any descendant) holds a MeshInstance3D with a mesh.
+## The model path of a frame: its own entry, or the catalog entry of its id. "" when it has none.
+func _frame_model_path(frame_data: Variant) -> String:
+	if frame_data is Dictionary:
+		var direct := String((frame_data as Dictionary).get("model_path", ""))
+		if direct != "":
+			return direct
+		if (frame_data as Dictionary).has("id"):
+			return String(ArmorSystem.get_frame_catalog_entry(String((frame_data as Dictionary).get("id", ""))).get("model_path", ""))
+	elif frame_data is String and String(frame_data) != "":
+		return String(ArmorSystem.get_frame_catalog_entry(String(frame_data)).get("model_path", ""))
+	return ""
+
+
+## Splits a frame model into the upper container (shoulder) and the lower container (elbow): children
+## named forearm or hand go to the lower one. Positions are kept, so each part is authored where its
+## joint is. Returns true when the upper container holds meshes.
+func _attach_frame_model(upper: Node3D, lower: Node3D, path: String) -> bool:
+	if upper == null or lower == null or not ResourceLoader.exists(path):
+		return false
+	var packed := load(path) as PackedScene
+	if packed == null:
+		return false
+	var inst := packed.instantiate() as Node3D
+	if inst == null:
+		return false
+	for child in inst.get_children().duplicate():
+		var cname := String(child.name).to_lower()
+		var target: Node3D = lower if (cname.contains("forearm") or cname.contains("hand")) else upper
+		inst.remove_child(child)
+		target.add_child(child)
+	inst.free()
+	return _container_has_meshes(upper)
+
+
 func _container_has_meshes(container: Node) -> bool:
 	if container == null:
 		return false

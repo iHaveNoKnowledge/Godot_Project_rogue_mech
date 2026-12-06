@@ -4,6 +4,7 @@ extends Node
 ##  2. Heavy legs draw the leg unit (pelvis and hip plates) under LegUnit.
 ##  3. Standard legs remove the leg unit model again.
 ##  4. The Heavy shell is wide enough for the seat (2.82 m with pauldrons) and the mech stands at the Heavy height.
+##  5. The Heavy cockpit has a hatch that opens forward and down and closes back over the opening.
 
 var _fails := 0
 var _checks := 0
@@ -36,8 +37,19 @@ func _ready() -> void:
 				shell = c as MeshInstance3D
 	_check(shell != null, "Heavy body frame draws its shell as the cockpit")
 	if shell != null:
-		_check(shell.material_override != null, "the shell has the frame's dark material")
+		var mat := shell.get_active_material(0)
+		_check(mat != null and String(mat.resource_name) == "HeavyFrame_Gunmetal", "the shell carries the frame's gunmetal material from its model")
 		_check(shell.get_aabb().size.x >= 2.8, "the shell is 2.8 m across with pauldrons (%.2f)" % shell.get_aabb().size.x)
+	# Cockpit: the chest plate is the hatch. It opens forward and down, and closes back over the opening.
+	var hatch := mecha.get_node_or_null("Body/FrameMesh/SlidingCarriage") as Node3D
+	_check(hatch != null, "the Heavy cockpit has a hatch (SlidingCarriage)")
+	if hatch != null:
+		mecha.get_node("PartMeshManager").call("set_cockpit_open", true, false)
+		var open_p := hatch.position
+		_check(open_p.distance_to(Vector3(0.0, -0.90, -0.25)) < 0.01, "the hatch slides clear of the opening, down and forward (%s)" % str(open_p))
+		mecha.get_node("PartMeshManager").call("set_cockpit_open", false, false)
+		_check(hatch.position.length() < 0.01, "the hatch closes back over the opening")
+	_check(mecha.get_node_or_null("Body/FrameMesh/CockpitTub/Heavy_Body") != null, "the cockpit tub holds the Heavy shell")
 	var unit := mecha.get_node_or_null("LegUnit/LegUnitModel")
 	_check(unit != null and unit.find_child("leg_pelvis", true, false) != null, "Heavy legs draw the leg unit (pelvis)")
 	_check(absf((mecha.get_node("Body") as Node3D).position.y - 4.14) < 0.005, "Heavy body and legs stand at 4.14")

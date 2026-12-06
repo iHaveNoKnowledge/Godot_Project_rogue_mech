@@ -162,6 +162,17 @@ static func sockets_from_model(path: String, required: Array[String]) -> Diction
 	return out
 
 
+## Hatch travel (metres, cockpit local) of a body frame model whose hatch must clear a tall opening. Models not
+## listed keep the Standard travel (PartMeshManager.HATCH_OPEN_POS).
+const HATCH_TRAVEL_BY_MODEL := {"res://assets/models/frames/heavy_body_frame.glb": Vector3(0.0, -0.90, -0.25)}
+
+
+static func hatch_travel_for_model(path: String, standard: Vector3) -> Vector3:
+	if HATCH_TRAVEL_BY_MODEL.has(path):
+		return HATCH_TRAVEL_BY_MODEL[path] as Vector3
+	return standard
+
+
 ## Frame type names that pick the Heavy socket tables. Any other type (Standard, Medium, Valkyrion,
 ## Pre-Cog, or a missing frame) uses the Standard tables until its own sockets are written.
 const HEAVY_FRAME_TYPE := "Heavy Frame"

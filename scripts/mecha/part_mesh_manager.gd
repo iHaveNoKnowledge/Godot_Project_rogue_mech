@@ -139,6 +139,9 @@ func hide_slot_completely(slot_name: String) -> void:
 ## the armor carriage. Both must track identically so hatch armor inherits the
 ## exact same motion as the hatch mechanism (no per-armor offsets).
 const HATCH_OPEN_POS := Vector3(0.0, -0.22, -0.44)
+## Hatch travel of the body frame in use. A frame model can open its hatch further (HATCH_TRAVEL_BY_MODEL in
+## FrameVariantData); every other body keeps HATCH_OPEN_POS. Set when the body is built.
+var _hatch_open_pos: Vector3 = HATCH_OPEN_POS
 const HATCH_OPEN_ROT := Vector3(10.0, 0.0, 0.0)
 
 
@@ -153,7 +156,7 @@ func _find_hatch_carriage(container: Node) -> Node3D:
 ## Toggles cockpit hatch extension. When open, front carriage slides forward-down along guide rails.
 func set_cockpit_open(open: bool, animate: bool = true) -> void:
 	is_cockpit_open = open
-	var target_pos := HATCH_OPEN_POS if open else Vector3.ZERO
+	var target_pos := _hatch_open_pos if open else Vector3.ZERO
 	var target_rot := HATCH_OPEN_ROT if open else Vector3.ZERO
 
 	var carriages: Array[Node3D] = []
@@ -295,7 +298,7 @@ func set_cockpit_pilot_seated(seated: bool) -> void:
 
 ## Synchronizes newly rebuilt slot meshes with current cockpit open/seated state.
 func _sync_cockpit_state() -> void:
-	var target_pos := HATCH_OPEN_POS if is_cockpit_open else Vector3.ZERO
+	var target_pos := _hatch_open_pos if is_cockpit_open else Vector3.ZERO
 	var target_rot := HATCH_OPEN_ROT if is_cockpit_open else Vector3.ZERO
 	var body_entry = slot_meshes.get("body")
 	if body_entry:
@@ -1801,6 +1804,7 @@ func _build_procedural_inner_frame(slot_name: String, upper_container: Node3D, l
 				var entry = ArmorSystem.get_frame_catalog_entry(target_frame)
 				frame_model_path = entry.get("model_path", "")
 
+			_hatch_open_pos = FrameVariantData.hatch_travel_for_model(frame_model_path, HATCH_OPEN_POS)
 			# --- 2. COCKPIT TUB & SLIDING CARRIAGE (Blender 3D Asset or Procedural Fallback) ---
 			var has_waist_core := false
 			var blender_cockpit_scene: PackedScene = null
@@ -1825,7 +1829,7 @@ func _build_procedural_inner_frame(slot_name: String, upper_container: Node3D, l
 					b_carriage.owner = null
 					b_carriage.name = "SlidingCarriage"
 					if is_cockpit_open:
-						b_carriage.position = HATCH_OPEN_POS
+						b_carriage.position = _hatch_open_pos
 						b_carriage.rotation_degrees = HATCH_OPEN_ROT
 					else:
 						b_carriage.position = Vector3.ZERO

@@ -7,6 +7,7 @@ const CampaignResearch = preload("res://scripts/systems/campaign_research.gd")
 var _design_save_btn: Button
 var _design_close_btn: Button
 var _design_preset_box: VBoxContainer
+var _design_name_edit: LineEdit
 # Owns the hangar's submenu (landing list) + page navigation:
 #   * show_hangar()         — entry point: open the editor on the piloted mech
 #   * show_hangar_menu()    — landing screen: the long vertical sub-menu list
@@ -140,6 +141,10 @@ func build_landing_rail(root: Control) -> void:
 	_design_preset_box.add_theme_constant_override("separation", 4)
 	_design_preset_box.visible = false
 	rail_box.add_child(_design_preset_box)
+	_design_name_edit = LineEdit.new()
+	_design_name_edit.placeholder_text = "Template name"
+	_design_name_edit.visible = false
+	rail_box.add_child(_design_name_edit)
 	_design_save_btn = Button.new()
 	_design_save_btn.text = "SAVE TEMPLATE"
 	_design_save_btn.custom_minimum_size = Vector2(0, 36)
@@ -307,7 +312,8 @@ func _on_preset_pressed(model_id: String, kind: String) -> void:
 
 
 func _on_save_template_pressed() -> void:
-	var name := "Template %d" % (CampaignTemplates.list().size() + 1)
+	var typed := _design_name_edit.text.strip_edges() if _design_name_edit else ""
+	var name := typed if typed != "" else "Template %d" % (CampaignTemplates.list().size() + 1)
 	var r := TemplateDesign.save_live_as_template(name)
 	if bool(r.get("ok", false)):
 		_set_status("Saved %s (HP %d)." % [name, int(r.get("hp", 0))])
@@ -328,6 +334,10 @@ func _on_close_design_pressed() -> void:
 
 
 func _set_design_buttons(on: bool) -> void:
+	if _design_name_edit:
+		_design_name_edit.visible = on
+		if not on:
+			_design_name_edit.text = ""
 	if _design_preset_box:
 		_design_preset_box.visible = on
 	if _design_save_btn:

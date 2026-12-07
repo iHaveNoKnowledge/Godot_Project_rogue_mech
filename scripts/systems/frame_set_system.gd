@@ -351,27 +351,9 @@ static func get_active_capabilities() -> Array[String]:
 	return out
 
 
-## Computes final derived stats from base frame stats without mutating input.
-## Example base_stats: {"hp": 100.0, "carry_capacity": 50.0, "recoil_resistance": 0.2}
-static func apply_set_bonuses_to_stats(base_stats: Dictionary) -> Dictionary:
-	var derived := base_stats.duplicate(true)
-	var agg := aggregate_active_stats()
-
-	if derived.has("hp"):
-		derived["hp"] = float(derived["hp"]) + float(agg.get("hp_flat", 0.0))
-	if derived.has("carry_capacity"):
-		derived["carry_capacity"] = float(derived["carry_capacity"]) + float(agg.get("carry_capacity_flat", 0.0))
-	if derived.has("carry_bonus"):
-		derived["carry_bonus"] = float(derived["carry_bonus"]) + float(agg.get("carry_capacity_flat", 0.0))
-	if derived.has("recoil_resistance"):
-		derived["recoil_resistance"] = float(derived["recoil_resistance"]) + float(agg.get("recoil_resistance_add", 0.0))
-	if derived.has("speed"):
-		derived["speed"] = float(derived["speed"]) * float(agg.get("movement_speed_mult", 1.0))
-	if derived.has("movement_speed"):
-		derived["movement_speed"] = float(derived["movement_speed"]) * float(agg.get("movement_speed_mult", 1.0))
-
-	derived["unlocked_capabilities"] = get_active_capabilities()
-	return derived
+## The movement share a full set gives the fielded mech (0.10 = +10%). MechStats adds it to the module bonus on speed.
+static func movement_speed_share() -> float:
+	return float(aggregate_active_stats().get("movement_speed_mult", 1.0)) - 1.0
 
 
 # ===========================================================================

@@ -1,6 +1,8 @@
 class_name MechStats
 extends RefCounted
 
+const FrameSetSystem = preload("res://scripts/systems/frame_set_system.gd")
+
 ## ---------------------------------------------------------------------------
 ## STATS (ADR 0006 stats direction, owner 2026-12-07). The one authority for the stats modules change.
 ##
@@ -18,10 +20,10 @@ static func _balance() -> CampaignC5Balance:
 	return CampaignC5Balance.load_default()
 
 
-## The bonus share (0.15 = +15%) on one stat, from module views (the cap applies).
-static func bonus_share(stat: String, modules: Array) -> float:
+## The bonus share (0.15 = +15%) on one stat, from module views plus any extra share (the cap applies).
+static func bonus_share(stat: String, modules: Array, extra: float = 0.0) -> float:
 	var key := stat + "_pct"
-	var total := 0.0
+	var total := extra
 	for m in modules:
 		total += float((m as Dictionary).get("stats", {}).get(key, 0.0))
 	return clampf(total, 0.0, maxf(_balance().stat_bonus_cap_pct, 0.0))
@@ -29,7 +31,8 @@ static func bonus_share(stat: String, modules: Array) -> float:
 
 ## Multiplier on a stat of the fielded mech (1.0 with no bonus).
 static func fielded_multiplier(stat: String) -> float:
-	return 1.0 + bonus_share(stat, FrameModuleSystem.installed_entries())
+	var set_share := FrameSetSystem.movement_speed_share() if stat == "speed" else 0.0
+	return 1.0 + bonus_share(stat, FrameModuleSystem.installed_entries(), set_share)
 
 
 ## The modules a squad carries. A template squad carries the modules of its design. A model squad carries its

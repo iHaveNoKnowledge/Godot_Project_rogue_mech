@@ -1,4 +1,5 @@
 extends Node
+const MechStats = preload("res://scripts/systems/mech_stats.gd")
 ## Frame set system verification, rewritten for ADR 0001 (leg unit + body merge).
 ##
 ## Pieces are now 4 slots: body (includes head), arm_left, arm_right, leg (one unit).
@@ -141,16 +142,15 @@ func _test_save_load_round_trip() -> void:
 
 
 func _test_stats_not_mutated() -> void:
-	print("\n-- [8] Stat derivation does not mutate base --")
+	print("
+-- [8] A full set's movement bonus reaches the fielded mech through MechStats --")
 	_clear()
-	GlobalData.weapons.equipped_frames["body"] = _frame("standard")
-	GlobalData.weapons.equipped_frames["arm_left"] = _frame("standard")
-	GlobalData.weapons.equipped_frames["arm_right"] = _frame("standard")
-	var base_stats := {"hp": 90.0, "carry_capacity": 40.0}
-	var derived := FrameSetSys.apply_set_bonuses_to_stats(base_stats)
-	_check(base_stats["hp"] == 90.0, "[8a] base stats dictionary not mutated")
-	_check(derived["hp"] == 100.0, "[8b] +10 HP from the 2-piece standard bonus")
-	_check(derived["carry_capacity"] == 45.0, "[8c] +5 carry from the 3-piece standard bonus")
+	GlobalData.weapons.equipped_frames["body"] = _frame("valkyrion")
+	GlobalData.weapons.equipped_frames["arm_left"] = _frame("valkyrion")
+	GlobalData.weapons.equipped_frames["arm_right"] = _frame("valkyrion")
+	_check(is_equal_approx(MechStats.fielded_multiplier("speed"), 1.10), "[8a] three valkyrion pieces (tier 3): +10% fielded speed through MechStats")
+	_clear()
+	_check(is_equal_approx(MechStats.fielded_multiplier("speed"), 1.0), "[8b] no set, no bonus")
 
 
 func _test_non_standard_thresholds() -> void:

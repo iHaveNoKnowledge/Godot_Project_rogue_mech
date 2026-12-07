@@ -1194,8 +1194,7 @@ func _apply_composed_rest() -> void:
 	if body != null:
 		FrameVariantResolver.apply_height_lift(mecha, body.position.y - FrameVariantResolver.STANDARD_BODY_Y)
 	# The leg unit model (pelvis and hip plates) is drawn under the LegUnit node while the legs are Heavy.
-	var heavy_legs := String(slot_frame_types.get("leg_left", "")) == FrameVariantData.HEAVY_FRAME_TYPE 		or String(slot_frame_types.get("leg_right", "")) == FrameVariantData.HEAVY_FRAME_TYPE
-	var unit_path := String(FrameVariantData.LEG_UNIT_MODEL_BY_FRAME_TYPE.get(FrameVariantData.HEAVY_FRAME_TYPE, "")) if heavy_legs else ""
+	var unit_path := FrameVariantData.leg_unit_model_for([slot_frame_types.get("leg_left", ""), slot_frame_types.get("leg_right", "")])
 	_mount_leg_unit(mecha, unit_path)
 	if _rest_snapshot(mecha, rest) == before:
 		return

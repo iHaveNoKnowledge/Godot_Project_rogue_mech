@@ -142,7 +142,11 @@ static func _frozen(d: Dictionary) -> Dictionary:
 ## Frame models that carry their own socket empties (Socket_*, ADR 0006 phase 2). A frame type listed here
 ## reads its sockets from that model; a model missing a required socket falls back to the table.
 const BODY_MODEL_BY_FRAME_TYPE := {"Heavy Frame": "res://assets/models/frames/heavy_body_frame.glb"}
-const LEG_UNIT_MODEL_BY_FRAME_TYPE := {"Heavy Frame": "res://assets/models/frames/heavy_leg_unit.glb"}
+## Leg unit model per leg frame type: its pelvis, hip and waist sockets come from the model.
+const LEG_UNIT_MODEL_BY_FRAME_TYPE := {
+	"Heavy Frame": "res://assets/models/frames/heavy_leg_unit.glb",
+	"High-Mobility": "res://assets/models/frames/roller_leg_unit.glb",
+}
 static var _model_sockets: Dictionary = {}
 
 
@@ -185,6 +189,14 @@ const HEAVY_FRAME_TYPE := "Heavy Frame"
 ## sockets. Legs: one leg-unit table for the whole mech; if either leg is Heavy both legs use the Heavy
 ## table, so the feet stay on the ground (a shorter leg under a taller hip would float). Arms: each
 ## arm's own Heavy limb table. Missing or non-Heavy frames give the Standard tables.
+## The leg unit model for these leg frames (the first leg type that has one), or "" for pivot legs.
+static func leg_unit_model_for(leg_types: Array) -> String:
+	for t in leg_types:
+		if LEG_UNIT_MODEL_BY_FRAME_TYPE.has(String(t)):
+			return String(LEG_UNIT_MODEL_BY_FRAME_TYPE[String(t)])
+	return ""
+
+
 static func sockets_for_frames(body_type: String, leg_types: Array, arm_left_type: String, arm_right_type: String) -> Dictionary:
 	var heavy_legs := false
 	for t in leg_types:
@@ -204,8 +216,9 @@ static func sockets_for_frames(body_type: String, leg_types: Array, arm_left_typ
 		if not from_body.is_empty():
 			body_sockets = from_body
 	var leg_sockets: Dictionary = LEG_UNIT_SOCKETS_HEAVY if heavy_legs else LEG_UNIT_SOCKETS_STANDARD
-	if heavy_legs and LEG_UNIT_MODEL_BY_FRAME_TYPE.has(HEAVY_FRAME_TYPE):
-		var from_legs := sockets_from_model(String(LEG_UNIT_MODEL_BY_FRAME_TYPE[HEAVY_FRAME_TYPE]), MechSocketLayout.LEG_UNIT_REQUIRED)
+	var leg_model := leg_unit_model_for(leg_types)
+	if leg_model != "":
+		var from_legs := sockets_from_model(leg_model, MechSocketLayout.LEG_UNIT_REQUIRED)
 		if not from_legs.is_empty():
 			leg_sockets = from_legs
 	return {"body": body_sockets, "legs": leg_sockets, "limb": limb}

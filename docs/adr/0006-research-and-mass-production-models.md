@@ -63,3 +63,11 @@ The owner settled this design tree on 2026-12-05, one question per round. Not bu
 - The constant 801 mech HP in `CampaignSquadPhase` is replaced by the HP of the squad's chosen model. Standard is the starting model.
 - `mass_frame_by_faction` in the balance file is no longer the rule. New hires receive the highest unlocked standard model (see above).
 - Template storage belongs to the player, not to a squad.
+
+## Stats (owner direction, 2026-12-07; PROVISIONAL values)
+- Each model has its own **base** stats: speed (Standard = 100) and load. RAPTOR is light and fast, BASTION heavy and slow.
+- **Modules add percentage bonuses** on top of the base, like equipment on a character. The total bonus on one stat is **capped** (`stat_bonus_cap_pct`, 50%), so tuning stops somewhere.
+- Each model has a **signature module** (its own trait): RAPTOR's drive (+15% speed), BASTION's plate servos (+20% load). The signature is always on for that model's squads and works only for that line. The line rule stops a template or a fielded mech from using another line's trait.
+- **One authority:** `MechStats`. The fielded mech's speed and load are its chassis times its module bonuses (`LoadoutSystem.get_chassis_stats`). A squad's hops come from its model's speed (`speed_per_extra_hop` = 150 per extra hop). A template squad uses Standard and the modules of its design.
+- **Intent:** a tuned old model closes the gap but does not match the newer model, which keeps its higher base and its newer signature.
+- **Not built yet:** stat modules for the fielded mech beyond the four in the catalog; the load of a campaign squad (no campaign rule reads it yet); the tactical use of a squad's model (the fielded mech has no model).

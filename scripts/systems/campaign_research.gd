@@ -17,14 +17,17 @@ extends RefCounted
 const STANDARD := "standard"
 
 ## model id -> {name, line, tier, cost}. Tier 0 is Standard; cost is data cores.
+## Each model has base stats (its identity, ADR 0006 stats direction, PROVISIONAL): speed on the Standard = 100
+## scale and load (kg-equivalent). "signature" is the module every squad of the model carries (its own trait,
+## not removable); a module with a "line" only works for squads of that line.
 const MODELS := {
-	"standard": {"name": "Standard", "line": "", "tier": 0, "cost": 0},
-	"bastion_1": {"name": "BASTION", "line": "bastion", "tier": 1, "cost": 1},
-	"bastion_2": {"name": "BASTION MKII", "line": "bastion", "tier": 2, "cost": 2},
-	"bastion_3": {"name": "BASTION MKIII", "line": "bastion", "tier": 3, "cost": 3},
-	"raptor_1": {"name": "RAPTOR", "line": "raptor", "tier": 1, "cost": 1},
-	"raptor_2": {"name": "RAPTOR MKII", "line": "raptor", "tier": 2, "cost": 2},
-	"raptor_3": {"name": "RAPTOR MKIII", "line": "raptor", "tier": 3, "cost": 3},
+	"standard": {"name": "Standard", "line": "", "tier": 0, "cost": 0, "speed": 100.0, "max_load": 100.0, "signature": ""},
+	"bastion_1": {"name": "BASTION", "line": "bastion", "tier": 1, "cost": 1, "speed": 85.0, "max_load": 140.0, "signature": "bastion_plate_servos"},
+	"bastion_2": {"name": "BASTION MKII", "line": "bastion", "tier": 2, "cost": 2, "speed": 88.0, "max_load": 150.0, "signature": "bastion_plate_servos"},
+	"bastion_3": {"name": "BASTION MKIII", "line": "bastion", "tier": 3, "cost": 3, "speed": 90.0, "max_load": 160.0, "signature": "bastion_plate_servos"},
+	"raptor_1": {"name": "RAPTOR", "line": "raptor", "tier": 1, "cost": 1, "speed": 150.0, "max_load": 70.0, "signature": "raptor_stride_drive"},
+	"raptor_2": {"name": "RAPTOR MKII", "line": "raptor", "tier": 2, "cost": 2, "speed": 155.0, "max_load": 75.0, "signature": "raptor_stride_drive"},
+	"raptor_3": {"name": "RAPTOR MKIII", "line": "raptor", "tier": 3, "cost": 3, "speed": 160.0, "max_load": 80.0, "signature": "raptor_stride_drive"},
 }
 
 ## Mech HP of each model = frame HP + armour HP over the four mech slots (body, arms, leg).
@@ -56,13 +59,6 @@ const LINES := {
 ## The line a model belongs to ("" for Standard).
 static func line_of(model_id: String) -> String:
 	return str(MODELS.get(model_id, {}).get("line", ""))
-
-
-## Route hops per turn of a squad that uses this model (ADR 0006: RAPTOR moves 2, the rest 1).
-static func hops_per_turn(model_id: String) -> int:
-	if line_of(model_id) == "raptor":
-		return maxi(CampaignC5Balance.load_default().raptor_hops_per_turn, 1)
-	return 1
 
 
 ## Credit multiplier for switching a squad to this model (ADR 0006: BASTION costs more).

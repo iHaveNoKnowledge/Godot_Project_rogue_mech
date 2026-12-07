@@ -65,6 +65,11 @@ const DEFAULT_PATH := "res://resources/data/campaign/c5_balance.tres"
 @export var ambush_wear: int = 20
 ## Credits per module taken out of a frame at a base (ADR 0006: removing costs credits per module, PROVISIONAL).
 @export var module_removal_cost: int = 40
+## Stats (ADR 0006, PROVISIONAL): a module's stat bonus adds to the base, and the total bonus on one stat is
+## capped at this share of the base (so tuning stops somewhere). A squad moves one more route hop for every
+## this many points of model speed (the model base is 100 for Standard).
+@export var stat_bonus_cap_pct: float = 0.5
+@export var speed_per_extra_hop: int = 150
 ## Chance that a data core point comes up when a squad or convoy enters its block (ADR 0006, PROVISIONAL).
 @export var data_core_point_chance: float = 0.5
 ## Data cores one point pays (ADR 0006, PROVISIONAL).

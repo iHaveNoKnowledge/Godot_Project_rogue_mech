@@ -13,6 +13,7 @@ const CampaignPlayerForce = preload("res://scripts/systems/campaign_player_force
 const CampaignPilotPool = preload("res://scripts/systems/campaign_pilot_pool.gd")
 const CampaignSquadPhase = preload("res://scripts/systems/campaign_squad_phase.gd")
 const CampaignResearch = preload("res://scripts/systems/campaign_research.gd")
+const MechStats = preload("res://scripts/systems/mech_stats.gd")
 const CampaignSupply = preload("res://scripts/systems/campaign_supply.gd")
 const CampaignNodeRegistry = preload("res://scripts/systems/campaign_node_registry.gd")
 const CampaignTemplates = preload("res://scripts/systems/campaign_templates.gd")
@@ -74,8 +75,8 @@ func _ready() -> void:
 	CampaignResearch.research("raptor_1")
 
 	# A: the hop rules.
-	_check(CampaignResearch.hops_per_turn("raptor_1") == 2 and CampaignResearch.hops_per_turn("raptor_3") == 2, "A: RAPTOR models move 2 hops per turn")
-	_check(CampaignResearch.hops_per_turn("bastion_1") == 1 and CampaignResearch.hops_per_turn("standard") == 1, "A: BASTION and Standard models move 1 hop per turn")
+	_check(MechStats.squad_hops("raptor_1", "") == 2 and MechStats.squad_hops("raptor_3", "") == 2, "A: RAPTOR models move 2 hops per turn")
+	_check(MechStats.squad_hops("bastion_1", "") == 1 and MechStats.squad_hops("standard", "") == 1, "A: BASTION and Standard models move 1 hop per turn")
 
 	var std := _squad_of(2)
 	var bas := _squad_of(2)

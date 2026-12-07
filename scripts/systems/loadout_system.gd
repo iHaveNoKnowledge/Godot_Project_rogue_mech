@@ -3,6 +3,7 @@ extends RefCounted
 
 const PowerCoreSys = preload("res://scripts/systems/power_core_system.gd")
 const FrameModuleSys = preload("res://scripts/systems/frame_module_system.gd")
+const MechStats = preload("res://scripts/systems/mech_stats.gd")
 
 # -----------------------------------------------------------------------------
 # WEAPON LOADOUT + FIELD PACK + FRAME UPGRADES
@@ -701,6 +702,9 @@ static func get_chassis_stats() -> Dictionary:
 	var result: Dictionary = GlobalData.chassis_catalog.get(GlobalData.weapons.chassis_id, GlobalData.chassis_catalog.get("standard", {
 		"name": "Standard", "speed": 14.0, "max_weight": 75.0, "color": Color(0.6, 0.65, 0.7)
 	})).duplicate(true)
+	# Module bonuses (ADR 0006 stats): the fielded mech's speed and load grow with the modules fitted in its frames.
+	result["speed"] = float(result.get("speed", 7.0)) * MechStats.fielded_multiplier("speed")
+	result["max_weight"] = float(result.get("max_weight", 75.0)) * MechStats.fielded_multiplier("max_load")
 	if not result.has("attachment_capacity"):
 		var capacity := float(result.get("max_weight", 75.0))
 		result["attachment_capacity"] = {"body": capacity * 0.45, "arm_left": capacity * 0.14, "arm_right": capacity * 0.14, "leg": capacity * 0.32}

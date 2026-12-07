@@ -38,6 +38,7 @@ const PilotSystem = preload("res://scripts/systems/pilot_system.gd")
 const CampaignC5Balance = preload("res://scripts/data/campaign_c5_balance.gd")
 const CampaignResearch = preload("res://scripts/systems/campaign_research.gd")
 const CampaignTemplates = preload("res://scripts/systems/campaign_templates.gd")
+const MechStats = preload("res://scripts/systems/mech_stats.gd")
 const FactionSystem = preload("res://scripts/systems/faction_system.gd")
 
 const DEFAULT_RELIEF_THRESHOLD := 40
@@ -621,7 +622,7 @@ static func run(turn: int) -> Dictionary:
 static func hops_of(fid: String) -> int:
 	if template_of(fid) != "":
 		return 1
-	return CampaignResearch.hops_per_turn(model_of(fid))
+	return MechStats.squad_hops(model_of(fid), template_of(fid))
 
 
 ## Walks a squad along the shortest route toward `to_node`, up to hops_of(fid) hops, and

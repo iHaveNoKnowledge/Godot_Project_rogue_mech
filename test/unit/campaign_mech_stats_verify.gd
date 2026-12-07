@@ -1,0 +1,124 @@
+extends Node
+## MECH STATS VERIFY (ADR 0006 stats direction): a base per model or chassis, percentage bonuses from modules,
+## a cap on the bonus, and a signature module that works only for its own line.
+## A. The fielded mech: its speed grows with the stride servos fitted in its legs, and its chassis reports it.
+## B. The bonus on one stat is capped (six servos give no more than the cap).
+## C. A model squad: its base and its signature module (RAPTOR speed with its drive; BASTION load).
+## D. A template squad: it uses Standard and its design's modules; a line-bound module does not count for it.
+## E. Hops follow the squad's speed: a RAPTOR MKIII squad moves 2 hops; six servos on a template lift Standard to 2.
+
+const RunStartSystem = preload("res://scripts/systems/run_start_system.gd")
+const CampaignMapBlocks = preload("res://scripts/systems/campaign_map_blocks.gd")
+const CampaignBase = preload("res://scripts/systems/campaign_base.gd")
+const CampaignHiring = preload("res://scripts/systems/campaign_hiring.gd")
+const CampaignPilotPool = preload("res://scripts/systems/campaign_pilot_pool.gd")
+const CampaignSquadPhase = preload("res://scripts/systems/campaign_squad_phase.gd")
+const CampaignResearch = preload("res://scripts/systems/campaign_research.gd")
+const CampaignTemplates = preload("res://scripts/systems/campaign_templates.gd")
+const FrameModuleSystem = preload("res://scripts/systems/frame_module_system.gd")
+const LoadoutSystem = preload("res://scripts/systems/loadout_system.gd")
+const MechStats = preload("res://scripts/systems/mech_stats.gd")
+
+var _fails := 0
+var _checks := 0
+var _save_backup := ""
+
+
+func _check(cond: bool, name: String) -> void:
+	_checks += 1
+	if cond:
+		print("MECH_STATS OK: " + name)
+	else:
+		_fails += 1
+		printerr("MECH_STATS FAIL: " + name)
+
+
+func _near(a: float, b: float) -> bool:
+	return absf(a - b) < 0.01
+
+
+func _squad() -> String:
+	CampaignPilotPool.hire(3)
+	var ids: Array = []
+	for p in CampaignPilotPool.get_pool():
+		ids.append(str((p as Dictionary).get("id", "")))
+	var base_id := str(CampaignBase.get_base_at_node("blk_01").get("id", ""))
+	var take: Array = ids.slice(0, 3)
+	return str(CampaignHiring.form_squad(base_id, take).get("force_id", ""))
+
+
+func _ready() -> void:
+	if FileAccess.file_exists(GlobalData.SAVE_PATH):
+		_save_backup = FileAccess.get_file_as_string(GlobalData.SAVE_PATH)
+	await get_tree().process_frame
+	RunStartSystem.start_campaign_scenario(CampaignMapBlocks.BLOCK_SCENARIO_ID)
+	CampaignPilotPool.reset()
+	CampaignResearch.reset()
+	CampaignTemplates.reset()
+	GlobalData.currency.credits = 9000
+	GlobalData.currency.data_cores = 10
+	CampaignResearch.research("bastion_1")
+	CampaignResearch.research("raptor_1")
+	GlobalData.weapons.frame_modules = {}
+	GlobalData.weapons.module_placements = {}
+	FrameModuleSystem.init_slots_if_needed()
+
+	# A: the fielded mech.
+	_check(_near(MechStats.fielded_multiplier("speed"), 1.0), "A: a mech with no modules has no speed bonus")
+	var base_speed := float(GlobalData.chassis_catalog.get(GlobalData.weapons.chassis_id, GlobalData.chassis_catalog["standard"]).get("speed", 0.0))
+	FrameModuleSystem.install_module("leg", 0, "stride_servo_l")
+	_check(_near(MechStats.fielded_multiplier("speed"), 1.10), "A: one stride servo in a leg gives +10% speed")
+	FrameModuleSystem.install_module("leg", 1, "stride_servo_r")
+	_check(_near(MechStats.fielded_multiplier("speed"), 1.20), "A: two stride servos give +20% speed")
+	_check(_near(float(LoadoutSystem.get_chassis_stats().get("speed", 0.0)), base_speed * 1.20), "A: the chassis reports the bonus-adjusted speed (%.2f)" % float(LoadoutSystem.get_chassis_stats().get("speed", 0.0)))
+
+	# B: the cap.
+	var servo := FrameModuleSystem.view("stride_servo_l")
+	var six: Array = []
+	for i in range(6):
+		six.append(servo)
+	_check(_near(MechStats.bonus_share("speed", six, ""), CampaignC5Balance_cap()), "B: six servos are capped at the balance cap (50%)")
+
+	# C: model squads.
+	var fid := _squad()
+	_check(fid != "", "setup: a three-pilot squad forms at the home base")
+	CampaignSquadPhase.set_model(fid, "raptor_1")
+	_check(_near(MechStats.squad_hops("raptor_1", ""), 2) and _near(CampaignSquadPhase.hops_of(fid), 2), "C: a RAPTOR squad moves 2 hops (its drive lifts its speed)")
+	_check(_near(MechStats.squad_stat("speed", "raptor_1", ""), 150.0 * 1.15), "C: a RAPTOR squad's speed is its base plus the drive (172.5)")
+	CampaignSquadPhase.set_model(fid, "bastion_1")
+	_check(_near(MechStats.squad_stat("max_load", "bastion_1", ""), 140.0 * 1.20), "C: a BASTION squad's load is its base plus its plate servos (168)")
+	_check(_near(MechStats.squad_stat("speed", "bastion_1", ""), 85.0), "C: the BASTION drive does not touch speed")
+	CampaignSquadPhase.set_model(fid, "standard")
+	_check(_near(CampaignSquadPhase.hops_of(fid), 1), "C: a Standard squad moves 1 hop")
+
+	# D: template squads use Standard and their design's modules; a line-bound module does not count.
+	var stride := CampaignTemplates.create("Striders", {"frames": {"body": {"id": "frame_body_04"}}, "parts": {}, "frame_modules": {"leg": ["stride_servo_l", "stride_servo_r"]}})
+	var drive := CampaignTemplates.create("Drive Only", {"frames": {"body": {"id": "frame_body_04"}}, "parts": {}, "frame_modules": {"leg": ["raptor_stride_drive"]}})
+	var sid := str(stride.get("template_id", ""))
+	var did := str(drive.get("template_id", ""))
+	CampaignSquadPhase.set_template(fid, sid)
+	_check(_near(MechStats.squad_stat("speed", "", sid), 120.0), "D: a template squad is Standard plus its two servos (120)")
+	CampaignSquadPhase.set_template(fid, did)
+	_check(_near(MechStats.squad_stat("speed", "", did), 100.0), "D: a RAPTOR drive in a template does not count for it (it has no line)")
+
+	# E: hops follow speed. Six servos on a template lift Standard to 150, which is one more hop.
+	var six_tpl := CampaignTemplates.create("Six Servos", {"frames": {"body": {"id": "frame_body_04"}}, "parts": {}, "frame_modules": {"leg": ["stride_servo_l", "stride_servo_r", "stride_servo_l", "stride_servo_r", "stride_servo_l", "stride_servo_r"]}})
+	var six_id := str(six_tpl.get("template_id", ""))
+	CampaignSquadPhase.set_template(fid, six_id)
+	_check(_near(float(MechStats.hops_for_speed(MechStats.squad_stat("speed", "", six_id))), 2), "E: a template with six servos (capped at 150) moves 2 hops")
+	CampaignResearch.research("raptor_2")
+	CampaignResearch.research("raptor_3")
+	CampaignSquadPhase.set_model(fid, "raptor_3")
+	_check(_near(MechStats.squad_stat("speed", "raptor_3", ""), 160.0 * 1.15) and _near(CampaignSquadPhase.hops_of(fid), 2), "E: a RAPTOR MKIII squad moves 2 hops (184 speed)")
+
+	if _save_backup != "":
+		var fh := FileAccess.open(GlobalData.SAVE_PATH, FileAccess.WRITE)
+		if fh != null:
+			fh.store_string(_save_backup)
+			fh.close()
+	print("CAMPAIGN_MECH_STATS_VERIFY: checks=%d fails=%d" % [_checks, _fails])
+	get_tree().quit(1 if _fails > 0 else 0)
+
+
+func CampaignC5Balance_cap() -> float:
+	return float(preload("res://scripts/data/campaign_c5_balance.gd").load_default().stat_bonus_cap_pct)

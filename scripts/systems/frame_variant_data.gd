@@ -55,9 +55,11 @@ const LEG_UNIT_SOCKETS_STANDARD := {
 }
 
 ## Heavy legs: taller hips and a wider stance. The pelvis block sits between the hips (on its flanks
-## at 3.30) and carries the waist turret on top (3.55), where the body turns (heavy_leg_unit.glb).
+## at 3.30). A waist column rises from the pelvis to the waist socket (4.04), where the body turns;
+## the body's lowest geometry sits about 0.43 under its waist, so the waist is high enough to keep the
+## torso clear of the hip joints (heavy_leg_unit.glb).
 const LEG_UNIT_SOCKETS_HEAVY := {
-	"Socket_Waist": Vector3(0, 3.55, 0),
+	"Socket_Waist": Vector3(0, 4.04, 0),
 	"Socket_Hip_L": Vector3(-0.72, 3.30, 0),
 	"Socket_Hip_R": Vector3(0.72, 3.30, 0),
 }

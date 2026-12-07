@@ -71,7 +71,7 @@ func _ready() -> void:
 	_check(mecha.get_node_or_null("Body/FrameMesh/CockpitTub/Heavy_Body") != null, "the cockpit tub holds the Heavy shell")
 	var unit := mecha.get_node_or_null("LegUnit/LegUnitModel")
 	_check(unit != null and unit.find_child("leg_pelvis", true, false) != null, "Heavy legs draw the leg unit (pelvis)")
-	_check(absf((mecha.get_node("Body") as Node3D).position.y - 4.39) < 0.005, "Heavy body and legs stand at 4.39")
+	_check(absf((mecha.get_node("Body") as Node3D).position.y - 4.88) < 0.005, "Heavy body and legs stand at 4.88")
 
 	_dress(pmm, "frame_body_01", "frame_leg_left_01", "frame_arm_left_01", "frame_arm_right_01")
 	await get_tree().process_frame

@@ -6,7 +6,7 @@ extends Node
 ##     and the Standard procedural arm still builds the same hand.
 ##  3. A swing never hides a pivot-drawn mech: sockets and frame meshes stay, the skinned rig stays
 ##     hidden and the arm pivot carries the clip pose.
-##  4. Pelvis (Leg Unit): waist socket on top (3.55), hip sockets on its flanks (3.30). When the legs
+##  4. Pelvis (Leg Unit): waist socket on top (4.04), hip sockets on its flanks (3.30). When the legs
 ##     turn away from the body, the pelvis turns with them and the hips stay on its sockets.
 
 const MechaAnimationScript := preload("res://scripts/mecha/mecha_animation.gd")
@@ -59,9 +59,21 @@ func _ready() -> void:
 	# 4. Pelvis sockets.
 	var waist := mecha.get_node("LegUnit/Socket_Waist") as Node3D
 	var hip_l := mecha.get_node("LegUnit/Socket_Hip_L") as Node3D
-	_check(absf(waist.position.y - 3.55) < 0.005 and absf(hip_l.position.y - 3.30) < 0.005,
+	_check(absf(waist.position.y - 4.04) < 0.005 and absf(hip_l.position.y - 3.30) < 0.005,
 		"pelvis: waist socket on top (%.2f), hips on its flanks (%.2f)" % [waist.position.y, hip_l.position.y])
-	_check(absf((mecha.get_node("Body") as Node3D).position.y - 4.39) < 0.06, "the body rides the waist socket (4.39)")
+	_check(absf((mecha.get_node("Body") as Node3D).position.y - 4.88) < 0.06, "the body rides the waist socket (4.88)")
+	# The torso's lowest geometry (mech-local) clears the hip joints' tops (hip height + 0.2 ball radius).
+	var inv := mecha.global_transform.affine_inverse()
+	var body_low := INF
+	for mi in mecha.get_node("Body/FrameMesh").find_children("*", "MeshInstance3D", true, false):
+		var mesh := mi as MeshInstance3D
+		if not mesh.is_visible_in_tree():
+			continue
+		var box := mesh.get_aabb()
+		for k in 8:
+			var c: Vector3 = box.position + box.size * Vector3(k & 1, (k >> 1) & 1, (k >> 2) & 1)
+			body_low = minf(body_low, (inv * (mesh.global_transform * c)).y )
+	_check(body_low > hip_l.position.y + 0.2, "the torso clears the hip joints (lowest %.3f, hip top %.3f)" % [body_low, hip_l.position.y + 0.2])
 
 	# 2a. Heavy hands.
 	var hand := mecha.get_node_or_null("ArmLeft/ForearmLeft/FrameMesh/ManipulatorHand") as Node3D

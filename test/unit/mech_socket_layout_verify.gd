@@ -25,8 +25,8 @@ const LEGACY := {
 		"LegLeft/ShinLeft/FootLeft": Vector3(0, -1.291, 0), "LegRight/ShinRight/FootRight": Vector3(0, -1.291, 0),
 	},
 	"heavy": {
-		"Head": Vector3(0, 4.926, -0.16), "Body": Vector3(0, 4.39, 0),
-		"ArmLeft": Vector3(-1.30, 4.81, 0), "ArmRight": Vector3(1.30, 4.81, 0),
+		"Head": Vector3(0, 5.416, -0.16), "Body": Vector3(0, 4.88, 0),
+		"ArmLeft": Vector3(-1.30, 5.30, 0), "ArmRight": Vector3(1.30, 5.30, 0),
 		"ArmLeft/ForearmLeft": Vector3(0, -0.72, 0), "ArmRight/ForearmRight": Vector3(0, -0.72, 0),
 		"LegLeft": Vector3(-0.72, 3.30, 0), "LegRight": Vector3(0.72, 3.30, 0),
 		"LegLeft/ShinLeft": Vector3(0, -1.51, 0), "LegRight/ShinRight": Vector3(0, -1.51, 0),

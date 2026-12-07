@@ -3,7 +3,7 @@ extends Node
 ## walks, jumps and keeps its feet on the ground, on flat ground and on a 12 degree slope. The Standard
 ## mech runs the same routine as the reference. Every figure is measured in the running game.
 ##  1. Standing: both feet plant at the same height as the Standard mech (within 3 cm).
-##  2. Standing: the body rides exactly the rest lift above Standard (0.549 m).
+##  2. Standing: the body rides exactly the rest lift above Standard (1.039 m).
 ##  3. Walking (flat): the legs swing, the mech is on the run clip, and no foot sinks below its stance.
 ##  4. Jumping (flat): the mech leaves the ground, lands, and its feet come back to the stance height.
 ##  5. Slope (12 deg): walking up the slope the feet stay on the surface (no sink deeper than 6 cm)
@@ -36,8 +36,8 @@ func _ready() -> void:
 
 	_check(absf(float(heavy_flat["stand_feet"]) - float(std_flat["stand_feet"])) < 0.03,
 		"standing: Heavy feet plant at the Standard height (%.3f vs %.3f)" % [heavy_flat["stand_feet"], std_flat["stand_feet"]])
-	_check(absf(float(heavy_flat["body_rest"]) - float(std_flat["body_rest"]) - 0.549) < 0.005,
-		"standing: body rest is 0.549 above Standard (%.3f)" % (float(heavy_flat["body_rest"]) - float(std_flat["body_rest"])))
+	_check(absf(float(heavy_flat["body_rest"]) - float(std_flat["body_rest"]) - 1.039) < 0.005,
+		"standing: body rest is 1.039 above Standard (%.3f)" % (float(heavy_flat["body_rest"]) - float(std_flat["body_rest"])))
 	_check(float(heavy_flat["leg_swing_deg"]) > 5.0 and float(std_flat["leg_swing_deg"]) > 5.0,
 		"walking: both variants swing their legs (Heavy %.1f deg, Standard %.1f deg)" % [heavy_flat["leg_swing_deg"], std_flat["leg_swing_deg"]])
 	_check(String(heavy_flat["branch"]).begins_with("clip_"), "walking: the Heavy mech is on the run clip (%s)" % heavy_flat["branch"])

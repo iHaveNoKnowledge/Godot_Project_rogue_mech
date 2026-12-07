@@ -195,5 +195,5 @@ _Avoid_: Cache, bubble (in documents)
 ## Combat AI
 
 **Squad Thinning**:
-Mass-production enemy units fight below their normal values while their squad is large (musou feel) and rise to exactly 100% of normal as the squad thins, reaching it when one is left (action feel). It scales dodging, attack frequency, movement and stagger with one multiplier. Never above normal. See ADR 0007.
+Rank-and-file enemy Valkren (grunts, not elite machines such as a Valkyrion or a Valkyrion-class Valkren) fight below their normal values while their squad is large (musou feel) and rise to exactly 100% of normal as the squad thins, reaching it when one is left (action feel). It scales dodging, attack frequency, movement and stagger with one multiplier. Never above normal. See ADR 0007.
 _Avoid_: Last-stand buff, enrage (it is not a buff above normal)

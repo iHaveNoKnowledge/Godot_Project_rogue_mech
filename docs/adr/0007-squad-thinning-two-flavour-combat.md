@@ -20,7 +20,8 @@ Like a film: the hero cuts through the crowd, and the few who are left are the g
 
 ## Decision
 
-- **Scope:** mass-production enemy units (Valkren, the units the owner calls "ลูกน้อง" / grunts) in a real-time combat scene. **Not** Valkyrion, named rivals or bosses: they always fight at their normal values.
+- **Scope:** only the rank-and-file enemy units (the standard mass-production Valkren the owner calls "ลูกน้อง" / grunts) in a real-time combat scene.
+  - **Excluded: elite machines.** These always fight at their normal values. That means any Valkyrion (the apex, advanced-technology type inside the Valkren family: the "Gundam" of this world, while a standard Valkren is the "mobile suit"), and also enemy high-end Valkren that are about as strong as a Valkyrion (in the spirit of Zeong or Sazabi). Being an elite depends on the machine's power and role, not on whether it is a Valkyrion.
   - Note: ADR 0005 removed Grunt as a campaign troop type (troops are pilots). This ADR is about how mass-production enemy units *behave in combat*, not about the campaign troop model.
 - **One multiplier** drives the behaviour, from the share of the group still alive:
 

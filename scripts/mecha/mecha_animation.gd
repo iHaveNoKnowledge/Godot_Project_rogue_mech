@@ -1397,14 +1397,9 @@ func _sync_skinned_frame(clip_on: bool) -> bool:
 			attack_display.release_mounts(mecha)
 			attack_display.release_armor(mecha)
 		return false
-	# Grounded run: the skinned model takes the run clip's full bone pose (collar, spine, hip, hand),
-	# not the 12-pivot copy. Attack swings already come through show_clip.
-	var loco_source: Skeleton3D = null
-	if not clip_on and debug_branch == "clip_run" and clip_retarget != null:
-		loco_source = clip_retarget.skeleton
 	# A kneel or a core breach owns the pose: a swing still playing must not carry the frames then.
 	var clip_owns := clip_on and not is_kneeling and not is_core_breach
-	_skin_mode = attack_display.sync_skinned_frame(mecha, _build_joints_dict(), clip_owns, loco_source)
+	_skin_mode = attack_display.sync_skinned_frame(mecha, _build_joints_dict(), clip_owns)
 	if not _skin_mode:
 		return false
 	_set_sockets_visible(true)

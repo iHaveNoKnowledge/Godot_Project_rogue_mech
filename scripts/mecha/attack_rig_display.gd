@@ -26,8 +26,6 @@ const DISPLAY_Y_OFFSET := -0.03
 # stray right-side piston copy that is weighted to the right thigh but modelled at foot height (it
 # has no left twin), so it floats as two rods beside the feet.
 const HIDDEN_HELPERS: Array = ["monitor", "Leg_R_Shin_upper_piston_static"]
-# Run only: these bones keep the forward-back swing of the clip and drop its sideways sway.
-const PLANAR_LEG_BONES: Array = ["Bone_Thigh_R", "Bone_Shin_R"]
 
 # Pivot -> bone for the pose copy, parent-first. Each entry: [pivot node path, bone names].
 # The pivot's rotation relative to the mech root is applied to the bone's rest in world space;
@@ -158,22 +156,19 @@ static func skinned_frame_model_of(mecha: Node) -> String:
 ## hangar showroom: pick the model, pose it (a playing clip already posed it when `clip_on`), hide
 ## lost sections, carry the weapon mounts, hide the pivot frame/armor meshes. Returns false when the
 ## mech is not on a skinned frame (or the model is missing); the mounts go back to their pivots once.
-func sync_skinned_frame(mecha: Node3D, joints: Dictionary, clip_on: bool, loco_source: Skeleton3D = null) -> bool:
+func sync_skinned_frame(mecha: Node3D, joints: Dictionary, clip_on: bool) -> bool:
 	var model := skinned_frame_model_of(mecha)
 	var shown := false
 	if model != "":
 		use_model(model)
 		if clip_on:
 			shown = true
-		elif loco_source != null:
-			shown = show_source_pose(mecha, joints, loco_source)
 		else:
 			shown = show_pivot_pose(mecha, joints)
-	elif clip_on or loco_source != null:
-		# No section is skinned, but a clip drives the bones (a swing: show_clip already posed the rig;
-		# a grounded run: the run pose goes onto it here). The pivot frames ride those bones.
-		var posed := clip_on or show_source_pose(mecha, joints, loco_source)
-		if posed and _rig != null:
+	elif clip_on:
+		# No section is skinned, but a swing drives the bones: show_clip already posed the rig, and the
+		# pivot frames ride those bones (the Heavy torso turns with the attack clip).
+		if _rig != null:
 			_rig.visible = false
 			_skin_mode = true
 			_skinned_key = ""
@@ -210,14 +205,12 @@ func sync_skinned_frame(mecha: Node3D, joints: Dictionary, clip_on: bool, loco_s
 		sync_sections(lost, skinned)
 	follow_mounts(mecha)
 	follow_armor(mecha)
-	if loco_source != null and not clip_on:
-		follow_pivot_frames(mecha, skinned)
 	hide_pivot_visuals(mecha, skinned, lost)
 	return true
 
 
-## Pivot-drawn sections (a frame type with no skinned model) during a grounded run: the frame, the
-## armour and the weapon mounts of each pivot turn with its bone of the run clip. Each one stays at its
+## Pivot-drawn sections (a frame type with no skinned model) during a swing: the frame, the
+## armour and the weapon mounts of each pivot turn with its bone of the attack clip. Each one stays at its
 ## pivot (the joint of that frame, from its own sockets), so Heavy pieces keep their own lengths while
 ## their rotation is the clip's. Sections in `skinned` are carried by follow_armor / follow_mounts.
 func follow_pivot_frames(mecha: Node3D, skinned: Array) -> void:
@@ -378,45 +371,6 @@ func show_pivot_pose(mecha: Node3D, joints: Dictionary) -> bool:
 			_set_bone_global_rotation(sk, idx, d_skel * rest_global)
 	_apply_authored_arms()
 	return true
-
-
-## Grounded locomotion: the model takes the clip's whole bone pose from `source` (the skeleton the run
-## clip is sampled on, same bones and rests as this model), so every bone without a pivot (collar,
-## spine, hip, hand, fingers) moves as the clip has it. The lower-body swing still applies on top.
-func show_source_pose(mecha: Node3D, joints: Dictionary, source: Skeleton3D) -> bool:
-	if not _ensure_rig() or _skeleton == null or source == null or not is_instance_valid(source):
-		return false
-	_rig.visible = true
-	_rig.position.y = DISPLAY_Y_OFFSET + float(mecha.get_meta(FrameVariantResolver.LIFT_KEY, 0.0))
-	_clip = ""
-	var sk := _skeleton
-	sk.reset_bone_poses()
-	for i in sk.get_bone_count():
-		var si := source.find_bone(sk.get_bone_name(i))
-		if si < 0:
-			continue
-		sk.set_bone_pose_position(i, source.get_bone_pose_position(si))
-		sk.set_bone_pose_rotation(i, source.get_bone_pose_rotation(si))
-		sk.set_bone_pose_scale(i, source.get_bone_pose_scale(si))
-	# The right leg swings forward and back only: the clip's own lateral sway (shin up to ~23 deg out
-	# to the side) is dropped. The bone's X axis is the forward-back axis, so the rotation about X is kept.
-	for bone_name in PLANAR_LEG_BONES:
-		var i := sk.find_bone(bone_name)
-		var si := source.find_bone(bone_name)
-		if i < 0 or si < 0:
-			continue
-		sk.set_bone_pose_rotation(i, planar_pose_rotation(source.get_bone_rest(si).basis.get_rotation_quaternion(), source.get_bone_pose_rotation(si)))
-	_swing_lower_body(mecha, joints)
-	return true
-
-
-## Keeps only the sagittal (forward-back) swing of `pose` relative to `rest`: the bone's length axis is
-## projected onto the plane of its X axis (the forward-back axis), and the pitch of that projection is
-## turned about X. The sideways part is dropped, the forward-back part is the clip's.
-static func planar_pose_rotation(rest: Quaternion, pose: Quaternion) -> Quaternion:
-	var v: Vector3 = rest.inverse() * (pose.normalized() * Vector3.UP)
-	var pitch := atan2(v.z, v.y)
-	return (rest.normalized() * Quaternion(Vector3.RIGHT, pitch)).normalized()
 
 
 ## Authored arms: `source` is a skeleton posed by the locomotion clip itself (MechaClipRetarget's

@@ -138,6 +138,8 @@ var _arm_bones: Dictionary = {}
 # Sections the model draws in the current frame (others keep their pivot frame and armour).
 var _skinned_sections: Array = ALL_SECTIONS.duplicate()
 var _skinned_key: String = ""
+# True while the pivot-drawn frames, armour and mounts ride the run clip's bones (follow_pivot_frames).
+var _pivot_follow: bool = false
 
 
 ## Skinned frame model of `mecha` from its PartMeshManager, or "" when the pivots draw it.
@@ -165,6 +167,16 @@ func sync_skinned_frame(mecha: Node3D, joints: Dictionary, clip_on: bool, loco_s
 			shown = show_source_pose(mecha, joints, loco_source)
 		else:
 			shown = show_pivot_pose(mecha, joints)
+	elif loco_source != null and not clip_on:
+		# No section is skinned, but the run clip still drives the bones: the pivot frames ride them.
+		if show_source_pose(mecha, joints, loco_source):
+			_rig.visible = false
+			_skin_mode = true
+			_skinned_key = ""
+			_skinned_sections = []
+			follow_pivot_frames(mecha, [])
+			return true
+	release_pivot_frames(mecha)
 	if not shown:
 		if _skin_mode:
 			_skin_mode = false
@@ -194,8 +206,75 @@ func sync_skinned_frame(mecha: Node3D, joints: Dictionary, clip_on: bool, loco_s
 		sync_sections(lost, skinned)
 	follow_mounts(mecha)
 	follow_armor(mecha)
+	if loco_source != null and not clip_on:
+		follow_pivot_frames(mecha, skinned)
 	hide_pivot_visuals(mecha, skinned, lost)
 	return true
+
+
+## Pivot-drawn sections (a frame type with no skinned model) during a grounded run: the frame, the
+## armour and the weapon mounts of each pivot turn with its bone of the run clip. Each one stays at its
+## pivot (the joint of that frame, from its own sockets), so Heavy pieces keep their own lengths while
+## their rotation is the clip's. Sections in `skinned` are carried by follow_armor / follow_mounts.
+func follow_pivot_frames(mecha: Node3D, skinned: Array) -> void:
+	if _skeleton == null:
+		return
+	for entry in ARMOR_FOLLOW:
+		if skinned.has(section_of_pivot(String(entry[0]))):
+			continue
+		var pivot := mecha.get_node_or_null(String(entry[0])) as Node3D
+		var idx := _skeleton.find_bone(String(entry[1]))
+		if pivot == null or idx < 0:
+			continue
+		var frame := _pivot_frame(mecha, pivot, idx)
+		for vis_name in ["FrameMesh", ARMOR_NODE]:
+			var n := pivot.get_node_or_null(String(vis_name)) as Node3D
+			if n != null:
+				_carry_pivot_child(n, frame)
+		for child in pivot.get_children():
+			if child is Node3D and is_mount(child):
+				_carry_pivot_child(child as Node3D, frame)
+	_pivot_follow = true
+
+
+## Puts every pivot-carried frame, armour and mount back on its pivot (leaving the run follow).
+func release_pivot_frames(mecha: Node3D) -> void:
+	if not _pivot_follow:
+		return
+	_pivot_follow = false
+	for entry in ARMOR_FOLLOW:
+		var pivot := mecha.get_node_or_null(String(entry[0])) as Node3D
+		if pivot == null:
+			continue
+		var kids: Array = []
+		for vis_name in ["FrameMesh", ARMOR_NODE]:
+			kids.append(pivot.get_node_or_null(String(vis_name)))
+		kids.append_array(pivot.get_children())
+		for child in kids:
+			if child is Node3D and child.has_meta("_pf_authored"):
+				(child as Node3D).transform = child.get_meta("_pf_authored")
+				child.remove_meta("_pf_authored")
+				child.remove_meta("_pf_written")
+
+
+## Frame of a pivot on the run clip: the bone's turn away from its rest, applied to the mech's
+## orientation, with the origin at the pivot (the joint of that frame), not at the bone.
+func _pivot_frame(mecha: Node3D, pivot: Node3D, idx: int) -> Transform3D:
+	var sk := _skeleton
+	var bone_world: Transform3D = sk.global_transform * sk.get_bone_global_pose(idx)
+	var rest_world: Basis = (sk.global_transform * sk.get_bone_global_rest(idx)).basis.orthonormalized()
+	var d_world: Basis = bone_world.basis.orthonormalized() * rest_world.inverse()
+	return Transform3D(d_world * mecha.global_transform.basis, pivot.global_position)
+
+
+## Carries one pivot child (frame, armour or mount) onto `frame`. Its transform relative to the pivot
+## is read once and kept while it is not re-placed by someone else (same rule as the mounts).
+func _carry_pivot_child(node: Node3D, frame: Transform3D) -> void:
+	if not node.has_meta("_pf_written") or not node.transform.is_equal_approx(node.get_meta("_pf_written")):
+		node.set_meta("_pf_authored", node.transform)
+	var authored: Transform3D = node.get_meta("_pf_authored")
+	node.global_transform = frame * authored
+	node.set_meta("_pf_written", node.transform)
 
 
 ## Visual sections of `mecha` whose frame is drawn by the skinned model (PartMeshManager decides).

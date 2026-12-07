@@ -146,6 +146,28 @@ func _ready() -> void:
 		gained[m] = int(parts["hp"]) + int(parts["ammo"]) + int(parts["energy"])
 	_check(gained["standard"] == 90, "H: a Standard squad refills 90 points a turn (%d)" % gained["standard"])
 	_check(gained["raptor_1"] == 63 and gained["raptor_1"] < gained["standard"], "H: a RAPTOR squad (load 70) refills 63 points a turn (%d)" % gained["raptor_1"])
+	# I: the same part in another grade gives another bonus: a generic servo +5%, a genuine one +10%.
+	FrameModuleSystem.unequip_at("leg", 0)
+	FrameModuleSystem.unequip_at("leg", 1)
+	FrameModuleSystem.install_module("leg", 0, "stride_servo_basic_l")
+	_check(_near(MechStats.fielded_multiplier("speed"), 1.05), "I: a generic stride servo gives +5%")
+	_check(FrameModuleSystem.view("stride_servo_basic_l")["level"] == 1 and FrameModuleSystem.view("stride_servo_l")["level"] == 2, "I: the grade is part of the module entry (1 generic, 2 genuine)")
+	FrameModuleSystem.unequip_at("leg", 0)
+	# J: the mech's name is a property of the mech, not of its parts.
+	GlobalData.weapons.equipped_frames["body"] = {"name": "Heavy Frame", "type": "Heavy Frame", "hp": 20.0}
+	_check(HangarManager.default_mech_name(3) == "BASTION 03", "J: a Heavy body names the mech BASTION 03 (%s)" % HangarManager.default_mech_name(3))
+	GlobalData.weapons.equipped_frames["body"] = {"name": "Odd Frame", "type": "Odd Frame"}
+	_check(HangarManager.default_mech_name(2) == "Mech 02", "J: an unknown body falls back to Mech 02")
+	GlobalData.weapons.equipped_frames["body"] = {"name": "Medium Frame", "type": "Medium Frame"}
+	var roster_mech := {"id": "j_mech", "name": "BASTION 03", "slot": 3, "frames": {}, "parts": {}}
+	GlobalData.hangar.hangar_mechs = [roster_mech]
+	var part_before := {"name": "Medium Frame", "type": "Medium Frame"}
+	GlobalData.weapons.equipped_frames["body"] = part_before
+	HangarManager.rename_mech("j_mech", "Ghost")
+	_check(str(roster_mech["name"]) == "Ghost", "J: renaming sets the mech's name")
+	_check(GlobalData.weapons.equipped_frames["body"]["name"] == "Medium Frame", "J: the part's name does not change when the mech is renamed")
+	HangarManager.rename_mech("j_mech", "  ")
+	_check(str(roster_mech["name"]) == "RAPTOR 03", "J: a blank name falls back to the body's model name (%s)" % str(roster_mech["name"]))
 	TemplateDesign._open = false
 
 	# E: hops follow speed. Six servos on a template lift Standard to 150, which is one more hop.

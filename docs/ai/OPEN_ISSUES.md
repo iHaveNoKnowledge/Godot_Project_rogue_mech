@@ -227,6 +227,10 @@ Source design: `docs/ai/C5_CAMPAIGN_TERRITORY_TURFWAR_PLAN.md` (Section 4.3 and 
 - **Status:** BUILT (2026-12-07). At a held base, with no war, the squad panel has ADD PILOT (the first waiting pilot), REMOVE PILOT (the last pilot who is not the leader goes back to the pool with his record) and LEADER (cycles the squad's pilots; the squad takes that pilot's trait, so the break point follows). A squad's pilots keep their records (`records`). When the leader leaves or dies, the first pilot left leads. A squad with units but no crew (the starting garrison) gets pilots for its units at run start (`ensure_all_crews`), so every unit is a pilot (ADR 0005). `campaign_squad_pilots_verify` 23/23.
 - **Fixed with it:** the pilot cap counted only squad leaders, not every squad pilot (ADR 0005 says the cap counts pilots in squads and in the pool). `total_pilots` now counts every unit. `assign_leader` puts the pilot in the crew too.
 
+### Issue C5-33: Module grades and mech names (2026-12-08, done)
+- **Module grade:** each module entry has a `level` (1 generic, 2 genuine). Stride servos: a generic one (`stride_servo_basic_l/_r`, tier scrap, +5% speed) and a genuine one (`stride_servo_l/_r`, +10%). `campaign_mech_stats_verify` I.
+- **Mech name:** a property of the mech (`hangar_mechs[].name`), not of its parts. The default is the body's model name plus the slot ("BASTION 03", "RAPTOR 01"); unknown body: "Mech NN". A blank rename falls back to that. Renaming never changes a part. `campaign_mech_stats_verify` J. Existing saves keep their names.
+
 ### Issue C5-32: missile_salvo_execution_verify flakes in the full run
 - **Status:** OPEN. Failed once in each of three full regressions ("shoulder-denied: unarmed shoulder salvo creates no projectile"), passes 3/3 when run alone and in the final `run_tests.sh` (exit 0). Not caused by the stat or module work. Cause not found.
 

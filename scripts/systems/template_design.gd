@@ -158,15 +158,23 @@ static func _install_factory_module(model_id: String) -> String:
 ## The factory module of a frame family (the family's tier-1 model), chosen by the frame's type name.
 ## Standard frames have none. Used when a frame is fitted in the hangar (ADR 0006: a frame comes with its factory module).
 static func factory_for_frame_type(frame_type: String) -> String:
+	var model := model_for_frame_type(frame_type)
+	return str(CampaignResearch.MODELS[model].get("factory_module", "")) if model != "" else ""
+
+
+## The model a frame type stands for ("" when unknown): Heavy is BASTION, Medium is RAPTOR, Standard is Standard.
+static func model_for_frame_type(frame_type: String) -> String:
 	var family := ""
 	for f in FRAME_TYPE_NAMES:
 		if frame_type in FRAME_TYPE_NAMES[f]:
 			family = str(f)
 	match family:
 		"heavy":
-			return str(CampaignResearch.MODELS["bastion_1"]["factory_module"])
+			return "bastion_1"
 		"medium":
-			return str(CampaignResearch.MODELS["raptor_1"]["factory_module"])
+			return "raptor_1"
+		"standard":
+			return "standard"
 	return ""
 
 

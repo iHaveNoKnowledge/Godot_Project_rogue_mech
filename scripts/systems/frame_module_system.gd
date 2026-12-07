@@ -36,10 +36,15 @@ static func normalize_slot_name(slot: String) -> String:
 const MODULE_CATALOG: Dictionary = {
 	# Stat modules (ADR 0006 stats direction): percentage bonuses on top of a base. A module works in any frame
 	# that has a socket for its section. A model's factory module is its default fit, not a lock.
-	"stride_servo_l": {"id": "stride_servo_l", "name": "Stride Servo (L)", "category": "leg", "tier": "military",
+	# "level" is the module's own grade (1 generic, 2 genuine from a blueprint). Each grade is its own catalog entry.
+	"stride_servo_l": {"id": "stride_servo_l", "name": "Stride Servo (L)", "category": "leg", "tier": "military", "level": 2,
 		"desc": "Longer stride actuators: +10% speed.", "weight": 4.0, "effects": {}, "stats": {"speed_pct": 0.10}},
-	"stride_servo_r": {"id": "stride_servo_r", "name": "Stride Servo (R)", "category": "leg", "tier": "military",
+	"stride_servo_r": {"id": "stride_servo_r", "name": "Stride Servo (R)", "category": "leg", "tier": "military", "level": 2,
 		"desc": "Longer stride actuators: +10% speed.", "weight": 4.0, "effects": {}, "stats": {"speed_pct": 0.10}},
+	"stride_servo_basic_l": {"id": "stride_servo_basic_l", "name": "Basic Stride Servo (L)", "category": "leg", "tier": "scrap", "level": 1,
+		"desc": "Generic stride servo: +5% speed, cheap to fit.", "weight": 3.0, "effects": {}, "stats": {"speed_pct": 0.05}},
+	"stride_servo_basic_r": {"id": "stride_servo_basic_r", "name": "Basic Stride Servo (R)", "category": "leg", "tier": "scrap", "level": 1,
+		"desc": "Generic stride servo: +5% speed, cheap to fit.", "weight": 3.0, "effects": {}, "stats": {"speed_pct": 0.05}},
 	"raptor_stride_drive": {"id": "raptor_stride_drive", "name": "RAPTOR Stride Drive", "category": "leg", "tier": "prototype",
 		"desc": "RAPTOR factory module: its legs run faster: +15% speed.", "weight": 6.0,
 		"effects": {}, "stats": {"speed_pct": 0.15}},
@@ -544,6 +549,7 @@ static func view(module_id: String) -> Dictionary:
 		"color": m.get("rarity_color", Color(0.2, 0.7, 1.0)),
 		"effects": m.get("effects", {}),
 		"stats": m.get("stats", {}),
+		"level": int(m.get("level", 1)),
 	}
 
 

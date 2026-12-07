@@ -24,6 +24,8 @@ extends RefCounted
 # -----------------------------------------------------------------------------
 
 const PLAYER_PILOT_ID := "player"
+const TemplateDesign = preload("res://scripts/systems/template_design.gd")
+const CampaignResearch = preload("res://scripts/systems/campaign_research.gd")
 
 # Combat archetype a parked mech fights as when fielded as an ally. Matches the
 # enemy archetype enum: 0=Rusher melee, 1=Ranged, 2=Heavy, 3=Support. Stored in
@@ -127,7 +129,7 @@ static func ensure_roster() -> void:
 		return
 	if GlobalData.hangar.hangar_mechs.is_empty():
 		var first_id := _new_id()
-		GlobalData.hangar.hangar_mechs.append(_capture_snapshot(first_id, "Mech 01", PLAYER_PILOT_ID, 1))
+		GlobalData.hangar.hangar_mechs.append(_capture_snapshot(first_id, default_mech_name(1), PLAYER_PILOT_ID, 1))
 		GlobalData.hangar.active_hangar_mech_id = first_id
 	else:
 		if GlobalData.hangar.active_hangar_mech_id == "" or _find(GlobalData.hangar.active_hangar_mech_id).is_empty():
@@ -251,7 +253,7 @@ static func build(mech_name: String = "", requested_slot: int = 0) -> Dictionary
 	var mech_id := _new_id()
 	var display_name := mech_name.strip_edges()
 	if display_name == "":
-		display_name = "Mech %02d" % requested_slot
+		display_name = default_mech_name(requested_slot)
 	var snapshot := _capture_snapshot(mech_id, display_name, "", requested_slot)
 	GlobalData.hangar.hangar_mechs.append(snapshot)
 	GlobalData.narrative.mech_less = false
@@ -406,6 +408,8 @@ static func park_ally_mech(mech_name: String, pilot_id: String, archetype: int, 
 	save_active()
 	var mech_id := _new_id()
 	var slot := _next_free_slot()
+	if mech_name.strip_edges() == "":
+		mech_name = default_mech_name(slot)
 	var arch := clampi(archetype, ARCHETYPE_RUSHER, ARCHETYPE_SUPPORT)
 
 	# 1. Determine signature chassis for the ally
@@ -530,9 +534,21 @@ static func rename_mech(mech_id: String, new_name: String) -> bool:
 		return false
 	var clean := new_name.strip_edges()
 	if clean == "":
-		clean = "Mech %02d" % int(target.get("slot", 1))
+		clean = default_mech_name(int(target.get("slot", 1)))
 	target["name"] = clean
 	return true
+
+
+## The name a new mech gets: its body's model name and its slot ("BASTION 02"). Falls back to "Mech NN" when the body is unknown.
+## The name belongs to the mech, not to its parts: renaming never touches a frame or a module.
+static func default_mech_name(slot: int) -> String:
+	var body = GlobalData.weapons.equipped_frames.get("body", {})
+	var model := ""
+	if body is Dictionary and not (body as Dictionary).is_empty():
+		model = TemplateDesign.model_for_frame_type(str((body as Dictionary).get("type", "")))
+	if model == "":
+		return "Mech %02d" % slot
+	return "%s %02d" % [str(CampaignResearch.MODELS[model].get("name", "Mech")), slot]
 
 
 static func get_archetype(mech_id: String) -> int:

@@ -1,5 +1,6 @@
 class_name HangarEquipPanel
 extends RefCounted
+const TemplateDesign = preload("res://scripts/systems/template_design.gd")
 
 ## Equip / unequip flow for a selected part: the EQUIP SELECTION button handler
 ## plus the shared equip/unequip paths used by the ACTION MENU popup. Extracted
@@ -479,6 +480,7 @@ func _perform_frame_equip(slot: String, info: Dictionary) -> void:
 	# damage that belonged to the PREVIOUS frame in this slot.
 	GlobalData.weapons.part_damage.erase(slot + "_frame")
 	GlobalData.weapons.part_hit_meta.erase(slot)
+	TemplateDesign.fit_factory_module(TemplateDesign.factory_for_frame_type(str(fdata.get("type", ""))))
 	controller.persist_panel.commit_and_save()
 	controller.stats_panel.update()
 	controller.part_list_panel.populate(slot)
@@ -495,6 +497,7 @@ func _perform_selected_frame_equip() -> void:
 	GlobalData.weapons.equipped_frames[controller.selected_slot] = fdata
 	GlobalData.weapons.part_damage.erase(controller.selected_slot + "_frame")
 	GlobalData.weapons.part_hit_meta.erase(controller.selected_slot)
+	TemplateDesign.fit_factory_module(TemplateDesign.factory_for_frame_type(str(fdata.get("type", ""))))
 	var fname = controller.selected_frame_info.get("name", "Frame")
 	controller.status_message_label.text = "Equipped Inner Frame: %s!" % fname
 	GlobalData.save_run()

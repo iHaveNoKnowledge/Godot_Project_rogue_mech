@@ -125,6 +125,12 @@ func _ready() -> void:
 	var bastion := TemplateDesign.apply_frame_preset("bastion_1")
 	_check(str(bastion.get("factory", "")) == "fitted" and FrameModuleSystem.find_fitted("raptor_stride_drive", "leg") == -1 and FrameModuleSystem.find_fitted("bastion_plate_servos", "body") >= 0, "F: a BASTION preset replaces the RAPTOR factory module with its own")
 	_check(FrameModuleSystem.find_fitted("mod_recoil_gyro_l", "arm_left") >= 0, "F: a module the player fitted stays on the mech")
+	# G: a hangar frame brings its family's factory module, and a new frame replaces the old one's.
+	_check(TemplateDesign.factory_for_frame_type("Medium Frame") == "raptor_stride_drive" and TemplateDesign.factory_for_frame_type("High-Mobility") == "raptor_stride_drive", "G: a Medium or High-Mobility frame comes with the RAPTOR factory module")
+	_check(TemplateDesign.factory_for_frame_type("Heavy Frame") == "bastion_plate_servos" and TemplateDesign.factory_for_frame_type("Standard Frame") == "", "G: a Heavy frame comes with the BASTION module; a Standard frame has none")
+	_check(TemplateDesign.fit_factory_module("raptor_stride_drive") == "fitted", "G: a frame change fits the new family's factory module")
+	_check(FrameModuleSystem.find_fitted("bastion_plate_servos", "body") == -1 and FrameModuleSystem.find_fitted("raptor_stride_drive", "leg") >= 0, "G: the old family's factory module is taken out")
+	_check(TemplateDesign.fit_factory_module("bastion_plate_servos") == "fitted" and FrameModuleSystem.find_fitted("raptor_stride_drive", "leg") == -1, "G: switching back takes the RAPTOR module out again")
 	TemplateDesign._open = false
 
 	# E: hops follow speed. Six servos on a template lift Standard to 150, which is one more hop.

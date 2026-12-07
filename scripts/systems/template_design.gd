@@ -152,7 +152,27 @@ static func apply_frame_preset(model_id: String) -> Dictionary:
 ## The factory modules of the other models that are still fitted are taken out first (they are defaults of the
 ## previous model, not owned modules, so they do not go to the inventory). Modules the player fitted stay.
 static func _install_factory_module(model_id: String) -> String:
-	var mod_id := str(CampaignResearch.MODELS.get(model_id, {}).get("factory_module", ""))
+	return fit_factory_module(str(CampaignResearch.MODELS.get(model_id, {}).get("factory_module", "")))
+
+
+## The factory module of a frame family (the family's tier-1 model), chosen by the frame's type name.
+## Standard frames have none. Used when a frame is fitted in the hangar (ADR 0006: a frame comes with its factory module).
+static func factory_for_frame_type(frame_type: String) -> String:
+	var family := ""
+	for f in FRAME_TYPE_NAMES:
+		if frame_type in FRAME_TYPE_NAMES[f]:
+			family = str(f)
+	match family:
+		"heavy":
+			return str(CampaignResearch.MODELS["bastion_1"]["factory_module"])
+		"medium":
+			return str(CampaignResearch.MODELS["raptor_1"]["factory_module"])
+	return ""
+
+
+## Fits a factory module ("" for none) and takes out the other models' factory modules first.
+## Returns "fitted", "present", "no_module" or "no_free_socket".
+static func fit_factory_module(mod_id: String) -> String:
 	FrameModuleSystem.init_slots_if_needed()
 	for other in CampaignResearch.MODELS:
 		var other_mod := str(CampaignResearch.MODELS[other].get("factory_module", ""))

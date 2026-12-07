@@ -399,7 +399,7 @@ func _update_clip_animation(delta: float) -> void:
 	clip_retarget.advance_and_apply(delta * MechaClipRetarget.rate_for_variant(h_speed, FrameVariantResolver.natural_speed_for(mecha)), joints, _original_body_pos.y)
 	var arm_snapshot := _arm_pivot_snapshot()
 	var step_events: Array = clip_retarget.poll_step_events()
-	_update_clip_footsteps(step_events, clip_retarget.poll_lift_events())
+	_update_clip_footsteps(clip_retarget.poll_touchdown_events(step_events), clip_retarget.poll_lift_events())
 	# Decoupled legs already turn the stride toward sideways travel, so the
 	# strafe overlay would double it.
 	if not _legs_decoupled_active():
@@ -424,9 +424,9 @@ var _strafe_lift_l: float = 0.0
 var _strafe_lift_r: float = 0.0
 # Footstep audio for clip-driven locomotion (this is what went missing when
 # runs moved from the procedural gait to clips: only update_legs ever played
-# steps). Touchdowns come from the clip itself — baked STEP_FRACS for GLB
-# clips, stance-channel edges for JSON clips — so each thump lands on the
-# exact frame its foot plants; liftoffs play the step-lift swish.
+# steps). Touchdowns are real ground contacts — the measured CONTACT_FRACS for GLB
+# clips (one per foot per loop), stance-channel edges for JSON clips — so each thump
+# lands on the frame its foot plants; liftoffs play the step-lift swish.
 func _update_clip_footsteps(step_events: Array, lift_events: Array) -> void:
 	if step_events.is_empty() and lift_events.is_empty():
 		return

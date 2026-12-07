@@ -259,15 +259,32 @@ func get_source_animation_name(clip_name: String) -> String:
 	return String(_sources.get(clip_name, {}).get("anim_name", ""))
 
 
-# Footfall fractions of the run loop (measured foot-minima per side),
-# consumed by the animation layer to phase anything stride-synced
-# (strafe overlay). Fired in order as the clip position advances.
+# Phase clock of the run loop (six marks per loop, three per foot). It only drives the
+# strafe overlay's stride phase; it is NOT the footstep audio. Audio uses CONTACT_FRACS.
 const STEP_FRACS := [0.02, 0.19, 0.33, 0.55, 0.64, 0.86]
 const STEP_RIGHT := [true, false, true, false, true, false]
+# Real ground contacts of the run loop: the deepest planted-foot point per side in the
+# 1.25 s clip (one per foot per loop). Footstep audio plays exactly these.
+const CONTACT_FRACS := [0.3038, 0.7805]
+const CONTACT_RIGHT := [false, true]
 var _last_step_pos: float = 0.0
+var _last_contact_pos: float = 0.0
 func poll_step_events() -> Array:
 	if _json_active != "" and _json_clips.has(_json_active):
 		return (_json_clips[_json_active] as MechaJsonClip).poll_step_events()
+	return _poll_table(STEP_FRACS, STEP_RIGHT, "_last_step_pos")
+
+
+## Footstep audio touchdowns for this frame. `step_events` is what poll_step_events() just
+## returned: JSON clips already report true stance-edge contacts, so they pass through
+## (polled once, not twice); GLB clips poll the measured CONTACT_FRACS instead.
+func poll_touchdown_events(step_events: Array) -> Array:
+	if _json_active != "" and _json_clips.has(_json_active):
+		return step_events
+	return _poll_table(CONTACT_FRACS, CONTACT_RIGHT, "_last_contact_pos")
+
+
+func _poll_table(fracs: Array, rights: Array, last_key: String) -> Array:
 	var out: Array = []
 	if player == null:
 		return out
@@ -275,21 +292,21 @@ func poll_step_events() -> Array:
 	if length <= 0.001:
 		return out
 	var pos: float = player.current_animation_position / length
-	var old: float = _last_step_pos
-	_last_step_pos = pos
+	var old: float = float(get(last_key))
+	set(last_key, pos)
 	if pos < old:
-		_collect_crossed(old, 1.0, out)
-		_collect_crossed(0.0, pos, out)
+		_collect_crossed(fracs, rights, old, 1.0, out)
+		_collect_crossed(fracs, rights, 0.0, pos, out)
 	else:
-		_collect_crossed(old, pos, out)
+		_collect_crossed(fracs, rights, old, pos, out)
 	return out
 
 
-func _collect_crossed(a: float, b: float, out: Array) -> void:
-	for i in range(STEP_FRACS.size()):
-		var f: float = STEP_FRACS[i]
+func _collect_crossed(fracs: Array, rights: Array, a: float, b: float, out: Array) -> void:
+	for i in range(fracs.size()):
+		var f: float = fracs[i]
 		if f > a and f <= b:
-			out.append(STEP_RIGHT[i])
+			out.append(rights[i])
 
 
 ## Liftoff edges from the active JSON clip (true = right foot). GLB

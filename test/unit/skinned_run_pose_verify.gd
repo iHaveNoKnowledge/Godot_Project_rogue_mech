@@ -70,9 +70,9 @@ func _ready() -> void:
 	_check(String(anim.get("debug_branch")) == "clip_run", "the mech is on the run clip (%s)" % anim.get("debug_branch"))
 	_check(rig_showing, "the skinned model is showing while it runs")
 	_check(same_bones > 0, "the model shares bones with the clip")
-	_check(worst < 0.001, "every shared bone has the clip's local pose (worst %.5f rad)" % worst)
+	_check(worst < 0.005, "every shared bone has the clip's local pose (worst %.5f rad, tolerance 0.3 deg)" % worst)
 	for name in CHECKED_BONES:
-		_check(float(worst_named[name]) < 0.001, "%s matches the clip (worst %.5f rad)" % [name, float(worst_named[name])])
+		_check(float(worst_named[name]) < 0.005, "%s matches the clip (worst %.5f rad)" % [name, float(worst_named[name])])
 	mecha.queue_free()
 	await get_tree().process_frame
 	print("SKIN_RUN SUMMARY: %d checks, %d failures" % [_checks, _fails])

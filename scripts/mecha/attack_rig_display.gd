@@ -167,9 +167,11 @@ func sync_skinned_frame(mecha: Node3D, joints: Dictionary, clip_on: bool, loco_s
 			shown = show_source_pose(mecha, joints, loco_source)
 		else:
 			shown = show_pivot_pose(mecha, joints)
-	elif loco_source != null and not clip_on:
-		# No section is skinned, but the run clip still drives the bones: the pivot frames ride them.
-		if show_source_pose(mecha, joints, loco_source):
+	elif clip_on or loco_source != null:
+		# No section is skinned, but a clip drives the bones (a swing: show_clip already posed the rig;
+		# a grounded run: the run pose goes onto it here). The pivot frames ride those bones.
+		var posed := clip_on or show_source_pose(mecha, joints, loco_source)
+		if posed and _rig != null:
 			_rig.visible = false
 			_skin_mode = true
 			_skinned_key = ""
@@ -219,14 +221,27 @@ func sync_skinned_frame(mecha: Node3D, joints: Dictionary, clip_on: bool, loco_s
 func follow_pivot_frames(mecha: Node3D, skinned: Array) -> void:
 	if _skeleton == null:
 		return
+	# Joints are chained the way the pivots are: a child joint sits at its parent's carried joint plus
+	# the parent's turned frame applied to the child's rest offset. Following the pivot's own global
+	# position would carry the parent's pivot error down the chain (the knee gap of a Heavy leg).
+	var frames := {}
 	for entry in ARMOR_FOLLOW:
-		if skinned.has(section_of_pivot(String(entry[0]))):
+		var path := String(entry[0])
+		if skinned.has(section_of_pivot(path)):
 			continue
-		var pivot := mecha.get_node_or_null(String(entry[0])) as Node3D
+		var pivot := mecha.get_node_or_null(path) as Node3D
 		var idx := _skeleton.find_bone(String(entry[1]))
 		if pivot == null or idx < 0:
 			continue
-		var frame := _pivot_frame(mecha, pivot, idx)
+		var origin := pivot.global_position
+		var parent_path := ""
+		if path.contains("/"):
+			parent_path = path.rsplit("/", true, 1)[0]
+		if frames.has(parent_path):
+			var pf: Transform3D = frames[parent_path]
+			origin = pf.origin + pf.basis * pivot.position
+		var frame := _pivot_frame(mecha, idx, origin)
+		frames[path] = frame
 		for vis_name in ["FrameMesh", ARMOR_NODE]:
 			var n := pivot.get_node_or_null(String(vis_name)) as Node3D
 			if n != null:
@@ -257,14 +272,14 @@ func release_pivot_frames(mecha: Node3D) -> void:
 				child.remove_meta("_pf_written")
 
 
-## Frame of a pivot on the run clip: the bone's turn away from its rest, applied to the mech's
-## orientation, with the origin at the pivot (the joint of that frame), not at the bone.
-func _pivot_frame(mecha: Node3D, pivot: Node3D, idx: int) -> Transform3D:
+## Frame of a joint on the clip: the bone's turn away from its rest, applied to the mech's orientation,
+## with the origin at the joint (`origin`, the chained position of that pivot).
+func _pivot_frame(mecha: Node3D, idx: int, origin: Vector3) -> Transform3D:
 	var sk := _skeleton
 	var bone_world: Transform3D = sk.global_transform * sk.get_bone_global_pose(idx)
 	var rest_world: Basis = (sk.global_transform * sk.get_bone_global_rest(idx)).basis.orthonormalized()
 	var d_world: Basis = bone_world.basis.orthonormalized() * rest_world.inverse()
-	return Transform3D(d_world * mecha.global_transform.basis, pivot.global_position)
+	return Transform3D(d_world * mecha.global_transform.basis, origin)
 
 
 ## Carries one pivot child (frame, armour or mount) onto `frame`. Its transform relative to the pivot

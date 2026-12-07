@@ -60,14 +60,15 @@ const MOUNT_PIVOTS: Array = [
 
 # Section -> mesh-name prefixes in the GLB. Every mesh of the model belongs to one section, so a
 # section that is not skinned (its frame is a different type) hides only its own meshes.
-# The body section also owns the hip, waist and monitor meshes.
+# The pelvis belongs to the legs (the Standard legs own the pelvis mesh, so a body swap never hides it);
+# the body section owns the torso, waist and monitor meshes.
 const SECTION_MESH_PREFIXES: Dictionary = {
 	"arm_left": ["Arm_L_", "ShoulderBall_L", "JointBallBody_L", "JointBracket_L"],
 	"arm_right": ["Arm_R_", "ShoulderBall_R", "JointBallBody_R", "JointBracket_R"],
-	"leg_left": ["Leg_L_"],
-	"leg_right": ["Leg_R_"],
+	"leg_left": ["Leg_L_", "pelvis"],
+	"leg_right": ["Leg_R_", "pelvis"],
 	"head": ["Head"],
-	"body": ["Body", "AbsInner", "CockpitSeat", "body_", "Bridge_", "pelvis", "monitor"],
+	"body": ["Body", "AbsInner", "CockpitSeat", "body_", "Bridge_", "monitor"],
 }
 
 ## Pivot path -> the visual section that owns it.
@@ -138,6 +139,8 @@ var _arm_bones: Dictionary = {}
 # Sections the model draws in the current frame (others keep their pivot frame and armour).
 var _skinned_sections: Array = ALL_SECTIONS.duplicate()
 var _skinned_key: String = ""
+# True while a leg unit model with its own pelvis is mounted: the rig's Standard pelvis is then hidden.
+var _leg_unit_pelvis: bool = false
 # True while the pivot-drawn frames, armour and mounts ride the run clip's bones (follow_pivot_frames).
 var _pivot_follow: bool = false
 
@@ -157,6 +160,11 @@ static func skinned_frame_model_of(mecha: Node) -> String:
 ## lost sections, carry the weapon mounts, hide the pivot frame/armor meshes. Returns false when the
 ## mech is not on a skinned frame (or the model is missing); the mounts go back to their pivots once.
 func sync_skinned_frame(mecha: Node3D, joints: Dictionary, clip_on: bool) -> bool:
+	var leg_unit_pelvis := mecha.get_node_or_null("LegUnit/LegUnitModel") != null
+	if leg_unit_pelvis != _leg_unit_pelvis:
+		_leg_unit_pelvis = leg_unit_pelvis
+	if _rig != null:
+		_apply_section_visibility(_rig)
 	var model := skinned_frame_model_of(mecha)
 	var shown := false
 	if model != "":
@@ -664,6 +672,9 @@ func _apply_section_visibility(node: Node) -> void:
 
 
 func _mesh_hidden(mesh_name: String) -> bool:
+	# A leg unit model with its own pelvis (Heavy) replaces the Standard pelvis mesh of this rig.
+	if _leg_unit_pelvis and mesh_name.begins_with("pelvis"):
+		return true
 	if bool(_hidden_sections.get("_whole", false)):
 		return true
 	for section in SECTION_MESH_PREFIXES:

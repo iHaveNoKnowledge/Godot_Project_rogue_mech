@@ -1,7 +1,7 @@
 extends Node
 ## SOCKET REST FOLLOWS FRAMES VERIFY (ADR 0006 phase 2): the worn frames decide the rest pose.
 ##  1. Standard frames compose exactly the Standard rest (no change for the default mech).
-##  2. Heavy legs lift the body by the leg unit's waist socket (body 4.39, hips 3.30); the feet still plant
+##  2. Heavy legs lift the body by the leg unit's waist socket (body 4.88, hips 3.30); the feet still plant
 ##     (hip + shin + foot = 0.37, the Standard ankle height).
 ##  3. A Heavy leg on one side makes both legs Heavy (a shorter leg under a taller hip would float).
 ##  4. A Heavy body widens the shoulder sockets; a Heavy arm changes only its own forearm.
@@ -34,7 +34,7 @@ func _ready() -> void:
 
 	var heavy_legs := FrameVariantData.sockets_for_frames("Standard Frame", ["Heavy Frame", "Standard Frame"], "Standard Frame", "Standard Frame")
 	var hr := MechSocketLayout.compose_rest(heavy_legs["body"], heavy_legs["legs"], heavy_legs["limb"])
-	_check(absf((hr["Body"] as Vector3).y - 4.39) < 0.005, "Heavy legs lift the body to 4.39 (got %.3f)" % (hr["Body"] as Vector3).y)
+	_check(absf((hr["Body"] as Vector3).y - 4.88) < 0.005, "Heavy legs lift the body to 4.88 (got %.3f)" % (hr["Body"] as Vector3).y)
 	_check(absf((hr["LegLeft"] as Vector3).y - 3.30) < 0.005, "Heavy legs put the hips at 3.30")
 	var foot_h: float = (hr["LegLeft"] as Vector3).y + (hr["LegLeft/ShinLeft"] as Vector3).y + (hr["LegLeft/ShinLeft/FootLeft"] as Vector3).y
 	var foot_h_r: float = (hr["LegRight"] as Vector3).y + (hr["LegRight/ShinRight"] as Vector3).y + (hr["LegRight/ShinRight/FootRight"] as Vector3).y
@@ -67,10 +67,10 @@ func _ready() -> void:
 	await get_tree().process_frame
 	# The idle hip bob moves the body around its base; the base itself is the socket height.
 	var bob: float = float(anim.get("bob_amount"))
-	_check(absf((mecha.get_node("Body") as Node3D).position.y - 4.39) <= bob + 0.01,
-		"real mech: body rides at 4.39 with Heavy legs (bob %.3f)" % (mecha.get_node("Body") as Node3D).position.y)
+	_check(absf((mecha.get_node("Body") as Node3D).position.y - 4.88) <= bob + 0.01,
+		"real mech: body rides at 4.88 with Heavy legs (bob %.3f)" % (mecha.get_node("Body") as Node3D).position.y)
 	_check(absf((mecha.get_node("LegLeft") as Node3D).position.y - 3.30) < 0.005, "real mech: hips at 3.30")
-	_check(absf((anim.get("_original_body_pos") as Vector3).y - 4.39) < 0.005, "animation recaptured the body rest")
+	_check(absf((anim.get("_original_body_pos") as Vector3).y - 4.88) < 0.005, "animation recaptured the body rest")
 	_check(absf((fk.get("_orig_leg_left_pos") as Vector3).y - 3.30) < 0.005, "foot IK recaptured the hip rest")
 	var rig := mecha.get_node_or_null("AttackRig") as Node3D
 	if display != null:
@@ -92,7 +92,7 @@ func _ready() -> void:
 	_dress_legs(pmm, mecha, "frame_leg_left_04")
 	await get_tree().process_frame
 	var lift := float(mecha.get_meta("rest_lift", 0.0))
-	_check(absf(lift - 0.549) < 0.005, "Heavy legs: lift 0.549 (got %.3f)" % lift)
+	_check(absf(lift - 1.039) < 0.005, "Heavy legs: lift 1.039 (got %.3f)" % lift)
 	var hcap := (mecha.get_node("CollisionShape3D") as CollisionShape3D).shape as CapsuleShape3D
 	var hcol := mecha.get_node("CollisionShape3D") as CollisionShape3D
 	_check(absf(hcap.height - (5.5 + lift)) < 0.001, "Heavy capsule grows by the lift (%.3f)" % hcap.height)

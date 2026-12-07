@@ -1402,7 +1402,9 @@ func _sync_skinned_frame(clip_on: bool) -> bool:
 	var loco_source: Skeleton3D = null
 	if not clip_on and debug_branch == "clip_run" and clip_retarget != null:
 		loco_source = clip_retarget.skeleton
-	_skin_mode = attack_display.sync_skinned_frame(mecha, _build_joints_dict(), clip_on, loco_source)
+	# A kneel or a core breach owns the pose: a swing still playing must not carry the frames then.
+	var clip_owns := clip_on and not is_kneeling and not is_core_breach
+	_skin_mode = attack_display.sync_skinned_frame(mecha, _build_joints_dict(), clip_owns, loco_source)
 	if not _skin_mode:
 		return false
 	_set_sockets_visible(true)

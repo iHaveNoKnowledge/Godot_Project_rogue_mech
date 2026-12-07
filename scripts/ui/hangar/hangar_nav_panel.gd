@@ -316,7 +316,10 @@ func _on_apply_preset_pressed() -> void:
 		_:
 			r = TemplateDesign.apply_frame_preset(model_id)
 	if bool(r.get("ok", false)):
-		_set_status("%s applied. Factory armour is charged when you SAVE TEMPLATE." % _preset_option.get_item_text(_preset_option.selected))
+		var note := ""
+		if str(r.get("factory", "")) == "no_free_socket":
+			note = " The factory module did not fit: its section has no free socket (take a module out first)."
+		_set_status("%s applied. Factory armour is charged when you SAVE TEMPLATE.%s" % [_preset_option.get_item_text(_preset_option.selected), note])
 		show_customize_page()
 	else:
 		_set_status("Preset not applied: %s" % str(r.get("reason", "")))

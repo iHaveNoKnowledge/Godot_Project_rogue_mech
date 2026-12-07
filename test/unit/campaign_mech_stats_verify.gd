@@ -119,6 +119,12 @@ func _ready() -> void:
 				copies += 1
 	_check(copies == 1, "F: the factory module is on the mech once")
 	_check(bool(FrameModuleSystem.unequip_at("leg", FrameModuleSystem.find_fitted("raptor_stride_drive", "leg")).get("ok", false)), "F: the factory module can be taken out like any other")
+	# A BASTION preset on top replaces the RAPTOR factory module; a module the player fitted stays.
+	TemplateDesign.apply_frame_preset("raptor_1")
+	FrameModuleSystem.install_module("arm_left", 0, "mod_recoil_gyro_l")
+	var bastion := TemplateDesign.apply_frame_preset("bastion_1")
+	_check(str(bastion.get("factory", "")) == "fitted" and FrameModuleSystem.find_fitted("raptor_stride_drive", "leg") == -1 and FrameModuleSystem.find_fitted("bastion_plate_servos", "body") >= 0, "F: a BASTION preset replaces the RAPTOR factory module with its own")
+	_check(FrameModuleSystem.find_fitted("mod_recoil_gyro_l", "arm_left") >= 0, "F: a module the player fitted stays on the mech")
 	TemplateDesign._open = false
 
 	# E: hops follow speed. Six servos on a template lift Standard to 150, which is one more hop.

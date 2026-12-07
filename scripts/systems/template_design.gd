@@ -149,11 +149,22 @@ static func apply_frame_preset(model_id: String) -> Dictionary:
 ## A model's frame comes with the model's factory module (ADR 0006): a default fit in the first free socket of a
 ## section that takes it. It can be taken out and swapped like any module. A module already fitted is not doubled.
 ## Returns "fitted", "present" (already on the mech), "no_module" (the model has none) or "no_free_socket".
+## The factory modules of the other models that are still fitted are taken out first (they are defaults of the
+## previous model, not owned modules, so they do not go to the inventory). Modules the player fitted stay.
 static func _install_factory_module(model_id: String) -> String:
 	var mod_id := str(CampaignResearch.MODELS.get(model_id, {}).get("factory_module", ""))
+	FrameModuleSystem.init_slots_if_needed()
+	for other in CampaignResearch.MODELS:
+		var other_mod := str(CampaignResearch.MODELS[other].get("factory_module", ""))
+		if other_mod == "" or other_mod == mod_id:
+			continue
+		for slot in ["body", "leg", "arm_left", "arm_right"]:
+			var found := FrameModuleSystem.find_fitted(other_mod, slot)
+			if found >= 0:
+				GlobalData.weapons.frame_modules[slot][found] = ""
+				FrameModuleSystem.clear_placement(slot, found)
 	if mod_id == "":
 		return "no_module"
-	FrameModuleSystem.init_slots_if_needed()
 	for slot in ["body", "leg", "arm_left", "arm_right"]:
 		if FrameModuleSystem.find_fitted(mod_id, slot) >= 0:
 			return "present"
@@ -228,7 +239,9 @@ static func apply_full_preset(model_id: String) -> Dictionary:
 	var f := apply_frame_preset(model_id)
 	if not bool(f.get("ok", false)):
 		return f
-	return apply_armour_preset(model_id)
+	var r := apply_armour_preset(model_id)
+	r["factory"] = str(f.get("factory", ""))
+	return r
 
 
 ## Stock armour instances that a snapshot's parts refer to.

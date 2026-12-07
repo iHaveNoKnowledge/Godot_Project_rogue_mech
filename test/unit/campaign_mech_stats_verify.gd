@@ -20,6 +20,7 @@ const FrameModuleSystem = preload("res://scripts/systems/frame_module_system.gd"
 const LoadoutSystem = preload("res://scripts/systems/loadout_system.gd")
 const MechStats = preload("res://scripts/systems/mech_stats.gd")
 const TemplateDesign = preload("res://scripts/systems/template_design.gd")
+const CampaignSupply = preload("res://scripts/systems/campaign_supply.gd")
 
 var _fails := 0
 var _checks := 0
@@ -131,6 +132,20 @@ func _ready() -> void:
 	_check(TemplateDesign.fit_factory_module("raptor_stride_drive") == "fitted", "G: a frame change fits the new family's factory module")
 	_check(FrameModuleSystem.find_fitted("bastion_plate_servos", "body") == -1 and FrameModuleSystem.find_fitted("raptor_stride_drive", "leg") >= 0, "G: the old family's factory module is taken out")
 	_check(TemplateDesign.fit_factory_module("bastion_plate_servos") == "fitted" and FrameModuleSystem.find_fitted("raptor_stride_drive", "leg") == -1, "G: switching back takes the RAPTOR module out again")
+	# H: load limits a squad's refill per turn: a RAPTOR (light) carries less than a Standard squad.
+	GlobalData.currency.credits = 9000
+	CampaignSupply.set_amount(CampaignSupply.KEY_SUPPLY, 1000)
+	var refill_fid := _squad()
+	var gained := {}
+	for m in ["standard", "raptor_1"]:
+		CampaignSquadPhase.set_model(refill_fid, m)
+		CampaignSquadPhase.set_threshold(refill_fid, 100)
+		CampaignSquadPhase.set_parts(refill_fid, 0, 0, 0)
+		CampaignSquadPhase.run(50)
+		var parts := CampaignSquadPhase.get_parts(refill_fid)
+		gained[m] = int(parts["hp"]) + int(parts["ammo"]) + int(parts["energy"])
+	_check(gained["standard"] == 90, "H: a Standard squad refills 90 points a turn (%d)" % gained["standard"])
+	_check(gained["raptor_1"] == 63 and gained["raptor_1"] < gained["standard"], "H: a RAPTOR squad (load 70) refills 63 points a turn (%d)" % gained["raptor_1"])
 	TemplateDesign._open = false
 
 	# E: hops follow speed. Six servos on a template lift Standard to 150, which is one more hop.

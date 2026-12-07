@@ -659,7 +659,10 @@ static func _refill(fid: String, receipt: Dictionary) -> void:
 		missing += 100 - int(r[part])
 	if missing <= 0:
 		return
-	var want := mini(REFILL_PER_TURN * 3, missing)
+	# Load (ADR 0006 stats): a squad carries its supplies by its load. Standard (100) takes the full refill;
+	# a light RAPTOR (70) carries less per turn, a heavy BASTION (140) carries more.
+	var load_cap := int(round(float(REFILL_PER_TURN * 3) * MechStats.squad_stat("max_load", model_of(fid), template_of(fid)) / 100.0))
+	var want := mini(load_cap, missing)
 	var supply := CampaignSupply.get_amount(CampaignSupply.KEY_SUPPLY)
 	var per_ten := ceili(float(SUPPLY_PER_10_POINTS) * repair_multiplier_of(fid))
 	var affordable_points := (supply * 10) / maxi(per_ten, 1)

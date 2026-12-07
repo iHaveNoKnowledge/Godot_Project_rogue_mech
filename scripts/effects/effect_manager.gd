@@ -384,6 +384,8 @@ static func spawn_sparks(position: Vector3, count: int = 16) -> void:
 
 ## Spy counter: incremented by every spawn_hit_spark call (tests reset it).
 static var contact_spark_count: int = 0
+## Where the last contact spark was placed (tests read it).
+static var last_contact_position: Vector3 = Vector3.INF
 static var explosion_count: int = 0
 ## Spark budget: concurrent live spark nodes, and distance LOD thresholds (metres).
 const MAX_LIVE_SPARKS := 64
@@ -417,6 +419,7 @@ static func _get_cached_streak_scale_curve() -> Curve:
 ## Returns the one spark node it creates (null when no EffectManager exists).
 static func spawn_hit_spark(position: Vector3, normal: Vector3 = Vector3.UP, damage_type: String = "kinetic", direction: Vector3 = Vector3.ZERO, intensity: float = 1.0) -> Node3D:
 	contact_spark_count += 1
+	last_contact_position = position
 	if instance == null or not is_instance_valid(instance) or not instance.is_inside_tree():
 		return null
 	if _live_sparks >= MAX_LIVE_SPARKS:
@@ -474,19 +477,25 @@ static func spawn_hit_spark(position: Vector3, normal: Vector3 = Vector3.UP, dam
 	return root
 
 
-## Melee that struck no enemy: probe forward/down from the attacker's chest and,
-## if a wall or terrain is bitten, emit the contact spark there.
-static func spawn_melee_surface_spark(attacker: Node3D, flat_dir: Vector3, reach: float, swing_dir: Vector3) -> void:
+## Melee that struck no enemy: the strike point is where the striking arm or weapon is (`tip`), and the
+## spark goes where the swing meets a wall or terrain at that height. A ray runs from just behind the
+## tip out along the swing, at the tip's own height, so a high arm sparks a high wall and never the
+## ground under it. Returns true when a surface was bitten.
+static func spawn_melee_surface_spark(attacker: Node3D, tip: Vector3, flat_dir: Vector3, reach: float, swing_dir: Vector3) -> bool:
+	if not tip.is_finite() or flat_dir.length_squared() < 0.000001:
+		return false
 	var world := attacker.get_world_3d()
 	if world == null:
-		return
-	var from := attacker.global_position + Vector3(0, 1.4, 0)
-	var query := PhysicsRayQueryParameters3D.create(from, from + flat_dir * reach + Vector3(0, -1.2, 0))
+		return false
+	var dir := Vector3(flat_dir.x, 0.0, flat_dir.z).normalized()
+	var query := PhysicsRayQueryParameters3D.create(tip - dir * 0.6, tip + dir * reach)
 	if attacker is CollisionObject3D:
 		query.exclude = [(attacker as CollisionObject3D).get_rid()]
 	var hit := world.direct_space_state.intersect_ray(query)
-	if not hit.is_empty():
-		spawn_hit_spark(hit["position"], hit["normal"], "kinetic", swing_dir)
+	if hit.is_empty():
+		return false
+	spawn_hit_spark(hit["position"], hit["normal"], "kinetic", swing_dir)
+	return true
 
 
 static func spawn_impact(position: Vector3, normal: Vector3) -> void:

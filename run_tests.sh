@@ -16,6 +16,7 @@ else
 	fi
 fi
 "$GODOT_EXE" --headless "res://test/unit/contact_sparks_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/melee_spark_strike_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/spark_budget_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/effect_manager_autoload_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/destructible_building_explosion_verify.tscn"

@@ -1804,7 +1804,7 @@ func _execute_pending_melee_hit() -> void:
 	var weapon: WeaponPart = _pending_melee.get("weapon")
 	_check_melee_hit(mecha, _pending_melee.get("dir", Vector3.ZERO),
 		float(_pending_melee.get("damage", 0.0)), weapon,
-		bool(_pending_melee.get("blast", true)))
+		bool(_pending_melee.get("blast", true)), String(_pending_melee.get("hand", "")))
 
 # --- SHOULDER BASH / DUAL CHARGE (destroyed arms still fight) ---
 
@@ -2063,7 +2063,28 @@ func _spawn_melee_trail(mecha: Node3D, direction: Vector3, weapon: WeaponPart = 
 	)
 
 
-func _check_melee_hit(mecha: Node3D, direction: Vector3, damage: float, weapon: WeaponPart = null, is_loaded_blast: bool = true) -> void:
+## Strike height when no arm can be found: the upper body (mecha units above the mech's origin).
+const MELEE_FALLBACK_HEIGHT := 3.0
+
+## Where the striking hand's weapon (or the fist) is at this moment: the weapon's muzzle or tip when a
+## weapon is mounted, else the hand itself on the forearm. With no hand given, or a missing arm, the
+## strike is taken at the upper body's height (MELEE_FALLBACK_HEIGHT).
+func _melee_strike_point(mecha: Node3D, hand: String) -> Vector3:
+	var fallback := mecha.global_position + Vector3(0.0, MELEE_FALLBACK_HEIGHT, 0.0)
+	if hand != "left" and hand != "right":
+		return fallback
+	var muzzle := _get_muzzle_world_pos(hand)
+	if muzzle.is_finite():
+		return muzzle
+	var side := "Left" if hand == "left" else "Right"
+	var forearm := mecha.get_node_or_null("Arm%s/Forearm%s" % [side, side]) as Node3D
+	if forearm == null or not is_instance_valid(forearm):
+		return fallback
+	return forearm.to_global(WeaponVisualFactory.hand_mount_position(hand))
+
+
+func _check_melee_hit(mecha: Node3D, direction: Vector3, damage: float, weapon: WeaponPart = null, is_loaded_blast: bool = true, hand: String = "") -> void:
+	var tip := _melee_strike_point(mecha, hand)
 	# Hit location comes from the same aim authority as the swing itself.
 	var aim := _aim_solution()
 	var aim_point: Vector3 = aim.get("point", mecha.global_position + (-mecha.global_transform.basis.z) * 10.0)
@@ -2112,6 +2133,8 @@ func _check_melee_hit(mecha: Node3D, direction: Vector3, damage: float, weapon: 
 		# One contact spark at the point of contact (front of the target, chest
 		# height), thrown along the swing.
 		var contact_pos: Vector3 = enemy.global_position + Vector3(0, 1.2, 0) - Vector3(to_dir.x, 0.0, to_dir.y) * 0.7
+		if tip.is_finite():
+			contact_pos.y = tip.y # the spark sits at the height the striking arm reached
 		var contact_normal := Vector3(-aim2.x, 0.25, -aim2.y).normalized()
 		EffectManager.spawn_hit_spark(contact_pos, contact_normal, melee_type, direction, 1.6 if (is_pile and is_loaded_blast) else 1.0)
 
@@ -2131,7 +2154,7 @@ func _check_melee_hit(mecha: Node3D, direction: Vector3, damage: float, weapon: 
 
 	# No enemy struck: a swing that bites a wall or terrain still grinds sparks.
 	if not any_connected:
-		EffectManager.spawn_melee_surface_spark(mecha, Vector3(aim2.x, 0.0, aim2.y), minf(swing_range, 4.5), direction)
+		EffectManager.spawn_melee_surface_spark(mecha, tip, Vector3(aim2.x, 0.0, aim2.y), minf(swing_range, 4.5), direction)
 
 
 # ====================================================================

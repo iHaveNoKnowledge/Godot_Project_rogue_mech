@@ -314,17 +314,12 @@ static func get_total_mecha_weight() -> float:
 				total += float(p.weight)
 			elif p is Dictionary:
 				total += float(p.get("weight", 0.0))
-	for attachment in GlobalData.weapons.attachments:
-		total += float(attachment.get("weight", 0.0))
+	# Fitted modules are counted once, from the frame sockets (the one module store).
 	total += get_loadout_weapon_weight()
 	total += BackpackSystem.get_backpack_weight()
 	total += PowerCoreSys.get_current_core_weight()
-	for slot in GlobalData.weapons.frame_modules:
-		var mods = GlobalData.weapons.frame_modules[slot]
-		if mods is Array:
-			for mod_id in mods:
-				var mdef = FrameModuleSys.get_module(str(mod_id))
-				total += float(mdef.get("weight", 0.0))
+	for entry in FrameModuleSys.installed_entries():
+		total += float((entry as Dictionary).get("weight", 0.0))
 	return total
 
 

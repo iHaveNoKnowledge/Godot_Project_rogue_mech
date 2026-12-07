@@ -52,22 +52,18 @@ func populate(slot: String) -> void:
 		if slot not in ["body", "arm_left", "arm_right", "leg"]:
 			controller.part_item_list.add_item("Select a body section first")
 		else:
-			var max_sockets: int = GlobalData.get_slot_frame_sockets(slot)
-			var equipped_mods: Array = GlobalData.get_equipped_frame_mods_for_slot(slot)
-			var catalog: Array = GlobalData.frame_property_catalog
+			# ADR 0006: the modules that fit this section, owned or already fitted here. [E] marks the fitted ones.
 			controller.visible_attachment_indices = []
-			for i in range(catalog.size()):
-				var info = catalog[i]
-				if info.get("slot", "") == slot or info.get("slot", "") == "":
-					var is_eq := false
-					for eq_mod in equipped_mods:
-						if eq_mod.get("id", "") == info["id"]:
-							is_eq = true
-							break
-					var prefix := "[E] " if is_eq else "    "
-					var label_text := "%s%s [Mod] (%s)" % [prefix, info["name"], str(info.get("type", "mod")).to_upper()]
-					controller.part_item_list.add_item(label_text)
-					controller.visible_attachment_indices.append(i)
+			for mod_id in FrameModuleSystem.compatible_ids(slot):
+				var fitted := FrameModuleSystem.find_fitted(mod_id, slot) >= 0
+				var owned := FrameModuleSystem.owned_count(mod_id)
+				if not fitted and owned <= 0:
+					continue
+				var info := FrameModuleSystem.view(mod_id)
+				var prefix := "[E] " if fitted else "    "
+				var count_text := " x%d" % owned if owned > 1 else ""
+				controller.part_item_list.add_item("%s%s%s [Mod] (%s)" % [prefix, info["name"], count_text, str(info.get("type", "mod")).to_upper()])
+				controller.visible_attachment_indices.append(mod_id)
 			if controller.part_item_list.item_count > 0:
 				controller.part_item_list.select(0)
 				_last_selected_item_index = 0
@@ -448,32 +444,39 @@ func on_item_selected(index: int) -> void:
 		return
 
 	if controller.current_mode == "attachment":
-		var cat_idx := index
-		if "visible_attachment_indices" in controller and index >= 0 and index < controller.visible_attachment_indices.size():
-			cat_idx = controller.visible_attachment_indices[index]
-		if cat_idx < 0 or cat_idx >= GlobalData.frame_property_catalog.size(): return
-		controller.selected_attachment_info = GlobalData.frame_property_catalog[cat_idx].duplicate(true)
-		controller.selected_attachment_info["slot"] = controller.selected_slot
-		var max_sockets := GlobalData.get_slot_frame_sockets(controller.selected_slot)
+		if "visible_attachment_indices" not in controller or index < 0 or index >= controller.visible_attachment_indices.size():
+			return
+		var mod_id := str(controller.visible_attachment_indices[index])
+		var info := FrameModuleSystem.view(mod_id)
+		if info.is_empty():
+			return
+		info["slot"] = controller.selected_slot
+		var socket := FrameModuleSystem.find_fitted(mod_id, controller.selected_slot)
+		info["socket"] = socket
+		controller.selected_attachment_info = info
+		var max_sockets := FrameModuleSystem.get_socket_count(controller.selected_slot)
 		var equipped_mods := GlobalData.get_equipped_frame_mods_for_slot(controller.selected_slot)
-		var is_eq := false
-		for eq_mod in equipped_mods:
-			if eq_mod.get("id", "") == controller.selected_attachment_info["id"]:
-				is_eq = true
-				break
-		var status_str := "[EQUIPPED - ACTIVE]" if is_eq else "[AVAILABLE IN CATALOG]"
-		controller.stats_label.text = "FRAME PROPERTY MOD: %s\n%s\n\nTARGET SECTION: %s\nTYPE: %s\nSOCKET USAGE: %d / %d Sockets\nWEIGHT: %.1f kg\n\nDESCRIPTION:\n%s" % [
-			controller.selected_attachment_info["name"],
+		var status_str := "[FITTED - ACTIVE]" if socket >= 0 else "[OWNED - NOT FITTED]"
+		controller.stats_label.text = "FRAME MODULE: %s
+%s
+
+TARGET SECTION: %s
+TYPE: %s
+SOCKET USAGE: %d / %d Sockets
+WEIGHT: %.1f kg
+
+DESCRIPTION:
+%s" % [
+			info["name"],
 			status_str,
 			controller.selected_slot.to_upper(),
-			str(controller.selected_attachment_info.get("type", "General")).to_upper(),
+			str(info.get("type", "General")).to_upper(),
 			equipped_mods.size(),
 			max_sockets,
-			float(controller.selected_attachment_info.get("weight", 5.0)),
-			str(controller.selected_attachment_info.get("desc", "Enhances frame capabilities."))
+			float(info.get("weight", 0.0)),
+			str(info.get("desc", "Enhances frame capabilities."))
 		]
 		return
-
 	if controller.current_mode == "frame" and controller.frame_catalog.has(controller.selected_slot):
 		var frame_items = controller.frame_catalog[controller.selected_slot]
 		var f_idx = index
@@ -709,10 +712,8 @@ func resolve_info_for_index(index: int) -> Dictionary:
 			info_to_show = GlobalData.weapons.weapon_inventory[inv_idx]
 	elif controller.current_mode == "attachment":
 		if "visible_attachment_indices" in controller and index >= 0 and index < controller.visible_attachment_indices.size():
-			var cat_idx = controller.visible_attachment_indices[index]
-			if cat_idx >= 0 and cat_idx < GlobalData.frame_property_catalog.size():
-				info_to_show = GlobalData.frame_property_catalog[cat_idx].duplicate(true)
-				info_to_show["slot"] = controller.selected_slot
+			info_to_show = FrameModuleSystem.view(str(controller.visible_attachment_indices[index]))
+			info_to_show["slot"] = controller.selected_slot
 	elif controller.armor_catalog.has(controller.selected_slot):
 		if index >= 0 and index < controller.visible_salvage_indices.size():
 			info_to_show = GlobalData.weapons.armor_inventory[controller.visible_salvage_indices[index]]

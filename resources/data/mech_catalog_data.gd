@@ -8,9 +8,7 @@ extends Resource
 ##   armor_catalog:   { slot_name: [ {id, name, path, hp, armor, weight, color, type}, ... ] }
 ##   chassis_catalog: { chassis_id: {name, speed, max_weight, color} }
 ##   frame_catalog:   { slot_name: [ {id, name, hp, weight, type, carry_bonus}, ... ] }
-##   attachment_catalog: [ {id, name, weight, power_cost, size, color}, ... ]
 
 @export var armor_catalog: Dictionary = {}
 @export var chassis_catalog: Dictionary = {}
 @export var frame_catalog: Dictionary = {}
-@export var attachment_catalog: Array = []

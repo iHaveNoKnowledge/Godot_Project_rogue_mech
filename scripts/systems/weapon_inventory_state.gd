@@ -55,7 +55,6 @@ var equipped_parts: Dictionary = {}
 var equipped_frames: Dictionary = {}
 var equipped_backpack: Dictionary = {}
 var backpack_inventory: Array = []
-var attachments: Array = []
 var part_damage: Dictionary = {}
 var frame_upgrade_level: int = 1
 
@@ -73,6 +72,8 @@ var frame_bindings: Dictionary = {}
 # --- Frame Modules (Sleeper Build Engine / Roguelike Relics) ---
 # slot_name -> Array[String] (module IDs per socket)
 var frame_modules: Dictionary = {}
+# Where each fitted module sits on the mech: slot -> {str(socket): {position, rotation, scale}} (ADR 0006).
+var module_placements: Dictionary = {}
 var module_inventory: Array = []  # Array of module IDs or Dictionaries in cargo
 
 # --- Impact-localized damage (per-slot hit origin for crack shader) ---
@@ -91,12 +92,12 @@ func reset() -> void:
 	equipped_frames.clear()
 	equipped_backpack.clear()
 	backpack_inventory.clear()
-	attachments.clear()
 	part_damage.clear()
 	frame_upgrade_level = 1
 	scrap_patches.clear()
 	frame_bindings.clear()
 	frame_modules.clear()
+	module_placements.clear()
 	module_inventory.clear()
 	part_hit_meta.clear()
 	weapon_loadout = {
@@ -139,7 +140,6 @@ func clear_working_set() -> void:
 	equipped_parts.clear()
 	equipped_frames.clear()
 	equipped_backpack.clear()
-	attachments.clear()
 	part_damage.clear()
 	part_hit_meta.clear()
 	chassis_id = "standard"

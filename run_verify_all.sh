@@ -19,6 +19,22 @@
 # when every scene is an outright PASS.
 
 set -u
+
+# Same protection as run_tests.sh: the suites save the player's run; keep the player's savegame as it was.
+if [ -n "${APPDATA:-}" ]; then
+	SAVE_DIR="$(cygpath -u "$APPDATA" 2>/dev/null || echo "$APPDATA")/Godot/app_userdata"
+else
+	SAVE_DIR="${HOME:-/tmp}/.local/share/godot/app_userdata"
+fi
+PROJECT_NAME="$(sed -n 's/^config\/name="\(.*\)"$/\1/p' project.godot | head -1)"
+SAVE_FILE="$SAVE_DIR/$PROJECT_NAME/savegame.json"
+if [ -f "$SAVE_FILE" ]; then
+	SAVE_COPY="$(mktemp)"
+	cp -p "$SAVE_FILE" "$SAVE_COPY"
+	trap 'cp -p "$SAVE_COPY" "$SAVE_FILE"; rm -f "$SAVE_COPY"' EXIT
+else
+	trap 'rm -f "$SAVE_FILE"' EXIT
+fi
 GODOT_EXE="${GODOT_EXE:-/h/hack/project/godot/Godot_v4.6.2-stable_win64.exe}"
 TIMEOUT_S=120
 LOGROOT=".godot/verify_logs"

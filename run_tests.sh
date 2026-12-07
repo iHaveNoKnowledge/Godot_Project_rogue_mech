@@ -78,6 +78,7 @@ fi
 "$GODOT_EXE" --headless "res://test/unit/campaign_dealer_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/campaign_ai_routes_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/campaign_module_transplant_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/module_single_store_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/mech_factory_enemy_profile_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/mech_factory_loadout_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/mech_factory_weapon_profile_verify.tscn"

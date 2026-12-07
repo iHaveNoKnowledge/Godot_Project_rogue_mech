@@ -23,7 +23,7 @@ const CampaignResearch = preload("res://scripts/systems/campaign_research.gd")
 static var _open: bool = false
 
 ## Keys of a snapshot that make up a design.
-const DESIGN_KEYS := ["chassis_id", "frames", "parts", "damage", "equipped_backpack", "frame_modules", "attachments", "weapon_loadout", "scrap_patches"]
+const DESIGN_KEYS := ["chassis_id", "frames", "parts", "damage", "equipped_backpack", "frame_modules", "module_placements", "weapon_loadout", "scrap_patches"]
 
 
 static func is_open() -> bool:

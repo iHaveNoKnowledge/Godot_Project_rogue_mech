@@ -824,9 +824,9 @@ func get_attachment_capacity(slot: String) -> float:
 
 func get_attachment_weight(slot: String, excluding_id: String = "") -> float:
 	var total := 0.0
-	for attachment in GlobalData.weapons.attachments:
-		if attachment.get("slot", "") == slot and attachment.get("id", "") != excluding_id:
-			total += float(attachment.get("weight", 0.0))
+	for entry in FrameModuleSystem.installed_entries_for_slot(slot):
+		if str(entry.get("id", "")) != excluding_id:
+			total += float(entry.get("weight", 0.0))
 	return total
 
 
@@ -838,21 +838,13 @@ func get_total_load(excluding_attachment_id: String = "", excluding_slot: String
 		var part = GlobalData.weapons.equipped_parts[slot]
 		if part is Dictionary:
 			total += float(part.get("weight", 0.0))
-	for attachment in GlobalData.weapons.attachments:
-		if attachment.get("id", "") != excluding_attachment_id or attachment.get("slot", "") != excluding_slot:
-			total += float(attachment.get("weight", 0.0))
+	for entry in FrameModuleSystem.installed_entries():
+		if str(entry.get("id", "")) != excluding_attachment_id or str(entry.get("slot", "")) != excluding_slot:
+			total += float(entry.get("weight", 0.0))
 	total += LoadoutSystem.get_loadout_weapon_weight()
 	return total
 
 
-# Returns true if adding `new_weight_path` to the loadout (optionally replacing
-# `replaced_path`) would push the total frame load over the chassis max weight.
-# Field Pack capacity check (hand weapons + carry weapons + ammo <= frame-based cap).
-# Shoulder hardpoints never consume pack capacity; `target_slot` selects the
-# exact math (LoadoutSystem.pack_would_exceed) so a uid occupant or a moved copy
-# always subtracts correctly. `moved_from_slot` is the slot a moved copy leaves
-# ("", "left"/"right"/"carry"/"shoulder_left"/...). Called without slots by
-# legacy callers (panels test), which keep the historical path arithmetic.
 func would_exceed_field_pack(new_weight_path: String, replaced_path: String = "", freed_path: String = "", target_slot: String = "", moved_from_slot: String = "") -> bool:
 	if target_slot != "":
 		return LoadoutSystem.pack_would_exceed(target_slot, new_weight_path, replaced_path, moved_from_slot, freed_path)
@@ -869,38 +861,31 @@ func would_exceed_field_pack(new_weight_path: String, replaced_path: String = ""
 
 
 func has_attachment(attachment_id: String, slot: String) -> bool:
-	for attachment in GlobalData.weapons.attachments:
-		if attachment.get("id", "") == attachment_id and attachment.get("slot", "") == slot:
-			return true
-	return false
+	return FrameModuleSystem.find_fitted(attachment_id, slot) >= 0
 
 
 func get_default_attachment_position(slot: String) -> Vector3:
-	match slot:
-		"head": return Vector3(0.0, 0.15, -0.35)
-		"body": return Vector3(0.0, 0.2, -0.45)
-		"arm_left": return Vector3(-0.05, -0.2, -0.25)
-		"arm_right": return Vector3(0.05, -0.2, -0.25)
-		"leg": return Vector3(0.0, -0.45, -0.2)
-	return Vector3.ZERO
+	return FrameModuleSystem.default_placement(slot)["position"]
 
 
 func move_selected_attachment(mouse_delta: Vector2) -> void:
-	var id := str(controller.selected_attachment_info.get("id", ""))
-	if id.is_empty(): return
-	for attachment in GlobalData.weapons.attachments:
-		if attachment.get("id", "") == id and attachment.get("slot", "") == controller.selected_slot:
-			var raw_position = attachment.get("position", Vector3.ZERO)
-			var position: Vector3 = raw_position if raw_position is Vector3 else Vector3(raw_position.get("x", 0.0), raw_position.get("y", 0.0), raw_position.get("z", 0.0))
-			position.x = clampf(position.x + mouse_delta.x * 0.004, -1.5, 1.5)
-			position.y = clampf(position.y - mouse_delta.y * 0.004, -1.5, 1.5)
-			attachment["position"] = position
-			var mecha = get_mecha_base()
-			var manager = mecha.get_node_or_null("AttachmentManager") if mecha else null
-			if manager:
-				manager.update_attachment_transform(id, position, attachment.get("rotation", Vector3.ZERO))
-			GlobalData.save_run()
-			return
+	# Drags the fitted module on the mech; its place is kept per socket in the module store.
+	var slot := str(controller.selected_slot)
+	var socket := int(controller.selected_attachment_info.get("socket", -1))
+	if socket < 0 or FrameModuleSystem.find_fitted(str(controller.selected_attachment_info.get("id", "")), slot) != socket:
+		return
+	var placement := FrameModuleSystem.placement_of(slot, socket)
+	var position: Vector3 = placement.get("position", Vector3.ZERO)
+	position.x = clampf(position.x + mouse_delta.x * 0.004, -1.5, 1.5)
+	position.y = clampf(position.y - mouse_delta.y * 0.004, -1.5, 1.5)
+	var rotation: Vector3 = placement.get("rotation", Vector3.ZERO)
+	var mecha = get_mecha_base()
+	var manager = mecha.get_node_or_null("AttachmentManager") if mecha else null
+	if manager:
+		manager.update_module_placement(slot, socket, position, rotation)
+	else:
+		FrameModuleSystem.set_placement(slot, socket, {"position": position, "rotation": rotation, "scale": placement.get("scale", Vector3.ONE)})
+	GlobalData.save_run()
 
 
 func apply_salvage_preview(slot: String, info: Dictionary) -> void:

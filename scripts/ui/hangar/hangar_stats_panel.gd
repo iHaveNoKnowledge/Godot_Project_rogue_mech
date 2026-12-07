@@ -54,8 +54,8 @@ func update() -> void:
 			var dur := 1.0 - clampf(GlobalData.weapons.part_damage.get(slot, 0.0), 0.0, 1.0)
 			total_armor_hp += max_ahp * dur
 
-	for attachment in GlobalData.weapons.attachments:
-		total_attachment_weight += float(attachment.get("weight", 0.0))
+	for module_entry in FrameModuleSystem.installed_entries():
+		total_attachment_weight += float(module_entry.get("weight", 0.0))
 
 	var total_weight = LoadoutSystem.get_total_mecha_weight()
 

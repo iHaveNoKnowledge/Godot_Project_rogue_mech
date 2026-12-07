@@ -2,14 +2,14 @@ class_name CampaignModuleTransplant
 extends RefCounted
 
 ## ---------------------------------------------------------------------------
-## MODULE TRANSPLANT (ADR 0006: an armour's built-in modules can be moved to another frame).
+## MODULE TRANSPLANT (ADR 0006: a frame's modules can be moved to another frame's socket).
 ##
 ## A module sits in a socket of the frame. It is removed and fitted only in the hangar, at a
 ## base (the rule every change to a mech follows, CampaignFieldMechRule). Removing a module
 ## costs credits per module (balance: module_removal_cost, PROVISIONAL); fitting it onto
 ## another frame is free. A module fits only a slot of its category (FrameModuleSystem).
 ##
-## Owns no state: it orders FrameModuleSystem and the credits.
+## Owns no state: it orders FrameModuleSystem (the one module store) and the credits.
 ## ---------------------------------------------------------------------------
 
 
@@ -25,7 +25,7 @@ static func remove_module(slot: String, socket_index: int) -> Dictionary:
 	var module_id := FrameModuleSystem.get_installed_module_id(slot, socket_index)
 	if module_id == "":
 		return {"ok": false, "reason": "socket_empty", "slot": slot, "socket": socket_index}
-	var cost := maxi(_balance().module_removal_cost, 0)
+	var cost := _removal_cost()
 	if cost > 0 and not GlobalData.currency.try_spend_credits(cost):
 		return {"ok": false, "reason": "insufficient_credits", "cost": cost}
 	var removed := FrameModuleSystem.uninstall_module(slot, socket_index)
@@ -61,7 +61,7 @@ static func transplant(from_slot: String, from_socket: int, to_slot: String, to_
 		return {"ok": false, "reason": "incompatible_slot"}
 	if FrameModuleSystem.get_installed_module_id(to_slot, to_socket) != "":
 		return {"ok": false, "reason": "socket_occupied"}
-	var cost := maxi(_balance().module_removal_cost, 0)
+	var cost := _removal_cost()
 	if GlobalData.currency.credits < cost:
 		return {"ok": false, "reason": "insufficient_credits", "cost": cost}
 	var out := remove_module(from_slot, from_socket)
@@ -74,6 +74,13 @@ static func transplant(from_slot: String, from_socket: int, to_slot: String, to_
 		GlobalData.currency.gain_credits(cost)
 		return fitted
 	return {"ok": true, "reason": "", "module_id": module_id, "cost": cost, "from": [from_slot, from_socket], "to": [to_slot, to_socket]}
+
+
+## The removal cost applies in a campaign; the free hangar outside one charges nothing.
+static func _removal_cost() -> int:
+	if str(GlobalData.current_campaign_scenario_id) == "":
+		return 0
+	return maxi(_balance().module_removal_cost, 0)
 
 
 static func _check_fit(module_id: String, slot: String, socket_index: int) -> Dictionary:

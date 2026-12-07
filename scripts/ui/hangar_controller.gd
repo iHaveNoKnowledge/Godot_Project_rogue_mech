@@ -92,11 +92,6 @@ var back_to_menu_button: Button = null
 var left_panel: PanelContainer = null
 var right_panel: PanelContainer = null
 
-# Attachment Catalog — lives in GlobalData (loaded from resources/data/mech_catalogs.tres).
-var attachment_catalog: Array:
-	get:
-		return GlobalData.attachment_catalog
-
 # UI Nodes
 var tab_container: HBoxContainer
 var sub_toggle_container: HBoxContainer

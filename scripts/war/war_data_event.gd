@@ -128,9 +128,9 @@ func _grant_reward(dtype: String, carrier: Node, base: Node) -> void:
 			if fentry is Dictionary and not fentry.is_empty():
 				GlobalData.weapons.armor_inventory.append(fentry.duplicate(true))
 		"module":
-			var mod = GlobalData.frame_property_catalog[randi() % GlobalData.frame_property_catalog.size()] if not GlobalData.frame_property_catalog.is_empty() else {}
-			if mod is Dictionary:
-				GlobalData.weapons.attachments.append(mod.duplicate(true))
+			var module_ids: Array = FrameModuleSystem.MODULE_CATALOG.keys()
+			if not module_ids.is_empty():
+				GlobalData.weapons.module_inventory.append(str(module_ids[randi() % module_ids.size()]))
 		"weapon", "weapon_data":
 			var wpath = GlobalData.DEFAULT_LEFT_WEAPON_PATH
 			if ResourceLoader.exists(wpath):

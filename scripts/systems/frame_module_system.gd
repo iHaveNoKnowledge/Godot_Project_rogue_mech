@@ -414,9 +414,6 @@ static func init_slots_if_needed() -> void:
 				arr.append("")
 			if arr.size() > target_count:
 				arr.resize(target_count)
-	# Also ensure legacy "torso" points to "body" for older callers
-	if modules.has("body"):
-		modules["torso"] = modules["body"]
 
 
 static func get_socket_count(slot: String) -> int:
@@ -493,6 +490,8 @@ static func install_module(slot: String, socket_index: int, module_id: String) -
 		inv.remove_at(idx)
 	
 	arr[socket_index] = module_id
+	if placement_entry(norm, socket_index).is_empty():
+		set_placement(norm, socket_index, default_placement(norm))
 	return true
 
 
@@ -506,7 +505,221 @@ static func uninstall_module(slot: String, socket_index: int) -> String:
 	if old_id != "":
 		arr[socket_index] = ""
 		GlobalData.weapons.module_inventory.append(old_id)
+	clear_placement(norm, socket_index)
 	return old_id
+
+
+# -----------------------------------------------------------------------------
+# THE ONE MODULE STORE (owner decision 2026-12-07)
+# A module belongs to a frame: it sits in one of the frame's sockets, weapons.frame_modules[slot][socket].
+# A module that is not fitted waits in weapons.module_inventory. Where a fitted module sits on the mech
+# (drag in the hangar) is kept per socket in weapons.module_placements[slot][str(socket)]. Nothing else
+# stores modules: the old attachments list is gone. Armour carries no modules.
+# -----------------------------------------------------------------------------
+
+## A module as the UI and the 3D mount read it: one catalog, one shape.
+static func view(module_id: String) -> Dictionary:
+	var m := get_module(module_id)
+	if m.is_empty():
+		return {}
+	return {
+		"id": module_id,
+		"name": str(m.get("name", module_id)),
+		"slot": str(m.get("category", "")),
+		"type": str(m.get("tier", "")),
+		"desc": str(m.get("desc", "")),
+		"weight": float(m.get("weight", 0.0)),
+		"color": m.get("rarity_color", Color(0.2, 0.7, 1.0)),
+		"effects": m.get("effects", {}),
+	}
+
+
+## How many copies of a module the player owns and has not fitted.
+static func owned_count(module_id: String) -> int:
+	var n := 0
+	for id in GlobalData.weapons.module_inventory:
+		if str(id) == module_id:
+			n += 1
+	return n
+
+
+## The first socket of a slot that holds `module_id`, or -1.
+static func find_fitted(module_id: String, slot: String) -> int:
+	init_slots_if_needed()
+	var arr: Array = GlobalData.weapons.frame_modules.get(normalize_slot_name(slot), [])
+	for i in range(arr.size()):
+		if str(arr[i]) == module_id:
+			return i
+	return -1
+
+
+## Where a socket's module sits on the mech: position, rotation and scale.
+static func default_placement(slot: String) -> Dictionary:
+	var pos := Vector3.ZERO
+	match normalize_slot_name(slot):
+		"body": pos = Vector3(0.0, 0.2, -0.45)
+		"arm_left": pos = Vector3(-0.05, -0.2, -0.25)
+		"arm_right": pos = Vector3(0.05, -0.2, -0.25)
+		"leg": pos = Vector3(0.0, -0.45, -0.2)
+	return {"position": pos, "rotation": Vector3.ZERO, "scale": Vector3.ONE}
+
+
+static func placement_entry(slot: String, socket_index: int) -> Dictionary:
+	var by_slot: Dictionary = GlobalData.weapons.module_placements.get(normalize_slot_name(slot), {})
+	var v: Variant = by_slot.get(str(socket_index), {})
+	return (v as Dictionary) if v is Dictionary else {}
+
+
+static func placement_of(slot: String, socket_index: int) -> Dictionary:
+	var entry := placement_entry(slot, socket_index)
+	return entry if not entry.is_empty() else default_placement(slot)
+
+
+static func set_placement(slot: String, socket_index: int, placement: Dictionary) -> void:
+	var norm := normalize_slot_name(slot)
+	var by_slot: Dictionary = GlobalData.weapons.module_placements.get(norm, {})
+	by_slot[str(socket_index)] = {
+		"position": placement.get("position", Vector3.ZERO),
+		"rotation": placement.get("rotation", Vector3.ZERO),
+		"scale": placement.get("scale", Vector3.ONE),
+	}
+	GlobalData.weapons.module_placements[norm] = by_slot
+
+
+static func clear_placement(slot: String, socket_index: int) -> void:
+	var norm := normalize_slot_name(slot)
+	var by_slot: Dictionary = GlobalData.weapons.module_placements.get(norm, {})
+	by_slot.erase(str(socket_index))
+
+
+## Every fitted module on the mech, one entry per socket (the 3D mount and the weight read these).
+static func installed_entries() -> Array:
+	init_slots_if_needed()
+	var out: Array = []
+	for slot in GlobalData.MECHA_SLOTS:
+		out.append_array(installed_entries_for_slot(slot))
+	return out
+
+
+static func installed_entries_for_slot(slot: String) -> Array:
+	init_slots_if_needed()
+	var norm := normalize_slot_name(slot)
+	var out: Array = []
+	var arr: Array = GlobalData.weapons.frame_modules.get(norm, [])
+	for i in range(arr.size()):
+		var mid := str(arr[i])
+		if mid == "" or not MODULE_CATALOG.has(mid):
+			continue
+		var entry := view(mid)
+		entry["slot"] = norm
+		entry["socket"] = i
+		var pl := placement_of(norm, i)
+		entry["position"] = pl.get("position", Vector3.ZERO)
+		entry["rotation"] = pl.get("rotation", Vector3.ZERO)
+		entry["scale"] = pl.get("scale", Vector3.ONE)
+		out.append(entry)
+	return out
+
+
+## Weight of the modules fitted in one slot (`excluding_socket` leaves one socket out).
+static func slot_weight(slot: String, excluding_socket: int = -1) -> float:
+	var total := 0.0
+	for e in installed_entries_for_slot(slot):
+		if int((e as Dictionary).get("socket", -1)) != excluding_socket:
+			total += float((e as Dictionary).get("weight", 0.0))
+	return total
+
+
+## Catalog modules that fit a slot.
+static func compatible_ids(slot: String) -> Array:
+	var out: Array = []
+	for id in MODULE_CATALOG:
+		if is_slot_compatible(str(MODULE_CATALOG[id].get("category", "")), slot):
+			out.append(str(id))
+	out.sort()
+	return out
+
+
+## Fits one owned module into the first empty compatible socket of a slot (the hangar's EQUIP).
+static func equip_from_inventory(module_id: String, slot: String) -> Dictionary:
+	init_slots_if_needed()
+	if not MODULE_CATALOG.has(module_id) or owned_count(module_id) <= 0:
+		return {"ok": false, "reason": "not_owned", "module_id": module_id}
+	var norm := normalize_slot_name(slot)
+	if not is_slot_compatible(str(MODULE_CATALOG[module_id].get("category", "")), norm):
+		return {"ok": false, "reason": "incompatible_slot", "module_id": module_id}
+	var arr: Array = GlobalData.weapons.frame_modules.get(norm, [])
+	var socket := -1
+	for i in range(arr.size()):
+		if str(arr[i]) == "":
+			socket = i
+			break
+	if socket == -1:
+		return {"ok": false, "reason": "sockets_full", "module_id": module_id}
+	if not install_module(norm, socket, module_id):
+		return {"ok": false, "reason": "install_failed", "module_id": module_id}
+	return {"ok": true, "reason": "", "module_id": module_id, "slot": norm, "socket": socket}
+
+
+## Takes the module out of a socket back into the inventory (the hangar's UNEQUIP).
+static func unequip_at(slot: String, socket_index: int) -> Dictionary:
+	var removed := uninstall_module(slot, socket_index)
+	if removed == "":
+		return {"ok": false, "reason": "socket_empty"}
+	return {"ok": true, "reason": "", "module_id": removed}
+
+
+## Moves the modules of a legacy save (its old attachments list) into the one store. A module goes
+## into its slot's first free socket with its old place; one that does not fit goes to the inventory;
+## a backpack goes to its own field; anything else is dropped. Returns the counts.
+static func migrate_legacy(legacy: Array, backpack_ids: Variant) -> Dictionary:
+	init_slots_if_needed()
+	var counts := {"installed": 0, "stored": 0, "backpacks": 0, "dropped": 0}
+	for att in legacy:
+		if not (att is Dictionary):
+			counts["dropped"] = int(counts["dropped"]) + 1
+			continue
+		var d: Dictionary = att
+		var aid := str(d.get("id", ""))
+		var aslot := str(d.get("slot", ""))
+		if aid in backpack_ids or aslot == "backpack":
+			if GlobalData.weapons.equipped_backpack.is_empty():
+				GlobalData.weapons.equipped_backpack = d.duplicate(true)
+				counts["backpacks"] = int(counts["backpacks"]) + 1
+			else:
+				counts["dropped"] = int(counts["dropped"]) + 1
+			continue
+		if not MODULE_CATALOG.has(aid):
+			counts["dropped"] = int(counts["dropped"]) + 1
+			continue
+		var norm := normalize_slot_name(aslot)
+		if find_fitted(aid, norm) != -1:
+			continue
+		var placed := false
+		if is_slot_compatible(str(MODULE_CATALOG[aid].get("category", "")), norm):
+			var arr: Array = GlobalData.weapons.frame_modules.get(norm, [])
+			for i in range(arr.size()):
+				if str(arr[i]) == "":
+					if install_module(norm, i, aid):
+						var pos: Variant = d.get("position", null)
+						if pos is Vector3 or pos is Dictionary:
+							set_placement(norm, i, {"position": _vec(pos), "rotation": _vec(d.get("rotation", Vector3.ZERO)), "scale": _vec(d.get("scale", Vector3.ONE))})
+						placed = true
+					break
+		if placed:
+			counts["installed"] = int(counts["installed"]) + 1
+		else:
+			GlobalData.weapons.module_inventory.append(aid)
+			counts["stored"] = int(counts["stored"]) + 1
+	return counts
+
+
+static func _vec(v: Variant) -> Vector3:
+	if v is Vector3:
+		return v
+	if v is Dictionary:
+		return Vector3(float(v.get("x", 0.0)), float(v.get("y", 0.0)), float(v.get("z", 0.0)))
+	return Vector3.ZERO
 
 
 static func get_all_installed_modules() -> Array[Dictionary]:

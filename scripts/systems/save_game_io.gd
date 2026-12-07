@@ -40,7 +40,7 @@ const _DICT_FIELDS := [
 
 ## Root fields that must be Arrays when present (restore iterates them).
 const _ARRAY_FIELDS := [
-	"attachments", "board_patrols", "fleet_roster", "recruited_characters",
+	"board_patrols", "fleet_roster", "recruited_characters",
 	"research_unlocked", "weapon_inventory", "module_inventory",
 	"backpack_inventory", "stalking_aces", "enemy_special_units",
 	"armor_inventory", "hangar_mechs", "pilot_weapons",
@@ -95,7 +95,7 @@ static func save_run() -> bool:
 		"parts": serialize_parts(),
 		"frames": serialize_frames(),
 		"damage": GlobalData.weapons.part_damage.duplicate(),
-		"attachments": serialize_attachments(),
+		"module_placements": serialize_module_placements(),
 		"armor_inventory": serialize_armor_inventory(),
 		"position": {"x": GlobalData.board.current_tile.x, "y": GlobalData.board.current_tile.y},
 		"heat": GlobalData.board.heat,
@@ -359,7 +359,6 @@ static func restore_from_dict(data: Dictionary) -> void:
 		for slot in frames_data:
 			GlobalData.weapons.equipped_frames[slot] = resolve_frame_value(frames_data[slot])
 	GlobalData.weapons._ensure_default_frames()
-	GlobalData.weapons.attachments = data.get("attachments", []).duplicate(true)
 	GlobalData.board.heat = data.get("heat", 0)
 	GlobalData.board.wanted_level = data.get("wanted", 0)
 	GlobalData.board.wanted_escalation = int(data.get("wanted_escalation", 0))
@@ -562,6 +561,9 @@ static func restore_from_dict(data: Dictionary) -> void:
 	var loaded_mod_inv = data.get("module_inventory", [])
 	if loaded_mod_inv is Array:
 		GlobalData.weapons.module_inventory = loaded_mod_inv.duplicate(true)
+	var loaded_placements = data.get("module_placements", {})
+	if loaded_placements is Dictionary:
+		GlobalData.weapons.module_placements = deserialize_module_placements(loaded_placements)
 	var raw_bp = data.get("equipped_backpack", {})
 	if raw_bp is Dictionary:
 		GlobalData.weapons.equipped_backpack = raw_bp.duplicate(true)
@@ -569,6 +571,10 @@ static func restore_from_dict(data: Dictionary) -> void:
 		BackpackSystem.equip(raw_bp)
 	else:
 		GlobalData.weapons.equipped_backpack = {}
+	# Saves from before the one module store keep their modules in "attachments": move them now.
+	var legacy_attachments = data.get("attachments", [])
+	if legacy_attachments is Array and not legacy_attachments.is_empty():
+		FrameModuleSystem.migrate_legacy(legacy_attachments, BackpackSystem.BACKPACKS)
 	var loaded_backpack_inv = data.get("backpack_inventory", [])
 	if loaded_backpack_inv is Array:
 		GlobalData.weapons.backpack_inventory = loaded_backpack_inv.duplicate(true)
@@ -734,7 +740,6 @@ static func restore_from_dict(data: Dictionary) -> void:
 			for ref in carry:
 				migrated_carry.append(LoadoutSystem.migrate_ref_to_uid(ref))
 			GlobalData.weapons.weapon_loadout["carry"] = migrated_carry
-	GlobalData.migrate_legacy_attachments()
 	HangarManager.ensure_roster()
 
 
@@ -897,16 +902,52 @@ static func ensure_equipped_parts_are_instances() -> void:
 				ArmorSystem.equip_armor_instance(inst["uid"], slot)
 
 
-static func serialize_attachments() -> Array:
-	var result: Array = []
-	for attachment in GlobalData.weapons.attachments:
-		var copy: Dictionary = attachment.duplicate(true)
-		for key in ["position", "rotation", "scale", "size"]:
-			if copy.get(key) is Vector3:
-				var value: Vector3 = copy[key]
-				copy[key] = {"x": value.x, "y": value.y, "z": value.z}
-		result.append(copy)
-	return result
+## Placements keep their 3D numbers as plain dictionaries (JSON cannot hold Vector3).
+static func serialize_module_placements() -> Dictionary:
+	var out := {}
+	for slot in GlobalData.weapons.module_placements:
+		var by_slot: Dictionary = {}
+		for socket in GlobalData.weapons.module_placements[slot]:
+			var p: Dictionary = GlobalData.weapons.module_placements[slot][socket]
+			by_slot[str(socket)] = {
+				"position": _vec3_dict(p.get("position", Vector3.ZERO)),
+				"rotation": _vec3_dict(p.get("rotation", Vector3.ZERO)),
+				"scale": _vec3_dict(p.get("scale", Vector3.ONE)),
+			}
+		out[str(slot)] = by_slot
+	return out
+
+
+static func deserialize_module_placements(raw: Dictionary) -> Dictionary:
+	var out := {}
+	for slot in raw:
+		var src: Variant = raw[slot]
+		if not (src is Dictionary):
+			continue
+		var by_slot: Dictionary = {}
+		for socket in src:
+			var p: Variant = src[socket]
+			if p is Dictionary:
+				by_slot[str(socket)] = {
+					"position": _vec3_from(p.get("position", {})),
+					"rotation": _vec3_from(p.get("rotation", {})),
+					"scale": _vec3_from(p.get("scale", {})),
+				}
+		out[str(slot)] = by_slot
+	return out
+
+
+static func _vec3_dict(v: Variant) -> Dictionary:
+	var vec := _vec3_from(v)
+	return {"x": vec.x, "y": vec.y, "z": vec.z}
+
+
+static func _vec3_from(v: Variant) -> Vector3:
+	if v is Vector3:
+		return v
+	if v is Dictionary:
+		return Vector3(float(v.get("x", 0.0)), float(v.get("y", 0.0)), float(v.get("z", 0.0)))
+	return Vector3.ZERO
 
 
 # Patrol fleets carry their positions as Vector2i, which JSON.stringify() would

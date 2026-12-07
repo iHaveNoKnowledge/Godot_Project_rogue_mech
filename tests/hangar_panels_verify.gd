@@ -1,5 +1,7 @@
 extends Node
 
+const FrameModuleSystem = preload("res://scripts/systems/frame_module_system.gd")
+
 ## Headless verification of the panels extracted from hangar_controller.gd:
 ##   HangarPartText      — pure stat-card text helpers
 ##   HangarAmmoPanel     — ammo-to-carry loadout build/adjust/refresh
@@ -481,11 +483,11 @@ func _verify_roster_panel() -> void:
 	_check(pending_ok != null, "pending banner builds the REGISTER FRAME button")
 	_check(pending_cancel != null, "pending banner builds the abandon button")
 	# The assembly starts from a blank slate: REGISTER wipes the current mech's
-	# working set (frames, armor, attachments), so the customize page shows an
+	# working set (frames, armor, modules), so the customize page shows an
 	# empty build — no hand-me-down parts from the machine being edited.
 	_check(GlobalData.weapons.equipped_frames.is_empty(), "REGISTER wipes the working frames for a from-zero assembly")
 	_check(GlobalData.weapons.equipped_parts.is_empty(), "REGISTER wipes the working armor parts")
-	_check(GlobalData.weapons.attachments.is_empty(), "REGISTER wipes the working attachments")
+	_check(FrameModuleSystem.installed_entries().is_empty(), "REGISTER wipes the working modules")
 	_check(rp.pending_register_button != null and rp.pending_register_button.disabled, "REGISTER FRAME locked until a walking chassis is equipped")
 	# The garage preview renders the blank slate as faint ghost skeletons on
 	# every empty frame slot, so the player can see where each part goes.
@@ -1359,7 +1361,8 @@ func _verify_garage_panel() -> void:
 	_check(gp.get_attachment_weight("head") >= 0.0, "attachment weight is non-negative")
 	_check(gp.get_total_load() >= 0.0, "total load is non-negative")
 	_check(gp.has_attachment("does_not_exist", "head") == false, "unknown attachment is not equipped")
-	_check(gp.get_default_attachment_position("head") == Vector3(0.0, 0.15, -0.35), "default attachment position for head")
+	# ADR 0001: the head is part of the body, so a head module sits in the body section's place.
+	_check(gp.get_default_attachment_position("head") == FrameModuleSystem.default_placement("body")["position"], "default module position for the head is the body section's place")
 	_check(gp.get_default_attachment_position("nope") == Vector3.ZERO, "unknown slot gets zero position")
 
 	# Field-pack check matches the load formula for a real starter weapon.
@@ -1568,14 +1571,16 @@ func _verify_equip_panel() -> void:
 	# level widens the capacity budget by +15 kg.
 	ctrl.current_mode = "attachment"
 	ctrl.selected_slot = "body"
-	var attach := {"id": "test_opt", "name": "Test Optic", "weight": 1.0, "type": "Sensor"}
+	var attach := FrameModuleSystem.view("mod_reactor_fission")
+	attach["slot"] = "body"
 	ctrl.selected_attachment_info = attach
-	var attach_before := GlobalData.weapons.attachments.size()
+	GlobalData.weapons.module_inventory.append("mod_reactor_fission")
+	var attach_before := FrameModuleSystem.installed_entries().size()
 	var upgrade_level_before := GlobalData.weapons.frame_upgrade_level
 	GlobalData.weapons.frame_upgrade_level = 10
 	ep.on_equip_pressed()
 	GlobalData.weapons.frame_upgrade_level = upgrade_level_before
-	_check(GlobalData.weapons.attachments.size() > attach_before, "on_equip_pressed mounts the attachment")
+	_check(FrameModuleSystem.installed_entries().size() > attach_before, "on_equip_pressed fits the owned module")
 	ctrl.current_mode = "armor"
 	ctrl.selected_attachment_info = {}
 
@@ -1604,10 +1609,11 @@ func _verify_part_list_panel() -> void:
 	# The reactor spec label was renamed from INNER FRAME REACTOR LEVEL.
 	_check(ctrl.stats_label.text.contains("REACTOR POWER UPGRADE"), "upgrade selection writes the stats label")
 
-	# Attachment mode lists the attachment catalog for a body section.
+	# Attachment mode lists the modules the owner has (or has fitted) for a body section.
 	ctrl.current_mode = "attachment"
+	GlobalData.weapons.module_inventory.append("mod_reactor_fission")
 	plp.populate("body")
-	_check(ctrl.part_item_list.item_count >= 1, "attachment mode populates the catalog")
+	_check(ctrl.part_item_list.item_count >= 1, "attachment mode lists the owned modules for a body section")
 	plp.populate("nope")
 	_check(ctrl.part_item_list.get_item_text(0).contains("Select a body section"), "attachment guard for non-body slots")
 

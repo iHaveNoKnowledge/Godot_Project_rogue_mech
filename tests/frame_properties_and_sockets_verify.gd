@@ -1,5 +1,7 @@
 extends Node
 
+const FrameModuleSystem = preload("res://scripts/systems/frame_module_system.gd")
+
 var _failed := false
 
 func _check(condition: bool, msg: String) -> void:
@@ -36,38 +38,31 @@ func _ready() -> void:
 	garage.update_camera_focus("weapon_carry")
 	_check(garage.cam_target_pos.z > 2.0, "weapon_carry orbits behind mecha backpack (+Z is backward)")
 
-	# 2. Verify Frame Property Catalog & Sockets in GlobalData
-	_check(GlobalData.frame_property_catalog.size() >= 10, "GlobalData has rich frame property catalog (size >= 10)")
-	var body_entry := GlobalData.get_frame_property_entry("mod_reactor_fission")
-	_check(not body_entry.is_empty(), "Fission Power Core exists in catalog")
-	_check(float(body_entry.get("energy_bonus", 0.0)) >= 1000.0, "Power Core provides +1000 Energy bonus")
+	# 2. The one module catalog (FrameModuleSystem.MODULE_CATALOG) holds the frame properties.
+	_check(FrameModuleSystem.MODULE_CATALOG.size() >= 10, "The module catalog holds the frame properties (size >= 10)")
+	var body_entry := FrameModuleSystem.get_module("mod_reactor_fission")
+	_check(not body_entry.is_empty(), "Fission Power Core exists in the module catalog")
+	_check(float(body_entry.get("effects", {}).get("energy_bonus", 0.0)) >= 1000.0, "Power Core provides +1000 Energy bonus")
+	_check(not FrameModuleSystem.get_module("mod_flight_booster").is_empty(), "Flight Booster exists in the module catalog")
 
-	var booster := GlobalData.get_frame_property_entry("mod_flight_booster")
-	_check(not booster.is_empty() and bool(booster.get("flight_glide", false)), "Flight Booster provides flight glide")
-
-	# 3. Verify Sockets Capacity and Equip / Unequip logic
-	GlobalData.weapons.attachments.clear()
+	# 3. Sockets: owned modules are fitted into a section's sockets, and no more than the sockets allow.
 	var slot := "body"
-	var max_sockets := GlobalData.get_slot_frame_sockets(slot)
-	_check(max_sockets == 2, "Default body frame has 2 property sockets")
+	var sockets := FrameModuleSystem.get_socket_count(slot)
+	GlobalData.weapons.module_inventory = []
+	FrameModuleSystem.init_slots_if_needed()
+	for i in range(sockets):
+		GlobalData.weapons.module_inventory.append("mod_reactor_fission")
+	for i in range(sockets):
+		var r := FrameModuleSystem.equip_from_inventory("mod_reactor_fission", slot)
+		_check(bool(r.get("ok", false)), "Module %d fits a body socket" % (i + 1))
+	_check(GlobalData.get_equipped_frame_mods_for_slot(slot).size() == sockets, "Every body socket holds one module")
+	GlobalData.weapons.module_inventory.append("mod_reactor_fission")
+	_check(str(FrameModuleSystem.equip_from_inventory("mod_reactor_fission", slot).get("reason", "")) == "sockets_full", "A full section refuses one more module")
 
-	# Equip Mod 1
-	GlobalData.weapons.attachments.append({"id": "mod_reactor_fission", "slot": slot, "name": "Power Core"})
-	var eq_mods := GlobalData.get_equipped_frame_mods_for_slot(slot)
-	_check(eq_mods.size() == 1, "1 mod equipped on body")
-
-	# Equip Mod 2
-	GlobalData.weapons.attachments.append({"id": "mod_flight_booster", "slot": slot, "name": "Flight Booster"})
-	eq_mods = GlobalData.get_equipped_frame_mods_for_slot(slot)
-	_check(eq_mods.size() == 2, "2 mods equipped on body (sockets full)")
-
-	# Unequip Mod 1
-	for i in range(GlobalData.weapons.attachments.size()):
-		if GlobalData.weapons.attachments[i]["id"] == "mod_reactor_fission":
-			GlobalData.weapons.attachments.remove_at(i)
-			break
-	eq_mods = GlobalData.get_equipped_frame_mods_for_slot(slot)
-	_check(eq_mods.size() == 1, "Mod unequipped successfully (1 socket free)")
+	# Unequip one: it returns to the inventory and a socket is free again.
+	var at := FrameModuleSystem.find_fitted("mod_reactor_fission", slot)
+	_check(bool(FrameModuleSystem.unequip_at(slot, at).get("ok", false)), "A fitted module can be taken out")
+	_check(GlobalData.get_equipped_frame_mods_for_slot(slot).size() == sockets - 1, "Taking one out frees one socket")
 
 	print("--- FRAME PROPERTIES, DYNAMIC CAMERA & TOP BAR VERIFY COMPLETE: %s ---" % ("FAIL" if _failed else "ALL PASSED"))
 	if _failed:

@@ -154,12 +154,17 @@ static func skinned_frame_model_of(mecha: Node) -> String:
 ## hangar showroom: pick the model, pose it (a playing clip already posed it when `clip_on`), hide
 ## lost sections, carry the weapon mounts, hide the pivot frame/armor meshes. Returns false when the
 ## mech is not on a skinned frame (or the model is missing); the mounts go back to their pivots once.
-func sync_skinned_frame(mecha: Node3D, joints: Dictionary, clip_on: bool) -> bool:
+func sync_skinned_frame(mecha: Node3D, joints: Dictionary, clip_on: bool, loco_source: Skeleton3D = null) -> bool:
 	var model := skinned_frame_model_of(mecha)
 	var shown := false
 	if model != "":
 		use_model(model)
-		shown = clip_on or show_pivot_pose(mecha, joints)
+		if clip_on:
+			shown = true
+		elif loco_source != null:
+			shown = show_source_pose(mecha, joints, loco_source)
+		else:
+			shown = show_pivot_pose(mecha, joints)
 	if not shown:
 		if _skin_mode:
 			_skin_mode = false
@@ -276,6 +281,28 @@ func show_pivot_pose(mecha: Node3D, joints: Dictionary) -> bool:
 			var rest_global: Basis = sk.get_bone_global_rest(idx).basis.orthonormalized()
 			_set_bone_global_rotation(sk, idx, d_skel * rest_global)
 	_apply_authored_arms()
+	return true
+
+
+## Grounded locomotion: the model takes the clip's whole bone pose from `source` (the skeleton the run
+## clip is sampled on, same bones and rests as this model), so every bone without a pivot (collar,
+## spine, hip, hand, fingers) moves as the clip has it. The lower-body swing still applies on top.
+func show_source_pose(mecha: Node3D, joints: Dictionary, source: Skeleton3D) -> bool:
+	if not _ensure_rig() or _skeleton == null or source == null or not is_instance_valid(source):
+		return false
+	_rig.visible = true
+	_rig.position.y = DISPLAY_Y_OFFSET + float(mecha.get_meta(FrameVariantResolver.LIFT_KEY, 0.0))
+	_clip = ""
+	var sk := _skeleton
+	sk.reset_bone_poses()
+	for i in sk.get_bone_count():
+		var si := source.find_bone(sk.get_bone_name(i))
+		if si < 0:
+			continue
+		sk.set_bone_pose_position(i, source.get_bone_pose_position(si))
+		sk.set_bone_pose_rotation(i, source.get_bone_pose_rotation(si))
+		sk.set_bone_pose_scale(i, source.get_bone_pose_scale(si))
+	_swing_lower_body(mecha, joints)
 	return true
 
 

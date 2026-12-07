@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://test/unit/skinned_run_pose_verify.gd" id="1"]
+
+[node name="SkinnedRunPoseVerify" type="Node"]
+script = ExtResource("1")

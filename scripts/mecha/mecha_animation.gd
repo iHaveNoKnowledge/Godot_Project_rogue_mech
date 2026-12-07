@@ -1397,7 +1397,12 @@ func _sync_skinned_frame(clip_on: bool) -> bool:
 			attack_display.release_mounts(mecha)
 			attack_display.release_armor(mecha)
 		return false
-	_skin_mode = attack_display.sync_skinned_frame(mecha, _build_joints_dict(), clip_on)
+	# Grounded run: the skinned model takes the run clip's full bone pose (collar, spine, hip, hand),
+	# not the 12-pivot copy. Attack swings already come through show_clip.
+	var loco_source: Skeleton3D = null
+	if not clip_on and debug_branch == "clip_run" and clip_retarget != null:
+		loco_source = clip_retarget.skeleton
+	_skin_mode = attack_display.sync_skinned_frame(mecha, _build_joints_dict(), clip_on, loco_source)
 	if not _skin_mode:
 		return false
 	_set_sockets_visible(true)

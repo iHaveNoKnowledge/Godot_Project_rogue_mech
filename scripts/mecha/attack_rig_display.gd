@@ -26,6 +26,8 @@ const DISPLAY_Y_OFFSET := -0.03
 # stray right-side piston copy that is weighted to the right thigh but modelled at foot height (it
 # has no left twin), so it floats as two rods beside the feet.
 const HIDDEN_HELPERS: Array = ["monitor", "Leg_R_Shin_upper_piston_static"]
+# Run only: these bones keep the forward-back swing of the clip and drop its sideways sway.
+const PLANAR_LEG_BONES: Array = ["Bone_Thigh_R", "Bone_Shin_R"]
 
 # Pivot -> bone for the pose copy, parent-first. Each entry: [pivot node path, bone names].
 # The pivot's rotation relative to the mech root is applied to the bone's rest in world space;
@@ -396,8 +398,25 @@ func show_source_pose(mecha: Node3D, joints: Dictionary, source: Skeleton3D) -> 
 		sk.set_bone_pose_position(i, source.get_bone_pose_position(si))
 		sk.set_bone_pose_rotation(i, source.get_bone_pose_rotation(si))
 		sk.set_bone_pose_scale(i, source.get_bone_pose_scale(si))
+	# The right leg swings forward and back only: the clip's own lateral sway (shin up to ~23 deg out
+	# to the side) is dropped. The bone's X axis is the forward-back axis, so the rotation about X is kept.
+	for bone_name in PLANAR_LEG_BONES:
+		var i := sk.find_bone(bone_name)
+		var si := source.find_bone(bone_name)
+		if i < 0 or si < 0:
+			continue
+		sk.set_bone_pose_rotation(i, planar_pose_rotation(source.get_bone_rest(si).basis.get_rotation_quaternion(), source.get_bone_pose_rotation(si)))
 	_swing_lower_body(mecha, joints)
 	return true
+
+
+## Keeps only the sagittal (forward-back) swing of `pose` relative to `rest`: the bone's length axis is
+## projected onto the plane of its X axis (the forward-back axis), and the pitch of that projection is
+## turned about X. The sideways part is dropped, the forward-back part is the clip's.
+static func planar_pose_rotation(rest: Quaternion, pose: Quaternion) -> Quaternion:
+	var v: Vector3 = rest.inverse() * (pose.normalized() * Vector3.UP)
+	var pitch := atan2(v.z, v.y)
+	return (rest.normalized() * Quaternion(Vector3.RIGHT, pitch)).normalized()
 
 
 ## Authored arms: `source` is a skeleton posed by the locomotion clip itself (MechaClipRetarget's

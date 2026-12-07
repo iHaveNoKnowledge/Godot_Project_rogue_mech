@@ -64,6 +64,10 @@ func _ready() -> void:
 	var display = anim.get("attack_display")
 	_check(pmm != null and anim != null and fk != null, "mech has part manager, animation and foot IK")
 	_check(_dress_legs(pmm, mecha, "frame_leg_left_04"), "heavy legs dressed")
+	# Pause the mech's own physics while reading the rest: a still-moving mech runs the walk
+	# bob, and the body height then depends on frame timing. The rest geometry is what is tested.
+	mecha.set_physics_process(false)
+	anim.set_physics_process(false)
 	await get_tree().process_frame
 	# The idle hip bob moves the body around its base; the base itself is the socket height.
 	var bob: float = float(anim.get("bob_amount"))

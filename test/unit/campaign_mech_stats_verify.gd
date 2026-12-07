@@ -1,11 +1,12 @@
 extends Node
 ## MECH STATS VERIFY (ADR 0006 stats direction): a base per model or chassis, percentage bonuses from modules,
-## a cap on the bonus, and a signature module that works only for its own line.
+## a cap on the bonus, and a model's factory module that is only its default fit.
 ## A. The fielded mech: its speed grows with the stride servos fitted in its legs, and its chassis reports it.
 ## B. The bonus on one stat is capped (six servos give no more than the cap).
-## C. A model squad: its base and its signature module (RAPTOR speed with its drive; BASTION load).
-## D. A template squad: it uses Standard and its design's modules; a line-bound module does not count for it.
+## C. A model squad: its base and its factory module (RAPTOR speed with its drive; BASTION load).
+## D. A template squad: it uses Standard and its design's modules; any module counts wherever it is fitted.
 ## E. Hops follow the squad's speed: a RAPTOR MKIII squad moves 2 hops; six servos on a template lift Standard to 2.
+## F. A model's frame comes with its factory module, which can be taken out again.
 
 const RunStartSystem = preload("res://scripts/systems/run_start_system.gd")
 const CampaignMapBlocks = preload("res://scripts/systems/campaign_map_blocks.gd")
@@ -18,6 +19,7 @@ const CampaignTemplates = preload("res://scripts/systems/campaign_templates.gd")
 const FrameModuleSystem = preload("res://scripts/systems/frame_module_system.gd")
 const LoadoutSystem = preload("res://scripts/systems/loadout_system.gd")
 const MechStats = preload("res://scripts/systems/mech_stats.gd")
+const TemplateDesign = preload("res://scripts/systems/template_design.gd")
 
 var _fails := 0
 var _checks := 0
@@ -77,7 +79,7 @@ func _ready() -> void:
 	var six: Array = []
 	for i in range(6):
 		six.append(servo)
-	_check(_near(MechStats.bonus_share("speed", six, ""), CampaignC5Balance_cap()), "B: six servos are capped at the balance cap (50%)")
+	_check(_near(MechStats.bonus_share("speed", six), CampaignC5Balance_cap()), "B: six servos are capped at the balance cap (50%)")
 
 	# C: model squads.
 	var fid := _squad()
@@ -99,7 +101,25 @@ func _ready() -> void:
 	CampaignSquadPhase.set_template(fid, sid)
 	_check(_near(MechStats.squad_stat("speed", "", sid), 120.0), "D: a template squad is Standard plus its two servos (120)")
 	CampaignSquadPhase.set_template(fid, did)
-	_check(_near(MechStats.squad_stat("speed", "", did), 100.0), "D: a RAPTOR drive in a template does not count for it (it has no line)")
+	_check(_near(MechStats.squad_stat("speed", "", did), 115.0), "D: a RAPTOR drive counts in any squad: modules are not tied to a line (115)")
+
+	# F: a model's frame comes with its factory module, which can be taken out again.
+	TemplateDesign._open = true
+	# The legs hold the servos from section A: take them out, so the factory module has a free socket.
+	FrameModuleSystem.unequip_at("leg", 0)
+	FrameModuleSystem.unequip_at("leg", 1)
+	var preset := TemplateDesign.apply_frame_preset("raptor_1")
+	_check(bool(preset.get("ok", false)) and str(preset.get("factory", "")) == "fitted" and FrameModuleSystem.find_fitted("raptor_stride_drive", "leg") >= 0, "F: a RAPTOR frame preset fits the RAPTOR factory module in a leg socket")
+	_check(str(TemplateDesign.apply_frame_preset("raptor_1").get("factory", "")) == "present", "F: applying the preset again does not double the factory module")
+	var copies := 0
+	for slot in ["body", "leg", "arm_left", "arm_right"]:
+		var arr: Array = GlobalData.weapons.frame_modules.get(slot, [])
+		for id in arr:
+			if str(id) == "raptor_stride_drive":
+				copies += 1
+	_check(copies == 1, "F: the factory module is on the mech once")
+	_check(bool(FrameModuleSystem.unequip_at("leg", FrameModuleSystem.find_fitted("raptor_stride_drive", "leg")).get("ok", false)), "F: the factory module can be taken out like any other")
+	TemplateDesign._open = false
 
 	# E: hops follow speed. Six servos on a template lift Standard to 150, which is one more hop.
 	var six_tpl := CampaignTemplates.create("Six Servos", {"frames": {"body": {"id": "frame_body_04"}}, "parts": {}, "frame_modules": {"leg": ["stride_servo_l", "stride_servo_r", "stride_servo_l", "stride_servo_r", "stride_servo_l", "stride_servo_r"]}})

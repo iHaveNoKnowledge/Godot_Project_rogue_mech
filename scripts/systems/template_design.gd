@@ -142,7 +142,31 @@ static func apply_frame_preset(model_id: String) -> Dictionary:
 		return {"ok": false, "reason": "no_catalog_frame", "missing": missing}
 	for slot in picked:
 		GlobalData.weapons.equipped_frames[slot] = GlobalData.ensure_frame_data_schema(picked[slot].duplicate(true), slot)
-	return {"ok": true, "reason": "", "slots": picked.keys()}
+	var factory := _install_factory_module(model_id)
+	return {"ok": true, "reason": "", "slots": picked.keys(), "factory": factory}
+
+
+## A model's frame comes with the model's factory module (ADR 0006): a default fit in the first free socket of a
+## section that takes it. It can be taken out and swapped like any module. A module already fitted is not doubled.
+## Returns "fitted", "present" (already on the mech), "no_module" (the model has none) or "no_free_socket".
+static func _install_factory_module(model_id: String) -> String:
+	var mod_id := str(CampaignResearch.MODELS.get(model_id, {}).get("factory_module", ""))
+	if mod_id == "":
+		return "no_module"
+	FrameModuleSystem.init_slots_if_needed()
+	for slot in ["body", "leg", "arm_left", "arm_right"]:
+		if FrameModuleSystem.find_fitted(mod_id, slot) >= 0:
+			return "present"
+	var category := str(FrameModuleSystem.get_module(mod_id).get("category", ""))
+	for slot in ["body", "leg", "arm_left", "arm_right"]:
+		if not FrameModuleSystem.is_slot_compatible(category, slot):
+			continue
+		var arr: Array = GlobalData.weapons.frame_modules.get(slot, [])
+		for i in range(arr.size()):
+			if str(arr[i]) == "":
+				FrameModuleSystem.install_module(slot, i, mod_id)
+				return "fitted"
+	return "no_free_socket"
 
 
 static func _frame_entry_of_family(slot: String, family: String) -> Dictionary:

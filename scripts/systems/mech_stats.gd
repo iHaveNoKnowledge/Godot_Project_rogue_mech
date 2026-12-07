@@ -8,9 +8,9 @@ extends RefCounted
 ## (balance: stat_bonus_cap_pct), so tuning stops somewhere.
 ##   - The fielded mech: the base is its chassis (LoadoutSystem.get_chassis_stats), the bonuses are the modules
 ##     fitted in its frames.
-##   - A campaign squad: the base is its model (CampaignResearch.MODELS speed and max_load). The model's signature
-##     module is always on for its squads. A template squad uses Standard and the modules of its design.
-## A module with a "line" counts only for squads of that line. Owns no state.
+##   - A campaign squad: the base is its model (CampaignResearch.MODELS speed and max_load). The model's factory
+##     module is its default fit for its squads. A template squad uses Standard and the modules of its design.
+## Owns no state. A module counts wherever it is fitted: a factory module is only a default fit.
 ## ---------------------------------------------------------------------------
 
 
@@ -18,28 +18,23 @@ static func _balance() -> CampaignC5Balance:
 	return CampaignC5Balance.load_default()
 
 
-## The bonus share (0.15 = +15%) on one stat, from module views. `line` is the squad's model line ("" for the
-## fielded mech and for template squads): a module with a line counts only for that line.
-static func bonus_share(stat: String, modules: Array, line: String = "") -> float:
+## The bonus share (0.15 = +15%) on one stat, from module views (the cap applies).
+static func bonus_share(stat: String, modules: Array) -> float:
 	var key := stat + "_pct"
 	var total := 0.0
 	for m in modules:
-		var d: Dictionary = m
-		var mline := str(d.get("line", ""))
-		if mline != "" and mline != line:
-			continue
-		total += float((d.get("stats", {}) as Dictionary).get(key, 0.0))
+		total += float((m as Dictionary).get("stats", {}).get(key, 0.0))
 	return clampf(total, 0.0, maxf(_balance().stat_bonus_cap_pct, 0.0))
 
 
 ## Multiplier on a stat of the fielded mech (1.0 with no bonus).
 static func fielded_multiplier(stat: String) -> float:
-	return 1.0 + bonus_share(stat, FrameModuleSystem.installed_entries(), "")
+	return 1.0 + bonus_share(stat, FrameModuleSystem.installed_entries())
 
 
-## The modules a squad carries, and its line. A template squad carries the modules of its design and no line.
-## A model squad carries its model's signature module, and its model's line.
-static func squad_loadout(model_id: String, template_id: String) -> Dictionary:
+## The modules a squad carries. A template squad carries the modules of its design. A model squad carries its
+## model's factory module (its default fit).
+static func squad_modules(model_id: String, template_id: String) -> Array:
 	if template_id != "":
 		var mods: Array = []
 		var snap: Dictionary = (CampaignTemplates.get_template(template_id).get("snapshot", {}) as Dictionary)
@@ -53,15 +48,15 @@ static func squad_loadout(model_id: String, template_id: String) -> Dictionary:
 					var view := FrameModuleSystem.view(str(id))
 					if not view.is_empty():
 						mods.append(view)
-		return {"modules": mods, "line": ""}
+		return mods
 	var info: Dictionary = CampaignResearch.MODELS.get(model_id, CampaignResearch.MODELS["standard"])
-	var sig := str(info.get("signature", ""))
-	var sig_mods: Array = []
-	if sig != "":
-		var v := FrameModuleSystem.view(sig)
+	var factory := str(info.get("factory_module", ""))
+	var defaults: Array = []
+	if factory != "":
+		var v := FrameModuleSystem.view(factory)
 		if not v.is_empty():
-			sig_mods.append(v)
-	return {"modules": sig_mods, "line": str(info.get("line", ""))}
+			defaults.append(v)
+	return defaults
 
 
 ## A squad's value of a stat ("speed" or "max_load"): the base of its model (Standard for a template squad),
@@ -70,8 +65,7 @@ static func squad_stat(stat: String, model_id: String, template_id: String) -> f
 	var base_model := "standard" if template_id != "" else model_id
 	var info: Dictionary = CampaignResearch.MODELS.get(base_model, CampaignResearch.MODELS["standard"])
 	var base := float(info.get(stat, 100.0))
-	var loadout := squad_loadout(model_id, template_id)
-	return base * (1.0 + bonus_share(stat, loadout["modules"], str(loadout["line"])))
+	return base * (1.0 + bonus_share(stat, squad_modules(model_id, template_id)))
 
 
 ## Route hops per turn for a speed: one hop, plus one for every speed_per_extra_hop points.

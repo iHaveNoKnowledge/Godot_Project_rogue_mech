@@ -34,18 +34,18 @@ static func normalize_slot_name(slot: String) -> String:
 	return String(GlobalData.LEGACY_SLOT_ALIAS.get(s, s))
 
 const MODULE_CATALOG: Dictionary = {
-	# Stat modules (ADR 0006 stats direction): percentage bonuses on top of a base. "line" limits a module to
-	# squads of one model line; without it a module works anywhere.
+	# Stat modules (ADR 0006 stats direction): percentage bonuses on top of a base. A module works in any frame
+	# that has a socket for its section. A model's factory module is its default fit, not a lock.
 	"stride_servo_l": {"id": "stride_servo_l", "name": "Stride Servo (L)", "category": "leg", "tier": "military",
 		"desc": "Longer stride actuators: +10% speed.", "weight": 4.0, "effects": {}, "stats": {"speed_pct": 0.10}},
 	"stride_servo_r": {"id": "stride_servo_r", "name": "Stride Servo (R)", "category": "leg", "tier": "military",
 		"desc": "Longer stride actuators: +10% speed.", "weight": 4.0, "effects": {}, "stats": {"speed_pct": 0.10}},
 	"raptor_stride_drive": {"id": "raptor_stride_drive", "name": "RAPTOR Stride Drive", "category": "leg", "tier": "prototype",
-		"desc": "RAPTOR signature: its legs run faster: +15% speed. Works on RAPTOR squads only.", "weight": 6.0,
-		"line": "raptor", "effects": {}, "stats": {"speed_pct": 0.15}},
+		"desc": "RAPTOR factory module: its legs run faster: +15% speed.", "weight": 6.0,
+		"effects": {}, "stats": {"speed_pct": 0.15}},
 	"bastion_plate_servos": {"id": "bastion_plate_servos", "name": "BASTION Plate Servos", "category": "body", "tier": "prototype",
-		"desc": "BASTION signature: servo-assisted plating carries more: +20% load. Works on BASTION squads only.", "weight": 9.0,
-		"line": "bastion", "effects": {}, "stats": {"max_load_pct": 0.20}},
+		"desc": "BASTION factory module: servo-assisted plating carries more: +20% load.", "weight": 9.0,
+		"effects": {}, "stats": {"max_load_pct": 0.20}},
 	"v8_twin_turbo": {
 		"id": "v8_twin_turbo",
 		"name": "Twin-Turbo Kinetic Pump",
@@ -544,7 +544,6 @@ static func view(module_id: String) -> Dictionary:
 		"color": m.get("rarity_color", Color(0.2, 0.7, 1.0)),
 		"effects": m.get("effects", {}),
 		"stats": m.get("stats", {}),
-		"line": str(m.get("line", "")),
 	}
 
 

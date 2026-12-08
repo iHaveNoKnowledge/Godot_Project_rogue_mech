@@ -15,6 +15,13 @@ extends RefCounted
 ## ---------------------------------------------------------------------------
 
 const STANDARD := "standard"
+const FrameModuleSystem = preload("res://scripts/systems/frame_module_system.gd")
+
+## Data cores to research one module blueprint (PROVISIONAL).
+const BLUEPRINT_CORE_COST := 1
+
+## Genuine (level 2) modules can only be fabricated from a blueprint the base owns. Owned blueprints: module ids.
+static var _blueprints: Array = []
 
 ## model id -> {name, line, tier, cost}. Tier 0 is Standard; cost is data cores.
 ## Each model has base stats (its identity, ADR 0006 stats direction, PROVISIONAL): speed on the Standard = 100
@@ -84,6 +91,7 @@ static var _unlocked: Array = [STANDARD]
 
 static func reset() -> void:
 	_unlocked = [STANDARD]
+	_blueprints = []
 
 
 static func is_unlocked(model_id: String) -> bool:
@@ -125,7 +133,52 @@ static func research(model_id: String) -> Dictionary:
 	if not GlobalData.currency.try_spend_data_cores(cost):
 		return {"ok": false, "reason": "insufficient_data_cores", "cost": cost}
 	_unlocked.append(model_id)
+	# A model's factory module comes with its blueprint (its genuine copy is known from the start of the line).
+	_grant_blueprint(str(MODELS[model_id].get("factory_module", "")))
 	return {"ok": true, "reason": "", "model_id": model_id, "cost": cost}
+
+
+static func _grant_blueprint(module_id: String) -> void:
+	if module_id != "" and not _blueprints.has(module_id) and FrameModuleSystem.MODULE_CATALOG.has(module_id):
+		_blueprints.append(module_id)
+
+
+## True when the base owns the blueprint of this module.
+static func has_blueprint(module_id: String) -> bool:
+	return _blueprints.has(module_id)
+
+
+static func blueprints() -> Array:
+	return _blueprints.duplicate()
+
+
+## True for a genuine (level 2) module. Generic (level 1) modules are bought or salvaged, with no blueprint.
+static func is_genuine(module_id: String) -> bool:
+	return int(FrameModuleSystem.get_module(module_id).get("level", 1)) >= 2
+
+
+## Researches a module's blueprint for BLUEPRINT_CORE_COST data cores.
+static func research_blueprint(module_id: String) -> Dictionary:
+	if not FrameModuleSystem.MODULE_CATALOG.has(module_id):
+		return {"ok": false, "reason": "unknown_module"}
+	if has_blueprint(module_id):
+		return {"ok": false, "reason": "already_owned"}
+	if not GlobalData.currency.try_spend_data_cores(BLUEPRINT_CORE_COST):
+		return {"ok": false, "reason": "insufficient_data_cores", "cost": BLUEPRINT_CORE_COST}
+	_blueprints.append(module_id)
+	return {"ok": true, "reason": "", "module_id": module_id, "cost": BLUEPRINT_CORE_COST}
+
+
+## Makes a genuine module from its blueprint into the module inventory. Generic modules are not fabricated here.
+static func fabricate_genuine(module_id: String) -> Dictionary:
+	if not FrameModuleSystem.MODULE_CATALOG.has(module_id):
+		return {"ok": false, "reason": "unknown_module"}
+	if not is_genuine(module_id):
+		return {"ok": false, "reason": "not_genuine"}
+	if not has_blueprint(module_id):
+		return {"ok": false, "reason": "no_blueprint"}
+	GlobalData.weapons.module_inventory.append(module_id)
+	return {"ok": true, "reason": "", "module_id": module_id}
 
 
 ## Full mech HP of a model (frame + armour).
@@ -148,11 +201,16 @@ static func default_model() -> String:
 
 
 static func serialize() -> Dictionary:
-	return {"unlocked": _unlocked.duplicate()}
+	return {"unlocked": _unlocked.duplicate(), "blueprints": _blueprints.duplicate()}
 
 
 static func deserialize(data: Variant) -> void:
 	reset()
+	if data is Dictionary and (data as Dictionary).get("blueprints") is Array:
+		for b in (data as Dictionary)["blueprints"]:
+			var bid := str(b)
+			if FrameModuleSystem.MODULE_CATALOG.has(bid) and not _blueprints.has(bid):
+				_blueprints.append(bid)
 	if not (data is Dictionary) or not ((data as Dictionary).get("unlocked") is Array):
 		return
 	var out: Array = [STANDARD]

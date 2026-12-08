@@ -174,6 +174,22 @@ func _ready() -> void:
 	_check(TemplateDesign.factory_for_frame_type("Thanatos Frame") == "thanatos_core_servo", "K: a Thanatos body brings the core servo as its factory module")
 	_check(CampaignResearch.mech_hp("thanatos_1") == 150 + 210, "K: THANATOS mech HP = frame 150 + line armour 210 (%d)" % CampaignResearch.mech_hp("thanatos_1"))
 	_check(FrameModuleSystem.view("thanatos_core_servo").get("slot", "") == "body", "K: the core servo is a body module")
+	# L: genuine modules need a blueprint; generic ones do not. Researching a model grants its factory blueprint.
+	CampaignResearch.reset()
+	GlobalData.weapons.module_inventory = []
+	GlobalData.currency.data_cores = 10
+	_check(CampaignResearch.is_genuine("stride_servo_l") and not CampaignResearch.is_genuine("stride_servo_basic_l"), "L: genuine is level 2, generic is level 1")
+	_check(CampaignResearch.fabricate_genuine("stride_servo_l")["reason"] == "no_blueprint", "L: a genuine module without its blueprint is refused")
+	_check(CampaignResearch.research_blueprint("stride_servo_l")["ok"] and GlobalData.currency.data_cores == 9, "L: researching a blueprint spends data cores")
+	_check(CampaignResearch.research_blueprint("stride_servo_l")["reason"] == "already_owned", "L: a blueprint is researched once")
+	_check(CampaignResearch.fabricate_genuine("stride_servo_l")["ok"] and FrameModuleSystem.owned_count("stride_servo_l") == 1, "L: with the blueprint a genuine module is fabricated into the inventory")
+	_check(CampaignResearch.fabricate_genuine("stride_servo_basic_l")["reason"] == "not_genuine", "L: generic modules are not fabricated")
+	CampaignResearch.research("raptor_1")
+	_check(CampaignResearch.has_blueprint("raptor_stride_drive"), "L: researching RAPTOR grants its factory blueprint")
+	var saved := CampaignResearch.serialize()
+	CampaignResearch.reset()
+	CampaignResearch.deserialize(saved)
+	_check(CampaignResearch.has_blueprint("stride_servo_l") and CampaignResearch.has_blueprint("raptor_stride_drive"), "L: blueprints survive a save and load")
 	TemplateDesign._open = false
 
 	# E: hops follow speed. Six servos on a template lift Standard to 150, which is one more hop.

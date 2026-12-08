@@ -192,14 +192,14 @@ func _fist() -> WeaponPart:
 		_fist_weapon = WeaponPart.new()
 		_fist_weapon.weapon_name = "Bare Fist"
 		_fist_weapon.weapon_type = WeaponPart.WeaponType.MELEE
-		_fist_weapon.range_distance = 4.5
-		_fist_weapon.damage = 18.0
 		_fist_weapon.damage = FIST_DAMAGE
 		_fist_weapon.fire_rate = FIST_FIRE_INTERVAL
 		_fist_weapon.impact = FIST_IMPACT
 		_fist_weapon.max_ammo = 0
 		_fist_weapon.ammo_per_shot = 0
-		_fist_weapon.range_distance = 3.0
+		# Reach a few metres out, close to the heat blade, so a punch lands on an enemy that
+		# is still in range rather than only one that has closed to arm's length.
+		_fist_weapon.range_distance = 5.0
 	return _fist_weapon
 
 
@@ -2136,7 +2136,12 @@ func _check_melee_hit(mecha: Node3D, direction: Vector3, damage: float, weapon: 
 		if tip.is_finite():
 			contact_pos.y = tip.y # the spark sits at the height the striking arm reached
 		var contact_normal := Vector3(-aim2.x, 0.25, -aim2.y).normalized()
-		EffectManager.spawn_hit_spark(contact_pos, contact_normal, melee_type, direction, 1.6 if (is_pile and is_loaded_blast) else 1.0)
+		var spark_scale := 1.0 + clampf(damage / 60.0, 0.0, 1.0) * 0.6
+		if is_pile and is_loaded_blast:
+			spark_scale = 1.6
+		EffectManager.spawn_hit_spark(contact_pos, contact_normal, melee_type, direction, spark_scale)
+		if not is_pile:
+			spawn_blunt_impact_fx(enemy.get_tree(), contact_pos, damage)
 
 		if is_pile and is_loaded_blast:
 			_apply_pile_hitstop()
@@ -2158,6 +2163,17 @@ func _check_melee_hit(mecha: Node3D, direction: Vector3, damage: float, weapon: 
 	elif mecha.get("is_player_driven") == true:
 		# A landed hit kicks the camera; the player's own strikes only.
 		shake_camera_on_hit(get_tree(), damage)
+
+
+## Visible punch/blow impact: a bright shock ring at the contact point plus a burst of armour
+## shards, so a landed blunt hit reads at a glance. Scales up with the damage dealt.
+static func spawn_blunt_impact_fx(tree: SceneTree, pos: Vector3, damage: float) -> void:
+	if tree == null:
+		return
+	var power := clampf(damage / 40.0, 0.4, 1.4)
+	EffectFactory.spawn_expanding_ring(tree, pos, Color(1.0, 0.9, 0.6),
+		Vector3.ONE * 0.15, Vector3(1.0, 0.6, 1.0) * (0.9 + power * 0.5), 0.2)
+	EffectFactory.spawn_armor_shatter_debris(tree, pos, int(round(4 + 6 * power)), 0.1, Color(0.82, 0.8, 0.74))
 
 
 ## Camera kick for a melee strike that lands, scaled by its damage: a fist taps, a blade or pile hits harder.

@@ -99,3 +99,5 @@ fi
 "$GODOT_EXE" --headless "res://test/unit/attack_pose_hold_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/rocket_bazooka_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/hit_and_step_shake_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/punch_impact_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/chase_direct_close_verify.tscn"

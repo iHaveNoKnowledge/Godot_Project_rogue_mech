@@ -320,9 +320,9 @@ func _build_world() -> void:
 	AtmosphereScript.grade_environment(env)
 	# Moderate bloom: only HDR emissive effects (contact sparks) glow.
 	env.glow_enabled = true
-	env.glow_intensity = 0.8
+	env.glow_intensity = 0.9
 	env.glow_bloom = 0.1
-	env.glow_hdr_threshold = 1.2
+	env.glow_hdr_threshold = 2.0  # only the HDR sparks pass; the white mech and floor stay un-bloomed
 	env.glow_hdr_scale = 2.0
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
 	var world_env := WorldEnvironment.new()

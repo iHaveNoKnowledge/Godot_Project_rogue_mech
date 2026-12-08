@@ -782,11 +782,10 @@ func _on_destroyed() -> void:
 
 
 func _on_armor_broken(slot_name: String) -> void:
+	# Breaking the body armor does not end the fight: the frame still has HP, and the health
+	# system destroys the dummy when the body frame (or the whole frame) is gone. Declaring it
+	# dead here left the frame at 36 HP and rejected every later punch.
 	if slot_name == "body":
-		if health_system and "layout" in health_system and health_system.layout == EnemyHealth.Layout.SIMPLE:
-			health_system.set("is_destroyed", true)
-			if health_system.has_signal("mecha_destroyed"):
-				health_system.mecha_destroyed.emit()
 		EffectManager.spawn_explosion(global_position + Vector3(0, 1.5, 0))
 
 

@@ -71,6 +71,7 @@ fi
 "$GODOT_EXE" --headless "res://test/unit/heavy_frame_fixes_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/standard_leg_pelvis_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/leg_unit_models_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/leg_two_bone_ik_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/armor_frame_fit_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/skinned_armor_follow_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/hangar_skinned_frame_verify.tscn"
@@ -91,3 +92,5 @@ fi
 "$GODOT_EXE" --headless "res://test/unit/legs_decoupled_gate_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/valkyrion_frame_type_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/run_touchdown_audio_verify.tscn"
+
+"$GODOT_EXE" --headless "res://test/unit/enemy_punch_damage_verify.tscn"

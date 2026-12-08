@@ -94,3 +94,4 @@ fi
 "$GODOT_EXE" --headless "res://test/unit/run_touchdown_audio_verify.tscn"
 
 "$GODOT_EXE" --headless "res://test/unit/enemy_punch_damage_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/rusher_disengage_no_dash_verify.tscn"

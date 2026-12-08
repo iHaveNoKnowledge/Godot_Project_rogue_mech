@@ -361,9 +361,9 @@ func _start_melee_disengage() -> void:
 	melee_phase = MeleePhase.DISENGAGE
 	melee_phase_timer = 0.32
 
-	# Rusher performs a quick backward burst/dash
-	if enemy.archetype == 0 and enemy.has_method("start_dash"):
-		enemy.start_dash(-_melee_swing_dir)
+	# No Rusher back-dash here. A dash after every attack carried the Rusher about 6 m away each
+	# cycle, so the player never got a window to punch. It steps back at walking pace and then
+	# holds its range (see _process_melee_pacing), which leaves time to close in.
 
 	# Shield Melee restores shield defense upon disengaging
 	if enemy.archetype == 4 and enemy.has_method("set_shield_up"):

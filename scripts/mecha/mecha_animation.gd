@@ -360,8 +360,13 @@ func _strip_hip_bob() -> void:
 		_shin_applied[i] = Vector3.ZERO
 
 
+## The bob moves the pelvis only on the postures that bob: standing idle (the legs are planted by the
+## solve) and the run clip (its legs carry the bob). Dashes, pulses, air, kneels and attacks keep their own
+## feet: nothing here moves them.
 func _hip_bob_active() -> bool:
-	return mecha != null and mecha.is_on_floor() and not is_kneeling and not is_core_breach
+	if mecha == null or not mecha.is_on_floor() or is_kneeling or is_core_breach:
+		return false
+	return debug_branch == "procedural_idle" or debug_branch == "clip_run"
 
 
 ## Solves the linear system A x = b (n x n, given as arrays of floats) by Gaussian elimination with partial

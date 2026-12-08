@@ -61,7 +61,9 @@ func _ready() -> void:
 	var hip_l := mecha.get_node("LegUnit/Socket_Hip_L") as Node3D
 	_check(absf(waist.position.y - 4.04) < 0.005 and absf(hip_l.position.y - 3.30) < 0.005,
 		"pelvis: waist socket on top (%.2f), hips on its flanks (%.2f)" % [waist.position.y, hip_l.position.y])
-	_check(absf((mecha.get_node("Body") as Node3D).position.y - 4.88) < 0.06, "the body rides the waist socket (4.88)")
+	# The rest height comes from the waist socket; standing, the grounding lowers the whole pelvis from it.
+	_check(absf((mecha.get_node("MechaAnimation").get("_original_body_pos") as Vector3).y - 4.88) < 0.005,
+		"the body's rest rides the waist socket (4.88)")
 	# The torso's lowest geometry (mech-local) clears the hip joints' tops (hip height + 0.2 ball radius).
 	var inv := mecha.global_transform.affine_inverse()
 	var body_low := INF
@@ -73,7 +75,9 @@ func _ready() -> void:
 		for k in 8:
 			var c: Vector3 = box.position + box.size * Vector3(k & 1, (k >> 1) & 1, (k >> 2) & 1)
 			body_low = minf(body_low, (inv * (mesh.global_transform * c)).y )
-	_check(body_low > hip_l.position.y + 0.2, "the torso clears the hip joints (lowest %.3f, hip top %.3f)" % [body_low, hip_l.position.y + 0.2])
+	# Measured where the hip joint is now (the grounding moves the hips and the torso together).
+	var hip_top: float = (inv * hip_l.global_position).y + 0.2
+	_check(body_low > hip_top, "the torso clears the hip joints (lowest %.3f, hip top %.3f)" % [body_low, hip_top])
 
 	# 2a. Heavy hands.
 	var hand := mecha.get_node_or_null("ArmLeft/ForearmLeft/FrameMesh/ManipulatorHand") as Node3D

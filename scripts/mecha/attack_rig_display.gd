@@ -381,6 +381,52 @@ func show_pivot_pose(mecha: Node3D, joints: Dictionary) -> bool:
 	return true
 
 
+## Lowest world point of the model's foot on `side` ("left"/"right") as posed now. The skinned foot meshes'
+## bind-pose boxes are carried by the foot bone's turn and move from its rest, so the point follows the pose
+## (the mesh's own bounds do not, a skinned AABB stays in the bind pose). Vector3.INF when not drawn.
+const FOOT_MESH_PREFIXES := {"left": ["Leg_L_Foot", "Leg_L_Toe"], "right": ["Leg_R_Foot", "Leg_R_Toe"]}
+const FOOT_BONES := {"left": "Bone_Foot_L", "right": "Bone_Foot_R"}
+var _foot_meshes: Dictionary = {}
+
+
+func skinned_foot_low(side: String) -> Vector3:
+	if _rig == null or not _rig.visible or _skeleton == null:
+		return Vector3.INF
+	var sk := _skeleton
+	var bone := sk.find_bone(String(FOOT_BONES[side]))
+	if bone < 0:
+		return Vector3.INF
+	var meshes: Array = _foot_meshes.get(side, [])
+	if meshes.is_empty() or not is_instance_valid(meshes[0]):
+		meshes = []
+		for mi in _rig.find_children("*", "MeshInstance3D", true, false):
+			if _name_in_prefixes(String(mi.name), FOOT_MESH_PREFIXES[side]):
+				meshes.append(mi)
+		_foot_meshes[side] = meshes
+	var carry: Transform3D = sk.get_bone_global_pose(bone) * sk.get_bone_global_rest(bone).affine_inverse()
+	var sk_inv: Transform3D = sk.global_transform.affine_inverse()
+	var low := Vector3.INF
+	for mi in meshes:
+		var mesh := mi as MeshInstance3D
+		if not is_instance_valid(mesh) or not mesh.is_visible_in_tree() or mesh.mesh == null:
+			continue
+		var to_skel: Transform3D = sk_inv * mesh.global_transform
+		var b := mesh.get_aabb()
+		for k in 8:
+			var c: Vector3 = b.position + b.size * Vector3(k & 1, (k >> 1) & 1, (k >> 2) & 1)
+			var w: Vector3 = sk.global_transform * (carry * (to_skel * c))
+			if w.y < low.y:
+				low = w
+	return low
+
+
+static func _name_in_prefixes(n: String, prefixes: Array) -> bool:
+	for pre in prefixes:
+		if n.begins_with(String(pre)):
+			return true
+	return false
+
+
 ## Authored arms: `source` is a skeleton posed by the locomotion clip itself (MechaClipRetarget's
 ## source, same rig and rests as this model). Each arm shows that pose by `w_left` / `w_right`
 ## (0 = the pivot pose, 1 = the clip's pose exactly, whole chain from the collar to the fingers).

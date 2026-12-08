@@ -2,7 +2,7 @@ extends Node
 ## HEAVY LEGS MOTION VERIFY — a mech on Heavy legs (body raised by the leg unit's waist socket) stands,
 ## walks, jumps and keeps its feet on the ground, on flat ground and on a 12 degree slope. The Standard
 ## mech runs the same routine as the reference. Every figure is measured in the running game.
-##  1. Standing: both feet plant at the same height as the Standard mech (within 3 cm).
+##  1. Standing: the Heavy soles (the drawn feet) rest on the floor (within 3 cm): the pelvis is grounded.
 ##  2. Standing: the body rides exactly the rest lift above Standard (1.039 m).
 ##  3. Walking (flat): the legs swing, the mech is on the run clip, and no foot sinks below its stance.
 ##  4. Jumping (flat): the mech leaves the ground, lands, and its feet come back to the stance height.
@@ -34,8 +34,8 @@ func _ready() -> void:
 			r["label"], r["stand_feet"], r["walk_feet_min"], r["walk_feet_max"], r["body_rest"], r["leg_swing_deg"],
 			r["on_floor_frac"], r["jump_peak"], str(r["landed"]), r["land_feet"], r["branch"]])
 
-	_check(absf(float(heavy_flat["stand_feet"]) - float(std_flat["stand_feet"])) < 0.03,
-		"standing: Heavy feet plant at the Standard height (%.3f vs %.3f)" % [heavy_flat["stand_feet"], std_flat["stand_feet"]])
+	_check(absf(float(heavy_flat["stand_sole"])) < 0.03,
+		"standing: the Heavy soles rest on the floor (%.3f m)" % float(heavy_flat["stand_sole"]))
 	_check(absf(float(heavy_flat["body_rest"]) - float(std_flat["body_rest"]) - 1.039) < 0.005,
 		"standing: body rest is 1.039 above Standard (%.3f)" % (float(heavy_flat["body_rest"]) - float(std_flat["body_rest"])))
 	_check(float(heavy_flat["leg_swing_deg"]) > 5.0 and float(std_flat["leg_swing_deg"]) > 5.0,
@@ -96,6 +96,17 @@ func _run(label: String, leg_id: String, tilt_deg: float) -> Dictionary:
 		mecha.set_drive_commands(Vector3.ZERO, Vector3.ZERO)
 		await get_tree().physics_frame
 		stand = minf(stand, minf(lf.global_position.dot(n), rf.global_position.dot(n)))
+	# The drawn feet: the lowest point of the meshes under the foot pivots, along the floor normal.
+	var stand_sole := INF
+	for foot in [lf, rf]:
+		for mi in (foot as Node3D).find_children("*", "MeshInstance3D", true, false):
+			var mesh := mi as MeshInstance3D
+			if not mesh.is_visible_in_tree() or mesh.mesh == null:
+				continue
+			var b := mesh.get_aabb()
+			for k in 8:
+				var c: Vector3 = b.position + b.size * Vector3(k & 1, (k >> 1) & 1, (k >> 2) & 1)
+				stand_sole = minf(stand_sole, (mesh.global_transform * c).dot(n))
 
 	# Walk forward for 150 frames.
 	var walk_min := INF
@@ -137,6 +148,7 @@ func _run(label: String, leg_id: String, tilt_deg: float) -> Dictionary:
 	var out := {
 		"label": label,
 		"stand_feet": stand,
+		"stand_sole": stand_sole,
 		"walk_feet_min": walk_min,
 		"walk_feet_max": walk_max,
 		"body_rest": float(anim.get("_original_body_pos").y),

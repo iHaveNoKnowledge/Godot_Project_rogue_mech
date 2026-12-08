@@ -1,8 +1,10 @@
 extends Node
-## PELVIS BOB PLANTED VERIFY — the body's bob lifts the hips with it, and the 3D leg solve keeps each foot
-## where it stood, on Standard and on Heavy legs (yawed and rolled, as they stand).
-##  1. The hips follow the body's bob (within 1 cm).
-##  2. The foot stays planted under the bob (within 3 mm).
+## PELVIS BOB VERIFY — on the run, the body's bob is carried by the pelvis: the hips and the leg unit rise
+## and fall with the body, so the torso never bobs off its legs. (Standing still the pelvis is placed by the
+## feet instead, see idle_grounding_verify.)
+##  1. The mech is on the run clip and its body bobs.
+##  2. Each hip moves exactly as the body does (within 1 cm), on Standard and on Heavy legs.
+##  3. The leg unit (the pelvis) moves with the hips.
 
 var _fails := 0
 var _checks := 0
@@ -43,28 +45,33 @@ func _measure(leg_id: String, label: String) -> void:
 	col.shape = WorldBoundaryShape3D.new()
 	ground.add_child(col)
 	add_child(ground)
-	for i in 150:
+	for i in 90:
 		await get_tree().physics_frame
 	var anim: Node = m.get_node("MechaAnimation")
 	var body := m.get_node("Body") as Node3D
 	var hip := m.get_node("LegLeft") as Node3D
-	var foot := m.get_node("LegLeft/ShinLeft/FootLeft") as Node3D
-	# Hold the settled frame and move only the body's bob by hand: the base pose stays exactly the same.
-	var rest_body := body.position.y
-	anim.call("_strip_hip_bob")
-	anim.call("_apply_hip_bob")
-	var foot0 := foot.global_position
-	var hip0 := hip.position.y
-	var hip_err := 0.0
-	var drift := 0.0
-	for bob in [0.02, -0.05, -0.1, -0.15, 0.0]:
-		anim.call("_strip_hip_bob")
-		body.position.y = rest_body + bob
-		anim.call("_apply_hip_bob")
-		hip_err = maxf(hip_err, absf((hip.position.y - hip0) - bob))
-		drift = maxf(drift, foot.global_position.distance_to(foot0))
-	_check(hip_err < 0.01, "%s: the hips follow the body bob (worst error %.4f m)" % [label, hip_err])
-	_check(drift < 0.003, "%s: the foot stays planted under the bob (drift %.4f m)" % [label, drift])
+	var unit := m.get_node("LegUnit") as Node3D
+	var body_rest: float = (anim.get("_original_body_pos") as Vector3).y
+	var hip_rest: float = (anim.get("_original_leg_left_pos") as Vector3).y
+	var worst := 0.0
+	var unit_worst := 0.0
+	var lo := INF
+	var hi := -INF
+	var on_run := 0
+	for i in 150:
+		m.set_drive_commands(Vector3(0, 0, -1), Vector3.ZERO)
+		await get_tree().physics_frame
+		if i < 40 or String(anim.get("debug_branch")) != "clip_run":
+			continue
+		on_run += 1
+		var bob := body.position.y - body_rest
+		lo = minf(lo, bob)
+		hi = maxf(hi, bob)
+		worst = maxf(worst, absf((hip.position.y - hip_rest) - bob))
+		unit_worst = maxf(unit_worst, absf(unit.position.y - bob))
+	_check(on_run > 30 and hi - lo > 0.01, "%s: the mech runs on the clip and its body bobs (%d frames, range %.3f)" % [label, on_run, hi - lo])
+	_check(worst < 0.01, "%s: the hips follow the body's bob (worst %.4f m)" % [label, worst])
+	_check(unit_worst < 0.01, "%s: the leg unit rides with the hips (worst %.4f m)" % [label, unit_worst])
 	m.queue_free()
 	await get_tree().process_frame
 

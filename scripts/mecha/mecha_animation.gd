@@ -358,6 +358,9 @@ func _strip_hip_bob() -> void:
 		_hip_applied[i] = 0.0
 		_thigh_applied[i] = Vector3.ZERO
 		_shin_applied[i] = Vector3.ZERO
+	if body_mesh != null and is_equal_approx(body_mesh.position.y, _body_written):
+		body_mesh.position.y -= _body_applied
+	_body_applied = 0.0
 
 
 ## The bob moves the pelvis only on the postures that bob: standing idle (the legs are planted by the
@@ -479,13 +482,141 @@ func _apply_hip_bob() -> void:
 				var sol := _solve_leg_plant(leg, shin, foot, target)
 				dt = sol[0]
 				ds = sol[1]
-		leg.rotation = leg.rotation  # keep the solved pose
 		_hip_applied[i] = d
-		_hip_written[i] = leg.position.y
 		_thigh_applied[i] = dt
-		_thigh_written[i] = leg.rotation
 		_shin_applied[i] = ds
+	_ground_pelvis()
+	for i in 2:
+		var nodes := _leg_nodes(i)
+		var leg := nodes[0] as Node3D
+		var shin := nodes[1] as Node3D
+		if leg == null or shin == null:
+			continue
+		_hip_written[i] = leg.position.y
+		_thigh_written[i] = leg.rotation
 		_shin_written[i] = shin.rotation
+	if body_mesh != null:
+		_body_written = body_mesh.position.y
+	_sync_leg_unit(_applied_leg_yaw)
+
+
+# ─── Pelvis grounding (standing idle) ──────────────────────────────────────
+# The legs' pose decides how high the pelvis stands: each frame the lowest point of each foot (its real
+# meshes; on a skinned frame, the model's foot as posed) is found, the floor under it is ray-cast, and the
+# pelvis (hips, leg unit, body, and the arms and head on the body's sockets) moves down (or up) until the
+# lower foot rests on the floor. The other foot is then set down by the leg solve. No height is typed in:
+# any leg unit, any frame height, any stance stands on the floor.
+const GROUND_MAX_SHIFT := 1.5      # world metres; a larger gap is a fall, not a stance
+const GROUND_RAY_UP := 2.0
+const GROUND_RAY_DOWN := 3.0
+var _body_applied: float = 0.0
+var _body_written: float = NAN
+var _foot_mesh_cache: Array = [[], []]
+var _foot_cache_frames: int = 0
+
+
+func _ground_active() -> bool:
+	return mecha != null and mecha.is_on_floor() and not is_kneeling and not is_core_breach 		and debug_branch == "procedural_idle"
+
+
+## Visible meshes under a foot pivot (frame and armour), cached and refreshed every 30 frames or when one
+## is gone.
+func _foot_meshes(i: int, foot: Node3D) -> Array:
+	var cache: Array = _foot_mesh_cache[i]
+	var stale := cache.is_empty() or _foot_cache_frames > 30
+	for mi in cache:
+		if not is_instance_valid(mi):
+			stale = true
+			break
+	if stale:
+		cache = foot.find_children("*", "MeshInstance3D", true, false)
+		_foot_mesh_cache[i] = cache
+	return cache
+
+
+## Lowest world point of a pivot-drawn foot, or Vector3.INF when nothing under the foot pivot is drawn.
+func _pivot_foot_low(i: int, foot: Node3D) -> Vector3:
+	var low := Vector3.INF
+	for mi in _foot_meshes(i, foot):
+		var mesh := mi as MeshInstance3D
+		if not is_instance_valid(mesh) or not mesh.is_visible_in_tree() or mesh.mesh == null:
+			continue
+		var t := mesh.global_transform
+		var b := mesh.get_aabb()
+		for k in 8:
+			var w: Vector3 = t * (b.position + b.size * Vector3(k & 1, (k >> 1) & 1, (k >> 2) & 1))
+			if w.y < low.y:
+				low = w
+	return low
+
+
+func _ground_below(at: Vector3) -> float:
+	var world := mecha.get_world_3d()
+	if world == null:
+		return NAN
+	var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * GROUND_RAY_UP, at + Vector3.DOWN * GROUND_RAY_DOWN)
+	q.collision_mask = 2
+	q.exclude = [mecha.get_rid()]
+	var hit := world.direct_space_state.intersect_ray(q)
+	return NAN if hit.is_empty() else float((hit["position"] as Vector3).y)
+
+
+func _ground_pelvis() -> void:
+	_foot_cache_frames += 1
+	if _foot_cache_frames > 31:
+		_foot_cache_frames = 0
+	if not _ground_active() or body_mesh == null:
+		return
+	var skinned_posed := false
+	var lows: Array = [Vector3.INF, Vector3.INF]
+	var pivot_drawn: Array = [false, false]
+	for i in 2:
+		var foot := (foot_left if i == 0 else foot_right) as Node3D
+		if foot == null:
+			return
+		var low := _pivot_foot_low(i, foot)
+		if low.is_finite():
+			pivot_drawn[i] = true
+		elif attack_display != null and is_instance_valid(attack_display):
+			# A skinned leg: pose the model from this frame's pivots first, so its foot is measured now.
+			if not skinned_posed:
+				attack_display.call("show_pivot_pose", mecha, _build_joints_dict())
+				skinned_posed = true
+			low = attack_display.call("skinned_foot_low", "left" if i == 0 else "right")
+		lows[i] = low
+	var clear: Array = [INF, INF]
+	for i in 2:
+		var low: Vector3 = lows[i]
+		if not low.is_finite():
+			return
+		var g := _ground_below(low)
+		if is_nan(g):
+			return
+		clear[i] = low.y - g
+	var lower := 0 if float(clear[0]) <= float(clear[1]) else 1
+	var shift: float = float(clear[lower])
+	if absf(shift) > GROUND_MAX_SHIFT:
+		return
+	var sc := mecha.global_transform.basis.get_scale().y
+	var local_shift := shift / maxf(sc, 0.0001)
+	body_mesh.position.y -= local_shift
+	_body_applied -= local_shift
+	for i in 2:
+		var leg := _leg_nodes(i)[0] as Node3D
+		if leg != null:
+			leg.position.y -= local_shift
+			_hip_applied[i] = float(_hip_applied[i]) - local_shift
+	# The other foot: set it down with the leg solve (pivot-drawn legs; a skinned leg is drawn by the model).
+	var other := 1 - lower
+	var rest: float = float(clear[other]) - shift
+	if rest > 0.003 and pivot_drawn[other]:
+		var nodes := _leg_nodes(other)
+		var leg := nodes[0] as Node3D
+		var shin := nodes[1] as Node3D
+		var foot := (foot_left if other == 0 else foot_right) as Node3D
+		var sol := _solve_leg_plant(leg, shin, foot, foot.global_position + Vector3.DOWN * rest)
+		_thigh_applied[other] = (_thigh_applied[other] as Vector3) + (sol[0] as Vector3)
+		_shin_applied[other] = (_shin_applied[other] as Vector3) + (sol[1] as Vector3)
 
 
 func _sync_leg_unit(yaw: float) -> void:

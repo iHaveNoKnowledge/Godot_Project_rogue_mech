@@ -3,7 +3,7 @@ extends Node
 ## planted foot planted when the hip rises, and clamps out-of-reach targets.
 ##  1. Reachable targets: the forward kinematics of the solved angles lands on the target (within 1 mm).
 ##  2. The rest leg (foot straight below the hip at full length) solves to a straight leg (within 0.03 rad).
-##  3. A hip rise of 0.2 m bends the knee (the shin turns back) and keeps the ankle where it was (1 mm).
+##  3. A hip drop of 0.2 m bends the knee more, a rise straightens it, and both keep the ankle where it was (1 mm).
 ##  4. An unreachable target clamps to a straight leg along the hip-to-target line.
 
 var _fails := 0
@@ -34,13 +34,16 @@ func _ready() -> void:
 	_check(absf(rest.x) < 0.03 and absf(rest.y) < 0.03, "the rest leg solves to a straight leg (%.4f, %.4f)" % [rest.x, rest.y])
 
 	var foot_u := 0.0
-	var foot_v := L1 + L2 - 0.1
+	var foot_v := L1 + L2 - 0.3
+	var rest_knee := LegTwoBoneIK.solve(foot_u, foot_v, L1, L2)
+	var dropped := LegTwoBoneIK.planted_for_hip_rise(foot_u, foot_v, -0.2, L1, L2)
 	var risen := LegTwoBoneIK.planted_for_hip_rise(foot_u, foot_v, 0.2, L1, L2)
-	var ankle_at := LegTwoBoneIK.ankle(risen.x, risen.y, L1, L2)
-	# The ankle must stay at the foot's place relative to the ground: the hip rose 0.2, so from the hip the
-	# foot is 0.2 further down than the rest offset (foot_v), which the solver was asked to reach.
-	_check(ankle_at.distance_to(Vector2(foot_u, foot_v - 0.2)) < 0.001, "a risen hip keeps the ankle on its target (error %.5f m)" % ankle_at.distance_to(Vector2(foot_u, foot_v - 0.2)))
-	_check(risen.y < -0.05, "a risen hip bends the knee (shin relative %.3f rad)" % risen.y)
+	var at_dropped := LegTwoBoneIK.ankle(dropped.x, dropped.y, L1, L2)
+	var at_risen := LegTwoBoneIK.ankle(risen.x, risen.y, L1, L2)
+	_check(at_dropped.distance_to(Vector2(foot_u, foot_v - 0.2)) < 0.001 and at_risen.distance_to(Vector2(foot_u, foot_v + 0.2)) < 0.001,
+		"a hip drop or rise keeps the ankle in place (errors %.5f, %.5f m)" % [at_dropped.distance_to(Vector2(foot_u, foot_v - 0.2)), at_risen.distance_to(Vector2(foot_u, foot_v + 0.2))])
+	_check(dropped.y < rest_knee.y - 0.05, "a hip drop bends the knee (shin %.3f from %.3f rad)" % [dropped.y, rest_knee.y])
+	_check(risen.y > rest_knee.y + 0.05, "a hip rise straightens the knee (shin %.3f from %.3f rad)" % [risen.y, rest_knee.y])
 
 	var far := LegTwoBoneIK.solve(0.0, 10.0, L1, L2)
 	var far_f := LegTwoBoneIK.ankle(far.x, far.y, L1, L2)

@@ -30,8 +30,8 @@ static func ankle(thigh: float, shin_rel: float, l1: float, l2: float) -> Vector
 	return knee + Vector2(sin(s), cos(s)) * l2
 
 
-## The angles that keep the foot where it stands when the hip rises (positive `hip_rise`, the mech's
-## +Y). The foot's rest position is `foot_u`, `foot_v` below the rest hip; with the hip raised, the foot
-## is that much further down from the hip, so the leg bends to hold it.
+## The angles that keep the foot where it stands when the hip moves up by `hip_rise` (the mech's +Y). The
+## foot is fixed in the world, so from the hip it is that much further down: the leg straightens for a
+## rise, and bends for a drop (negative `hip_rise`).
 static func planted_for_hip_rise(foot_u: float, foot_v: float, hip_rise: float, l1: float, l2: float) -> Vector2:
-	return solve(foot_u, foot_v - hip_rise, l1, l2)
+	return solve(foot_u, foot_v + hip_rise, l1, l2)

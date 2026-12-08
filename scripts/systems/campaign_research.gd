@@ -15,10 +15,39 @@ extends RefCounted
 ## ---------------------------------------------------------------------------
 
 const STANDARD := "standard"
+
+## Frame type names (the hangar's frame type strings) for each frame family.
+const FRAME_TYPE_NAMES := {
+	"standard": ["Standard Frame"],
+	"medium": ["Medium Frame", "High-Mobility"],
+	"heavy": ["Heavy Frame"],
+	"thanatos": ["Thanatos Frame"],
+}
+
+
+## The model a frame type stands for ("" when unknown): Standard, RAPTOR (Medium), BASTION (Heavy), THANATOS.
+static func model_for_frame_type(frame_type: String) -> String:
+	var family := ""
+	for f in FRAME_TYPE_NAMES:
+		if frame_type in FRAME_TYPE_NAMES[f]:
+			family = str(f)
+	match family:
+		"heavy":
+			return "bastion_1"
+		"medium":
+			return "raptor_1"
+		"standard":
+			return "standard"
+		"thanatos":
+			return "thanatos_1"
+	return ""
 const FrameModuleSystem = preload("res://scripts/systems/frame_module_system.gd")
 
 ## Data cores to research one module blueprint (PROVISIONAL).
 const BLUEPRINT_CORE_COST := 1
+
+## The generic counterpart of a genuine module (a drop without its blueprint becomes this).
+const GENERIC_COUNTERPART := {"stride_servo_l": "stride_servo_basic_l", "stride_servo_r": "stride_servo_basic_r"}
 
 ## Genuine (level 2) modules can only be fabricated from a blueprint the base owns. Owned blueprints: module ids.
 static var _blueprints: Array = []
@@ -167,6 +196,16 @@ static func research_blueprint(module_id: String) -> Dictionary:
 		return {"ok": false, "reason": "insufficient_data_cores", "cost": BLUEPRINT_CORE_COST}
 	_blueprints.append(module_id)
 	return {"ok": true, "reason": "", "module_id": module_id, "cost": BLUEPRINT_CORE_COST}
+
+
+## The module salvage or loot gives for a dropped module. A genuine module needs its blueprint: without it the drop
+## becomes its generic counterpart, or "" when there is none (nothing is given).
+static func loot_module_id(module_id: String) -> String:
+	if not FrameModuleSystem.MODULE_CATALOG.has(module_id):
+		return ""
+	if not is_genuine(module_id) or has_blueprint(module_id):
+		return module_id
+	return str(GENERIC_COUNTERPART.get(module_id, ""))
 
 
 ## Makes a genuine module from its blueprint into the module inventory. Generic modules are not fabricated here.

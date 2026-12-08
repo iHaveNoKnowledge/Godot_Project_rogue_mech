@@ -489,6 +489,32 @@ static func set_model(force_id: String, model_id: String) -> Dictionary:
 	return {"ok": true, "reason": "model_changed", "cost": cost, "model_id": model_id}
 
 
+## Every source a squad can be changed to, for the picker: unlocked models, then saved templates.
+## Each entry: {kind: "model"|"template", id, label, selected}. Templates show the line they are built on.
+static func source_options(force_id: String) -> Array:
+	var out: Array = []
+	var tid := template_of(force_id)
+	var cost := int(CampaignC5Balance.load_default().model_switch_cost_per_pilot)
+	for m in CampaignResearch.get_unlocked():
+		var info: Dictionary = CampaignResearch.MODELS[str(m)]
+		out.append({"kind": "model", "id": str(m), "label": "MODEL: %s  (%d cr per pilot)" % [str(info["name"]), cost],
+			"selected": tid == "" and model_of(force_id) == str(m)})
+	for t in CampaignTemplates.list():
+		var td: Dictionary = t
+		var tplid := str(td.get("id", ""))
+		var line := str(CampaignResearch.MODELS.get(CampaignTemplates.line_model(tplid), {}).get("name", "Standard"))
+		out.append({"kind": "template", "id": tplid, "label": "TEMPLATE: %s  (%s line)" % [str(td.get("name", tplid)), line],
+			"selected": tid == tplid})
+	return out
+
+
+## Changes a squad to the picked source (a model or a template). Same rules as set_model and set_template.
+static func set_source(force_id: String, kind: String, id: String) -> Dictionary:
+	if kind == "template":
+		return set_template(force_id, id)
+	return set_model(force_id, id)
+
+
 ## Changes a squad to a saved template. Same rules as set_model; the template's HP is used.
 static func set_template(force_id: String, template_id: String) -> Dictionary:
 	if not CampaignPlayerForce.has_detachment(force_id):

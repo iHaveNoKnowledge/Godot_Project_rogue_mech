@@ -185,12 +185,14 @@ func _on_pickup_body_entered(body: Node3D, pickup: Area3D) -> void:
 			var item_name: String = str(loot_data.get("name", "Fuel Canister"))
 			GlobalData.board.run_notice = "Collected %s x%d (Use in Inventory to refuel Convoy)" % [item_name, amount]
 		"module":
-			var mod_id: String = str(loot_data.get("module_id", ""))
-			if mod_id != "" and FrameModuleSystem.MODULE_CATALOG.has(mod_id):
+			var mod_id: String = CampaignResearch.loot_module_id(str(loot_data.get("module_id", "")))
+			if mod_id != "":
 				GlobalData.weapons.module_inventory.append(mod_id)
 				var mod_info = FrameModuleSystem.get_module(mod_id)
 				var mod_name: String = str(mod_info.get("name", mod_id))
 				GlobalData.board.run_notice = "Acquired Inner Frame Module: %s!" % mod_name
+			else:
+				GlobalData.board.run_notice = "A genuine module with no blueprint is useless to you."
 				if AudioManager:
 					AudioManager.play_sfx("pickup_ammo", global_position, 1.3)
 	pickup.queue_free()
@@ -224,8 +226,8 @@ func collect_convoy_tagged_loot() -> Array:
 					if not inst.is_empty() and ArmorSystem.get_armor_instance(str(inst.get("uid", ""))).is_empty():
 						GlobalData.weapons.armor_inventory.append(inst)
 				"module":
-					var mod_id: String = str(loot_data.get("module_id", ""))
-					if mod_id != "" and FrameModuleSystem.MODULE_CATALOG.has(mod_id):
+					var mod_id: String = CampaignResearch.loot_module_id(str(loot_data.get("module_id", "")))
+					if mod_id != "":
 						GlobalData.weapons.module_inventory.append(mod_id)
 			node.queue_free()
 	return salvaged_weapons

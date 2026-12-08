@@ -545,7 +545,7 @@ static func default_mech_name(slot: int) -> String:
 	var body = GlobalData.weapons.equipped_frames.get("body", {})
 	var model := ""
 	if body is Dictionary and not (body as Dictionary).is_empty():
-		model = TemplateDesign.model_for_frame_type(str((body as Dictionary).get("type", "")))
+		model = CampaignResearch.model_for_frame_type(str((body as Dictionary).get("type", "")))
 	if model == "":
 		return "Mech %02d" % slot
 	return "%s %02d" % [str(CampaignResearch.MODELS[model].get("name", "Mech")), slot]

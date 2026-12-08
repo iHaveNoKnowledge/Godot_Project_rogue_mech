@@ -38,7 +38,7 @@ func update() -> void:
 
 	for slot in GlobalData.weapons.equipped_frames:
 		var f = GlobalData.weapons.equipped_frames[slot]
-		var max_fhp = float(f.get("hp", 0.0)) + LoadoutSystem.get_frame_upgrade_hp_bonus()
+		var max_fhp = float(f.get("hp", 0.0)) + LoadoutSystem.get_frame_upgrade_hp_bonus() + LoadoutSystem.get_frame_set_hp_bonus(slot)
 		total_frame_weight += float(f.get("weight", 0.0))
 		total_max_frame_hp += max_fhp
 		var dur := 1.0 - clampf(GlobalData.weapons.part_damage.get(slot + "_frame", 0.0), 0.0, 1.0)

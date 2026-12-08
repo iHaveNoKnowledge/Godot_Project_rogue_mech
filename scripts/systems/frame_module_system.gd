@@ -37,6 +37,10 @@ const MODULE_CATALOG: Dictionary = {
 	# Stat modules (ADR 0006 stats direction): percentage bonuses on top of a base. A module works in any frame
 	# that has a socket for its section. A model's factory module is its default fit, not a lock.
 	# "level" is the module's own grade (1 generic, 2 genuine from a blueprint). Each grade is its own catalog entry.
+	"weapon_sight_mount": {"id": "weapon_sight_mount", "name": "Sight Mount", "category": "weapon", "tier": "military", "level": 1,
+		"desc": "A mount on a weapon. Its effect is not wired yet.", "weight": 1.0, "effects": {}, "stats": {}},
+	"backpack_cargo_rack": {"id": "backpack_cargo_rack", "name": "Cargo Rack", "category": "backpack", "tier": "military", "level": 1,
+		"desc": "A cargo rack on the backpack: +8% load.", "weight": 2.0, "effects": {}, "stats": {"max_load_pct": 0.08}},
 	"stride_servo_l": {"id": "stride_servo_l", "name": "Stride Servo (L)", "category": "leg", "tier": "military", "level": 2,
 		"desc": "Longer stride actuators: +10% speed.", "weight": 4.0, "effects": {}, "stats": {"speed_pct": 0.10}},
 	"stride_servo_r": {"id": "stride_servo_r", "name": "Stride Servo (R)", "category": "leg", "tier": "military", "level": 2,
@@ -420,7 +424,7 @@ static func init_slots_if_needed() -> void:
 	if GlobalData == null or GlobalData.weapons == null:
 		return
 	var modules: Dictionary = GlobalData.weapons.frame_modules
-	var all_slots := ["body", "arm_left", "arm_right", "leg"]
+	var all_slots := ["body", "arm_left", "arm_right", "leg", "backpack", "weapon_left", "weapon_right"]
 	for slot in all_slots:
 		var target_count: int = get_socket_count(slot)
 		if not modules.has(slot) or not (modules[slot] is Array):
@@ -438,6 +442,15 @@ static func init_slots_if_needed() -> void:
 
 static func get_socket_count(slot: String) -> int:
 	var norm := normalize_slot_name(slot)
+	# A weapon hosts the modules its resource declares (module_sockets, default 1) while it is held in that hand.
+	if norm == "weapon_left" or norm == "weapon_right":
+		return _weapon_socket_count(norm)
+	# The backpack has module sockets only while one is equipped; its item may give its own count (module_slots).
+	if norm == "backpack":
+		var bp: Variant = GlobalData.weapons.equipped_backpack if GlobalData and GlobalData.weapons else {}
+		if bp is Dictionary and not (bp as Dictionary).is_empty():
+			return int((bp as Dictionary).get("module_slots", 2))
+		return 0
 	if GlobalData and GlobalData.weapons and ("equipped_frames" in GlobalData.weapons):
 		var frame = GlobalData.weapons.equipped_frames.get(norm, {})
 		if frame is Dictionary and not frame.is_empty():
@@ -468,6 +481,10 @@ static func is_slot_compatible(module_category: String, target_slot: String) -> 
 	var slot := normalize_slot_name(target_slot)
 	if cat == "universal":
 		return true
+	if cat == "backpack":
+		return slot == "backpack"
+	if cat == "weapon":
+		return slot == "weapon_left" or slot == "weapon_right"
 	# "head" modules now sit in the body slot (ADR 0001).
 	if cat == "head" and slot == "body":
 		return true
@@ -615,11 +632,30 @@ static func clear_placement(slot: String, socket_index: int) -> void:
 
 
 ## Every fitted module on the mech, one entry per socket (the 3D mount and the weight read these).
+static func _weapon_socket_count(hand_slot: String) -> int:
+	var hand := "left" if hand_slot == "weapon_left" else "right"
+	var uid := str(GlobalData.weapons.weapon_loadout.get(hand, ""))
+	if uid == "":
+		return 0
+	for inst in GlobalData.weapons.weapon_inventory:
+		if inst is Dictionary and str((inst as Dictionary).get("uid", "")) == uid:
+			var path := str((inst as Dictionary).get("path", ""))
+			if ResourceLoader.exists(path):
+				var res: Variant = load(path)
+				if res and "module_sockets" in res:
+					return int(res.module_sockets)
+			return 1
+	return 0
+
+
 static func installed_entries() -> Array:
 	init_slots_if_needed()
 	var out: Array = []
 	for slot in GlobalData.MECHA_SLOTS:
 		out.append_array(installed_entries_for_slot(slot))
+	out.append_array(installed_entries_for_slot("backpack"))
+	out.append_array(installed_entries_for_slot("weapon_left"))
+	out.append_array(installed_entries_for_slot("weapon_right"))
 	return out
 
 
@@ -627,6 +663,8 @@ static func installed_entries_for_slot(slot: String) -> Array:
 	init_slots_if_needed()
 	var norm := normalize_slot_name(slot)
 	var out: Array = []
+	if (norm == "backpack" or norm == "weapon_left" or norm == "weapon_right") and get_socket_count(norm) == 0:
+		return out
 	var arr: Array = GlobalData.weapons.frame_modules.get(norm, [])
 	for i in range(arr.size()):
 		var mid := str(arr[i])

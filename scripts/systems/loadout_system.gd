@@ -4,6 +4,7 @@ extends RefCounted
 const PowerCoreSys = preload("res://scripts/systems/power_core_system.gd")
 const FrameModuleSys = preload("res://scripts/systems/frame_module_system.gd")
 const MechStats = preload("res://scripts/systems/mech_stats.gd")
+const FrameSetSystem = preload("res://scripts/systems/frame_set_system.gd")
 
 # -----------------------------------------------------------------------------
 # WEAPON LOADOUT + FIELD PACK + FRAME UPGRADES
@@ -703,8 +704,9 @@ static func get_chassis_stats() -> Dictionary:
 		"name": "Standard", "speed": 14.0, "max_weight": 75.0, "color": Color(0.6, 0.65, 0.7)
 	})).duplicate(true)
 	# Module bonuses (ADR 0006 stats): the fielded mech's speed and load grow with the modules fitted in its frames.
-	result["speed"] = float(result.get("speed", 7.0)) * MechStats.fielded_multiplier("speed")
-	result["max_weight"] = float(result.get("max_weight", 75.0)) * MechStats.fielded_multiplier("max_load")
+	# The body's model sets the base (a Standard body changes nothing), then the modules and the set add on top.
+	result["speed"] = float(result.get("speed", 7.0)) * MechStats.body_model_factor("speed") * MechStats.fielded_multiplier("speed")
+	result["max_weight"] = float(result.get("max_weight", 75.0)) * MechStats.body_model_factor("max_load") * MechStats.fielded_multiplier("max_load") + FrameSetSystem.set_carry_flat()
 	if not result.has("attachment_capacity"):
 		var capacity := float(result.get("max_weight", 75.0))
 		result["attachment_capacity"] = {"body": capacity * 0.45, "arm_left": capacity * 0.14, "arm_right": capacity * 0.14, "leg": capacity * 0.32}
@@ -720,6 +722,11 @@ static func get_chassis_stats() -> Dictionary:
 # -----------------------------------------------------------------------------
 # FRAME UPGRADES — the Inner Frame research branch adds flat HP / carry bonuses.
 # -----------------------------------------------------------------------------
+
+
+## Flat HP a full frame set adds to one slot: the body only (the set's hp bonus is the body frame's).
+static func get_frame_set_hp_bonus(slot: String) -> float:
+	return FrameSetSystem.set_hp_flat() if slot == "body" else 0.0
 
 
 static func get_frame_upgrade_hp_bonus() -> float:

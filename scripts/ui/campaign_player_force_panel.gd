@@ -48,7 +48,8 @@ const CampaignBase = preload("res://scripts/systems/campaign_base.gd")
 const FactionSystem = preload("res://scripts/systems/faction_system.gd")
 var _lock_button: Button
 var _model_button: Button
-var _template_button: Button
+var _source_menu: PopupMenu
+var _source_options: Array = []
 var _add_pilot_button: Button
 var _remove_pilot_button: Button
 var _leader_button: Button
@@ -128,17 +129,16 @@ func _ready() -> void:
 	root.add_child(_relief_button)
 	_relief_button.pressed.connect(_on_relief_pressed)
 
-	# ADR 0006: the squad's model. Changed only at a held base; cycles the unlocked models.
+	# ADR 0006: the squad's source, a model or a saved template. Changed only at a held base; the button
+	# opens a list of the unlocked models and the saved templates.
 	_model_button = Button.new()
 	_model_button.name = "ModelButton"
 	root.add_child(_model_button)
-	_model_button.pressed.connect(_on_model_pressed)
-
-	# ADR 0006: a saved template the squad uses (chosen at a base). Cycles the templates, then NONE.
-	_template_button = Button.new()
-	_template_button.name = "TemplateButton"
-	root.add_child(_template_button)
-	_template_button.pressed.connect(_on_template_pressed)
+	_model_button.pressed.connect(_on_source_pressed)
+	_source_menu = PopupMenu.new()
+	_source_menu.name = "SourceMenu"
+	root.add_child(_source_menu)
+	_source_menu.id_pressed.connect(_on_source_selected)
 
 	# ADR 0005: who is in the squad and who leads it. Changed only at a held base.
 	_add_pilot_button = Button.new()
@@ -339,12 +339,6 @@ func _refresh_widgets() -> void:
 	if not selected.is_empty():
 		_model_button.text = model_label_for(_selected_force_id)
 		_model_button.disabled = not _squad_at_held_base(_selected_force_id)
-		var tid := CampaignSquadPhase.template_of(_selected_force_id)
-		var tname := "NONE"
-		if tid != "" and not CampaignTemplates.get_template(tid).is_empty():
-			tname = str(CampaignTemplates.get_template(tid)["name"])
-		_template_button.text = "TEMPLATE: %s" % tname
-		_template_button.disabled = not _squad_at_held_base(_selected_force_id) or CampaignTemplates.list().is_empty()
 		_refresh_pilot_buttons(_selected_force_id)
 	if not selected.is_empty():
 		var sq := CampaignSquadPhase.get_parts(_selected_force_id)
@@ -458,35 +452,26 @@ func _on_lock_pressed() -> void:
 
 
 ## Cycles the relief threshold 0 -> 10 -> ... -> 100 -> 0.
-## Cycles to the next unlocked model and asks the squad owner to change it (base only).
-func _on_model_pressed() -> void:
+## Opens the source list: every unlocked model, then every saved template. The check marks the current source.
+func _on_source_pressed() -> void:
 	if _selected_force_id == "":
 		return
-	var unlocked := CampaignResearch.get_unlocked()
-	var current := CampaignSquadPhase.model_of(_selected_force_id)
-	var idx := unlocked.find(current)
-	var next_model := str(unlocked[(idx + 1) % unlocked.size()])
-	var r := CampaignSquadPhase.set_model(_selected_force_id, next_model)
-	_last_result = r
-	if bool(r.get("ok", false)):
-		GlobalData.save_run()
-	refresh()
+	_source_options = CampaignSquadPhase.source_options(_selected_force_id)
+	_source_menu.clear()
+	for i in _source_options.size():
+		var o: Dictionary = _source_options[i]
+		_source_menu.add_check_item(str(o["label"]), i)
+		_source_menu.set_item_checked(i, bool(o["selected"]))
+	_source_menu.position = Vector2i(_model_button.get_screen_position() + Vector2(0, _model_button.size.y))
+	_source_menu.popup()
 
 
-## Cycles the saved templates for this squad; the step after the last one is NONE (back to the model).
-func _on_template_pressed() -> void:
-	if _selected_force_id == "":
+## Changes the squad to the picked source (base only). The result is shown by the panel's status line.
+func _on_source_selected(index: int) -> void:
+	if _selected_force_id == "" or index < 0 or index >= _source_options.size():
 		return
-	var ids: Array = []
-	for t in CampaignTemplates.list():
-		ids.append(str((t as Dictionary).get("id", "")))
-	var current := CampaignSquadPhase.template_of(_selected_force_id)
-	var idx := ids.find(current)
-	var r: Dictionary
-	if idx + 1 < ids.size():
-		r = CampaignSquadPhase.set_template(_selected_force_id, str(ids[idx + 1]))
-	else:
-		r = CampaignSquadPhase.set_model(_selected_force_id, CampaignResearch.default_model())
+	var o: Dictionary = _source_options[index]
+	var r := CampaignSquadPhase.set_source(_selected_force_id, str(o["kind"]), str(o["id"]))
 	_last_result = r
 	if bool(r.get("ok", false)):
 		GlobalData.save_run()

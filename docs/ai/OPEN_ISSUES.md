@@ -227,6 +227,20 @@ Source design: `docs/ai/C5_CAMPAIGN_TERRITORY_TURFWAR_PLAN.md` (Section 4.3 and 
 - **Status:** BUILT (2026-12-07). At a held base, with no war, the squad panel has ADD PILOT (the first waiting pilot), REMOVE PILOT (the last pilot who is not the leader goes back to the pool with his record) and LEADER (cycles the squad's pilots; the squad takes that pilot's trait, so the break point follows). A squad's pilots keep their records (`records`). When the leader leaves or dies, the first pilot left leads. A squad with units but no crew (the starting garrison) gets pilots for its units at run start (`ensure_all_crews`), so every unit is a pilot (ADR 0005). `campaign_squad_pilots_verify` 23/23.
 - **Fixed with it:** the pilot cap counted only squad leaders, not every squad pilot (ADR 0005 says the cap counts pilots in squads and in the pool). `total_pilots` now counts every unit. `assign_leader` puts the pilot in the crew too.
 
+### Issue C5-36: Batch 2026-12-09, what is still open
+- **Done in this batch:** squad source picker (one list of unlocked models and saved templates; a template takes its body's line, which sets its base stats); the player's mech base follows its body's model (Standard unchanged); a full set's HP goes to the body frame and its load to the mech; a Thanatos frame (body, arms, legs) is in the catalog; the backpack has module sockets (2 by default, `module_slots` on the item); a held weapon hosts `module_sockets` modules (default 1); loot turns a genuine module without its blueprint into its generic counterpart.
+- **Open, not wired:**
+  1. Blueprint UI: no button to research a blueprint or fabricate a genuine module. Fabrication has no cost yet (PROVISIONAL).
+  2. Only Stride Servo has a generic grade; other modules have one grade.
+  3. Weapon modules: the sight mount has no effect yet; no weapon has a module effect.
+  4. Backpack: the cargo rack's effect is on load only; no backpack UI for its sockets.
+  5. Squad picker: logic and labels are tested; the popup itself is not covered by a UI test.
+  6. Player mech: the body's model sets speed and load, but the hangar does not show the model name or line.
+  7. Thanatos frame: pieces are in the catalog, but HP (150) and stats are placeholders until balanced in play.
+  8. Set HP reaches the body frame only; the intermission and hangar read it, but no UI shows it as a separate line.
+  9. Flaky: `missile_salvo_execution_verify` (C5-32) can fail in a full run; passes alone.
+  10. Older suites that already fail (see the list in C5-31 and earlier notes) are unchanged.
+
 ### Issue C5-35: Module blueprints (2026-12-09, logic done, UI not wired)
 - **Rule:** generic (level 1) modules are bought or salvaged with no blueprint. A genuine (level 2) module can only be fabricated when the base owns its blueprint.
 - **Done:** `CampaignResearch` keeps the owned blueprints (saved and loaded with the research state). `research_blueprint` costs 1 data core (PROVISIONAL). `research(model)` grants the model's factory-module blueprint. `fabricate_genuine` puts a genuine module into the inventory. `raptor_stride_drive` and `bastion_plate_servos` are now level 2. `campaign_mech_stats_verify` L.

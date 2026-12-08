@@ -14,6 +14,7 @@ extends RefCounted
 ## ---------------------------------------------------------------------------
 
 const ArmorSystem = preload("res://scripts/systems/armor_system.gd")
+const CampaignResearch = preload("res://scripts/systems/campaign_research.gd")
 
 ## Records: {id, name, hp, snapshot: {frames: {...}, parts: {...}}}
 static var _templates: Array = []
@@ -67,6 +68,20 @@ static func create(template_name: String, snapshot: Dictionary) -> Dictionary:
 	_next_id += 1
 	_templates.append({"id": id, "name": clean, "hp": hp, "snapshot": snapshot.duplicate(true)})
 	return {"ok": true, "reason": "", "template_id": id, "hp": hp}
+
+
+## The model line a template belongs to: the model its body stands for (a Thanatos body is THANATOS).
+## Standard when the body is unknown.
+static func line_model(template_id: String) -> String:
+	var snap: Dictionary = get_template(template_id).get("snapshot", {})
+	var frames: Variant = snap.get("frames", {})
+	if frames is Dictionary:
+		var body: Variant = (frames as Dictionary).get("body", {})
+		if body is Dictionary:
+			var m := CampaignResearch.model_for_frame_type(str((body as Dictionary).get("type", "")))
+			if m != "":
+				return m
+	return "standard"
 
 
 static func get_template(template_id: String) -> Dictionary:

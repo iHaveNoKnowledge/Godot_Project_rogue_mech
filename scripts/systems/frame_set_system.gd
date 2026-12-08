@@ -351,6 +351,16 @@ static func get_active_capabilities() -> Array[String]:
 	return out
 
 
+## Flat HP a full set gives the body frame (the set's hp bonus; 0 when no set).
+static func set_hp_flat() -> float:
+	return float(aggregate_active_stats().get("hp_flat", 0.0))
+
+
+## Flat load a full set adds to the fielded mech (the set's carry bonus; 0 when no set).
+static func set_carry_flat() -> float:
+	return float(aggregate_active_stats().get("carry_capacity_flat", 0.0))
+
+
 ## The movement share a full set gives the fielded mech (0.10 = +10%). MechStats adds it to the module bonus on speed.
 static func movement_speed_share() -> float:
 	return float(aggregate_active_stats().get("movement_speed_mult", 1.0)) - 1.0

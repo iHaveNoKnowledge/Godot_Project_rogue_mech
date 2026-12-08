@@ -1042,6 +1042,14 @@ chassis_catalog = {
 frame_catalog = {
 "arm_left": [
 {
+"carry_bonus": 4.0,
+"hp": 25.0,
+"id": "frame_arm_left_thanatos",
+"name": "Thanatos Light Arm Frame (L)",
+"type": "Thanatos Frame",
+"weight": 3.0
+}, 
+{
 "carry_bonus": 3.0,
 "hp": 15.0,
 "id": "frame_arm_left_01",
@@ -1079,6 +1087,14 @@ frame_catalog = {
 }],
 "arm_right": [
 {
+"carry_bonus": 4.0,
+"hp": 25.0,
+"id": "frame_arm_right_thanatos",
+"name": "Thanatos Light Arm Frame (R)",
+"type": "Thanatos Frame",
+"weight": 3.0
+}, 
+{
 "carry_bonus": 3.0,
 "hp": 15.0,
 "id": "frame_arm_right_01",
@@ -1115,6 +1131,14 @@ frame_catalog = {
 "weight": 2.5
 }],
 "body": [
+{
+"carry_bonus": 12.0,
+"hp": 60.0,
+"id": "frame_body_thanatos",
+"name": "Thanatos Light Core Spine",
+"type": "Thanatos Frame",
+"weight": 7.0
+}, 
 {
 "carry_bonus": 8.0,
 "hp": 40.0,
@@ -1191,6 +1215,14 @@ frame_catalog = {
 }],
 "leg_left": [
 {
+"carry_bonus": 6.0,
+"hp": 40.0,
+"id": "frame_leg_left_thanatos",
+"name": "Thanatos Light Leg Frame (L)",
+"type": "Thanatos Frame",
+"weight": 4.0
+}, 
+{
 "carry_bonus": 4.0,
 "hp": 20.0,
 "id": "frame_leg_left_01",
@@ -1227,6 +1259,14 @@ frame_catalog = {
 "weight": 3.5
 }],
 "leg_right": [
+{
+"carry_bonus": 6.0,
+"hp": 40.0,
+"id": "frame_leg_right_thanatos",
+"name": "Thanatos Light Leg Frame (R)",
+"type": "Thanatos Frame",
+"weight": 4.0
+}, 
 {
 "carry_bonus": 4.0,
 "hp": 20.0,

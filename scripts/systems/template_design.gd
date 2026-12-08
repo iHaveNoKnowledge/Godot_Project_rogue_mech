@@ -113,12 +113,7 @@ static func save_template(template_name: String, snapshot: Dictionary) -> Dictio
 
 ## Catalog frame type names that count as each frame family, in order of preference per slot.
 ## The medium family's leg is called High-Mobility in the catalog.
-const FRAME_TYPE_NAMES := {
-	"standard": ["Standard Frame"],
-	"medium": ["Medium Frame", "High-Mobility"],
-	"heavy": ["Heavy Frame"],
-	"thanatos": ["Thanatos Frame"],
-}
+const FRAME_TYPE_NAMES := CampaignResearch.FRAME_TYPE_NAMES
 
 
 ## Fills the four frame slots of the open design with the catalog frames of an
@@ -163,22 +158,9 @@ static func factory_for_frame_type(frame_type: String) -> String:
 	return str(CampaignResearch.MODELS[model].get("factory_module", "")) if model != "" else ""
 
 
-## The model a frame type stands for ("" when unknown): Heavy is BASTION, Medium is RAPTOR, Standard is Standard.
+## The model a frame type stands for ("" when unknown); see CampaignResearch.model_for_frame_type.
 static func model_for_frame_type(frame_type: String) -> String:
-	var family := ""
-	for f in FRAME_TYPE_NAMES:
-		if frame_type in FRAME_TYPE_NAMES[f]:
-			family = str(f)
-	match family:
-		"heavy":
-			return "bastion_1"
-		"medium":
-			return "raptor_1"
-		"standard":
-			return "standard"
-		"thanatos":
-			return "thanatos_1"
-	return ""
+	return CampaignResearch.model_for_frame_type(frame_type)
 
 
 ## Fits a factory module ("" for none) and takes out the other models' factory modules first.

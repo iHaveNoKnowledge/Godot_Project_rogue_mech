@@ -29,6 +29,21 @@ static func bonus_share(stat: String, modules: Array, extra: float = 0.0) -> flo
 	return clampf(total, 0.0, maxf(_balance().stat_bonus_cap_pct, 0.0))
 
 
+## The base of the fielded mech from its body's model: the body's model stat over Standard's (1.0 for a Standard or
+## unknown body). A RAPTOR body is faster than a Standard one; the modules add on top.
+static func body_model_factor(stat: String) -> float:
+	var body: Variant = GlobalData.weapons.equipped_frames.get("body", {})
+	var m := ""
+	if body is Dictionary:
+		m = CampaignResearch.model_for_frame_type(str((body as Dictionary).get("type", "")))
+	if m == "":
+		return 1.0
+	var base_v := float(CampaignResearch.MODELS["standard"].get(stat, 0.0))
+	if base_v <= 0.0:
+		return 1.0
+	return float(CampaignResearch.MODELS[m].get(stat, base_v)) / base_v
+
+
 ## Multiplier on a stat of the fielded mech (1.0 with no bonus).
 static func fielded_multiplier(stat: String) -> float:
 	var set_share := FrameSetSystem.movement_speed_share() if stat == "speed" else 0.0
@@ -65,7 +80,8 @@ static func squad_modules(model_id: String, template_id: String) -> Array:
 ## A squad's value of a stat ("speed" or "max_load"): the base of its model (Standard for a template squad),
 ## times 1 plus the bonus of its loadout.
 static func squad_stat(stat: String, model_id: String, template_id: String) -> float:
-	var base_model := "standard" if template_id != "" else model_id
+	# A template squad is built on its body's model line (a Thanatos template is THANATOS, not Standard).
+	var base_model := CampaignTemplates.line_model(template_id) if template_id != "" else model_id
 	var info: Dictionary = CampaignResearch.MODELS.get(base_model, CampaignResearch.MODELS["standard"])
 	var base := float(info.get(stat, 100.0))
 	return base * (1.0 + bonus_share(stat, squad_modules(model_id, template_id)))

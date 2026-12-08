@@ -114,6 +114,8 @@ enum DamageType { HEAT, PIERCE, BLUNT }
 # against its OWN type and 100% against the other two — an anti-pierce plate
 # soaks pierce hits for ages but melts against heat or blunt.
 @export var shield_type: String = ""
+## Module sockets this weapon hosts (a weapon can carry modules). Read by FrameModuleSystem.
+@export var module_sockets: int = 1
 
 
 func get_fire_interval() -> float:

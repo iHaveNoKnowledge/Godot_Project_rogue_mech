@@ -68,6 +68,9 @@ func _ready() -> void:
 
 	# A: the fielded mech.
 	_check(_near(MechStats.fielded_multiplier("speed"), 1.0), "A: a mech with no modules has no speed bonus")
+	# The body's model is the base: pin a Standard body so this section measures the modules only.
+	if GlobalData.weapons.equipped_frames.get("body") is Dictionary:
+		(GlobalData.weapons.equipped_frames["body"] as Dictionary)["type"] = "Standard Frame"
 	var base_speed := float(GlobalData.chassis_catalog.get(GlobalData.weapons.chassis_id, GlobalData.chassis_catalog["standard"]).get("speed", 0.0))
 	FrameModuleSystem.install_module("leg", 0, "stride_servo_l")
 	_check(_near(MechStats.fielded_multiplier("speed"), 1.10), "A: one stride servo in a leg gives +10% speed")
@@ -170,10 +173,16 @@ func _ready() -> void:
 	_check(str(roster_mech["name"]) == "RAPTOR 03", "J: a blank name falls back to the body's model name (%s)" % str(roster_mech["name"]))
 	# K: THANATOS is a research line of its own; its frame, factory module and HP come from its model.
 	_check(CampaignResearch.line_of("thanatos_1") == "thanatos" and CampaignResearch.can_research("thanatos_1")["ok"], "K: THANATOS is the first step of its own line")
-	_check(TemplateDesign.model_for_frame_type("Thanatos Frame") == "thanatos_1", "K: a Thanatos body stands for the THANATOS model")
+	_check(CampaignResearch.model_for_frame_type("Thanatos Frame") == "thanatos_1", "K: a Thanatos body stands for the THANATOS model")
 	_check(TemplateDesign.factory_for_frame_type("Thanatos Frame") == "thanatos_core_servo", "K: a Thanatos body brings the core servo as its factory module")
 	_check(CampaignResearch.mech_hp("thanatos_1") == 150 + 210, "K: THANATOS mech HP = frame 150 + line armour 210 (%d)" % CampaignResearch.mech_hp("thanatos_1"))
 	_check(FrameModuleSystem.view("thanatos_core_servo").get("slot", "") == "body", "K: the core servo is a body module")
+	var thanatos_pieces := 0
+	for slot in ["body", "arm_left", "arm_right", "leg"]:
+		for f in GlobalData.frame_catalog.get(slot, []):
+			if str((f as Dictionary).get("type", "")) == "Thanatos Frame":
+				thanatos_pieces += 1
+	_check(thanatos_pieces == 5, "K: the catalog has a full THANATOS frame (body, two arms, two legs): %d" % thanatos_pieces)
 	# L: genuine modules need a blueprint; generic ones do not. Researching a model grants its factory blueprint.
 	CampaignResearch.reset()
 	GlobalData.weapons.module_inventory = []
@@ -190,6 +199,90 @@ func _ready() -> void:
 	CampaignResearch.reset()
 	CampaignResearch.deserialize(saved)
 	_check(CampaignResearch.has_blueprint("stride_servo_l") and CampaignResearch.has_blueprint("raptor_stride_drive"), "L: blueprints survive a save and load")
+	# M: a template is built on its body's model line; the picker lists unlocked models and templates.
+	CampaignTemplates.reset()
+	var tid_thanatos := str(CampaignTemplates.create("Ghost", {"frames": {"body": {"type": "Thanatos Frame", "name": "Thanatos Frame"}}, "parts": {}}).get("template_id", ""))
+	var tid_medium := str(CampaignTemplates.create("Dart", {"frames": {"body": {"type": "Medium Frame"}}, "parts": {}}).get("template_id", ""))
+	var tid_plain := str(CampaignTemplates.create("Plain", {"frames": {"body": {"id": "frame_body_04"}}, "parts": {}}).get("template_id", ""))
+	_check(CampaignTemplates.line_model(tid_thanatos) == "thanatos_1" and CampaignTemplates.line_model(tid_medium) == "raptor_1", "M: a template takes the line of its body")
+	_check(CampaignTemplates.line_model(tid_plain) == "standard", "M: a body with no known type is Standard")
+	_check(is_equal_approx(MechStats.squad_stat("speed", "standard", tid_thanatos), 120.0), "M: a THANATOS template squad is fielded at THANATOS speed (120)")
+	_check(is_equal_approx(MechStats.squad_stat("speed", "standard", tid_plain), 100.0), "M: a Standard-bodied template keeps Standard speed")
+	GlobalData.currency.credits = 9000
+	var pick_fid := _squad()
+	var opts := CampaignSquadPhase.source_options(pick_fid)
+	var kinds := {}
+	for o in opts:
+		kinds[str(o["kind"])] = true
+	_check(kinds.has("model") and kinds.has("template"), "M: the picker lists models and templates")
+	var selected_count := 0
+	for o in opts:
+		if bool(o["selected"]):
+			selected_count += 1
+	_check(str(opts[0]["id"]) == "standard" and selected_count == 1, "M: Standard is the first choice, and exactly one source is marked")
+	var tlabel := ""
+	for o in opts:
+		if str(o["id"]) == tid_thanatos:
+			tlabel = str(o["label"])
+	_check(tlabel.find("THANATOS line") >= 0, "M: a template shows the line it is built on (%s)" % tlabel)
+	_check(str(CampaignSquadPhase.set_source(pick_fid, "template", "template_nope").get("reason", "")) == "unknown_template", "M: set_source hands a template to set_template (an unknown template is refused)")
+	# N: a full frame set's flat bonuses reach the player's mech: HP on the body, load on the mech.
+	var n_saved := GlobalData.weapons.equipped_frames.duplicate(true)
+	for slot in ["body", "arm_left", "arm_right", "leg"]:
+		GlobalData.weapons.equipped_frames[slot] = {}
+	var base_load := float(LoadoutSystem.get_chassis_stats()["max_weight"])
+	var base_hp_body := LoadoutSystem.get_frame_set_hp_bonus("body")
+	GlobalData.weapons.equipped_frames["body"] = {"id": "n_b", "frame_set_id": "standard", "hp": 20.0, "weight": 2.0}
+	GlobalData.weapons.equipped_frames["arm_left"] = {"id": "n_al", "frame_set_id": "standard", "hp": 20.0, "weight": 2.0}
+	GlobalData.weapons.equipped_frames["arm_right"] = {"id": "n_ar", "frame_set_id": "standard", "hp": 20.0, "weight": 2.0}
+	_check(is_equal_approx(LoadoutSystem.get_frame_set_hp_bonus("body"), 10.0) and is_equal_approx(LoadoutSystem.get_frame_set_hp_bonus("arm_left"), 0.0), "N: a full standard set adds 10 HP to the body frame only")
+	_check(is_equal_approx(float(LoadoutSystem.get_chassis_stats()["max_weight"]) - base_load, 5.0), "N: a full standard set adds 5 load to the mech")
+	_check(is_equal_approx(base_hp_body, 0.0), "N: no set, no body HP bonus")
+	GlobalData.weapons.equipped_frames["body"] = {"id": "n_t", "type": "Thanatos Frame", "hp": 20.0, "weight": 2.0}
+	_check(is_equal_approx(MechStats.body_model_factor("speed"), 1.2), "N: a THANATOS body fields the mech at THANATOS speed (x1.2 over Standard)")
+	GlobalData.weapons.equipped_frames["body"] = {"id": "n_s", "type": "Standard Frame", "hp": 20.0, "weight": 2.0}
+	_check(is_equal_approx(MechStats.body_model_factor("speed"), 1.0), "N: a Standard body changes nothing")
+	GlobalData.weapons.equipped_frames = n_saved
+	# O: a backpack has module sockets of its own while one is equipped; without one there are none.
+	var o_saved_bp: Variant = GlobalData.weapons.equipped_backpack.duplicate(true)
+	var o_saved_mods: Variant = GlobalData.weapons.frame_modules.duplicate(true)
+	GlobalData.weapons.equipped_backpack = {}
+	_check(FrameModuleSystem.get_socket_count("backpack") == 0, "O: no backpack, no backpack sockets")
+	GlobalData.weapons.equipped_backpack = {"id": "o_pack", "name": "Pack"}
+	_check(FrameModuleSystem.get_socket_count("backpack") == 2, "O: a backpack has two module sockets by default")
+	FrameModuleSystem.init_slots_if_needed()
+	var base_load_o := MechStats.fielded_multiplier("max_load")
+	_check(FrameModuleSystem.is_slot_compatible("backpack", "backpack") and not FrameModuleSystem.is_slot_compatible("backpack", "body"), "O: a backpack module fits only the backpack")
+	FrameModuleSystem.install_module("backpack", 0, "backpack_cargo_rack")
+	_check(is_equal_approx(MechStats.fielded_multiplier("max_load") - base_load_o, 0.08), "O: a cargo rack in the backpack adds 8% load")
+	GlobalData.weapons.equipped_backpack = {}
+	_check(FrameModuleSystem.installed_entries_for_slot("backpack").is_empty(), "O: without the backpack its modules do not count")
+	GlobalData.weapons.equipped_backpack = o_saved_bp
+	GlobalData.weapons.frame_modules = o_saved_mods
+	# P: a weapon in a hand hosts the modules its resource declares; a weapon module fits only a weapon.
+	var p_saved_loadout: Variant = GlobalData.weapons.weapon_loadout.duplicate(true)
+	var p_saved_inv: Variant = GlobalData.weapons.weapon_inventory.duplicate(true)
+	var p_saved_mods: Variant = GlobalData.weapons.frame_modules.duplicate(true)
+	GlobalData.weapons.weapon_inventory.append({"uid": "p_blade", "path": "res://resources/mech/stock/weapon_heat_blade.tres", "name": "Blade"})
+	GlobalData.weapons.weapon_loadout["left"] = "p_blade"
+	_check(FrameModuleSystem.get_socket_count("weapon_left") == 1, "P: a held weapon hosts one module socket by default")
+	_check(FrameModuleSystem.is_slot_compatible("weapon", "weapon_left") and not FrameModuleSystem.is_slot_compatible("weapon", "body"), "P: a weapon module fits a weapon hand only")
+	FrameModuleSystem.init_slots_if_needed()
+	FrameModuleSystem.install_module("weapon_left", 0, "weapon_sight_mount")
+	_check(FrameModuleSystem.owned_count("weapon_sight_mount") == 0 and FrameModuleSystem.find_fitted("weapon_sight_mount", "weapon_left") == 0, "P: the sight mount is fitted in the weapon hand")
+	GlobalData.weapons.weapon_loadout["left"] = ""
+	_check(FrameModuleSystem.installed_entries_for_slot("weapon_left").is_empty(), "P: with no weapon in the hand its modules do not count")
+	GlobalData.weapons.weapon_loadout = p_saved_loadout
+	GlobalData.weapons.weapon_inventory = p_saved_inv
+	GlobalData.weapons.frame_modules = p_saved_mods
+	# Q: a genuine module dropped without its blueprint becomes its generic counterpart; with the blueprint it stays.
+	CampaignResearch.reset()
+	_check(CampaignResearch.loot_module_id("stride_servo_l") == "stride_servo_basic_l", "Q: a genuine drop without its blueprint becomes the generic one")
+	_check(CampaignResearch.loot_module_id("stride_servo_basic_l") == "stride_servo_basic_l", "Q: a generic drop stays generic")
+	_check(CampaignResearch.loot_module_id("bastion_plate_servos") == "" , "Q: a genuine drop with no counterpart gives nothing")
+	CampaignResearch.reset()
+	CampaignResearch.research("raptor_1")
+	_check(CampaignResearch.loot_module_id("raptor_stride_drive") == "raptor_stride_drive", "Q: with the blueprint, the genuine module drops as itself")
 	TemplateDesign._open = false
 
 	# E: hops follow speed. Six servos on a template lift Standard to 150, which is one more hop.

@@ -188,27 +188,17 @@ func _process_melee_pacing(delta: float, distance: float) -> void:
 	var target_yaw := MechFacing.yaw_toward(to_target_norm)
 	MechFacing.turn_toward(enemy, target_yaw, 8.0 * delta)
 
-	# Circle-strafe & distance control
-	strafe_timer += delta
-	if strafe_timer > 2.8:
-		strafe_timer = 0.0
-		strafe_direction *= -1.0
-
-	var lateral := Vector3(-to_target_norm.z, 0, to_target_norm.x) * strafe_direction
+	# Range keeping, no orbit: back straight off when too close, close straight in when too far,
+	# and hold still inside the band until the attack timer fires. A sideways circle around the
+	# player never ended, which read as dashing in circles.
 	var move_dir := Vector3.ZERO
-
 	if distance < pacing_min:
-		# Player too close: Back-pedal firmly to maintain personal space
-		move_dir = -to_target_norm * 1.2 + lateral * 0.35
+		move_dir = -to_target_norm
 	elif distance > pacing_max:
-		# Approach gently into pacing zone
-		move_dir = to_target_norm * 0.9 + lateral * 0.4
-	else:
-		# Sweet spot: Circle-strafe around the player with slight radial dampening
-		var radial_corr: float = clampf(((pacing_min + pacing_max) * 0.5 - distance), -1.0, 1.0)
-		move_dir = lateral + to_target_norm * (radial_corr * 0.35)
+		move_dir = to_target_norm
 
-	move_dir = move_dir.normalized()
+	if move_dir.length_squared() > 0.0:
+		move_dir = move_dir.normalized()
 	if enemy.get("ragdolled") != true:
 		enemy.velocity.x = move_dir.x * enemy.move_speed * 0.85
 		enemy.velocity.z = move_dir.z * enemy.move_speed * 0.85

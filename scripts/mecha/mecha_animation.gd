@@ -166,6 +166,7 @@ func _animate_pose(delta: float) -> void:
 
 	var leg_yaw := _update_legs_facing(delta)
 	# The gait must see its own hip yaw, not last frame's offset on top of it (see _strip_leg_yaw).
+	_strip_hip_bob()
 	_strip_leg_yaw()
 	_arm_clip_owned = {"left": false, "right": false}
 	if use_clip_animation:
@@ -173,6 +174,7 @@ func _animate_pose(delta: float) -> void:
 	else:
 		_run_procedural(delta)
 	_apply_leg_yaw(leg_yaw)
+	_apply_hip_bob()
 	attach_limbs_to_sockets()
 	_update_authored_arms(delta)
 
@@ -323,6 +325,164 @@ func _swing_legs_around_waist(yaw: float) -> void:
 ## The Leg Unit (the pelvis and its waist/hip sockets, ADR 0006) turns with the hips about the waist
 ## axis and rides their height, so the pelvis stays between the legs while the body above keeps the
 ## aim yaw: the body turns on the waist socket, the pelvis follows the running legs.
+# ─── Pelvis bob with full 3-joint leg IK ───────────────────────────────────
+# The body's bob lifts the hips (and the leg unit and body with them). Each leg's thigh and shin are then
+# solved in all three rotations (x, y, z) so the real foot pivot stays where it stood: damped least squares
+# on the numeric Jacobian of the foot with respect to the six joint angles. The offsets we add are taken
+# back off first thing each frame (before the gait and the hip yaw are stripped), so nothing stacks.
+var _hip_applied: Array = [0.0, 0.0]
+var _hip_written: Array = [NAN, NAN]
+var _thigh_applied: Array = [Vector3.ZERO, Vector3.ZERO]
+var _thigh_written: Array = [Vector3(NAN, NAN, NAN), Vector3(NAN, NAN, NAN)]
+var _shin_applied: Array = [Vector3.ZERO, Vector3.ZERO]
+var _shin_written: Array = [Vector3(NAN, NAN, NAN), Vector3(NAN, NAN, NAN)]
+
+
+func _leg_nodes(i: int) -> Array:
+	return [leg_left, shin_left] if i == 0 else [leg_right, shin_right]
+
+
+func _strip_hip_bob() -> void:
+	for i in 2:
+		var nodes := _leg_nodes(i)
+		var leg := nodes[0] as Node3D
+		var shin := nodes[1] as Node3D
+		if leg == null or shin == null:
+			continue
+		if is_equal_approx(leg.position.y, float(_hip_written[i])):
+			leg.position.y -= float(_hip_applied[i])
+		if leg.rotation.is_equal_approx(_thigh_written[i]):
+			leg.rotation -= _thigh_applied[i]
+		if shin.rotation.is_equal_approx(_shin_written[i]):
+			shin.rotation -= _shin_applied[i]
+		_hip_applied[i] = 0.0
+		_thigh_applied[i] = Vector3.ZERO
+		_shin_applied[i] = Vector3.ZERO
+
+
+func _hip_bob_active() -> bool:
+	return mecha != null and mecha.is_on_floor() and not is_kneeling and not is_core_breach
+
+
+## Solves the linear system A x = b (n x n, given as arrays of floats) by Gaussian elimination with partial
+## pivoting. Plain Arrays, since a packed array read through a cast is a copy. Returns [] when singular.
+static func _solve_linear(a: Array, b: Array) -> Array:
+	var n := b.size()
+	var m: Array = []
+	for r in n:
+		var row: Array = []
+		for c in n:
+			row.append(float(a[r][c]))
+		row.append(float(b[r]))
+		m.append(row)
+	for c in n:
+		var piv := c
+		for r in range(c + 1, n):
+			if absf(float(m[r][c])) > absf(float(m[piv][c])):
+				piv = r
+		if absf(float(m[piv][c])) < 1e-14:
+			return []
+		var tmp: Array = m[c]
+		m[c] = m[piv]
+		m[piv] = tmp
+		for r in n:
+			if r == c:
+				continue
+			var fr: float = float(m[r][c]) / float(m[c][c])
+			if fr == 0.0:
+				continue
+			var rr: Array = m[r]
+			for k in n + 1:
+				rr[k] = float(rr[k]) - fr * float(m[c][k])
+			m[r] = rr
+	var x: Array = []
+	for r in n:
+		x.append(float(m[r][n]) / float(m[r][r]))
+	return x
+
+
+## Joint angles (thigh x,y,z then shin x,y,z), moved so the foot pivot reaches `target`. Leaves the nodes at
+## base + change and returns the change as [thigh Vector3, shin Vector3].
+func _solve_leg_plant(leg: Node3D, shin: Node3D, foot: Node3D, target: Vector3) -> Array:
+	var base_t := leg.rotation
+	var base_s := shin.rotation
+	var dt := Vector3.ZERO
+	var ds := Vector3.ZERO
+	var eps := 0.0005
+	for it in 40:
+		var now := foot.global_position
+		var e := target - now
+		if e.length() < 0.0004:
+			break
+		var cols: Array = []
+		for k in 6:
+			if k < 3:
+				leg.rotation = base_t + dt + _axis_vec(k, eps)
+			else:
+				shin.rotation = base_s + ds + _axis_vec(k - 3, eps)
+			cols.append((foot.global_position - now) / eps)
+			leg.rotation = base_t + dt
+			shin.rotation = base_s + ds
+		# Normal equations with a small damping: (J'J + mu I) x = J' e, mu keeps the step small.
+		var mat: Array = []
+		var rhs: Array = []
+		for r in 6:
+			var row: Array = []
+			for c in 6:
+				row.append((cols[r] as Vector3).dot(cols[c] as Vector3))
+			row[r] = float(row[r]) + 0.001
+			mat.append(row)
+			rhs.append((cols[r] as Vector3).dot(e))
+		var x: Array = _solve_linear(mat, rhs)
+		if x.is_empty():
+			break
+		var step := Vector3(x[0], x[1], x[2])
+		var sstep := Vector3(x[3], x[4], x[5])
+		if step.length() > 0.05:
+			step = step.normalized() * 0.05
+		if sstep.length() > 0.05:
+			sstep = sstep.normalized() * 0.05
+		dt += step
+		ds += sstep
+		leg.rotation = base_t + dt
+		shin.rotation = base_s + ds
+	return [dt, ds]
+
+
+func _axis_vec(k: int, v: float) -> Vector3:
+	return Vector3(v, 0, 0) if k == 0 else (Vector3(0, v, 0) if k == 1 else Vector3(0, 0, v))
+
+
+func _apply_hip_bob() -> void:
+	var d := 0.0
+	if _hip_bob_active() and mecha != null and body_mesh != null:
+		d = body_mesh.position.y - _original_body_pos.y
+	for i in 2:
+		var nodes := _leg_nodes(i)
+		var leg := nodes[0] as Node3D
+		var shin := nodes[1] as Node3D
+		var foot := (foot_left if i == 0 else foot_right) as Node3D
+		if leg == null or shin == null or foot == null:
+			continue
+		var dt := Vector3.ZERO
+		var ds := Vector3.ZERO
+		if d != 0.0:
+			var target := foot.global_position
+			leg.position.y += d
+			# The run clip's legs are authored with the bob already in them: only the hips follow it there.
+			if debug_branch != "clip_run":
+				var sol := _solve_leg_plant(leg, shin, foot, target)
+				dt = sol[0]
+				ds = sol[1]
+		leg.rotation = leg.rotation  # keep the solved pose
+		_hip_applied[i] = d
+		_hip_written[i] = leg.position.y
+		_thigh_applied[i] = dt
+		_thigh_written[i] = leg.rotation
+		_shin_applied[i] = ds
+		_shin_written[i] = shin.rotation
+
+
 func _sync_leg_unit(yaw: float) -> void:
 	if mecha == null or leg_left == null or leg_right == null:
 		return

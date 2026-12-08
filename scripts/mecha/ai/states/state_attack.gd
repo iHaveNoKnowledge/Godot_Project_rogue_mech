@@ -90,6 +90,7 @@ func enter() -> void:
 func exit() -> void:
 	_cleanup_ground_telegraph()
 	_release_attacker_token()
+	_release_attack_pose()
 	melee_phase = MeleePhase.PACING
 	is_direction_locked = false
 	_telegraph_active = false
@@ -360,6 +361,8 @@ func _process_melee_recovery(delta: float) -> void:
 func _start_melee_disengage() -> void:
 	melee_phase = MeleePhase.DISENGAGE
 	melee_phase_timer = 0.32
+	# The strike pose has been held through the recovery window; it fades now.
+	_release_attack_pose()
 
 	# No Rusher back-dash here. A dash after every attack carried the Rusher about 6 m away each
 	# cycle, so the player never got a window to punch. It steps back at walking pace and then
@@ -510,6 +513,16 @@ func _telegraph_duration() -> float:
 	return clampf(base, TELEGRAPH_MIN, TELEGRAPH_MAX)
 
 
+## Action animator currently holding this enemy's strike pose, if any.
+var _held_anim: MechaActionAnimator = null
+
+
+func _release_attack_pose() -> void:
+	if _held_anim != null and is_instance_valid(_held_anim):
+		_held_anim.release_hold()
+	_held_anim = null
+
+
 func _trigger_enemy_melee_animation() -> void:
 	if not enemy or not is_instance_valid(enemy):
 		return
@@ -526,6 +539,9 @@ func _trigger_enemy_melee_animation() -> void:
 		action_anim = enemy.get_node_or_null("MechaAnimation/ActionAnimator") as MechaActionAnimator
 
 	if action_anim != null:
+		# Hold the strike pose through recovery; _release_attack_pose lets it fade.
+		action_anim.set_hold_pose(true)
+		_held_anim = action_anim
 		var hand := "right"
 		var t_dur := _telegraph_duration()
 		var played_af := false

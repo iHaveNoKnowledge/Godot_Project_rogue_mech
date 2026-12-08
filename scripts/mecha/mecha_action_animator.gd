@@ -67,6 +67,9 @@ var strike_times: Array = []
 var _strike_idx: int = 0
 var _pending_strikes: int = 0
 var _completed_pending: bool = false
+## When true, a finished swing holds its last pose instead of fading to rest, until
+## release_hold(). The enemy keeps the strike up through its recovery window.
+var _hold_pose: bool = false
 
 # Retargeted attack source (MechaClipRetarget, injected by MechaAnimation). When it can play the
 # current Mech_Attack clip, the pose comes from its skeleton; timing stays in this class.
@@ -631,6 +634,18 @@ func poll_strike() -> bool:
 	return false
 
 
+## Holds the swing's final pose until release_hold(). Takes effect for the current or next swing.
+func set_hold_pose(on: bool) -> void:
+	_hold_pose = on
+
+
+## Lets a held swing fade back to rest now. A swing that is not holding is unaffected.
+func release_hold() -> void:
+	_hold_pose = false
+	if is_active and anim_time >= anim_length:
+		anim_time = maxf(anim_length - fade_out_time, 0.0)
+
+
 ## Fires exactly once when the active swing finishes (recovery done,
 ## ownership returns to locomotion/hold).
 func poll_attack_complete() -> bool:
@@ -870,7 +885,10 @@ func update(delta: float) -> void:
 		else:
 			blend_weight = 1.0
 
-		if anim_time >= anim_length:
+		if anim_time >= anim_length and _hold_pose:
+			anim_time = anim_length
+			blend_weight = 1.0
+		elif anim_time >= anim_length:
 			is_active = false
 			blend_weight = 0.0
 			_completed_pending = true

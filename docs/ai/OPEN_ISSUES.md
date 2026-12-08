@@ -227,6 +227,14 @@ Source design: `docs/ai/C5_CAMPAIGN_TERRITORY_TURFWAR_PLAN.md` (Section 4.3 and 
 - **Status:** BUILT (2026-12-07). At a held base, with no war, the squad panel has ADD PILOT (the first waiting pilot), REMOVE PILOT (the last pilot who is not the leader goes back to the pool with his record) and LEADER (cycles the squad's pilots; the squad takes that pilot's trait, so the break point follows). A squad's pilots keep their records (`records`). When the leader leaves or dies, the first pilot left leads. A squad with units but no crew (the starting garrison) gets pilots for its units at run start (`ensure_all_crews`), so every unit is a pilot (ADR 0005). `campaign_squad_pilots_verify` 23/23.
 - **Fixed with it:** the pilot cap counted only squad leaders, not every squad pilot (ADR 0005 says the cap counts pilots in squads and in the pool). `total_pilots` now counts every unit. `assign_leader` puts the pilot in the crew too.
 
+### Issue C5-38: Follow-up batch (2026-12-09)
+- **C5-32 fixed:** `missile_salvo_execution_verify` counted every projectile in the group, including ones from earlier sections still being freed. It now counts only projectiles created by the call. Ran 3/3 passes.
+- **Fabrication costs 150 credits** (PROVISIONAL). `campaign_mech_stats_verify` L; `campaign_research_panel_verify` B.
+- **Generic versions of the factory modules:** `raptor_stride_basic` (+7% speed) and `bastion_plate_basic` (+10% load) are the loot counterparts of RAPTOR Stride Drive and BASTION Plate Servos. `campaign_mech_stats_verify` Q.
+- **Legacy `tests/mecha/frame_swap_compat_audit`:** its shrink case assumed 2 sockets for `module_slots` 2. ADR 0001 gives torso + head, so the case now uses `module_slots` 1 (2 sockets). Passes 25/25.
+- **Still failing, not investigated:** `weapon_equip_badge_verify` (2), `ally_loadout_verify` (2), `pilot_weapons_verify` (1), `weapon_drop_and_fist_select_verify` (2), `arm_destruction_weapon_drop_verify` (2), `phase_2e_25_runtime_combat_execution_boundary_verify` (3, EnemyHealth body HP). Each needs its own look: the expectations may be stale, or the code may be wrong.
+- **Open:** the roster label has no panel test; the set HP is in the FRAME HP total but has no line of its own; the sight mount has no effect; the Thanatos balance is a placeholder.
+
 ### Issue C5-37: UI for blueprints, source picker, fielded model (2026-12-09)
 - **Done:** the campaign research section lists a BLUEPRINT button per genuine module (FABRICATE once owned). `campaign_research_panel_verify` B. The squad source picker is tested through the panel (`campaign_source_picker_verify`, new, 7/7). The hangar roster label shows the fielded model ("MODEL: BASTION"), from `HangarManager.body_model_name()` (`campaign_mech_stats_verify` R).
 - **Still open:** fabrication has no cost; the roster label is not covered by a panel test (the function is); the blueprint buttons are unstyled.

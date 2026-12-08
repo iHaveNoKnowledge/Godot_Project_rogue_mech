@@ -62,6 +62,7 @@ func _ready() -> void:
 	for c in map._research_buttons.get_children():
 		fab_texts.append((c as Button).text)
 	_check(fab_texts.any(func(t): return str(t).begins_with("FABRICATE ")), "B: with the blueprint the panel offers FABRICATE")
+	GlobalData.currency.credits = 1000
 	map._on_blueprint_pressed("stride_servo_l", true)
 	_check(FrameModuleSystem.owned_count("stride_servo_l") == 1, "B: fabricating puts the genuine module in the inventory")
 

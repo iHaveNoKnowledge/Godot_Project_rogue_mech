@@ -45,9 +45,14 @@ const FrameModuleSystem = preload("res://scripts/systems/frame_module_system.gd"
 
 ## Data cores to research one module blueprint (PROVISIONAL).
 const BLUEPRINT_CORE_COST := 1
+## Credits to fabricate one genuine module from its blueprint (PROVISIONAL).
+const FABRICATION_CREDIT_COST := 150
 
 ## The generic counterpart of a genuine module (a drop without its blueprint becomes this).
-const GENERIC_COUNTERPART := {"stride_servo_l": "stride_servo_basic_l", "stride_servo_r": "stride_servo_basic_r"}
+const GENERIC_COUNTERPART := {
+	"stride_servo_l": "stride_servo_basic_l", "stride_servo_r": "stride_servo_basic_r",
+	"raptor_stride_drive": "raptor_stride_basic", "bastion_plate_servos": "bastion_plate_basic",
+}
 
 ## Genuine (level 2) modules can only be fabricated from a blueprint the base owns. Owned blueprints: module ids.
 static var _blueprints: Array = []
@@ -216,8 +221,10 @@ static func fabricate_genuine(module_id: String) -> Dictionary:
 		return {"ok": false, "reason": "not_genuine"}
 	if not has_blueprint(module_id):
 		return {"ok": false, "reason": "no_blueprint"}
+	if not GlobalData.currency.try_spend_credits(FABRICATION_CREDIT_COST):
+		return {"ok": false, "reason": "insufficient_credits", "cost": FABRICATION_CREDIT_COST}
 	GlobalData.weapons.module_inventory.append(module_id)
-	return {"ok": true, "reason": "", "module_id": module_id}
+	return {"ok": true, "reason": "", "module_id": module_id, "cost": FABRICATION_CREDIT_COST}
 
 
 ## Full mech HP of a model (frame + armour).

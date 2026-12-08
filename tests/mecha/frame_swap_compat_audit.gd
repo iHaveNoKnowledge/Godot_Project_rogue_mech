@@ -161,7 +161,7 @@ func _run() -> void:
 	# ---- module socket shrink follows the frame on next module read (actual rule) ----
 	GlobalData.weapons.frame_modules["body"] = ["heat_kinetic_converter", "cryo_heatsink_loop", "modular_energy_converter"]
 	var shrink_frame := (FrameSystem.get_equipped_frame("body") as Dictionary).duplicate(true)
-	shrink_frame["module_slots"] = 2
+	shrink_frame["module_slots"] = 1  # torso 1 + head 1 = 2 sockets (ADR 0001)
 	FrameSystem.equip_frame("body", shrink_frame)
 	var got := FrameSystem.get_frame_module_slots(FrameSystem.get_equipped_frame("body"), "body")
 	_check(got == 2, "shrunk frame reports 2 sockets")

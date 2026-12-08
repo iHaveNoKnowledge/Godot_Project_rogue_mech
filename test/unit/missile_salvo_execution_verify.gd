@@ -291,10 +291,17 @@ func _test_shoulder_gate_denied_salvo() -> void:
 	var core = wm._core_for_weapon(missile)
 	core.ammo = core.max_ammo
 	var ammo0: int = core.ammo
-	var before := get_tree().get_nodes_in_group("projectile").size()
+	# Projectiles left over from earlier sections may still be freeing: count only the ones that appear after the call.
+	var before_ids := {}
+	for n in get_tree().get_nodes_in_group("projectile"):
+		before_ids[(n as Node).get_instance_id()] = true
 	wm._fire_missile_salvo("shoulder_right", missile, _targets_dict(targets))
 	await get_tree().process_frame
 	await get_tree().process_frame
-	_check(get_tree().get_nodes_in_group("projectile").size() == before, "shoulder-denied: unarmed shoulder salvo creates no projectile")
+	var new_projectiles := 0
+	for n in get_tree().get_nodes_in_group("projectile"):
+		if not before_ids.has((n as Node).get_instance_id()):
+			new_projectiles += 1
+	_check(new_projectiles == 0, "shoulder-denied: unarmed shoulder salvo creates no projectile")
 	_check(core.ammo == ammo0, "shoulder-denied: unarmed shoulder salvo consumes no ammunition")
 	(rig[0] as Node).queue_free()

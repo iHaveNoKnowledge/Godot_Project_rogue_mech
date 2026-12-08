@@ -191,7 +191,12 @@ func _ready() -> void:
 	_check(CampaignResearch.fabricate_genuine("stride_servo_l")["reason"] == "no_blueprint", "L: a genuine module without its blueprint is refused")
 	_check(CampaignResearch.research_blueprint("stride_servo_l")["ok"] and GlobalData.currency.data_cores == 9, "L: researching a blueprint spends data cores")
 	_check(CampaignResearch.research_blueprint("stride_servo_l")["reason"] == "already_owned", "L: a blueprint is researched once")
+	GlobalData.currency.credits = 0
+	_check(CampaignResearch.fabricate_genuine("stride_servo_l")["reason"] == "insufficient_credits" and FrameModuleSystem.owned_count("stride_servo_l") == 0, "L: fabrication needs credits; a short purse makes nothing")
+	GlobalData.currency.credits = 1000
+	var before_cr := GlobalData.currency.credits
 	_check(CampaignResearch.fabricate_genuine("stride_servo_l")["ok"] and FrameModuleSystem.owned_count("stride_servo_l") == 1, "L: with the blueprint a genuine module is fabricated into the inventory")
+	_check(GlobalData.currency.credits == before_cr - CampaignResearch.FABRICATION_CREDIT_COST, "L: fabrication costs its credits")
 	_check(CampaignResearch.fabricate_genuine("stride_servo_basic_l")["reason"] == "not_genuine", "L: generic modules are not fabricated")
 	CampaignResearch.research("raptor_1")
 	_check(CampaignResearch.has_blueprint("raptor_stride_drive"), "L: researching RAPTOR grants its factory blueprint")
@@ -279,7 +284,8 @@ func _ready() -> void:
 	CampaignResearch.reset()
 	_check(CampaignResearch.loot_module_id("stride_servo_l") == "stride_servo_basic_l", "Q: a genuine drop without its blueprint becomes the generic one")
 	_check(CampaignResearch.loot_module_id("stride_servo_basic_l") == "stride_servo_basic_l", "Q: a generic drop stays generic")
-	_check(CampaignResearch.loot_module_id("bastion_plate_servos") == "" , "Q: a genuine drop with no counterpart gives nothing")
+	_check(CampaignResearch.loot_module_id("bastion_plate_servos") == "bastion_plate_basic", "Q: a BASTION plate drop without its blueprint becomes the generic plate servos")
+	_check(CampaignResearch.loot_module_id("thanatos_core_servo") == "", "Q: a genuine drop with no counterpart gives nothing")
 	CampaignResearch.reset()
 	CampaignResearch.research("raptor_1")
 	_check(CampaignResearch.loot_module_id("raptor_stride_drive") == "raptor_stride_drive", "Q: with the blueprint, the genuine module drops as itself")

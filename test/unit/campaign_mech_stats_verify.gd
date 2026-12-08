@@ -283,6 +283,15 @@ func _ready() -> void:
 	CampaignResearch.reset()
 	CampaignResearch.research("raptor_1")
 	_check(CampaignResearch.loot_module_id("raptor_stride_drive") == "raptor_stride_drive", "Q: with the blueprint, the genuine module drops as itself")
+	# R: the hangar names the fielded model from the body.
+	var r_saved: Variant = GlobalData.weapons.equipped_frames.get("body")
+	GlobalData.weapons.equipped_frames["body"] = {"type": "Heavy Frame"}
+	_check(HangarManager.body_model_name() == "BASTION", "R: a Heavy body is fielded as BASTION")
+	GlobalData.weapons.equipped_frames["body"] = {"type": "Thanatos Frame"}
+	_check(HangarManager.body_model_name() == "THANATOS", "R: a Thanatos body is fielded as THANATOS")
+	GlobalData.weapons.equipped_frames["body"] = {}
+	_check(HangarManager.body_model_name() == "STANDARD", "R: an empty body is fielded as STANDARD")
+	GlobalData.weapons.equipped_frames["body"] = r_saved
 	TemplateDesign._open = false
 
 	# E: hops follow speed. Six servos on a template lift Standard to 150, which is one more hop.

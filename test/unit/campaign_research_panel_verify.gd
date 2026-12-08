@@ -36,7 +36,7 @@ func _ready() -> void:
 	var texts: Array = []
 	for c in map._research_buttons.get_children():
 		texts.append((c as Button).text)
-	_check(texts.size() == 3, "A: the research section has one button per line (BASTION, RAPTOR, THANATOS)")
+	_check(texts.filter(func(t): return str(t).begins_with("RESEARCH ")).size() == 3, "A: the research section has one line button per line (BASTION, RAPTOR, THANATOS)")
 	_check(texts.any(func(t): return str(t).begins_with("RESEARCH BASTION")) and texts.any(func(t): return str(t).begins_with("RESEARCH RAPTOR")) and texts.any(func(t): return str(t).begins_with("RESEARCH THANATOS")), "A: the buttons are the first steps of BASTION and RAPTOR")
 
 	map._on_research_pressed("bastion_1")
@@ -46,6 +46,24 @@ func _ready() -> void:
 	map._on_research_pressed("raptor_1")
 	_check(not CampaignResearch.is_unlocked("raptor_1"), "C: a short purse unlocks nothing")
 	_check(str(map._feedback_label.text).contains("insufficient_data_cores"), "C: the feedback says the data cores are short")
+
+	# B: a genuine module's blueprint is bought in the panel, then the genuine module can be fabricated.
+	CampaignResearch.reset()
+	GlobalData.currency.data_cores = 10
+	map._refresh_research_panel()
+	var blueprint_texts: Array = []
+	for c in map._research_buttons.get_children():
+		blueprint_texts.append((c as Button).text)
+	_check(blueprint_texts.any(func(t): return str(t).begins_with("BLUEPRINT ")), "B: the panel offers a blueprint for each genuine module")
+	map._on_blueprint_pressed("stride_servo_l", false)
+	_check(CampaignResearch.has_blueprint("stride_servo_l") and GlobalData.currency.data_cores == 9, "B: buying the blueprint spends a data core and owns it")
+	map._refresh_research_panel()
+	var fab_texts: Array = []
+	for c in map._research_buttons.get_children():
+		fab_texts.append((c as Button).text)
+	_check(fab_texts.any(func(t): return str(t).begins_with("FABRICATE ")), "B: with the blueprint the panel offers FABRICATE")
+	map._on_blueprint_pressed("stride_servo_l", true)
+	_check(FrameModuleSystem.owned_count("stride_servo_l") == 1, "B: fabricating puts the genuine module in the inventory")
 
 	map.queue_free()
 	print("CAMPAIGN_RESEARCH_PANEL_VERIFY: checks=%d fails=%d" % [_checks, _fails])

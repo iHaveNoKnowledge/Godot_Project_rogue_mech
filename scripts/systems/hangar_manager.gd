@@ -539,6 +539,17 @@ static func rename_mech(mech_id: String, new_name: String) -> bool:
 	return true
 
 
+## The model the mech is fielded as: its body's model name (STANDARD when the body is unknown).
+static func body_model_name() -> String:
+	var body: Variant = GlobalData.weapons.equipped_frames.get("body", {})
+	var m := ""
+	if body is Dictionary:
+		m = CampaignResearch.model_for_frame_type(str((body as Dictionary).get("type", "")))
+	if m == "":
+		return "STANDARD"
+	return str(CampaignResearch.MODELS[m].get("name", "STANDARD")).to_upper()
+
+
 ## The name a new mech gets: its body's model name and its slot ("BASTION 02"). Falls back to "Mech NN" when the body is unknown.
 ## The name belongs to the mech, not to its parts: renaming never touches a frame or a module.
 static func default_mech_name(slot: int) -> String:

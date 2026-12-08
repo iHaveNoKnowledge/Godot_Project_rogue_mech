@@ -1617,6 +1617,28 @@ DEFAULT MODEL: %s" % [
 		var btn := _create_button("RESEARCH %s (%d DC)" % [str(model["name"]), int(model["cost"])], false, false, Vector2(0, 32))
 		btn.pressed.connect(_on_research_pressed.bind(step))
 		_research_buttons.add_child(btn)
+	# Genuine modules: a blueprint is researched once; with it owned, the genuine module can be fabricated.
+	for mid in FrameModuleSystem.MODULE_CATALOG:
+		if not CampaignResearch.is_genuine(str(mid)):
+			continue
+		var mod_name := str(FrameModuleSystem.get_module(str(mid)).get("name", mid))
+		var owned := CampaignResearch.has_blueprint(str(mid))
+		var label := ("FABRICATE %s" % mod_name) if owned else ("BLUEPRINT %s (%d DC)" % [mod_name, CampaignResearch.BLUEPRINT_CORE_COST])
+		var mbtn := _create_button(label, false, false, Vector2(0, 32))
+		mbtn.pressed.connect(_on_blueprint_pressed.bind(str(mid), owned))
+		_research_buttons.add_child(mbtn)
+
+
+## Researches a module's blueprint, or fabricates the genuine module from an owned blueprint.
+func _on_blueprint_pressed(module_id: String, owned: bool) -> void:
+	var r: Dictionary = CampaignResearch.fabricate_genuine(module_id) if owned else CampaignResearch.research_blueprint(module_id)
+	var ok := bool(r.get("ok", false))
+	var mod_name := str(FrameModuleSystem.get_module(module_id).get("name", module_id))
+	var what := "fabricate %s" % mod_name if owned else "blueprint %s" % mod_name
+	_set_territory_feedback("%s: %s" % [what, "done" if ok else str(r.get("reason", "rejected"))], ok)
+	_refresh_research_panel()
+	if GlobalData:
+		GlobalData.save_run()
 
 
 func _on_research_pressed(model_id: String) -> void:

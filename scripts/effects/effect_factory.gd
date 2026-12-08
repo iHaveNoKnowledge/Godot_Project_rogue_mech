@@ -398,6 +398,68 @@ static func spawn_smoke_plume(scene: SceneTree, pos: Vector3,
 		stween.chain().tween_callback(smoke.queue_free)
 
 
+static var _cached_puff_tex: GradientTexture2D = null
+
+
+## Soft radial puff texture for billboarded smoke: opaque-ish core fading to nothing at the edge,
+## so overlapping puffs read as a cloud, not as hard round blobs.
+static func _get_cached_puff_texture() -> GradientTexture2D:
+	if _cached_puff_tex == null:
+		var grad := Gradient.new()
+		grad.set_color(0, Color(1.0, 1.0, 1.0, 0.9))
+		grad.set_color(1, Color(1.0, 1.0, 1.0, 0.0))
+		grad.add_point(0.45, Color(1.0, 1.0, 1.0, 0.5))
+		var tex := GradientTexture2D.new()
+		tex.gradient = grad
+		tex.width = 64
+		tex.height = 64
+		tex.fill = GradientTexture2D.FILL_RADIAL
+		tex.fill_from = Vector2(0.5, 0.5)
+		tex.fill_to = Vector2(1.0, 0.5)
+		_cached_puff_tex = tex
+	return _cached_puff_tex
+
+
+## Billboarded soft smoke cloud: many light grey puffs that swell, drift upward and fade.
+## Used for rocket trails and blasts; the old spawn_smoke_plume stays for the other effects.
+static func spawn_smoke_cloud(scene: SceneTree, pos: Vector3,
+		count: int = 6, min_radius: float = 0.3, max_radius: float = 0.65,
+		duration: float = 1.6, parent: Node3D = null) -> void:
+	if scene == null:
+		return
+	var container: Node = parent if parent else (scene.current_scene if scene.current_scene else scene.root)
+	var tex := _get_cached_puff_texture()
+
+	for i in range(count):
+		var puff := MeshInstance3D.new()
+		var quad := QuadMesh.new()
+		var r := randf_range(min_radius, max_radius)
+		quad.size = Vector2(r * 2.0, r * 2.0)
+		puff.mesh = quad
+
+		var m := StandardMaterial3D.new()
+		m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.albedo_texture = tex
+		var shade := randf_range(0.5, 0.66)
+		m.albedo_color = Color(shade, shade * 0.97, shade * 0.93, 0.7)
+		puff.material_override = m
+
+		container.add_child(puff)
+		var angle := randf_range(0.0, TAU)
+		var spread := randf_range(0.05, 0.5)
+		puff.global_position = pos + Vector3(cos(angle) * spread, randf_range(0.0, 0.35), sin(angle) * spread)
+
+		var tw := scene.create_tween().set_parallel(true)
+		var drift := Vector3(randf_range(-0.8, 0.8), randf_range(1.0, 2.6), randf_range(-0.8, 0.8))
+		tw.tween_property(puff, "global_position", puff.global_position + drift, duration) 			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(puff, "scale", Vector3.ONE * randf_range(2.4, 3.4), duration)
+		tw.tween_property(m, "albedo_color:a", 0.0, duration)
+		tw.chain().tween_callback(puff.queue_free)
+
+
 ## Spawns a persistent charred scorch mark on the ground with rising flame flickers and smoke.
 static func spawn_burning_ground(scene: SceneTree, pos: Vector3,
 		radius: float = 1.2, duration: float = 2.5, parent: Node3D = null) -> void:

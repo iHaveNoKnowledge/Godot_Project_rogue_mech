@@ -611,11 +611,26 @@ func _update_clip_footsteps(step_events: Array, lift_events: Array) -> void:
 		var land_pos: Vector3 = mecha.global_position + mecha.global_transform.basis * (Vector3(land_offset_x, 0.0, 0.0) + step_dir * 0.3)
 		if audio_mgr.has_method("play_footstep"):
 			audio_mgr.play_footstep(land_pos)
+		# Each foot that plants thumps the camera, so a run is felt as well as heard.
+		if mecha.get("is_player_driven") == true:
+			shake_camera_on_step(mecha.get_tree())
 	for is_right in lift_events:
 		var land_offset_x := 0.45 if bool(is_right) else -0.45
 		var lift_pos: Vector3 = mecha.global_position + mecha.global_transform.basis * Vector3(land_offset_x, 0.0, 0.0)
 		if audio_mgr.has_method("play_step_lift"):
 			audio_mgr.play_step_lift(lift_pos)
+
+
+## Camera thump for one foot touching down (player mech only).
+const STEP_SHAKE := 0.07
+
+
+static func shake_camera_on_step(tree: SceneTree) -> void:
+	if tree == null:
+		return
+	var rigs := tree.get_nodes_in_group("camera_rig")
+	if not rigs.is_empty() and rigs[0].has_method("add_shake"):
+		rigs[0].add_shake(STEP_SHAKE)
 
 
 func _update_clip_strafe_overlay(h_speed: float, joints: Dictionary, step_events: Array) -> void:

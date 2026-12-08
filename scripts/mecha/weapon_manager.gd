@@ -2155,6 +2155,22 @@ func _check_melee_hit(mecha: Node3D, direction: Vector3, damage: float, weapon: 
 	# No enemy struck: a swing that bites a wall or terrain still grinds sparks.
 	if not any_connected:
 		EffectManager.spawn_melee_surface_spark(mecha, tip, Vector3(aim2.x, 0.0, aim2.y), minf(swing_range, 4.5), direction)
+	elif mecha.get("is_player_driven") == true:
+		# A landed hit kicks the camera; the player's own strikes only.
+		shake_camera_on_hit(get_tree(), damage)
+
+
+## Camera kick for a melee strike that lands, scaled by its damage: a fist taps, a blade or pile hits harder.
+static func hit_shake_for_damage(damage: float) -> float:
+	return clampf(0.09 + damage * 0.0022, 0.1, 0.4)
+
+
+static func shake_camera_on_hit(tree: SceneTree, damage: float) -> void:
+	if tree == null:
+		return
+	var rigs := tree.get_nodes_in_group("camera_rig")
+	if not rigs.is_empty() and rigs[0].has_method("add_shake"):
+		rigs[0].add_shake(hit_shake_for_damage(damage))
 
 
 # ====================================================================

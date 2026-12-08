@@ -33,6 +33,8 @@ var _drop_speed: float = 0.0
 # always detonate with fire/smoke even when damage_type isn't "explosive".
 var visual_node: Node3D = null
 var explosive_visual: bool = false
+# Rockets (bazooka) detonate on the first thing they touch and never ricochet.
+var rocket: bool = false
 var target_node: Node3D = null
 var homing_turn_speed: float = 6.8
 var initial_boost_timer: float = 0.2
@@ -102,8 +104,15 @@ func _physics_process(delta: float) -> void:
 	position += direction * step
 	_traveled += step
 
-	# Smoke trail behind missiles
-	if explosive_visual or visual_node != null or target_node != null:
+	# Smoke trail behind missiles; rockets lay down a thick, soft cloud instead
+	if rocket:
+		_smoke_timer += delta
+		if _smoke_timer >= 0.03:
+			_smoke_timer = 0.0
+			var rtree := get_tree()
+			if rtree:
+				EffectFactory.spawn_smoke_cloud(rtree, global_position - direction * 0.3, 1, 0.22, 0.42, 1.7)
+	elif explosive_visual or visual_node != null or target_node != null:
 		_smoke_timer += delta
 		if _smoke_timer >= 0.04:
 			_smoke_timer = 0.0
@@ -198,7 +207,7 @@ func _check_obstacle_collision() -> void:
 		elif collider.has_method("take_damage"):
 			collider.take_damage(damage, damage_type)
 
-		if damage_type.to_lower() == "explosive":
+		if damage_type.to_lower() == "explosive" or rocket:
 			_explode(hit_pos)
 			queue_free()
 			return
@@ -240,7 +249,7 @@ func _hit_target(target: Node3D) -> void:
 	if damage_type.to_lower() == "melee" and GlobalData.weapons.chassis_id == "brawler":
 		final_damage *= 1.4
 
-	if damage_type.to_lower() == "explosive":
+	if damage_type.to_lower() == "explosive" or rocket:
 		_explode(position)
 		return
 
@@ -275,6 +284,8 @@ func _explode(blast_pos: Vector3) -> void:
 	if get_tree():
 		EffectFactory.spawn_fire_burst(get_tree(), blast_pos, maxf(explosion_radius * 0.7, 0.8), 0.45, 6.0)
 		EffectFactory.spawn_smoke_plume(get_tree(), blast_pos, 6, 0.3, 0.6, 0.9)
+		if rocket:
+			EffectFactory.spawn_smoke_cloud(get_tree(), blast_pos, 10, 0.5, 1.2, 2.2)
 		EffectFactory.spawn_burning_ground(get_tree(), blast_pos, maxf(explosion_radius * 0.8, 1.0), 2.5)
 	EffectManager.apply_area_explosion_damage(blast_pos, damage, explosion_radius, fired_by_enemy, damage_type)
 	queue_free()

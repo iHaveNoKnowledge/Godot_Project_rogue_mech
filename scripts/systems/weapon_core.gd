@@ -28,7 +28,7 @@ signal fired
 ## bolt (beam rifles/carbines/snipers), SLUG = hypervelocity railgun rod with
 ## a trailing vapor cone, MISSILE / SHOTGUN / ORB / CANNON_SHELL as before.
 ## (BEAM/SLUG appended last so existing int values never shift.)
-enum Style { BULLET, MISSILE, SHOTGUN, ORB, CANNON_SHELL, BEAM, SLUG }
+enum Style { BULLET, MISSILE, SHOTGUN, ORB, CANNON_SHELL, BEAM, SLUG, ROCKET }
 
 ## Projectile mesh variety (player loadout uses BULLET/MISSILE/SHOTGUN/CANNON_SHELL; enemy
 ## grunts and allied dummies use ORB to keep their silhouette readable).
@@ -39,6 +39,9 @@ var trail_fade: Color = Color(1, 0.7, 0.2)
 # Railgun rounds leave a sonic-boom shockwave ring along their flight path.
 var sonic_boom: bool = false
 var explosion_radius: float = 0.0
+## Rockets (bazooka) fly straight, detonate on the first thing they touch and never bounce.
+var rocket: bool = false
+var ricochet_chance: float = 0.15
 
 # --- Firing config ---
 var fire_interval: float = 0.2
@@ -143,6 +146,16 @@ static func from_weapon(weapon: WeaponPart) -> WeaponCore:
 				core.trail_head = Color(0.85, 0.95, 1.0, 0.9)
 				core.trail_fade = Color(0.5, 0.8, 1.0)
 				core.sonic_boom = true
+	# Bazooka: a shoulder-fired rocket, not a bullet. A fat rocket body, a real blast,
+	# and it never bounces: it detonates on the first thing it touches.
+	if wname_lower.contains("bazooka"):
+		core.projectile_style = Style.ROCKET
+		core.projectile_color = Color(0.42, 0.45, 0.32)
+		core.trail_head = Color(1.0, 0.6, 0.2, 0.9)
+		core.trail_fade = Color(0.6, 0.3, 0.1)
+		core.rocket = true
+		core.ricochet_chance = 0.0
+		core.explosion_radius = 3.5
 	# Volley weapons (Swarm pods): one trigger pull launches N projectiles for
 	# N rounds — never charge ammo that doesn't leave the barrel.
 	core.pellets = maxi(core.pellets, weapon.projectiles_per_shot)
@@ -659,6 +672,58 @@ static func _build_rail_slug(rod_mat: StandardMaterial3D) -> Node3D:
 	return root
 
 
+## Bazooka rocket: a fat olive warhead tube with a pointed nose, four tail fins and a
+## glowing exhaust. Aimed by its nose (-Z) like the missile model, so the live-aim code applies.
+static func _build_rocket_model(hull_mat: StandardMaterial3D) -> Node3D:
+	var root := Node3D.new()
+	var body := MeshInstance3D.new()
+	var tube := CylinderMesh.new()
+	tube.top_radius = 0.055
+	tube.bottom_radius = 0.055
+	tube.height = 0.55
+	body.mesh = tube
+	body.material_override = hull_mat
+	body.rotation_degrees.x = -90.0
+	root.add_child(body)
+
+	var nose := MeshInstance3D.new()
+	var cone := CylinderMesh.new()
+	cone.top_radius = 0.008
+	cone.bottom_radius = 0.055
+	cone.height = 0.2
+	nose.mesh = cone
+	nose.material_override = hull_mat
+	nose.rotation_degrees.x = -90.0
+	nose.position = Vector3(0, 0, -0.375)
+	root.add_child(nose)
+
+	for ang in [0.0, 90.0, 180.0, 270.0]:
+		var fin := MeshInstance3D.new()
+		var fb := BoxMesh.new()
+		fb.size = Vector3(0.012, 0.16, 0.12)
+		fin.mesh = fb
+		fin.material_override = hull_mat
+		fin.position = Vector3(0, 0, 0.3)
+		fin.rotation_degrees.z = ang
+		root.add_child(fin)
+
+	var flame := MeshInstance3D.new()
+	var fl := SphereMesh.new()
+	fl.radius = 0.06
+	fl.height = 0.12
+	flame.mesh = fl
+	var fm := StandardMaterial3D.new()
+	fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fm.albedo_color = Color(1.0, 0.55, 0.15)
+	fm.emission_enabled = true
+	fm.emission = Color(1.0, 0.5, 0.1)
+	fm.emission_energy_multiplier = 3.0
+	flame.material_override = fm
+	flame.position = Vector3(0, 0, 0.36)
+	root.add_child(flame)
+	return root
+
+
 # --- Projectile spawning (shared with the player's WeaponManager) ---
 func _spawn_projectile(from_pos: Vector3, aim_dir: Vector3, fired_by_enemy: bool, owner: Node, target_node: Node3D = null) -> void:
 	if owner == null or not owner.is_inside_tree() or owner.get_tree().current_scene == null:
@@ -674,7 +739,9 @@ func _spawn_projectile(from_pos: Vector3, aim_dir: Vector3, fired_by_enemy: bool
 	projectile.add_child(collision)
 
 	var visual: Node3D
-	if projectile_style == Style.MISSILE:
+	if projectile_style == Style.ROCKET:
+		visual = _build_rocket_model(_get_cached_material(projectile_color))
+	elif projectile_style == Style.MISSILE:
 		# Real missile silhouette aimed by its own nose (-Z): NO extra roll,
 		# which used to stand the old box mesh on end pointing at the sky.
 		visual = _build_missile_model(_get_cached_material(projectile_color))
@@ -719,7 +786,7 @@ func _spawn_projectile(from_pos: Vector3, aim_dir: Vector3, fired_by_enemy: bool
 	if projectile_style == Style.BULLET or projectile_style == Style.SHOTGUN or projectile_style == Style.CANNON_SHELL:
 		visual.rotate_object_local(Vector3.RIGHT, deg_to_rad(90))
 
-	if projectile_style == Style.MISSILE:
+	if projectile_style == Style.MISSILE or projectile_style == Style.ROCKET:
 		projectile.visual_node = visual       # re-aimed every frame to the live flight vector
 		projectile.explosive_visual = true    # missiles always detonate visibly on impact
 
@@ -740,6 +807,8 @@ func _spawn_projectile(from_pos: Vector3, aim_dir: Vector3, fired_by_enemy: bool
 	projectile.trail_head = trail_head
 	projectile.trail_fade = trail_fade
 	projectile.drop_gravity = drop_gravity
+	projectile.rocket = rocket
+	projectile.ricochet_chance = ricochet_chance
 	if explosion_radius > 0.0:
 		projectile.explosion_radius = explosion_radius
 		projectile.explosive_visual = true
@@ -749,6 +818,15 @@ func _spawn_projectile(from_pos: Vector3, aim_dir: Vector3, fired_by_enemy: bool
 		projectile.lifetime = 3.0
 
 	EffectManager.spawn_muzzle_flash(from_pos, aim_dir, projectile_color)
+	if projectile_style == Style.ROCKET and not fired_by_enemy:
+		# Rocket launch: a fat backblast cloud behind the tube and a kick through the camera.
+		var rtree := owner.get_tree()
+		if rtree:
+			EffectFactory.spawn_smoke_cloud(rtree, from_pos - aim_dir * 0.9, 8, 0.35, 0.8, 1.8)
+			EffectFactory.spawn_fire_burst(rtree, from_pos + aim_dir * 0.6, 0.55, 0.25, 4.0)
+		var launch_rigs := owner.get_tree().get_nodes_in_group("camera_rig")
+		if not launch_rigs.is_empty() and launch_rigs[0].has_method("add_shake"):
+			launch_rigs[0].add_shake(0.35)
 	if projectile_style == Style.CANNON_SHELL:
 		var tree := owner.get_tree()
 		if tree:

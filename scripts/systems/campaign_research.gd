@@ -28,6 +28,8 @@ const MODELS := {
 	"raptor_1": {"name": "RAPTOR", "line": "raptor", "tier": 1, "cost": 1, "speed": 150.0, "max_load": 70.0, "factory_module": "raptor_stride_drive"},
 	"raptor_2": {"name": "RAPTOR MKII", "line": "raptor", "tier": 2, "cost": 2, "speed": 155.0, "max_load": 75.0, "factory_module": "raptor_stride_drive"},
 	"raptor_3": {"name": "RAPTOR MKIII", "line": "raptor", "tier": 3, "cost": 3, "speed": 160.0, "max_load": 80.0, "factory_module": "raptor_stride_drive"},
+	# THANATOS (own line, PROVISIONAL stats): a light, fast frame with a core servo as its factory module.
+	"thanatos_1": {"name": "THANATOS", "line": "thanatos", "tier": 1, "cost": 1, "speed": 120.0, "max_load": 110.0, "factory_module": "thanatos_core_servo"},
 }
 
 ## Mech HP of each model = frame HP + armour HP over the four mech slots (body, arms, leg).
@@ -37,7 +39,7 @@ const MODELS := {
 ##          heavy 266 (body 110, arms 48+48, leg 60).
 ##   armour: line 210 (body 90, arms 35+35, leg 50), vanguard 300 (body 130, arms 50+50, leg 70),
 ##           hero3 315 (body 140, arms 50+50, leg 75), tankhead 340 (body 150, arms 55+55, leg 80).
-const FRAME_HP := {"standard": 90, "medium": 179, "heavy": 266}
+const FRAME_HP := {"standard": 90, "medium": 179, "heavy": 266, "thanatos": 150}
 const ARMOUR_HP := {"line": 210, "vanguard": 300, "hero3": 315, "tankhead": 340}
 const MODEL_PARTS := {
 	"standard": {"frame": "standard", "armour": "line"},
@@ -47,12 +49,14 @@ const MODEL_PARTS := {
 	"raptor_1": {"frame": "medium", "armour": "line"},
 	"raptor_2": {"frame": "medium", "armour": "vanguard"},
 	"raptor_3": {"frame": "medium", "armour": "tankhead"},
+	"thanatos_1": {"frame": "thanatos", "armour": "line"},
 }
 
 ## Each line in order; a step needs the step before it in the same line.
 const LINES := {
 	"bastion": ["bastion_1", "bastion_2", "bastion_3"],
 	"raptor": ["raptor_1", "raptor_2", "raptor_3"],
+	"thanatos": ["thanatos_1"],
 }
 
 

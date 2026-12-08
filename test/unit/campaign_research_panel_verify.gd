@@ -36,8 +36,8 @@ func _ready() -> void:
 	var texts: Array = []
 	for c in map._research_buttons.get_children():
 		texts.append((c as Button).text)
-	_check(texts.size() == 2, "A: the research section has one button per line")
-	_check(texts.any(func(t): return str(t).begins_with("RESEARCH BASTION")) and texts.any(func(t): return str(t).begins_with("RESEARCH RAPTOR")), "A: the buttons are the first steps of BASTION and RAPTOR")
+	_check(texts.size() == 3, "A: the research section has one button per line (BASTION, RAPTOR, THANATOS)")
+	_check(texts.any(func(t): return str(t).begins_with("RESEARCH BASTION")) and texts.any(func(t): return str(t).begins_with("RESEARCH RAPTOR")) and texts.any(func(t): return str(t).begins_with("RESEARCH THANATOS")), "A: the buttons are the first steps of BASTION and RAPTOR")
 
 	map._on_research_pressed("bastion_1")
 	_check(CampaignResearch.is_unlocked("bastion_1") and GlobalData.currency.data_cores == 9, "B: pressing BASTION unlocks it and spends 1 data core")

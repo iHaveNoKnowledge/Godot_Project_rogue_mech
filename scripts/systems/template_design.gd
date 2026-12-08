@@ -117,6 +117,7 @@ const FRAME_TYPE_NAMES := {
 	"standard": ["Standard Frame"],
 	"medium": ["Medium Frame", "High-Mobility"],
 	"heavy": ["Heavy Frame"],
+	"thanatos": ["Thanatos Frame"],
 }
 
 
@@ -175,6 +176,8 @@ static func model_for_frame_type(frame_type: String) -> String:
 			return "raptor_1"
 		"standard":
 			return "standard"
+		"thanatos":
+			return "thanatos_1"
 	return ""
 
 

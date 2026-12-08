@@ -168,6 +168,12 @@ func _ready() -> void:
 	_check(GlobalData.weapons.equipped_frames["body"]["name"] == "Medium Frame", "J: the part's name does not change when the mech is renamed")
 	HangarManager.rename_mech("j_mech", "  ")
 	_check(str(roster_mech["name"]) == "RAPTOR 03", "J: a blank name falls back to the body's model name (%s)" % str(roster_mech["name"]))
+	# K: THANATOS is a research line of its own; its frame, factory module and HP come from its model.
+	_check(CampaignResearch.line_of("thanatos_1") == "thanatos" and CampaignResearch.can_research("thanatos_1")["ok"], "K: THANATOS is the first step of its own line")
+	_check(TemplateDesign.model_for_frame_type("Thanatos Frame") == "thanatos_1", "K: a Thanatos body stands for the THANATOS model")
+	_check(TemplateDesign.factory_for_frame_type("Thanatos Frame") == "thanatos_core_servo", "K: a Thanatos body brings the core servo as its factory module")
+	_check(CampaignResearch.mech_hp("thanatos_1") == 150 + 210, "K: THANATOS mech HP = frame 150 + line armour 210 (%d)" % CampaignResearch.mech_hp("thanatos_1"))
+	_check(FrameModuleSystem.view("thanatos_core_servo").get("slot", "") == "body", "K: the core servo is a body module")
 	TemplateDesign._open = false
 
 	# E: hops follow speed. Six servos on a template lift Standard to 150, which is one more hop.

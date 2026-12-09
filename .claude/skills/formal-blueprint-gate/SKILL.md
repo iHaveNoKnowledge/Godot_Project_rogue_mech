@@ -55,6 +55,6 @@ Restore the file afterward (`git checkout -- scripts/systems/campaign_research.g
 
 - Covered code: `scripts/systems/campaign_research.gd` (`research_blueprint`, `fabricate_genuine`, `loot_module_id`, `research`, `serialize`, `deserialize`, `has_blueprint`, `is_genuine`) and the module branch in `scripts/systems/loot_system.gd`.
 - Not covered: the UI buttons (`scripts/ui/campaign_node_map.gd`), the module inventory's other writers, and sequences longer than 4 operations.
-- Last in sync with the code at commit: `bd18f9a0`.
+- Last in sync with the code at commit: `a0f949b2` (checked 2026-12-10: no covered code changed since bd18f9a0; the check passes, and the broken fabrication gate still fails).
 
 Move the sync commit forward only after you confirm that the check still describes the covered code at the new commit: rerun it, and confirm that the operations table still matches the functions.

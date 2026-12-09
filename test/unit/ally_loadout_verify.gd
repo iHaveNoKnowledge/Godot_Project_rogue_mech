@@ -53,9 +53,9 @@ func _verify_armor_loadout() -> void:
 	_check(is_equal_approx(body["max_frame"], frame_hp), "ally body frame HP comes from the equipped inner frame")
 	_check(is_equal_approx(body["armor_class"], 7.5), "ally body armor_class derives from the plate armor value")
 	# Total HP reflects the real plates, not the template's frame_hp budget.
-	# FULL-layout defaults sum to 260 armor; the body plate override (80 -> 110)
-	# pushes the total to 290, proving the mech plates were applied.
-	_check(is_equal_approx(ally.health_system.max_total_armor, 290.0), "ally total armor HP uses the mech plates")
+	# ADR 0001: the head is part of the body, so the humanoid layout is body, two arms and one leg.
+	# The body plate (110) replaces the body default: 110 + 30 + 30 + 80 = 250.
+	_check(is_equal_approx(ally.health_system.max_total_armor, 250.0), "ally total armor HP uses the mech plates")
 	ally.queue_free()
 	await get_tree().process_frame
 

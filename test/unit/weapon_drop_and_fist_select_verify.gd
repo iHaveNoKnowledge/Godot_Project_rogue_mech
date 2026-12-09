@@ -95,8 +95,12 @@ func _ready() -> void:
 
 	# --- TEST 3: Select weapon back from carry ---
 	wm._start_selection("left")
-	# carry has [w2, w1, w3]
-	wm._select_idx_left = 1 # pick w1
+	# The carry is sorted by weapon class, so w1's position is not fixed: scroll down to the fists, then back up to w1.
+	while wm._select_idx_left < wm.carry.size():
+		wm._scroll("left", 1)
+	while wm.left_hand != w1 and wm._select_idx_left > 0:
+		wm._scroll("left", -1)
+	_check(wm.left_hand == w1, "previewing w1 from the carry")
 	wm._commit_selection("left")
 	_check(wm.left_hand == w1, "equipped w1 back to left hand")
 	_check(wm.carry.size() == 2, "carry has 2 weapons remaining")

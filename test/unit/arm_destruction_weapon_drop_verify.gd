@@ -27,7 +27,7 @@ func _check(cond: bool, msg: String) -> void:
 
 func _ready() -> void:
 	print("=== RUNNING ARM DESTRUCTION WEAPON DROP VERIFY ===")
-	_test_arm_destruction_weapon_drop()
+	await _test_arm_destruction_weapon_drop()
 	
 	print("\n--- RESULTS: %d checks, %d failures ---" % [_checks, _fails])
 	get_tree().quit(1 if _fails > 0 else 0)
@@ -39,10 +39,15 @@ func _test_arm_destruction_weapon_drop() -> void:
 	# Instantiate Mecha Base
 	var mecha_scene: PackedScene = load("res://scenes/mecha/mecha_base.tscn")
 	var mecha: Node3D = mecha_scene.instantiate()
+	# game_world.tscn gives the player mech its WeaponManager child; mecha_base.tscn does not.
+	var wm_node := Node3D.new()
+	wm_node.name = "WeaponManager"
+	wm_node.set_script(load("res://scripts/mecha/weapon_manager.gd"))
+	mecha.add_child(wm_node)
 	add_child(mecha)
 	
 	var wm = mecha.get_node_or_null("WeaponManager")
-	var hs: MechaHealthBase = mecha.get_node_or_null("MechaHealth")
+	var hs: MechaHealthBase = mecha.get_node_or_null("HealthSystem")
 	
 	_check(wm != null, "WeaponManager exists on Mecha")
 	_check(hs != null, "MechaHealth exists on Mecha")
@@ -74,6 +79,8 @@ func _test_arm_destruction_weapon_drop() -> void:
 	_check(wm.right_hand == null, "Right hand weapon unequipped from WeaponManager (right_hand == null)")
 	_check(wm.left_hand == rifle_res, "Left hand weapon remains intact and equipped")
 	
+	# The mount's children are freed at the end of the frame, so wait one frame before looking.
+	await get_tree().process_frame
 	# Check visual mount cleared
 	var right_mount_after = mecha.get_node_or_null("ArmRight/ForearmRight/WeaponMesh_right")
 	_check(right_mount_after == null or right_mount_after.get_child_count() == 0, "Right weapon mount visual children cleared (no floating weapon)")

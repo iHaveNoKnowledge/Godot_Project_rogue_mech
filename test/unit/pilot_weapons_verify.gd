@@ -104,7 +104,8 @@ func _ready() -> void:
 			var mecha_col = mecha.get_node_or_null("CollisionShape3D")
 			if mecha_col and mecha_col.shape is CapsuleShape3D:
 				var effective_mech_height = mecha_col.shape.height * mecha.scale.y
-				_check(effective_mech_height >= 4.0 and effective_mech_height <= 5.2, "mecha effective height is 4.5m (approx 2.5x human height, realistic ratio)")
+				# Since the 1:1 scale step (WORK_HANDOFF 2026-11-01), the documented frame height is MechaScaleSystem.TRUE_HEIGHT.
+				_check(absf(effective_mech_height - MechaScaleSystem.TRUE_HEIGHT) <= 0.5, "mecha collision height matches the documented frame height (got %.2fm)" % effective_mech_height)
 			mecha.queue_free()
 
 		# --- 5. Human-Scale 3D Weapon Model Verification ---

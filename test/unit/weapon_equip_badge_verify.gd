@@ -223,6 +223,14 @@ func _verify_tier_box_ui() -> void:
 		GlobalData.weapons.armor_inventory.append(inst)
 		await get_tree().process_frame
 		ctrl.part_list_panel.populate("body")
+		# The tier box follows the selected item, so select the upgraded instance in the list.
+		var upgraded_row := -1
+		for row in ctrl.part_item_list.item_count:
+			if ctrl.part_list_panel.resolve_info_for_index(row).get("upgrade_level", 1) == 3:
+				upgraded_row = row
+		_check(upgraded_row >= 0, "the list offers the upgraded armor instance")
+		if upgraded_row >= 0:
+			ctrl.part_list_panel.on_item_selected(upgraded_row)
 		_check(ctrl.tier_label.text == "1.2", "armor tier box shows 1.2 for upgrade level 3 (got %s)" % ctrl.tier_label.text)
 		_check(ctrl.tier_pips_label.text == "●●○○", "armor tier box fills two pips")
 

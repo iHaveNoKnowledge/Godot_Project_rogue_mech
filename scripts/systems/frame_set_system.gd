@@ -174,12 +174,15 @@ static func get_all_set_definitions() -> Dictionary:
 ## Scans the 4 frame slots and returns a count of equipped pieces
 ## per set_id: { "valkyrion": 4, "vagrant": 2 }.
 ## Strictly ignores armor, backpacks, generators, weapons, modules, and attachments.
-static func get_equipped_set_counts() -> Dictionary:
+## frames: the mech whose set is counted. null means the player's equipped frames (the default).
+static func get_equipped_set_counts(frames: Variant = null) -> Dictionary:
 	var counts: Dictionary = {}
-	if GlobalData == null or GlobalData.weapons == null or not ("equipped_frames" in GlobalData.weapons):
-		return counts
-
-	var equipped_frames = GlobalData.weapons.equipped_frames
+	var use_player := frames == null
+	var equipped_frames: Variant = frames
+	if use_player:
+		if GlobalData == null or GlobalData.weapons == null or not ("equipped_frames" in GlobalData.weapons):
+			return counts
+		equipped_frames = GlobalData.weapons.equipped_frames
 	if not (equipped_frames is Dictionary):
 		return counts
 
@@ -192,7 +195,7 @@ static func get_equipped_set_counts() -> Dictionary:
 		# Part destruction is expected; remaining surviving pieces remain fully functional.
 		if frame.get("destroyed", false) == true:
 			continue
-		if GlobalData.weapons != null and ("part_damage" in GlobalData.weapons) and (GlobalData.weapons.part_damage is Dictionary):
+		if use_player and GlobalData.weapons != null and ("part_damage" in GlobalData.weapons) and (GlobalData.weapons.part_damage is Dictionary):
 			if float(GlobalData.weapons.part_damage.get(slot + "_frame", 0.0)) >= 1.0:
 				continue
 
@@ -267,9 +270,9 @@ static func is_set_bonus_active(set_id: String, threshold: int) -> bool:
 
 ## Collects all active bonus descriptors across all equipped frame sets.
 ## Evaluates multiple simultaneous sets independently.
-static func get_active_set_bonuses() -> Array[Dictionary]:
+static func get_active_set_bonuses(frames: Variant = null) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
-	var counts := get_equipped_set_counts()
+	var counts := get_equipped_set_counts(frames)
 
 	for set_id in counts:
 		var count: int = counts[set_id]
@@ -306,7 +309,7 @@ static func get_active_set_bonuses() -> Array[Dictionary]:
 
 ## Aggregates all currently active set bonuses into a combined modifier structure.
 ## Never mutates base frame stats.
-static func aggregate_active_stats() -> Dictionary:
+static func aggregate_active_stats(frames: Variant = null) -> Dictionary:
 	var agg: Dictionary = {
 		"hp_flat": 0.0,
 		"carry_capacity_flat": 0.0,
@@ -316,7 +319,7 @@ static func aggregate_active_stats() -> Dictionary:
 		"capabilities": []
 	}
 
-	var active_bonuses := get_active_set_bonuses()
+	var active_bonuses := get_active_set_bonuses(frames)
 	for bonus in active_bonuses:
 		var stats = bonus.get("stats", {})
 		if stats is Dictionary:
@@ -352,8 +355,8 @@ static func get_active_capabilities() -> Array[String]:
 
 
 ## Flat HP a full set gives the body frame (the set's hp bonus; 0 when no set).
-static func set_hp_flat() -> float:
-	return float(aggregate_active_stats().get("hp_flat", 0.0))
+static func set_hp_flat(frames: Variant = null) -> float:
+	return float(aggregate_active_stats(frames).get("hp_flat", 0.0))
 
 
 ## Flat load a full set adds to the fielded mech (the set's carry bonus; 0 when no set).

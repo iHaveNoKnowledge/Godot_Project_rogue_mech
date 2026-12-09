@@ -725,8 +725,8 @@ static func get_chassis_stats() -> Dictionary:
 
 
 ## Flat HP a full frame set adds to one slot: the body only (the set's hp bonus is the body frame's).
-static func get_frame_set_hp_bonus(slot: String) -> float:
-	return FrameSetSystem.set_hp_flat() if slot == "body" else 0.0
+static func get_frame_set_hp_bonus(slot: String, frames: Variant = null) -> float:
+	return FrameSetSystem.set_hp_flat(frames) if slot == "body" else 0.0
 
 
 static func get_frame_upgrade_hp_bonus() -> float:

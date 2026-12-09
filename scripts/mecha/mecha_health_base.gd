@@ -1305,22 +1305,15 @@ func _spawn_part_scrap_pickup(slot_name: String) -> void:
 
 # The arm frame holding the weapon broke → drop the weapon on that hand as a
 # recoverable pickup. The weapon itself is NOT destroyed, only the frame was.
-func _drop_hand_weapon_pickup(hand: String, arm_slot: String) -> void:
+# The manager's weapon_dropped signal spawns the pickup (see _on_weapon_dropped), so this spawns nothing itself.
+func _drop_hand_weapon_pickup(hand: String, _arm_slot: String) -> void:
 	var mecha = get_parent()
 	if mecha == null:
 		return
 	var wm = mecha.get_node_or_null("WeaponManager")
 	if wm == null or not wm.has_method("drop_weapon_from_destroyed_arm"):
 		return
-	var weapon: WeaponPart = wm.drop_weapon_from_destroyed_arm(hand)
-	if weapon == null:
-		return
-
-	var section = _get_section_node(arm_slot)
-	var drop_pos: Vector3 = global_position + Vector3(0, 1.0, 0)
-	if section:
-		drop_pos = section.global_position + Vector3(0, 0.5, 0)
-	_spawn_weapon_pickup(drop_pos, weapon)
+	wm.drop_weapon_from_destroyed_arm(hand)
 
 
 # Pressing X while selecting a weapon drops it as a recoverable pickup.

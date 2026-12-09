@@ -158,7 +158,7 @@ func _apply_mech_armor(mech: Dictionary) -> void:
 		if mech_frames.has(slot):
 			var f = SaveGameIO.resolve_frame_value(mech_frames[slot])
 			if f is Dictionary:
-				var f_hp = float(f.get("hp", part["max_frame"])) + LoadoutSystem.get_frame_upgrade_hp_bonus() + LoadoutSystem.get_frame_set_hp_bonus(slot)
+				var f_hp = float(f.get("hp", part["max_frame"])) + LoadoutSystem.get_frame_upgrade_hp_bonus() + LoadoutSystem.get_frame_set_hp_bonus(slot, mech_frames)
 				part["frame_hp"] = f_hp
 				part["max_frame"] = f_hp
 		# Outer armor HP + armor_class from the equipped plate (same rules as the

@@ -51,6 +51,7 @@ Nothing to tear down: the driver starts nothing outside its own process and does
 Break the picker on purpose, then confirm the driver fails. The break below was run once, with the commit that adds this skill:
 
 - Make `CampaignSquadPhase.set_source` skip `set_template` for `kind == "template"`. The driver reports `FAIL picking the template changes the squad to it` and `FAIL the SOURCE button shows NONE while a template is in use`, and exits 1.
+- Make `CampaignSquadPhase.set_source` return a failure for `kind == "model"`. The driver reports `FAIL picking Standard from the list returns the squad to the model`, and exits 1.
 
 Restore the file (`git checkout -- scripts/systems/campaign_squad_phase.gd`) and rerun. It must exit 0.
 

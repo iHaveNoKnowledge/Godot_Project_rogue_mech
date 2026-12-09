@@ -1,6 +1,0 @@
-[gd_scene format=3 uid="uid://bb3cq4xmmu8iw"]
-
-[ext_resource type="Script" path="res://tests/arena_backdrop_and_boundary_verify.gd" id="1_test"]
-
-[node name="ArenaBackdropAndBoundaryVerify" type="Node"]
-script = ExtResource("1_test")

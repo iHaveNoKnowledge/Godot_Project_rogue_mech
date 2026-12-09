@@ -100,6 +100,6 @@ The missile targeting pipeline operates under a single active lock session autho
   - Dual-trigger contention and input rejection gates: `test/unit/missile_dual_trigger_contention_verify.tscn`
   - Tap versus sustained release mechanics: `test/unit/missile_lock_release_verify.tscn`
   - Target lock capacity limits: `test/unit/missile_lock_cap_verify.tscn`
-  - Arm destruction and weapon drop side effects: `tests/mecha/weapon_drop_side_effects_verify.tscn`
+  - Arm destruction and weapon drop side effects: `test/unit/mecha/weapon_drop_side_effects_verify.tscn`
 - **Runner Registration:**
   - Verified regression test scenes are registered in `run_tests.sh` and run sequentially under Godot 4.6.2 headless mode to prevent test-order side effects and ensure strict zero-exit code validation.

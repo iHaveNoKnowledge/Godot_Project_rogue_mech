@@ -269,13 +269,13 @@ BoardUI (CanvasLayer)
 * **3D Physics:** Jolt Physics เป็น engine ในตัว และเป็นค่าเริ่มต้นของโปรเจกต์ 3D ใหม่ตั้งแต่ 4.6 โปรเจกต์นี้ยังไม่ได้ตั้งค่า `physics/3d/physics_engine` การสลับต้องเทสแยก เพราะ joint บางค่า (soft limit) ไม่รองรับ
 * **Jiggle / secondary motion (ผม ผ้า หาง):** `SpringBoneSimulator3D` (ยังไม่ได้ใช้ และต้องระวังการสเกล Skeleton3D)
 * **Board Mechanics & AI:** `AStar3D` (built-in) และการคำนวณ grid ของโปรเจกต์เอง
-* **IK & Foot Placement:** ไม่พบการใช้ `SkeletonIK3D` ในโค้ด (docs 4.3 ทำเครื่องหมาย deprecated) ฝ่าเท้าและล้อ Roller Dash ต้องแนบพื้นเอียงโดยไม่จมหรือลอย ใช้ RayCast3D ร่วมกับ foot IK ของโปรเจกต์ (เทสด้วย `tests/mecha_foot_ik_verify.tscn`)
+* **IK & Foot Placement:** ไม่พบการใช้ `SkeletonIK3D` ในโค้ด (docs 4.3 ทำเครื่องหมาย deprecated) ฝ่าเท้าและล้อ Roller Dash ต้องแนบพื้นเอียงโดยไม่จมหรือลอย ใช้ RayCast3D ร่วมกับ foot IK ของโปรเจกต์ (เทสด้วย `test/unit/mecha_foot_ik_verify.tscn`)
 
 ยังไม่ได้ประเมิน:
 * **Catalog Architecture:** `Resource Database Viewer` — ยังไม่ได้ตรวจว่ามีอยู่จริงและรองรับ 4.6.2
 
 ถอดออกแล้ว:
-* **GUT** — ไม่มีเทสต์ใช้ และ `run_tests.sh` ไม่เรียกใช้ ชุดเทสจริงคือ standalone scene ใน `test/unit/` และ `tests/`
+* **GUT** — ไม่มีเทสต์ใช้ และ `run_tests.sh` ไม่เรียกใช้ ชุดเทสจริงคือ standalone scene ทั้งหมดใน `test/unit/`
 
 *Document Version: 6.0 (Clean Architecture & Hour/Inventory Fuel Engine)*
 

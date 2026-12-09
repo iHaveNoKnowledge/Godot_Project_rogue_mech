@@ -1,7 +1,7 @@
 #!/bin/bash
 # CI-style aggregated verify runner for the Valkren Godot project.
 #
-# Runs every *verify*.tscn / *audit*.tscn under tests/ and test/ headless and
+# Runs every *verify*.tscn / *audit*.tscn under test/ headless and
 # classifies each result:
 #   PASS          exit 0 + a "checks=N fails=0"-style summary (noise counted)
 #   FAIL          exit != 0, summary with fails>0, or watchdog timeout
@@ -11,7 +11,7 @@
 #   CRASH         native CrashHandlerException / segfault in the log
 #
 # Usage:
-#   ./run_verify_all.sh [pattern ...]     # subset, e.g. ./run_verify_all.sh tests/mecha
+#   ./run_verify_all.sh [pattern ...]     # subset, e.g. ./run_verify_all.sh test/unit/mecha
 # Options:
 #   --timeout=N   per-scene watchdog seconds (default 120)
 #
@@ -48,8 +48,8 @@ while [ $# -gt 0 ]; do
 	esac
 done
 
-# Collect scenes: *verify* / *audit* .tscn under tests/ and test/.
-SCENES=$(find tests test -name "*.tscn" 2>/dev/null | grep -Ei "verify|audit" | sort)
+# Collect scenes: *verify* / *audit* .tscn under test/.
+SCENES=$(find test -name "*.tscn" 2>/dev/null | grep -Ei "verify|audit" | sort)
 if [ ${#FILTER_ARGS[@]} -gt 0 ]; then
 	PATTERN="(${FILTER_ARGS[*]})"
 	SCENES=$(printf '%s\n' "$SCENES" | grep -E "$PATTERN" || true)

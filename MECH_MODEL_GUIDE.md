@@ -206,10 +206,10 @@ core_breach, shield_raise, roller_dash, recoil
 - [ ] (ถ้าใหม่) catalog มี entry ชี้ `path` ไป `.tres`
 - [ ] รัน import แล้ว (`--headless --import --path .`)
 - [ ] รันเทสที่เกี่ยวข้อง:
-  - `tests/mecha_kneel_verify.tscn`
-  - `tests/hangar_panels_verify.tscn`
-  - `tests/enemy_shield_verify.tscn`
-  - `tests/ally_loadout_verify.tscn`
+  - `test/unit/mecha_kneel_verify.tscn`
+  - `test/unit/hangar_panels_verify.tscn`
+  - `test/unit/enemy_shield_verify.tscn`
+  - `test/unit/ally_loadout_verify.tscn`
 - [ ] commit + push (ตาม AGENTS.md)
 
 ---

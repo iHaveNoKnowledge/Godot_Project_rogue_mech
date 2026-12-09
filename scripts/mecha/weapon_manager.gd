@@ -2198,7 +2198,7 @@ func get_handling(slot: String) -> Dictionary:
 
 ## Capability query for the weapon in a slot (or a shoulder slot): "is this
 ## action permitted?" Read-only. Consulted by the request gate below and by
-## tests/HUD/telemetry — never executes anything itself.
+## test/unit/HUD/telemetry — never executes anything itself.
 func get_capability(slot: String, action: String) -> Dictionary:
 	var weapon: WeaponPart = null
 	var mount := "hand"

@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://b6h7c6uu624al"]
+
+[ext_resource type="Script" path="res://test/unit/mecha_shoot_anim_verify.gd" id="1_test"]
+
+[node name="MechaShootAnimVerify" type="Node"]
+script = ExtResource("1_test")

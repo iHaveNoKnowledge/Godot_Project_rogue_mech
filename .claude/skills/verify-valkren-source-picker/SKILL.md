@@ -56,5 +56,5 @@ Restore the file (`git checkout -- scripts/systems/campaign_squad_phase.gd`) and
 
 ## Coverage
 
-- Covered: the SOURCE button, the list, a template pick, the NONE label.
-- Not covered: model picks from the list, the cost in credits, the status line after a failed pick, other panels, and any screen outside the detachment panel. See `features/`.
+- Covered: the SOURCE button, the list, a template pick, the NONE label, a model pick from the list (Standard, back from a template), the SOURCE label after a model pick.
+- Not covered: picking a model other than Standard, the cost in credits, the status line after a failed pick, other panels, and any screen outside the detachment panel. See `features/`.

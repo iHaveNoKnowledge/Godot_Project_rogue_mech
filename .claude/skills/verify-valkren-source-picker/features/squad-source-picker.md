@@ -2,7 +2,7 @@
 
 ## Sub-features
 - Pick a saved template as the squad's source (driven).
-- Pick an unlocked model as the squad's source (not driven yet).
+- Pick an unlocked model as the squad's source (driven: Standard, back from a template).
 - The SOURCE label shows NONE while a template is used (driven).
 
 ## How to get to it (user POV)

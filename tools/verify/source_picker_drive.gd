@@ -79,6 +79,22 @@ func _ready() -> void:
 	_check(panel._model_button.text.begins_with("MODEL: NONE"), "the SOURCE button shows NONE while a template is in use")
 	await _shot("3_template_chosen")
 
+	# Pick the model back from the same list: the squad returns to a model, and the label shows that model.
+	panel._model_button.pressed.emit()
+	await get_tree().process_frame
+	var model_index := -1
+	for i in menu.item_count:
+		if menu.get_item_text(i).begins_with("MODEL: Standard"):
+			model_index = i
+	_check(model_index >= 0, "the list offers the Standard model again")
+	if model_index >= 0:
+		menu.id_pressed.emit(model_index)
+		await get_tree().process_frame
+		await get_tree().process_frame
+	_check(CampaignSquadPhase.template_of(fid) == "" and CampaignSquadPhase.model_of(fid) == "standard", "picking Standard from the list returns the squad to the model")
+	_check(panel._model_button.text.begins_with("MODEL: Standard"), "the SOURCE button names the model again")
+	await _shot("4_model_chosen")
+
 	var dir := OS.get_user_data_dir().path_join("verify_evidence").path_join(EVIDENCE_DIR)
 	var f := FileAccess.open(dir.path_join("result.txt"), FileAccess.WRITE)
 	f.store_string("\n".join(_lines) + "\n")

@@ -381,43 +381,51 @@ func show_pivot_pose(mecha: Node3D, joints: Dictionary) -> bool:
 	return true
 
 
-## Lowest world point of the model's foot on `side` ("left"/"right") as posed now. The skinned foot meshes'
-## bind-pose boxes are carried by the foot bone's turn and move from its rest, so the point follows the pose
-## (the mesh's own bounds do not, a skinned AABB stays in the bind pose). Vector3.INF when not drawn.
-const FOOT_MESH_PREFIXES := {"left": ["Leg_L_Foot", "Leg_L_Toe"], "right": ["Leg_R_Foot", "Leg_R_Toe"]}
-const FOOT_BONES := {"left": "Bone_Foot_L", "right": "Bone_Foot_R"}
-var _foot_meshes: Dictionary = {}
+## Lower-leg pieces per side: the mesh name prefixes and the bone that carries them. The shin is in
+## the list so a kneeling knee is measured, not only the foot.
+const LOWER_LEG_PARTS := {
+	"left": [[["Leg_L_Shin"], "Bone_Shin_L"], [["Leg_L_Foot", "Leg_L_Toe"], "Bone_Foot_L"]],
+	"right": [[["Leg_R_Shin"], "Bone_Shin_R"], [["Leg_R_Foot", "Leg_R_Toe"], "Bone_Foot_R"]],
+}
+var _lower_leg_meshes: Dictionary = {}
 
 
-func skinned_foot_low(side: String) -> Vector3:
+## Lowest point of the model's lower leg on `side` ("left"/"right") as posed now: [world point, piece]
+## with piece 0 = shin, 1 = foot (LOWER_LEG_PARTS order), or [] when not drawn. Each piece's bind-pose
+## boxes are carried by its bone's turn and move from its rest, so the point follows the pose (the mesh's
+## own bounds do not, a skinned AABB stays in the bind pose).
+func skinned_leg_contact(side: String) -> Array:
 	if _rig == null or not _rig.visible or _skeleton == null:
-		return Vector3.INF
+		return []
 	var sk := _skeleton
-	var bone := sk.find_bone(String(FOOT_BONES[side]))
-	if bone < 0:
-		return Vector3.INF
-	var meshes: Array = _foot_meshes.get(side, [])
-	if meshes.is_empty() or not is_instance_valid(meshes[0]):
-		meshes = []
-		for mi in _rig.find_children("*", "MeshInstance3D", true, false):
-			if _name_in_prefixes(String(mi.name), FOOT_MESH_PREFIXES[side]):
-				meshes.append(mi)
-		_foot_meshes[side] = meshes
-	var carry: Transform3D = sk.get_bone_global_pose(bone) * sk.get_bone_global_rest(bone).affine_inverse()
 	var sk_inv: Transform3D = sk.global_transform.affine_inverse()
-	var low := Vector3.INF
-	for mi in meshes:
-		var mesh := mi as MeshInstance3D
-		if not is_instance_valid(mesh) or not mesh.is_visible_in_tree() or mesh.mesh == null:
+	var best: Array = []
+	for p in (LOWER_LEG_PARTS[side] as Array).size():
+		var part: Array = LOWER_LEG_PARTS[side][p]
+		var bone := sk.find_bone(String(part[1]))
+		if bone < 0:
 			continue
-		var to_skel: Transform3D = sk_inv * mesh.global_transform
-		var b := mesh.get_aabb()
-		for k in 8:
-			var c: Vector3 = b.position + b.size * Vector3(k & 1, (k >> 1) & 1, (k >> 2) & 1)
-			var w: Vector3 = sk.global_transform * (carry * (to_skel * c))
-			if w.y < low.y:
-				low = w
-	return low
+		var key := "%s%d" % [side, p]
+		var meshes: Array = _lower_leg_meshes.get(key, [])
+		if meshes.is_empty() or not is_instance_valid(meshes[0]):
+			meshes = []
+			for mi in _rig.find_children("*", "MeshInstance3D", true, false):
+				if _name_in_prefixes(String(mi.name), part[0]):
+					meshes.append(mi)
+			_lower_leg_meshes[key] = meshes
+		var carry: Transform3D = sk.get_bone_global_pose(bone) * sk.get_bone_global_rest(bone).affine_inverse()
+		for mi in meshes:
+			var mesh := mi as MeshInstance3D
+			if not is_instance_valid(mesh) or not mesh.is_visible_in_tree() or mesh.mesh == null:
+				continue
+			var to_skel: Transform3D = sk_inv * mesh.global_transform
+			var b := mesh.get_aabb()
+			for k in 8:
+				var c: Vector3 = b.position + b.size * Vector3(k & 1, (k >> 1) & 1, (k >> 2) & 1)
+				var w: Vector3 = sk.global_transform * (carry * (to_skel * c))
+				if best.is_empty() or w.y < (best[0] as Vector3).y:
+					best = [w, p]
+	return best
 
 
 static func _name_in_prefixes(n: String, prefixes: Array) -> bool:

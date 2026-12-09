@@ -121,7 +121,6 @@ func recapture_rest() -> void:
 	_original_arm_right_pos = arm_right.position if arm_right else Vector3.ZERO
 	_original_leg_left_pos = leg_left.position if leg_left else Vector3.ZERO
 	_original_leg_right_pos = leg_right.position if leg_right else Vector3.ZERO
-	_kneel_shift_cache = NAN
 	if clip_retarget != null:
 		clip_retarget.recapture_rest()
 
@@ -409,16 +408,17 @@ static func _solve_linear(a: Array, b: Array) -> Array:
 	return x
 
 
-## Joint angles (thigh x,y,z then shin x,y,z), moved so the foot pivot reaches `target`. Leaves the nodes at
-## base + change and returns the change as [thigh Vector3, shin Vector3].
-func _solve_leg_plant(leg: Node3D, shin: Node3D, foot: Node3D, target: Vector3) -> Array:
+## Joint angles (thigh x,y,z then shin x,y,z), moved so the point `local_pt` of `effector` (a node under the
+## shin: the foot pivot, or the mesh holding a contact) reaches `target`. Leaves the nodes at base + change
+## and returns the change as [thigh Vector3, shin Vector3].
+func _solve_leg_plant(leg: Node3D, shin: Node3D, effector: Node3D, local_pt: Vector3, target: Vector3) -> Array:
 	var base_t := leg.rotation
 	var base_s := shin.rotation
 	var dt := Vector3.ZERO
 	var ds := Vector3.ZERO
 	var eps := 0.0005
 	for it in 40:
-		var now := foot.global_position
+		var now := effector.global_transform * local_pt
 		var e := target - now
 		if e.length() < 0.0004:
 			break
@@ -428,7 +428,7 @@ func _solve_leg_plant(leg: Node3D, shin: Node3D, foot: Node3D, target: Vector3) 
 				leg.rotation = base_t + dt + _axis_vec(k, eps)
 			else:
 				shin.rotation = base_s + ds + _axis_vec(k - 3, eps)
-			cols.append((foot.global_position - now) / eps)
+			cols.append((effector.global_transform * local_pt - now) / eps)
 			leg.rotation = base_t + dt
 			shin.rotation = base_s + ds
 		# Normal equations with a small damping: (J'J + mu I) x = J' e, mu keeps the step small.
@@ -479,7 +479,7 @@ func _apply_hip_bob() -> void:
 			leg.position.y += d
 			# The run clip's legs are authored with the bob already in them: only the hips follow it there.
 			if debug_branch != "clip_run":
-				var sol := _solve_leg_plant(leg, shin, foot, target)
+				var sol := _solve_leg_plant(leg, shin, foot, Vector3.ZERO, target)
 				dt = sol[0]
 				ds = sol[1]
 		_hip_applied[i] = d
@@ -500,54 +500,62 @@ func _apply_hip_bob() -> void:
 	_sync_leg_unit(_applied_leg_yaw)
 
 
-# ─── Pelvis grounding (standing idle) ──────────────────────────────────────
-# The legs' pose decides how high the pelvis stands: each frame the lowest point of each foot (its real
-# meshes; on a skinned frame, the model's foot as posed) is found, the floor under it is ray-cast, and the
-# pelvis (hips, leg unit, body, and the arms and head on the body's sockets) moves down (or up) until the
-# lower foot rests on the floor. The other foot is then set down by the leg solve. No height is typed in:
-# any leg unit, any frame height, any stance stands on the floor.
-const GROUND_MAX_SHIFT := 1.5      # world metres; a larger gap is a fall, not a stance
+# ─── Pelvis grounding (standing, dashing, kneeling) ────────────────────────
+# The legs' pose decides how high the pelvis stands: each frame the lowest point of each lower leg (shin
+# and foot: its real meshes; on a skinned frame, the model's lower leg as posed) is found, the floor under
+# it is ray-cast, and the pelvis (hips, leg unit, body, and the arms and head on the body's sockets) moves
+# down (or up) until the nearer contact rests on it. The other leg's contact (a foot, or a kneeling knee) is
+# then stretched down onto the floor by the leg solve; if it cannot reach, the pelvis goes down the rest of
+# the way and the first leg bends up instead, so the pelvis stays as high as both contacts allow. No height
+# is typed in: any leg unit, any frame height, any stance stands on the floor. The run is not grounded
+# here: its clip leaves the floor between steps.
+const GROUND_MAX_SHIFT := 3.0      # world metres; a larger gap is a fall, not a stance
 const GROUND_RAY_UP := 2.0
-const GROUND_RAY_DOWN := 3.0
+const GROUND_RAY_DOWN := 4.0
+const GROUNDED_BRANCHES := ["procedural_idle", "procedural_dash", "procedural_pulse"]
 var _body_applied: float = 0.0
 var _body_written: float = NAN
-var _foot_mesh_cache: Array = [[], []]
-var _foot_cache_frames: int = 0
+var _leg_mesh_cache: Array = [[], []]
+var _leg_cache_frames: int = 0
 
 
 func _ground_active() -> bool:
-	return mecha != null and mecha.is_on_floor() and not is_kneeling and not is_core_breach 		and debug_branch == "procedural_idle"
+	if mecha == null or not mecha.is_on_floor() or is_core_breach:
+		return false
+	return is_kneeling or GROUNDED_BRANCHES.has(debug_branch)
 
 
-## Visible meshes under a foot pivot (frame and armour), cached and refreshed every 30 frames or when one
-## is gone.
-func _foot_meshes(i: int, foot: Node3D) -> Array:
-	var cache: Array = _foot_mesh_cache[i]
-	var stale := cache.is_empty() or _foot_cache_frames > 30
+## Visible meshes under a shin pivot (the shin, the foot, frame and armour), cached and refreshed every 30
+## frames or when one is gone.
+func _lower_leg_meshes(i: int, shin: Node3D) -> Array:
+	var cache: Array = _leg_mesh_cache[i]
+	var stale := cache.is_empty() or _leg_cache_frames > 30
 	for mi in cache:
 		if not is_instance_valid(mi):
 			stale = true
 			break
 	if stale:
-		cache = foot.find_children("*", "MeshInstance3D", true, false)
-		_foot_mesh_cache[i] = cache
+		cache = shin.find_children("*", "MeshInstance3D", true, false)
+		_leg_mesh_cache[i] = cache
 	return cache
 
 
-## Lowest world point of a pivot-drawn foot, or Vector3.INF when nothing under the foot pivot is drawn.
-func _pivot_foot_low(i: int, foot: Node3D) -> Vector3:
-	var low := Vector3.INF
-	for mi in _foot_meshes(i, foot):
+## Lowest point of a pivot-drawn lower leg as [world point, mesh holding it, point in that mesh's frame],
+## or [] when nothing under the shin pivot is drawn.
+func _pivot_leg_low(i: int, shin: Node3D) -> Array:
+	var best: Array = []
+	for mi in _lower_leg_meshes(i, shin):
 		var mesh := mi as MeshInstance3D
 		if not is_instance_valid(mesh) or not mesh.is_visible_in_tree() or mesh.mesh == null:
 			continue
 		var t := mesh.global_transform
 		var b := mesh.get_aabb()
 		for k in 8:
-			var w: Vector3 = t * (b.position + b.size * Vector3(k & 1, (k >> 1) & 1, (k >> 2) & 1))
-			if w.y < low.y:
-				low = w
-	return low
+			var c: Vector3 = b.position + b.size * Vector3(k & 1, (k >> 1) & 1, (k >> 2) & 1)
+			var w: Vector3 = t * c
+			if best.is_empty() or w.y < (best[0] as Vector3).y:
+				best = [w, mesh, c]
+	return best
 
 
 func _ground_below(at: Vector3) -> float:
@@ -562,61 +570,119 @@ func _ground_below(at: Vector3) -> float:
 
 
 func _ground_pelvis() -> void:
-	_foot_cache_frames += 1
-	if _foot_cache_frames > 31:
-		_foot_cache_frames = 0
+	_leg_cache_frames += 1
+	if _leg_cache_frames > 31:
+		_leg_cache_frames = 0
 	if not _ground_active() or body_mesh == null:
 		return
-	var skinned_posed := false
-	var lows: Array = [Vector3.INF, Vector3.INF]
-	var pivot_drawn: Array = [false, false]
-	for i in 2:
-		var foot := (foot_left if i == 0 else foot_right) as Node3D
-		if foot == null:
-			return
-		var low := _pivot_foot_low(i, foot)
-		if low.is_finite():
-			pivot_drawn[i] = true
-		elif attack_display != null and is_instance_valid(attack_display):
-			# A skinned leg: pose the model from this frame's pivots first, so its foot is measured now.
-			if not skinned_posed:
-				attack_display.call("show_pivot_pose", mecha, _build_joints_dict())
-				skinned_posed = true
-			low = attack_display.call("skinned_foot_low", "left" if i == 0 else "right")
-		lows[i] = low
+	var contacts: Array = [_leg_contact(0, true), _leg_contact(1, false)]
 	var clear: Array = [INF, INF]
 	for i in 2:
-		var low: Vector3 = lows[i]
-		if not low.is_finite():
+		var c: Array = contacts[i]
+		if c.is_empty():
 			return
-		var g := _ground_below(low)
+		var g := _ground_below(c[0])
 		if is_nan(g):
 			return
-		clear[i] = low.y - g
-	var lower := 0 if float(clear[0]) <= float(clear[1]) else 1
-	var shift: float = float(clear[lower])
+		clear[i] = (c[0] as Vector3).y - g
+	var near := 0 if float(clear[0]) <= float(clear[1]) else 1
+	var shift: float = float(clear[near])
 	if absf(shift) > GROUND_MAX_SHIFT:
 		return
-	var sc := mecha.global_transform.basis.get_scale().y
-	var local_shift := shift / maxf(sc, 0.0001)
-	body_mesh.position.y -= local_shift
-	_body_applied -= local_shift
+	_lower_pelvis(shift)
+	var short := _plant_contact(1 - near, contacts[1 - near])
+	if short > 0.003 and short < GROUND_MAX_SHIFT:
+		_lower_pelvis(short)
+		_plant_contact(near, _leg_contact(near, true))
+
+
+## Moves the pelvis (body, both hips) down by `world_dy` metres, recorded so the next frame takes it off.
+func _lower_pelvis(world_dy: float) -> void:
+	var local := world_dy / maxf(mecha.global_transform.basis.get_scale().y, 0.0001)
+	body_mesh.position.y -= local
+	_body_applied -= local
 	for i in 2:
 		var leg := _leg_nodes(i)[0] as Node3D
 		if leg != null:
-			leg.position.y -= local_shift
-			_hip_applied[i] = float(_hip_applied[i]) - local_shift
-	# The other foot: set it down with the leg solve (pivot-drawn legs; a skinned leg is drawn by the model).
-	var other := 1 - lower
-	var rest: float = float(clear[other]) - shift
-	if rest > 0.003 and pivot_drawn[other]:
-		var nodes := _leg_nodes(other)
-		var leg := nodes[0] as Node3D
-		var shin := nodes[1] as Node3D
-		var foot := (foot_left if other == 0 else foot_right) as Node3D
-		var sol := _solve_leg_plant(leg, shin, foot, foot.global_position + Vector3.DOWN * rest)
-		_thigh_applied[other] = (_thigh_applied[other] as Vector3) + (sol[0] as Vector3)
-		_shin_applied[other] = (_shin_applied[other] as Vector3) + (sol[1] as Vector3)
+			leg.position.y -= local
+			_hip_applied[i] = float(_hip_applied[i]) - local
+
+
+## Sets leg i's contact on the floor with the leg solve and returns how far above the floor it is left
+## (more than 0 when the leg cannot reach). Turning the leg can bring another corner lowest (a tilting sole,
+## the knee guard), so the contact is measured again after each solve, up to 4 solves. A skinned leg's model
+## moves less or more than the pivots that drive it: there the next request is scaled by how far the last
+## one actually moved the same piece (a secant step). A solve that closes less than a fifth of the gap is
+## taken back: the leg is out of reach, and forcing it only twists the pose.
+func _plant_contact(i: int, contact: Array) -> float:
+	var nodes := _leg_nodes(i)
+	var leg := nodes[0] as Node3D
+	var shin := nodes[1] as Node3D
+	var c := contact
+	var gain := 1.0
+	var last_rest := NAN
+	var last_ask := 0.0
+	var last_holder: Node3D = null
+	var last_sol: Array = []
+	for pass_i in 5:
+		if pass_i > 0:
+			c = _leg_contact(i, true)
+		if c.is_empty():
+			return 0.0
+		var holder := c[1] as Node3D
+		var pt: Vector3 = c[2]
+		var at: Vector3 = holder.global_transform * pt
+		var g := _ground_below(at)
+		if is_nan(g):
+			return 0.0
+		var rest := at.y - g
+		if not is_nan(last_rest) and absf(rest) > absf(last_rest) * 0.8:
+			leg.rotation -= last_sol[0]
+			shin.rotation -= last_sol[1]
+			_record_leg_offset(i, -(last_sol[0] as Vector3), -(last_sol[1] as Vector3))
+			return last_rest
+		if absf(rest) <= 0.003 or pass_i == 4:
+			return rest
+		if holder != last_holder:
+			gain = 1.0
+		elif bool(c[3]) and absf(last_rest - rest) > 0.001:
+			gain = clampf(last_ask / (last_rest - rest), 0.5, 3.0)
+		last_holder = holder
+		last_rest = rest
+		last_ask = rest * gain
+		last_sol = _solve_leg_plant(leg, shin, holder, pt, at + Vector3.DOWN * last_ask)
+		_record_leg_offset(i, last_sol[0], last_sol[1])
+	return last_rest
+
+
+## Records a thigh/shin turn the grounding added to leg i, so the next frame takes it off.
+func _record_leg_offset(i: int, dt: Vector3, ds: Vector3) -> void:
+	_thigh_applied[i] = (_thigh_applied[i] as Vector3) + dt
+	_shin_applied[i] = (_shin_applied[i] as Vector3) + ds
+
+
+## Lowest point of leg i's lower leg as [world point, holder node, the point in the holder's frame, drawn by
+## the skinned model], or [] when the leg is not drawn. Pivot-drawn legs: the holder is the mesh with the
+## point. Skinned legs: the model is posed from the pivots first (when `pose_model`), and the holder is the
+## shin or foot pivot that drives the model's piece, so the leg solve moves the model's point with it.
+func _leg_contact(i: int, pose_model: bool) -> Array:
+	var shin := _leg_nodes(i)[1] as Node3D
+	if shin == null:
+		return []
+	var c := _pivot_leg_low(i, shin)
+	if not c.is_empty():
+		return c + [false]
+	if attack_display == null or not is_instance_valid(attack_display):
+		return []
+	if pose_model:
+		attack_display.call("show_pivot_pose", mecha, _build_joints_dict())
+	var sk: Array = attack_display.call("skinned_leg_contact", "left" if i == 0 else "right")
+	if sk.is_empty():
+		return []
+	var holder := (shin if int(sk[1]) == 0 else (foot_left if i == 0 else foot_right)) as Node3D
+	if holder == null:
+		return []
+	return [sk[0], holder, holder.global_transform.affine_inverse() * (sk[0] as Vector3), true]
 
 
 func _sync_leg_unit(yaw: float) -> void:
@@ -1081,11 +1147,10 @@ func _update_combat_idle_posture(delta: float) -> void:
 # kneeling (not a symmetric squat/yob): torso drops and bows, head stays
 # level, arms hang relaxed.
 func _update_kneel_posture(delta: float) -> void:
-	var shift := _kneel_shift()
 	_apply_pose({
 		"body_tilt": -deg_to_rad(10.0),
 		"head_tilt": -deg_to_rad(4.0),
-		"drop": KNEEL_BODY_DROP - shift,
+		"drop": KNEEL_BODY_DROP,
 		"arm_left": deg_to_rad(10.0),
 		"arm_right": deg_to_rad(10.0),
 		"forearm_left": deg_to_rad(60.0),
@@ -1093,19 +1158,21 @@ func _update_kneel_posture(delta: float) -> void:
 		"thigh_left": KNEEL_THIGH_LEFT,
 		"thigh_left_yaw": deg_to_rad(6.0),
 		"shin_left": KNEEL_SHIN_LEFT,
-		"leg_left_drop": KNEEL_LEG_LEFT_DROP - shift,
+		"leg_left_drop": KNEEL_LEG_LEFT_DROP,
 		"thigh_right": KNEEL_THIGH_RIGHT,
 		"thigh_right_yaw": -deg_to_rad(6.0),
 		"shin_right": KNEEL_SHIN_RIGHT,
-		"leg_right_drop": KNEEL_LEG_RIGHT_DROP - shift,
+		"leg_right_drop": KNEEL_LEG_RIGHT_DROP,
 	}, 10.0 * delta)
-	# Pivot legs: the planted (left) foot stands flat, so its sole, not its toe claw, meets the ground.
-	if shift != 0.0 and foot_left != null and leg_left != null and shin_left != null:
+	# Pivot legs: the planted (left) foot stands flat, so its sole, not its toe claw, meets the ground. The
+	# pelvis grounding then sets the knee and this foot on the floor.
+	if not AttackRigDisplayScript.skinned_sections_of(mecha).has("leg_left") \
+			and foot_left != null and leg_left != null and shin_left != null:
 		var flat := -(leg_left.rotation.x + shin_left.rotation.x)
 		foot_left.rotation.x = lerp_angle(foot_left.rotation.x, flat, 10.0 * delta)
 
 
-# Kneel pose targets (shared by the pose and by kneel_ground_shift).
+# Kneel pose targets. The drops only shape the pose; the pelvis grounding puts it on the floor.
 const KNEEL_BODY_DROP := -0.68
 const KNEEL_LEG_LEFT_DROP := -0.40
 const KNEEL_LEG_RIGHT_DROP := -0.68
@@ -1113,52 +1180,8 @@ const KNEEL_THIGH_LEFT := 1.4835298641951802 # 85 deg
 const KNEEL_SHIN_LEFT := -1.6580627893946132 # -95 deg
 const KNEEL_THIGH_RIGHT := 0.3490658503988659 # 20 deg
 const KNEEL_SHIN_RIGHT := -2.2689280275926285 # -130 deg
-# How far the knee guard reaches below the knee pivot when kneeling (mech-local, measured on the
-# Heavy pivot legs by heavy_frame_fixes_verify): the kneeling knee rests on the guard.
-const KNEEL_KNEE_CLEARANCE := 0.41
-var _kneel_shift_cache: float = NAN
 
 
-## How far the whole kneel pose must go down (mech-local) so the kneeling knee and the planted foot
-## touch the ground, for pivot legs with this rest (keys as MechSocketLayout.compose_rest). The fixed
-## drops alone leave pivot legs in the air (Heavy: about 1.0); with the shift, legs of any length
-## kneel on the ground. Pure math: forward kinematics of the kneel targets in the leg plane.
-static func kneel_ground_shift(rest: Dictionary) -> float:
-	var lowest := INF
-	for side in [["LegLeft", "LegLeft/ShinLeft", "LegLeft/ShinLeft/FootLeft", KNEEL_LEG_LEFT_DROP, KNEEL_THIGH_LEFT, KNEEL_SHIN_LEFT],
-			["LegRight", "LegRight/ShinRight", "LegRight/ShinRight/FootRight", KNEEL_LEG_RIGHT_DROP, KNEEL_THIGH_RIGHT, KNEEL_SHIN_RIGHT]]:
-		if not rest.has(side[0]) or not rest.has(side[1]) or not rest.has(side[2]):
-			return 0.0
-		var hip_y: float = (rest[side[0]] as Vector3).y
-		var knee_off: float = (rest[side[1]] as Vector3).y
-		var ankle_off: float = (rest[side[2]] as Vector3).y
-		# Standing ankle height = sole-to-ankle distance (the foot stays level in the kneel).
-		var ankle_height: float = hip_y + knee_off + ankle_off
-		var thigh: float = side[4]
-		var shin: float = side[5]
-		var knee_y: float = hip_y + float(side[3]) + knee_off * cos(thigh)
-		var sole_y: float = knee_y + ankle_off * cos(thigh + shin) - ankle_height
-		lowest = minf(lowest, minf(knee_y - KNEEL_KNEE_CLEARANCE, sole_y))
-	return lowest
-
-
-## Kneel shift for this mech, cached until the rest changes. Skinned legs are drawn by the skinned
-## model from the body drop alone, so they keep the authored pose (shift 0).
-func _kneel_shift() -> float:
-	if not is_nan(_kneel_shift_cache):
-		return _kneel_shift_cache
-	_kneel_shift_cache = 0.0
-	var skinned: Array = AttackRigDisplayScript.skinned_sections_of(mecha)
-	if skinned.has("leg_left") or skinned.has("leg_right"):
-		return 0.0
-	if leg_left == null or leg_right == null or shin_left == null or shin_right == null or foot_left == null or foot_right == null:
-		return 0.0
-	_kneel_shift_cache = kneel_ground_shift({
-		"LegLeft": _original_leg_left_pos, "LegRight": _original_leg_right_pos,
-		"LegLeft/ShinLeft": shin_left.position, "LegRight/ShinRight": shin_right.position,
-		"LegLeft/ShinLeft/FootLeft": foot_left.position, "LegRight/ShinRight/FootRight": foot_right.position,
-	})
-	return _kneel_shift_cache
 # High-impact dash phase timers (Blender ref: Mech_Dash_HighImpact).
 # _dash_t counts up while the dash is held; _dash_end_t counts up after
 # release so the stop-overshoot can play out before idle resumes.

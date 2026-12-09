@@ -1,7 +1,6 @@
 extends Node
 ## HEAVY FRAME FIXES VERIFY — four problems seen in game with an all-Heavy mech.
-##  1. Kneel (pilot out): the kneeling knee and planted foot touch the ground. kneel_ground_shift is
-##     pure math; skinned Standard legs keep the authored kneel (shift 0).
+##  1. Kneel (pilot out): the kneeling knee and the planted foot both touch the ground.
 ##  2. Heavy hands carry the Standard articulated hand (palm, 4 fingers, thumb) at the model's wrist,
 ##     and the Standard procedural arm still builds the same hand.
 ##  3. A swing never hides a pivot-drawn mech: sockets and frame meshes stay, the skinned rig stays
@@ -9,7 +8,6 @@ extends Node
 ##  4. Pelvis (Leg Unit): waist socket on top (4.04), hip sockets on its flanks (3.30). When the legs
 ##     turn away from the body, the pelvis turns with them and the hips stay on its sockets.
 
-const MechaAnimationScript := preload("res://scripts/mecha/mecha_animation.gd")
 const MechaActionAnimatorScript := preload("res://scripts/mecha/mecha_action_animator.gd")
 
 var _fails := 0
@@ -27,11 +25,6 @@ func _check(cond: bool, name: String) -> void:
 
 func _ready() -> void:
 	await get_tree().process_frame
-	# 1a. Pure math: Heavy pivot legs need to go down about a metre (mech-local) to kneel on the ground.
-	var heavy_shift: float = MechaAnimationScript.kneel_ground_shift(FrameVariantData.HEAVY_REST)
-	_check(heavy_shift > 0.5, "Heavy pivot legs must lower to kneel on the ground (shift %.3f)" % heavy_shift)
-	_check(is_equal_approx(MechaAnimationScript.kneel_ground_shift({}), 0.0), "no leg rest: no shift")
-
 	var ground := StaticBody3D.new()
 	ground.collision_layer = 2
 	var col := CollisionShape3D.new()
@@ -39,10 +32,7 @@ func _ready() -> void:
 	ground.add_child(col)
 	add_child(ground)
 
-	# Standard (skinned legs): the authored kneel is unchanged.
 	var std := await _spawn("frame_body_01", "frame_leg_left_01", "frame_arm_left_01", "frame_arm_right_01")
-	_check(is_equal_approx(float(std.get_node("MechaAnimation").call("_kneel_shift")), 0.0),
-		"skinned Standard legs keep the authored kneel (shift 0)")
 	# 2b. The Standard procedural arm still builds the same hand.
 	_check(std.get_node_or_null("ArmLeft/ForearmLeft/FrameMesh/HandFinger1") != null
 		and std.get_node_or_null("ArmLeft/ForearmLeft/FrameMesh/HandThumb") != null,
@@ -143,13 +133,14 @@ func _ready() -> void:
 	for i in 60:
 		await get_tree().physics_frame
 
-	# 1b. Kneel on the ground.
+	# 1. Kneel on the ground: the kneeling (right) knee and the planted (left) foot.
 	anim.call("set_kneeling", true)
 	for i in 120:
 		await get_tree().physics_frame
-	var low := _lowest(mecha, ["LegLeft", "LegRight"])
-	print("HEAVY_FIX info: lowest kneel mesh ", lowest_name)
-	_check(absf(low - mecha.global_position.y) < 0.15, "kneeling Heavy legs touch the ground (lowest %.3f m above the floor)" % (low - mecha.global_position.y))
+	var low_r := _lowest(mecha, ["LegRight"]) - mecha.global_position.y
+	var low_l := _lowest(mecha, ["LegLeft"]) - mecha.global_position.y
+	_check(absf(low_r) < 0.02 and absf(low_l) < 0.02,
+		"kneeling Heavy: knee and planted foot on the ground (right %.3f, left %.3f m)" % [low_r, low_l])
 	var pelvis_low := _lowest(mecha, ["LegUnit"])
 	_check(pelvis_low > mecha.global_position.y, "the pelvis stays above the floor while kneeling (%.3f)" % (pelvis_low - mecha.global_position.y))
 	_finish()
@@ -183,8 +174,6 @@ func _spawn(body_id: String, leg_id: String, arm_l_id: String, arm_r_id: String)
 	return mecha
 
 
-var lowest_name := ""
-
 ## Lowest world y of the visible meshes under the given nodes.
 func _lowest(mecha: Node3D, roots: Array) -> float:
 	var low := INF
@@ -199,10 +188,7 @@ func _lowest(mecha: Node3D, roots: Array) -> float:
 			var box := mi.get_aabb()
 			for i in 8:
 				var c: Vector3 = box.position + box.size * Vector3(i & 1, (i >> 1) & 1, (i >> 2) & 1)
-				var y: float = (mi.global_transform * c).y
-				if y < low:
-					low = y
-					lowest_name = String(mecha.get_path_to(mi))
+				low = minf(low, (mi.global_transform * c).y)
 	return low
 
 

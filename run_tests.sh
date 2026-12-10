@@ -74,6 +74,7 @@ fi
 "$GODOT_EXE" --headless "res://test/unit/leg_two_bone_ik_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/pelvis_bob_planted_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/pelvis_grounding_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/leg_shake_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/armor_frame_fit_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/skinned_armor_follow_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/hangar_skinned_frame_verify.tscn"

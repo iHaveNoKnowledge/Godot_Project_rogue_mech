@@ -326,10 +326,9 @@ func _swing_legs_around_waist(yaw: float) -> void:
 ## The Leg Unit (the pelvis and its waist/hip sockets, ADR 0006) turns with the hips about the waist
 ## axis and rides their height, so the pelvis stays between the legs while the body above keeps the
 ## aim yaw: the body turns on the waist socket, the pelvis follows the running legs.
-# ─── Pelvis bob with full 3-joint leg IK ───────────────────────────────────
-# The body's bob lifts the hips (and the leg unit and body with them). Each leg's thigh and shin are then
-# solved in all three rotations (x, y, z) so the real foot pivot stays where it stood: damped least squares
-# on the numeric Jacobian of the foot with respect to the six joint angles. The offsets we add are taken
+# ─── Pelvis bob with leg IK ────────────────────────────────────────────────
+# The body's bob lifts the hips (and the leg unit and body with them). Each leg's thigh and knee pitch are
+# then solved so the real foot pivot stays where it stood (_solve_leg_plant). The offsets we add are taken
 # back off first thing each frame (before the gait and the hip yaw are stripped), so nothing stacks.
 var _hip_applied: Array = [0.0, 0.0]
 var _hip_written: Array = [NAN, NAN]
@@ -337,10 +336,12 @@ var _thigh_applied: Array = [Vector3.ZERO, Vector3.ZERO]
 var _thigh_written: Array = [Vector3(NAN, NAN, NAN), Vector3(NAN, NAN, NAN)]
 var _shin_applied: Array = [Vector3.ZERO, Vector3.ZERO]
 var _shin_written: Array = [Vector3(NAN, NAN, NAN), Vector3(NAN, NAN, NAN)]
+var _foot_applied: Array = [0.0, 0.0]
+var _foot_written: Array = [NAN, NAN]
 
 
 func _leg_nodes(i: int) -> Array:
-	return [leg_left, shin_left] if i == 0 else [leg_right, shin_right]
+	return [leg_left, shin_left, foot_left] if i == 0 else [leg_right, shin_right, foot_right]
 
 
 func _strip_hip_bob() -> void:
@@ -356,9 +357,13 @@ func _strip_hip_bob() -> void:
 			leg.rotation -= _thigh_applied[i]
 		if shin.rotation.is_equal_approx(_shin_written[i]):
 			shin.rotation -= _shin_applied[i]
+		var foot := nodes[2] as Node3D
+		if foot != null and is_equal_approx(foot.rotation.x, float(_foot_written[i])):
+			foot.rotation.x -= float(_foot_applied[i])
 		_hip_applied[i] = 0.0
 		_thigh_applied[i] = Vector3.ZERO
 		_shin_applied[i] = Vector3.ZERO
+		_foot_applied[i] = 0.0
 	if body_mesh != null and is_equal_approx(body_mesh.position.y, _body_written):
 		body_mesh.position.y -= _body_applied
 	_body_applied = 0.0
@@ -373,94 +378,56 @@ func _hip_bob_active() -> bool:
 	return debug_branch == "procedural_idle" or debug_branch == "clip_run"
 
 
-## Solves the linear system A x = b (n x n, given as arrays of floats) by Gaussian elimination with partial
-## pivoting. Plain Arrays, since a packed array read through a cast is a copy. Returns [] when singular.
-static func _solve_linear(a: Array, b: Array) -> Array:
-	var n := b.size()
-	var m: Array = []
-	for r in n:
-		var row: Array = []
-		for c in n:
-			row.append(float(a[r][c]))
-		row.append(float(b[r]))
-		m.append(row)
-	for c in n:
-		var piv := c
-		for r in range(c + 1, n):
-			if absf(float(m[r][c])) > absf(float(m[piv][c])):
-				piv = r
-		if absf(float(m[piv][c])) < 1e-14:
-			return []
-		var tmp: Array = m[c]
-		m[c] = m[piv]
-		m[piv] = tmp
-		for r in n:
-			if r == c:
-				continue
-			var fr: float = float(m[r][c]) / float(m[c][c])
-			if fr == 0.0:
-				continue
-			var rr: Array = m[r]
-			for k in n + 1:
-				rr[k] = float(rr[k]) - fr * float(m[c][k])
-			m[r] = rr
-	var x: Array = []
-	for r in n:
-		x.append(float(m[r][n]) / float(m[r][r]))
-	return x
+const KNEE_MIN := -2.4   # rad (about -137 deg): past this the shin folds through the thigh
 
 
-## Joint angles (thigh x,y,z then shin x,y,z), moved so the point `local_pt` of `effector` (a node under the
-## shin: the foot pivot, or the mesh holding a contact) reaches `target`. Leaves the nodes at base + change
-## and returns the change as [thigh Vector3, shin Vector3].
-func _solve_leg_plant(leg: Node3D, shin: Node3D, effector: Node3D, local_pt: Vector3, target: Vector3) -> Array:
-	var base_t := leg.rotation
-	var base_s := shin.rotation
-	var dt := Vector3.ZERO
-	var ds := Vector3.ZERO
+## Thigh and knee pitch, moved so the point `local_pt` of `effector` (a node under the shin: the foot
+## pivot, or the mesh holding a contact) reaches `target`; with `height_only`, only its height counts. A
+## mech leg swings in its own plane: the hip does not twist and the knee neither rolls sideways nor bends
+## back past straight (a skinned model does not even follow twist and roll the same way round, so a solve
+## that used them shook from frame to frame). Given `foot`, the ankle turns back by the thigh and knee
+## pitch, so the sole keeps its angle to the ground (a planted foot does not tilt as the leg bends over
+## it; when it did, its lowest corner flipped between toe and heel and the leg twitched between two
+## solves). The knee folds no further than KNEE_MIN. Damped least squares on the numeric Jacobian. Leaves
+## the nodes at base + change and returns the change as [thigh Vector3, shin Vector3, ankle pitch].
+func _solve_leg_plant(leg: Node3D, shin: Node3D, effector: Node3D, local_pt: Vector3, target: Vector3, height_only: bool = false, foot: Node3D = null) -> Array:
+	var base_t := leg.rotation.x
+	var base_s := shin.rotation.x
+	var base_f := foot.rotation.x if foot != null else 0.0
+	var knee_max := maxf(0.0, -base_s)
+	var knee_min := minf(0.0, KNEE_MIN - base_s)
+	var a := 0.0
+	var b := 0.0
 	var eps := 0.0005
+	var mask := Vector3(0, 1, 0) if height_only else Vector3.ONE
 	for it in 40:
 		var now := effector.global_transform * local_pt
-		var e := target - now
+		var e := (target - now) * mask
 		if e.length() < 0.0004:
 			break
-		var cols: Array = []
-		for k in 6:
-			if k < 3:
-				leg.rotation = base_t + dt + _axis_vec(k, eps)
-			else:
-				shin.rotation = base_s + ds + _axis_vec(k - 3, eps)
-			cols.append((effector.global_transform * local_pt - now) / eps)
-			leg.rotation = base_t + dt
-			shin.rotation = base_s + ds
-		# Normal equations with a small damping: (J'J + mu I) x = J' e, mu keeps the step small.
-		var mat: Array = []
-		var rhs: Array = []
-		for r in 6:
-			var row: Array = []
-			for c in 6:
-				row.append((cols[r] as Vector3).dot(cols[c] as Vector3))
-			row[r] = float(row[r]) + 0.001
-			mat.append(row)
-			rhs.append((cols[r] as Vector3).dot(e))
-		var x: Array = _solve_linear(mat, rhs)
-		if x.is_empty():
-			break
-		var step := Vector3(x[0], x[1], x[2])
-		var sstep := Vector3(x[3], x[4], x[5])
-		if step.length() > 0.05:
-			step = step.normalized() * 0.05
-		if sstep.length() > 0.05:
-			sstep = sstep.normalized() * 0.05
-		dt += step
-		ds += sstep
-		leg.rotation = base_t + dt
-		shin.rotation = base_s + ds
-	return [dt, ds]
+		_set_leg_pitch(leg, shin, foot, base_t, base_s, base_f, a + eps, b)
+		var ja := (effector.global_transform * local_pt - now) / eps * mask
+		_set_leg_pitch(leg, shin, foot, base_t, base_s, base_f, a, b + eps)
+		var jb := (effector.global_transform * local_pt - now) / eps * mask
+		_set_leg_pitch(leg, shin, foot, base_t, base_s, base_f, a, b)
+		# (J'J + mu I) x = J'e, two unknowns; mu keeps the step small where the leg is near straight.
+		var m00 := ja.dot(ja) + 0.01
+		var m01 := ja.dot(jb)
+		var m11 := jb.dot(jb) + 0.01
+		var r0 := ja.dot(e)
+		var r1 := jb.dot(e)
+		var det := m00 * m11 - m01 * m01
+		a += clampf((r0 * m11 - r1 * m01) / det, -0.05, 0.05)
+		b = clampf(b + clampf((m00 * r1 - m01 * r0) / det, -0.05, 0.05), knee_min, knee_max)
+		_set_leg_pitch(leg, shin, foot, base_t, base_s, base_f, a, b)
+	return [Vector3(a, 0, 0), Vector3(b, 0, 0), -(a + b) if foot != null else 0.0]
 
 
-func _axis_vec(k: int, v: float) -> Vector3:
-	return Vector3(v, 0, 0) if k == 0 else (Vector3(0, v, 0) if k == 1 else Vector3(0, 0, v))
+func _set_leg_pitch(leg: Node3D, shin: Node3D, foot: Node3D, base_t: float, base_s: float, base_f: float, a: float, b: float) -> void:
+	leg.rotation.x = base_t + a
+	shin.rotation.x = base_s + b
+	if foot != null:
+		foot.rotation.x = base_f - (a + b)
 
 
 func _apply_hip_bob() -> void:
@@ -487,8 +454,10 @@ func _apply_hip_bob() -> void:
 		_hip_applied[i] = d
 		_thigh_applied[i] = dt
 		_shin_applied[i] = ds
-	_ground_pelvis()
-	_ground_run()
+	if _ground_active() and body_mesh != null:
+		_settle_pelvis(_ground_pelvis(), true)
+	else:
+		_settle_pelvis(_run_landing_shift(), false)
 	for i in 2:
 		var nodes := _leg_nodes(i)
 		var leg := nodes[0] as Node3D
@@ -498,6 +467,8 @@ func _apply_hip_bob() -> void:
 		_hip_written[i] = leg.position.y
 		_thigh_written[i] = leg.rotation
 		_shin_written[i] = shin.rotation
+		if nodes[2] != null:
+			_foot_written[i] = (nodes[2] as Node3D).rotation.x
 	if body_mesh != null:
 		_body_written = body_mesh.position.y
 	_sync_leg_unit(_applied_leg_yaw)
@@ -511,7 +482,7 @@ func _apply_hip_bob() -> void:
 # then stretched down onto the floor by the leg solve; if it cannot reach, the pelvis goes down the rest of
 # the way and the first leg bends up instead, so the pelvis stays as high as both contacts allow. No height
 # is typed in: any leg unit, any frame height, any stance stands on the floor. The run is not grounded
-# here: its clip leaves the floor between steps (see _ground_run).
+# here: its clip leaves the floor between steps (see _run_landing_shift).
 const GROUND_MAX_SHIFT := 3.0      # world metres; a larger gap is a fall, not a stance
 const GROUND_RAY_UP := 2.0
 const GROUND_RAY_DOWN := 4.0
@@ -572,31 +543,73 @@ func _ground_below(at: Vector3) -> float:
 	return NAN if hit.is_empty() else float((hit["position"] as Vector3).y)
 
 
-func _ground_pelvis() -> void:
+## Grounds the pelvis now and returns how far down it went (world metres; 0 when there is no floor to
+## stand on). _settle_pelvis then eases it there.
+func _ground_pelvis() -> float:
 	_leg_cache_frames += 1
 	if _leg_cache_frames > 31:
 		_leg_cache_frames = 0
-	if not _ground_active() or body_mesh == null:
-		return
+	_pre_ground = [[_thigh_applied[0], _shin_applied[0], _foot_applied[0]], [_thigh_applied[1], _shin_applied[1], _foot_applied[1]]]
 	var contacts: Array = [_leg_contact(0, true), _leg_contact(1, false)]
 	var clear: Array = [INF, INF]
 	for i in 2:
 		var c: Array = contacts[i]
 		if c.is_empty():
-			return
+			return 0.0
 		var g := _ground_below(c[0])
 		if is_nan(g):
-			return
+			return 0.0
 		clear[i] = (c[0] as Vector3).y - g
 	var near := 0 if float(clear[0]) <= float(clear[1]) else 1
 	var shift: float = float(clear[near])
 	if absf(shift) > GROUND_MAX_SHIFT:
-		return
+		return 0.0
 	_lower_pelvis(shift)
 	var short := _plant_contact(1 - near, contacts[1 - near])
 	if short > 0.003 and short < GROUND_MAX_SHIFT:
 		_lower_pelvis(short)
 		_plant_contact(near, _leg_contact(near, true))
+		shift += short
+	return shift
+
+
+# ─── Pelvis easing ─────────────────────────────────────────────────────────
+# Where the pelvis should stand can jump: a run stopped in mid-stride has both feet a metre or more up, and
+# the grounding would drop the pelvis that far in one frame and back up the next as the legs came down. The
+# pelvis therefore moves toward its grounded height (or the run's landing shift, or none in the air) at no
+# more than PELVIS_SPEED. While it is still above that height the feet come down with it, as in a landing:
+# the legs keep their pose, and the grounding's leg solve blends in over the last PLANT_BLEND (stretching
+# the legs to the floor from far above gave a different answer every frame). While it is below, the leg
+# solve lifts the feet out of the floor.
+const PELVIS_SPEED := 6.0   # world metres per second
+const PLANT_BLEND := 0.5   # world metres
+var _pelvis_drop: float = 0.0
+var _pre_ground: Array = []   # per leg [thigh, shin, ankle] offsets before this frame's grounding
+
+
+## `target`: how far down the pelvis should be (world metres). `planted`: the grounding has already put it
+## there and planted the legs, so only the difference is moved, and feet pushed into the floor lift back.
+func _settle_pelvis(target: float, planted: bool) -> void:
+	var eased := move_toward(_pelvis_drop, target, PELVIS_SPEED * get_physics_process_delta_time())
+	_pelvis_drop = eased
+	if body_mesh == null:
+		return
+	var move := eased - (target if planted else 0.0)
+	if absf(move) < 0.0001:
+		return
+	_lower_pelvis(move)
+	if not planted:
+		return
+	if move > 0.0:
+		for i in 2:
+			var c := _leg_contact(i, true)
+			if not c.is_empty():
+				_plant_contact(i, c)
+		return
+	var keep := clampf(1.0 + move / PLANT_BLEND, 0.0, 1.0) - 1.0
+	for i in 2:
+		var pre: Array = _pre_ground[i]
+		_turn_leg(i, ((_thigh_applied[i] as Vector3) - (pre[0] as Vector3)) * keep, ((_shin_applied[i] as Vector3) - (pre[1] as Vector3)) * keep, (float(_foot_applied[i]) - float(pre[2])) * keep)
 
 
 ## Moves the pelvis (body, both hips) down by `world_dy` metres, recorded so the next frame takes it off.
@@ -640,9 +653,7 @@ func _plant_contact(i: int, contact: Array) -> float:
 			return 0.0
 		var rest := at.y - g
 		if not is_nan(last_rest) and absf(rest) > absf(last_rest) * 0.8:
-			leg.rotation -= last_sol[0]
-			shin.rotation -= last_sol[1]
-			_record_leg_offset(i, -(last_sol[0] as Vector3), -(last_sol[1] as Vector3))
+			_turn_leg(i, -(last_sol[0] as Vector3), -(last_sol[1] as Vector3), -float(last_sol[2]))
 			return last_rest
 		if absf(rest) <= 0.003 or pass_i == 4:
 			return rest
@@ -653,8 +664,8 @@ func _plant_contact(i: int, contact: Array) -> float:
 		last_holder = holder
 		last_rest = rest
 		last_ask = rest * gain
-		last_sol = _solve_leg_plant(leg, shin, holder, pt, at + Vector3.DOWN * last_ask)
-		_record_leg_offset(i, last_sol[0], last_sol[1])
+		last_sol = _solve_leg_plant(leg, shin, holder, pt, at + Vector3.DOWN * last_ask, true, nodes[2])
+		_record_leg_offset(i, last_sol[0], last_sol[1], float(last_sol[2]))
 	return last_rest
 
 
@@ -663,21 +674,19 @@ func _plant_contact(i: int, contact: Array) -> float:
 # one leg: a longer foot (Heavy's toe claws) landed through the floor, and a shorter reach stopped above
 # it. Grounding every frame would pull the pelvis down through each flight. Instead each foot's landing
 # (the deepest it gets while near the floor) is measured as it happens, and the pelvis is shifted by the
-# gap of the next foot to land, easing between the two, so every step lands on the floor while the legs
+# gap of the next foot to land (eased by _settle_pelvis), so every step lands on the floor while the legs
 # play exactly as authored. A run starts unshifted until its first landing is measured, and since the clip
 # can start mid-landing, a foot's landing counts only once the foot has been seen coming down to it.
 const RUN_NEAR_FLOOR := 0.6      # world metres; a foot below this is landing, planted or pushing off
-const RUN_SHIFT_SPEED := 1.5     # world metres per second
 var _run_landing: Array = [NAN, NAN]
 var _run_low: Array = [NAN, NAN]  # deepest of the foot's current landing; INF between landings, NaN until seen above
-var _run_shift: float = 0.0
 
 
-func _ground_run() -> void:
+## The pelvis drop the run wants now (world metres): the gap of the next foot to land; 0 off the run.
+func _run_landing_shift() -> float:
 	if debug_branch != "clip_run" or mecha == null or not mecha.is_on_floor() or body_mesh == null:
-		_run_shift = 0.0
 		_run_low = [NAN, NAN]
-		return
+		return 0.0
 	var h: Array = [INF, INF]
 	for i in 2:
 		var c := _leg_contact(i, i == 0)
@@ -691,17 +700,30 @@ func _ground_run() -> void:
 			_run_low[i] = INF
 		elif not is_nan(float(_run_low[i])):
 			_run_low[i] = minf(float(_run_low[i]), float(h[i]))
-	# No floor under a foot (a ledge) or no drawn leg: the shift holds.
+	# No landing measured yet: the clip's own height. No floor under a foot (a ledge) or no drawn leg: the
+	# shift holds.
 	var next := 0 if float(h[0]) <= float(h[1]) else 1
-	if float(h[next]) < INF and not is_nan(float(_run_landing[next])):
-		_run_shift = move_toward(_run_shift, float(_run_landing[next]), RUN_SHIFT_SPEED * get_physics_process_delta_time())
-	_lower_pelvis(_run_shift)
+	if is_nan(float(_run_landing[next])):
+		return 0.0
+	return float(_run_landing[next]) if float(h[next]) < INF else _pelvis_drop
 
 
-## Records a thigh/shin turn the grounding added to leg i, so the next frame takes it off.
-func _record_leg_offset(i: int, dt: Vector3, ds: Vector3) -> void:
+## Turns leg i's thigh, knee and ankle by `dt`/`ds`/`df` on top of the grounding (taking a solve back, or
+## part of it), recorded so the next frame takes it off.
+func _turn_leg(i: int, dt: Vector3, ds: Vector3, df: float) -> void:
+	var nodes := _leg_nodes(i)
+	(nodes[0] as Node3D).rotation += dt
+	(nodes[1] as Node3D).rotation += ds
+	if nodes[2] != null:
+		(nodes[2] as Node3D).rotation.x += df
+	_record_leg_offset(i, dt, ds, df)
+
+
+## Records a thigh/shin/ankle turn the grounding added to leg i, so the next frame takes it off.
+func _record_leg_offset(i: int, dt: Vector3, ds: Vector3, df: float = 0.0) -> void:
 	_thigh_applied[i] = (_thigh_applied[i] as Vector3) + dt
 	_shin_applied[i] = (_shin_applied[i] as Vector3) + ds
+	_foot_applied[i] = float(_foot_applied[i]) + df
 
 
 ## Lowest point of leg i's lower leg as [world point, holder node, the point in the holder's frame, drawn by

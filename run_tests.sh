@@ -105,3 +105,4 @@ fi
 "$GODOT_EXE" --headless "res://test/unit/chase_direct_close_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/squad_close_no_orbit_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/ps2_look_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/rocket_single_blast_verify.tscn"

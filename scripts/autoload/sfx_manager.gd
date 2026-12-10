@@ -16,13 +16,16 @@ const MECH_HIT_COOLDOWN := 0.06
 ## Roller-dash pitch range.
 const ROLLER_PITCH_MIN := 0.75
 const ROLLER_PITCH_MAX := 1.9
+## Seconds for the roller clip to rev from its stretched low pitch to full pitch.
+const ROLLER_REV_SECONDS := 1.0
 
 var sfx_pool: Array[AudioStreamPlayer3D] = []
 var sfx_2d_pool: Array[AudioStreamPlayer] = []
 var _sound_cache: Dictionary = {}
 var _last_mech_hit_time := -1.0
 var _roller_player: AudioStreamPlayer3D = null
-var _roller_pitch: float = ROLLER_PITCH_MIN
+var _roller_active := false
+var _roller_start_ms := 0
 
 ## Set by AudioManager — when true all SFX play calls are dropped.
 var combat_muted: bool = false
@@ -98,12 +101,12 @@ func _generate_sounds() -> void:
 	_sound_cache["roller_skate"] = _gen_roller_skate_grunt()
 	var roller_file: Variant = _load_sfx_file("roller_dash")
 	_sound_cache["roller_dash"] = roller_file if roller_file != null else _gen_roller_loop()
-	# File-based roller loops must loop like the procedural one. WAV loops sample-accurately
-	# (LOOP_FORWARD); the ComfyUI MP3 loops through its loop flag, which is near-seamless.
+	# Roller dash plays once per dash (the MP3 clip is stretched and revved, not looped).
+	# Other roller loops, if any, must loop like the procedural one: WAV uses LOOP_FORWARD.
 	var roller_streams: Array = _sound_cache["roller_dash"] if _sound_cache["roller_dash"] is Array else [_sound_cache["roller_dash"]]
 	for stream in roller_streams:
 		if stream is AudioStreamMP3:
-			stream.loop = true
+			stream.loop = false
 		if stream is AudioStreamWAV:
 			stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
 			stream.loop_begin = 0
@@ -612,17 +615,25 @@ func update_roller_dash(pos: Vector3, speed_ratio: float) -> void:
 	if player.stream == null:
 		return
 	player.global_position = pos
-	var target := lerpf(ROLLER_PITCH_MIN, ROLLER_PITCH_MAX, clampf(speed_ratio, 0.0, 1.0))
-	_roller_pitch = lerpf(_roller_pitch, target, 0.25)
-	player.pitch_scale = _roller_pitch
-	if not player.playing:
+	if not _roller_active:
+		_roller_active = true
+		_roller_start_ms = Time.get_ticks_msec()
+		player.pitch_scale = ROLLER_PITCH_MIN
 		player.play()
+	# The clip starts stretched at low pitch and revs up with time through the dash.
+	# Speed can push it higher sooner; it never restarts mid-dash.
+	var elapsed := float(Time.get_ticks_msec() - _roller_start_ms) / 1000.0
+	var rev := clampf(elapsed / ROLLER_REV_SECONDS, 0.0, 1.0)
+	var push := clampf(speed_ratio, 0.0, 1.0)
+	player.pitch_scale = lerpf(ROLLER_PITCH_MIN, ROLLER_PITCH_MAX, maxf(rev, push))
 
 
 func stop_roller_dash() -> void:
-	_roller_pitch = ROLLER_PITCH_MIN
-	if _roller_player != null and _roller_player.playing:
-		_roller_player.stop()
+	_roller_active = false
+	if _roller_player != null:
+		_roller_player.pitch_scale = ROLLER_PITCH_MIN
+		if _roller_player.playing:
+			_roller_player.stop()
 
 
 # ═══════════════════════════════════════════════════════════════════════

@@ -20,7 +20,9 @@ extends RefCounted
 const ROOT_SCALE: float = 1.382
 const WORLD_SCALE: float = 1.68
 const INV_WORLD_SCALE: float = 1.0 / 1.68
-const TRUE_HEIGHT: float = 6.643
+## Standard frame height at the game's own scale (1.0): the player Mecha in game_world.tscn is
+## instanced at identity, which overrides the 1.382 root in mecha_base.tscn. Measured 2026-12-10.
+const TRUE_HEIGHT: float = 5.06
 const LEGACY_CAPSULE_HEIGHT: float = 2.8125
 const LEGACY_CAPSULE_RADIUS: float = 0.625
 

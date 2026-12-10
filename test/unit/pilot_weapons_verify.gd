@@ -100,12 +100,14 @@ func _ready() -> void:
 		var mecha_scene := load("res://scenes/mecha/mecha_base.tscn") as PackedScene
 		if mecha_scene:
 			var mecha = mecha_scene.instantiate()
+			# Game scale: game_world.tscn instances the Mecha at identity, so the root scale is 1.0 here.
+			mecha.transform = Transform3D.IDENTITY
+			FrameVariantResolver.apply_variant(mecha, FrameVariantData.STANDARD_ID)
 			add_child(mecha)
 			var mecha_col = mecha.get_node_or_null("CollisionShape3D")
 			if mecha_col and mecha_col.shape is CapsuleShape3D:
 				var effective_mech_height = mecha_col.shape.height * mecha.scale.y
-				# Since the 1:1 scale step (WORK_HANDOFF 2026-11-01), the documented frame height is MechaScaleSystem.TRUE_HEIGHT.
-				_check(absf(effective_mech_height - MechaScaleSystem.TRUE_HEIGHT) <= 0.5, "mecha collision height matches the documented frame height (got %.2fm)" % effective_mech_height)
+				_check(absf(effective_mech_height - MechaScaleSystem.TRUE_HEIGHT) <= 0.1, "mecha collision height matches TRUE_HEIGHT at game scale (got %.2fm)" % effective_mech_height)
 			mecha.queue_free()
 
 		# --- 5. Human-Scale 3D Weapon Model Verification ---

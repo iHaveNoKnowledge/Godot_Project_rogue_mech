@@ -38,8 +38,39 @@ func _ready() -> void:
 		var cap_h := cap.height * mecha.scale.y
 		_check(absf(cap_h - box.size.y) <= TOLERANCE,
 			"%s capsule %.2fm matches its mesh height %.2fm (within %.2fm)" % [vid, cap_h, box.size.y, TOLERANCE])
+		var torso_r := _torso_half_width(mecha)
+		var cap_r := cap.radius * mecha.scale.x
+		print("MEASURE %s torso_half_width=%.3f capsule_r=%.3f" % [vid, torso_r, cap_r])
+		_check(absf(cap_r - torso_r) <= TOLERANCE,
+			"%s capsule radius %.2fm matches the torso half-width %.2fm (within %.2fm)" % [vid, cap_r, torso_r, TOLERANCE])
 	print("MECH_CAPSULE_FITS_MESH_VERIFY: checks=%d fails=%d" % [_checks, _fails])
 	get_tree().quit(1 if _fails > 0 else 0)
+
+
+## Torso half-width in mecha-local metres: the widest mesh part in the torso band (hip to shoulder
+## base, y 2.7 to 4.5 m) that stays within 1.0 m either side of the centre line. Pauldrons and arm
+## assemblies sit outside that band, so they do not widen the capsule.
+func _torso_half_width(mecha: Node3D) -> float:
+	var inv := mecha.global_transform.affine_inverse()
+	var half := 0.0
+	var stack: Array = [mecha]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		for c in n.get_children():
+			stack.push_back(c)
+		if n is MeshInstance3D and n.visible and n.mesh != null:
+			var nm := String(n.name)
+			if nm.contains("Weapon") or nm.contains("Visor"):
+				continue
+			var mi := n as MeshInstance3D
+			var b: AABB = inv * (mi.global_transform * mi.get_aabb())
+			var mid_y := b.position.y + b.size.y * 0.5
+			if mid_y < 2.7 or mid_y > 4.5:
+				continue
+			if b.position.x < -1.0 or b.end.x > 1.0:
+				continue
+			half = maxf(half, maxf(absf(b.position.x), absf(b.end.x)))
+	return half
 
 
 func _mesh_box_world(mecha: Node3D) -> AABB:

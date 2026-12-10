@@ -462,7 +462,7 @@ static func spawn_smoke_cloud(scene: SceneTree, pos: Vector3,
 
 ## Spawns a persistent charred scorch mark on the ground with rising flame flickers and smoke.
 static func spawn_burning_ground(scene: SceneTree, pos: Vector3,
-		radius: float = 1.2, duration: float = 2.5, parent: Node3D = null) -> void:
+		radius: float = 1.2, duration: float = 2.5, parent: Node3D = null, pulses: int = 4) -> void:
 	if scene == null:
 		return
 	var container: Node = parent if parent else (scene.current_scene if scene.current_scene else scene.root)
@@ -486,8 +486,8 @@ static func spawn_burning_ground(scene: SceneTree, pos: Vector3,
 	sctween.tween_property(sc_mat, "albedo_color:a", 0.0, duration).set_delay(duration * 0.4)
 	sctween.tween_callback(scorch.queue_free)
 
-	# 2. Ground flame bursts over time
-	for i in range(4):
+	# 2. Ground flame bursts over time (pulses = 0 for a single blast with no follow-up flashes)
+	for i in range(pulses):
 		var delay := float(i) * (duration / 5.0)
 		var fl_pos := pos + Vector3(randf_range(-radius * 0.5, radius * 0.5), 0.1, randf_range(-radius * 0.5, radius * 0.5))
 		if is_instance_valid(container):

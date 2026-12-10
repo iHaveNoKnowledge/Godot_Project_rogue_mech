@@ -286,7 +286,8 @@ func _explode(blast_pos: Vector3) -> void:
 		EffectFactory.spawn_smoke_plume(get_tree(), blast_pos, 6, 0.3, 0.6, 0.9)
 		if rocket:
 			EffectFactory.spawn_smoke_cloud(get_tree(), blast_pos, 10, 0.5, 1.2, 2.2)
-		EffectFactory.spawn_burning_ground(get_tree(), blast_pos, maxf(explosion_radius * 0.8, 1.0), 2.5)
+		# A rocket is one blast: its ground fire does not re-flash in pulses after impact.
+		EffectFactory.spawn_burning_ground(get_tree(), blast_pos, maxf(explosion_radius * 0.8, 1.0), 2.5, null, 0 if rocket else 4)
 	EffectManager.apply_area_explosion_damage(blast_pos, damage, explosion_radius, fired_by_enemy, damage_type)
 	queue_free()
 

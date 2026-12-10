@@ -140,7 +140,8 @@ func _test_5m_scale(mecha: Node3D, pmm: Node) -> void:
 	print("STD-FRAME height minY=%.3f maxY=%.3f h=%.3f" % [box.position.y, box.position.y + box.size.y, h])
 	_check(h >= 6.3 and h <= 7.0, "frame height in procedural band [6.3, 7.0] (got %.3f)" % h)
 	_check(h >= 6.2 and h <= 7.0, "frame height inside 6.6m target band [6.2, 7.0] (got %.3f)" % h)
-	_check(absf(h - MechaScaleSystem.TRUE_HEIGHT) < 0.45, "TRUE_HEIGHT matches measured height (const %.2f)" % MechaScaleSystem.TRUE_HEIGHT)
+	# This test builds mecha_base at ROOT_SCALE; TRUE_HEIGHT is the game-scale (1.0) height.
+	_check(absf(h - MechaScaleSystem.TRUE_HEIGHT * MechaScaleSystem.ROOT_SCALE) < 0.45, "frame height matches TRUE_HEIGHT at ROOT_SCALE (const %.2f x %.3f)" % [MechaScaleSystem.TRUE_HEIGHT, MechaScaleSystem.ROOT_SCALE])
 	# Feet near ground, head on top.
 	_check(box.position.y > -0.6 and box.position.y < 0.6, "feet near ground plane (minY %.3f)" % box.position.y)
 	_check(box.position.y + box.size.y > 6.0, "frame top above 6.0 m (got %.3f)" % (box.position.y + box.size.y))

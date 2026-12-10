@@ -220,6 +220,9 @@ Source design: `docs/ai/C5_CAMPAIGN_TERRITORY_TURFWAR_PLAN.md` (Section 4.3 and 
   - **Resolved 2026-12-02 (C5-MAPREAD):** map colours follow faction slots (the player is always blue, then red, green, yellow), so the convoy and Outland no longer look alike.
   - Recorded for the battle scene (not started): mass-production mechs keep their default paint, custom mechs may use custom paint, and a squad leader gets red (or another standout colour) shoulder armour.
 
+### Issue C5-39: Mech capsule fitted to the loadout (2026-12-10)
+- **Mech capsule, fitted to the loadout (2026-12-10):** `MechCollisionFit` sizes the capsule from the assembled meshes after every part build (`PartMeshManager`, one frame later, so queued frees are done). Height is the visible mesh height, radius the torso half-width (y 0.5 to 0.85 of height, within 1.0 m of centre, pilot excluded). Game-scale numbers: Standard 5.06 m, Heavy 5.62 m, Extended 6.05 m, torso radius 0.96 m. `TRUE_HEIGHT` is 5.06 m at game scale (`game_world.tscn` instances the Mecha at identity). Variant capsules in `frame_variant_data.gd` are now the fallback used only when nothing is measurable. Enemies and allies also refit to their own loadouts. Still open: the scene default shape in `mecha_base.tscn` (5.5 m at 1.382) applies only if no variant is set. Not caused by this change: `enemy_cover_collide_verify` fails 2 to 3 of 3 runs on the previous commit too (flaky), `escape_zone_verify` and `melee_helpers_verify` fail on the previous commit as well.
+
 ### Issue C5-21: Pilots replace Grunts (ADR 0005, accepted 2026-12-04)
 - **Status:** OPEN, not implemented. Grunts become pilots with HP. The pilot is the only troop; the cap stays at 20 per base; the squad leader's trait sets the break point; rounds use random-target shots until HP is 0. Replaces the Grunt rules in C5-E/F/G and the flat hire buttons. Build order is in ADR 0005.
 

@@ -1158,6 +1158,7 @@ func refresh_slots() -> void:
 			continue
 		_rebuild_slot(slot, GlobalData.weapons.equipped_frames.get(data_slot), GlobalData.weapons.equipped_parts.get(data_slot), true)
 	_apply_composed_rest()
+	_queue_collision_fit()
 
 
 # Builds every armor slot from explicit per-slot frame + armor dictionaries —
@@ -1170,6 +1171,7 @@ func refresh_from_loadout(loadout: Dictionary) -> void:
 		var entry: Dictionary = loadout.get(GlobalData.data_slot_for_section(slot), {})
 		_rebuild_slot(slot, entry.get("frame"), entry.get("armor"), false)
 	_apply_composed_rest()
+	_queue_collision_fit()
 
 
 ## ADR 0006 phase 2: the mech's rest pose follows the sockets of the frames it wears. Body height comes
@@ -1251,6 +1253,14 @@ static func _rest_snapshot(mecha: Node3D, rest: Dictionary) -> PackedVector3Arra
 		var n := mecha.get_node_or_null(String(path)) as Node3D
 		out.append(n.position if n != null else Vector3.ZERO)
 	return out
+
+
+# Re-fits the owner's capsule to the assembled meshes. Waits one frame: the rebuild
+# queue_frees the old slot meshes, and measuring before they are gone mixes old and new.
+func _queue_collision_fit() -> void:
+	await get_tree().process_frame
+	if is_inside_tree():
+		MechCollisionFit.apply(get_parent() as Node3D)
 
 
 # Core per-slot rebuild shared by refresh_slots() and refresh_from_loadout().

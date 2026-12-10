@@ -158,22 +158,21 @@ func _test_melee_invariant() -> void:
 
 # --- C. collision envelope -----------------------------------------------------------------
 func _test_collision_envelope() -> void:
-	var expect := {
-		"standard": [5.5, 1.05, 2.75],
-		"heavy": [5.9, 1.15, 2.95],
-		"extended": [6.1, 1.05, 3.05],
-	}
 	var shapes := {}
 	for vid in ["standard", "heavy", "extended"]:
 		var mech := _variant_mech(vid)
-		await get_tree().process_frame
+		for i in 3:
+			await get_tree().process_frame
 		var col := mech.get_node_or_null("CollisionShape3D") as CollisionShape3D
 		_check(col != null and col.shape is CapsuleShape3D, vid + " capsule present")
 		if col != null:
 			shapes[vid] = col.shape
-			_check(absf((col.shape as CapsuleShape3D).height - expect[vid][0]) < 0.0001, "%s capsule h=%.1f" % [vid, expect[vid][0]])
-			_check(absf((col.shape as CapsuleShape3D).radius - expect[vid][1]) < 0.0001, "%s capsule r=%.2f" % [vid, expect[vid][1]])
-			_check(absf(col.position.y - expect[vid][2]) < 0.0001, "%s capsule centered (%.2f)" % [vid, expect[vid][2]])
+			var cap := col.shape as CapsuleShape3D
+			var m := MechCollisionFit.measure(mech)
+			# The capsule is fitted to the assembled loadout (MechCollisionFit), so it matches the measured mesh.
+			_check(absf(cap.height - float(m["height"])) <= 0.1, "%s capsule h=%.2f matches the assembled mesh %.2f" % [vid, cap.height, float(m["height"])])
+			_check(absf(cap.radius - float(m["radius"])) <= 0.1, "%s capsule r=%.2f matches the torso half-width %.2f" % [vid, cap.radius, float(m["radius"])])
+			_check(absf(col.position.y - cap.height * 0.5) < 0.0001, "%s capsule base at the mech origin" % vid)
 		# Hitbox sphere: intentional gameplay abstraction, invariant by design.
 		var hb := mech.get_node_or_null("Hitbox/HitboxShape") as CollisionShape3D
 		_check(hb != null and hb.shape is SphereShape3D and absf((hb.shape as SphereShape3D).radius - 2.688) < 0.0001, vid + " hitbox sphere r=2.688 unchanged")
@@ -192,8 +191,8 @@ func _dummy_variant_probe(scene_path: String, kind: String) -> void:
 	# Enemy: full _ready flow (variant set pre-tree, like a spawner).
 	var std_d: Node3D = scene.instantiate()
 	add_child(std_d)
-	await get_tree().process_frame
-	await get_tree().process_frame
+	for i in 3:
+		await get_tree().process_frame
 	var arm_s := (std_d.get_node_or_null("ArmLeft") as Node3D).position if std_d.get_node_or_null("ArmLeft") else Vector3(999, 999, 999)
 	_check((arm_s as Vector3).is_equal_approx(Vector3(-1.1424, 4.261, 0)), kind + " standard ArmLeft untouched (-1.1424,4.261,0)")
 	std_d.queue_free()
@@ -234,8 +233,8 @@ func _ally_variant_probe() -> void:
 		a.set("frame_variant", vid)
 		add_child(a)
 		a.apply_mech_loadout(berth.duplicate(true))
-		await get_tree().process_frame
-		await get_tree().process_frame
+		for i in 3:
+			await get_tree().process_frame
 		_check_dummy_variant(a, "ally", vid)
 		a.queue_free()
 		await get_tree().process_frame
@@ -246,8 +245,13 @@ func _check_dummy_variant(d: Node3D, kind: String, vid: String) -> void:
 	var want: Vector3 = (FrameVariantData.get_variant(vid)["rest"] as Dictionary)["ArmLeft"]
 	_check((a as Vector3).is_equal_approx(want), kind + " " + vid + " ArmLeft from shared resolver data")
 	var col := d.get_node_or_null("CollisionShape3D") as CollisionShape3D
-	var want_h: float = float((FrameVariantData.get_variant(vid)["body"] as Dictionary)["capsule_h"])
-	_check(col != null and col.shape is CapsuleShape3D and absf((col.shape as CapsuleShape3D).height - want_h) < 0.01, kind + " " + vid + " capsule h=%.1f via resolver" % want_h)
+	var m := MechCollisionFit.measure(d)
+	var want_fallback: float = float((FrameVariantData.get_variant(vid)["body"] as Dictionary)["capsule_h"])
+	if m.is_empty():
+		# No visible parts: nothing to fit, so the variant fallback stands.
+		_check(col != null and col.shape is CapsuleShape3D and absf((col.shape as CapsuleShape3D).height - want_fallback) < 0.01, kind + " " + vid + " no parts: capsule keeps the variant fallback h=%.2f" % want_fallback)
+	else:
+		_check(col != null and col.shape is CapsuleShape3D and absf((col.shape as CapsuleShape3D).height - float(m["height"])) <= 0.1, kind + " " + vid + " capsule h matches the assembled loadout (%.2f)" % float(m["height"]))
 
 
 func _test_dummy_geometry() -> void:

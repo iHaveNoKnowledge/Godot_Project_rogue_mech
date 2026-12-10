@@ -9,6 +9,7 @@ extends Node3D
 ## Falling out of the range returns the mech to the start point. Scene changes go through GameManager.
 
 const AtmosphereScript = preload("res://scripts/arena/atmosphere_manager.gd")
+const Ps2LookScript = preload("res://scripts/effects/ps2_look.gd")
 const WeaponManagerScript = preload("res://scripts/mecha/weapon_manager.gd")
 
 const TITLE_TEXT := "TRAINING  ROOM"
@@ -328,6 +329,7 @@ func _build_world() -> void:
 	var world_env := WorldEnvironment.new()
 	world_env.environment = env
 	add_child(world_env)
+	Ps2LookScript.install(self)
 
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-60.0, 30.0, 0.0)

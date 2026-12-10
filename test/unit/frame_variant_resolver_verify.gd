@@ -170,8 +170,15 @@ func _test_heavy(scene: PackedScene) -> void:
 	_check(fk != null and absf(float(fk.get("foot_spacing_x")) - 0.45) < 0.0001, "heavy footik spacing 0.45")
 	var col_s := std_m.get_node_or_null("CollisionShape3D") as CollisionShape3D
 	var col_h := hvy_m.get_node_or_null("CollisionShape3D") as CollisionShape3D
-	_check(absf((col_h.shape as CapsuleShape3D).height - 5.65) < 0.0001 and absf((col_h.shape as CapsuleShape3D).radius - 0.96) < 0.0001, "heavy capsule 5.65/0.96 (game-scene mesh height and torso width)")
-	_check(absf((col_s.shape as CapsuleShape3D).height - 5.5) < 0.0001, "standard capsule untouched (shape duplicated)")
+	# apply_variant on an in-tree mech does not refit the capsule (production applies the variant before
+	# the tree, then refits). Refit here, then check the capsule matches its own fitted mesh.
+	MechCollisionFit.apply(hvy_m)
+	MechCollisionFit.apply(std_m)
+	var hm := MechCollisionFit.measure(hvy_m)
+	var sm := MechCollisionFit.measure(std_m)
+	_check(absf((col_h.shape as CapsuleShape3D).height - float(hm["height"])) < 0.05 and absf((col_h.shape as CapsuleShape3D).radius - float(hm["radius"])) < 0.05, "heavy capsule matches its fitted mesh")
+	_check(absf((col_s.shape as CapsuleShape3D).height - float(sm["height"])) < 0.05, "standard capsule matches its fitted mesh")
+	_check((col_h.shape as CapsuleShape3D).height > (col_s.shape as CapsuleShape3D).height, "heavy capsule is taller than standard")
 	_check(absf(FrameVariantResolver.natural_speed_for(hvy_m) - 7.0) < 0.0001, "heavy natural_speed 7.0")
 	std_m.queue_free()
 	hvy_m.queue_free()

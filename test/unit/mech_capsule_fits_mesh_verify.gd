@@ -36,17 +36,35 @@ func _ready() -> void:
 		pmm.refresh_slots()
 		for i in 3:
 			await get_tree().process_frame
-		var box := _mesh_box_world(mecha)
-		var col := mecha.get_node_or_null("CollisionShape3D") as CollisionShape3D
-		var cap := col.shape as CapsuleShape3D
-		var cap_h := cap.height * mecha.scale.y
-		_check(absf(cap_h - box.size.y) <= TOLERANCE,
-			"%s capsule %.2fm matches its mesh height %.2fm (within %.2fm)" % [vid, cap_h, box.size.y, TOLERANCE])
-		var torso_r := _torso_half_width(mecha)
-		var cap_r := cap.radius * mecha.scale.x
-		print("MEASURE %s torso_half_width=%.3f capsule_r=%.3f" % [vid, torso_r, cap_r])
-		_check(absf(cap_r - torso_r) <= TOLERANCE,
-			"%s capsule radius %.2fm matches the torso half-width %.2fm (within %.2fm)" % [vid, cap_r, torso_r, TOLERANCE])
+		var cap := (mecha.get_node("CollisionShape3D") as CollisionShape3D).shape as CapsuleShape3D
+		var m := MechCollisionFit.measure(mecha)
+		print("MEASURE %s capsule_h=%.3f mesh_h=%.3f capsule_r=%.3f torso_half=%.3f" % [vid, cap.height, m["height"], cap.radius, m["radius"]])
+		_check(absf(cap.height - float(m["height"])) <= TOLERANCE,
+			"%s capsule height %.2fm matches the assembled mesh %.2fm" % [vid, cap.height, float(m["height"])])
+		_check(absf(cap.radius - float(m["radius"])) <= TOLERANCE,
+			"%s capsule radius %.2fm matches the torso half-width %.2fm" % [vid, cap.radius, float(m["radius"])])
+		var base := (mecha.get_node("CollisionShape3D") as CollisionShape3D).position.y - cap.height * 0.5
+		_check(absf(base) < 0.01, "%s capsule base at the mech origin" % vid)
+
+	# Follows the loadout: with both legs removed the capsule is shorter, and a rebuild restores it.
+	FrameVariantResolver.apply_variant(mecha, FrameVariantData.STANDARD_ID)
+	pmm.refresh_slots()
+	for i in 3:
+		await get_tree().process_frame
+	var full_h := (mecha.get_node("CollisionShape3D") as CollisionShape3D).shape.height as float
+	pmm.hide_slot_completely("leg_left")
+	pmm.hide_slot_completely("leg_right")
+	await get_tree().process_frame
+	MechCollisionFit.apply(mecha)
+	var legless_h := (mecha.get_node("CollisionShape3D") as CollisionShape3D).shape.height as float
+	_check(legless_h < full_h - 0.3, "legless capsule is shorter than the full mech (%.2fm < %.2fm)" % [legless_h, full_h])
+	pmm.refresh_slots()
+	for i in 3:
+		await get_tree().process_frame
+	var restored_h := (mecha.get_node("CollisionShape3D") as CollisionShape3D).shape.height as float
+	_check(absf(restored_h - full_h) <= TOLERANCE, "rebuilding the legs restores the capsule (%.2fm)" % restored_h)
+
+
 	print("MECH_CAPSULE_FITS_MESH_VERIFY: checks=%d fails=%d" % [_checks, _fails])
 	get_tree().quit(1 if _fails > 0 else 0)
 

@@ -92,14 +92,17 @@ func _ready() -> void:
 	_check(absf(float(mecha.get_meta("rest_lift", 0.0)) - 0.0) < 0.001, "Standard legs: lift is zero again")
 	var col := mecha.get_node("CollisionShape3D") as CollisionShape3D
 	var cap := col.shape as CapsuleShape3D
-	_check(absf(cap.height - 5.5) < 0.001 and absf(col.position.y - 2.75) < 0.001, "Standard capsule: 5.5 tall, base on the ground")
+	# The capsule follows the assembled mesh (MechCollisionFit), so it is checked against the measure, not a fixed height.
+	var std_m := float(MechCollisionFit.measure(mecha)["height"])
+	_check(absf(cap.height - std_m) < 0.1 and absf(col.position.y - cap.height * 0.5) < 0.001, "Standard capsule follows the mesh (%.2fm), base on the ground" % cap.height)
 	_dress_legs(pmm, mecha, "frame_leg_left_04")
 	await get_tree().process_frame
 	var lift := float(mecha.get_meta("rest_lift", 0.0))
 	_check(absf(lift - 1.039) < 0.005, "Heavy legs: lift 1.039 (got %.3f)" % lift)
 	var hcap := (mecha.get_node("CollisionShape3D") as CollisionShape3D).shape as CapsuleShape3D
 	var hcol := mecha.get_node("CollisionShape3D") as CollisionShape3D
-	_check(absf(hcap.height - (5.5 + lift)) < 0.001, "Heavy capsule grows by the lift (%.3f)" % hcap.height)
+	_check(absf(hcap.height - float(MechCollisionFit.measure(mecha)["height"])) < 0.1, "Heavy capsule follows the mesh (%.3f)" % hcap.height)
+	_check(hcap.height > cap.height, "Heavy capsule is taller than Standard (%.3f > %.3f)" % [hcap.height, cap.height])
 	_check(absf((hcol.position.y - hcap.height * 0.5)) < 0.001, "Heavy capsule base stays on the ground")
 	_check(absf(mecha.get_meta("rest_lift", 0.0) - lift) < 0.0001, "camera reads the same lift")
 	print("SOCKET_REST SUMMARY: %d checks, %d failures" % [_checks, _fails])

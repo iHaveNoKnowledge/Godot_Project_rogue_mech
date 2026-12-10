@@ -102,3 +102,4 @@ fi
 "$GODOT_EXE" --headless "res://test/unit/hit_and_step_shake_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/punch_impact_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/chase_direct_close_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/squad_close_no_orbit_verify.tscn"

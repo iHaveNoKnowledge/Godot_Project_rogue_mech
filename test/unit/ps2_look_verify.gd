@@ -50,12 +50,12 @@ func _ready() -> void:
 		if line.begins_with("uniform float dither_strength"):
 			dither_decl = line
 	_check(dither_decl.contains("= 0.3;"), "dither strength defaults to 0.3 so moving frames do not shimmer")
-	# Blocks of 3 px made distant targets too soft to aim at, so the look keeps full resolution.
+	# 3 px blocks made distant targets too soft to aim at; 2 px keeps a light PS2 grain without that cost.
 	var block_decl := ""
 	for line in src.split("\n"):
 		if line.begins_with("uniform float block_px"):
 			block_decl = line
-	_check(block_decl.contains("= 1.0;"), "pixel blocks default to 1 px so enemies stay sharp enough to aim at")
+	_check(block_decl.contains("= 2.0;"), "pixel blocks default to 2 px: a light PS2 grain that still lets enemies be aimed at")
 
 	print("PS2_LOOK_VERIFY: checks=%d fails=%d" % [_checks, _fails])
 	get_tree().quit(0 if _fails == 0 else 1)

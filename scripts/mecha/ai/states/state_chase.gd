@@ -95,6 +95,22 @@ func goal_point() -> Vector3:
 	return target_pos
 
 
+## Squad separation pushes bunched mechs apart. Inside DIRECT_CHASE_RANGE that push is
+## mostly sideways to the player, which turns the run into orbiting. Keep only the part that
+## spaces them along the approach line.
+func _chase_separation() -> Vector3:
+	if enemy.get("squad_coordinator") == null or not is_instance_valid(enemy.squad_coordinator):
+		return Vector3.ZERO
+	var separation: Vector3 = enemy.squad_coordinator.get_separation_vector(enemy, 6.0)
+	var to_target: Vector3 = enemy.target.global_position - enemy.global_position
+	to_target.y = 0.0
+	var dist := to_target.length()
+	if dist > DIRECT_CHASE_RANGE or dist < 0.01:
+		return separation
+	var radial := to_target / dist
+	return radial * separation.dot(radial)
+
+
 func _update_path() -> void:
 	var maps = NavigationServer3D.get_maps()
 	if maps.is_empty():
@@ -133,9 +149,7 @@ func _follow_path(delta: float) -> void:
 
 	# Move toward waypoint with mutual separation + local obstacle avoidance
 	if direction.length() > 0.1 and enemy.get("ragdolled") != true:
-		var separation := Vector3.ZERO
-		if enemy.get("squad_coordinator") != null and is_instance_valid(enemy.squad_coordinator):
-			separation = enemy.squad_coordinator.get_separation_vector(enemy, 6.0)
+		var separation := _chase_separation()
 
 		var raw_dir: Vector3 = (direction.normalized() + separation * 1.3).normalized()
 		# Raycast avoidance: steer around Environment (layer 2) blocking the way
@@ -188,9 +202,7 @@ func _direct_move(delta: float) -> void:
 	var direction = (target_pos - enemy.global_position)
 	direction.y = 0.0
 
-	var separation := Vector3.ZERO
-	if enemy.get("squad_coordinator") != null and is_instance_valid(enemy.squad_coordinator):
-		separation = enemy.squad_coordinator.get_separation_vector(enemy, 6.0)
+	var separation := _chase_separation()
 
 	var raw_dir = (direction.normalized() + separation * 1.3).normalized()
 	var space := enemy.get_world_3d().direct_space_state if enemy.get_world_3d() else null

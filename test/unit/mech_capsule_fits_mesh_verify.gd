@@ -43,6 +43,8 @@ func _ready() -> void:
 			"%s capsule height %.2fm matches the assembled mesh %.2fm" % [vid, cap.height, float(m["height"])])
 		_check(absf(cap.radius - float(m["radius"])) <= TOLERANCE,
 			"%s capsule radius %.2fm matches the torso half-width %.2fm" % [vid, cap.radius, float(m["radius"])])
+		var base := (mecha.get_node("CollisionShape3D") as CollisionShape3D).position.y - cap.height * 0.5
+		_check(absf(base) < 0.01, "%s capsule base at the mech origin" % vid)
 
 	# Follows the loadout: with both legs removed the capsule is shorter, and a rebuild restores it.
 	FrameVariantResolver.apply_variant(mecha, FrameVariantData.STANDARD_ID)
@@ -61,6 +63,7 @@ func _ready() -> void:
 		await get_tree().process_frame
 	var restored_h := (mecha.get_node("CollisionShape3D") as CollisionShape3D).shape.height as float
 	_check(absf(restored_h - full_h) <= TOLERANCE, "rebuilding the legs restores the capsule (%.2fm)" % restored_h)
+
 
 	print("MECH_CAPSULE_FITS_MESH_VERIFY: checks=%d fails=%d" % [_checks, _fails])
 	get_tree().quit(1 if _fails > 0 else 0)

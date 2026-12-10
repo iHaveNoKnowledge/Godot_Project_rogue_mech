@@ -183,8 +183,8 @@ func sync_skinned_frame(mecha: Node3D, joints: Dictionary, clip_on: bool) -> boo
 			_skinned_sections = []
 			follow_pivot_frames(mecha, [])
 			return true
-	release_pivot_frames(mecha)
 	if not shown:
+		release_pivot_frames(mecha)
 		if _skin_mode:
 			_skin_mode = false
 			release_mounts(mecha)
@@ -213,6 +213,12 @@ func sync_skinned_frame(mecha: Node3D, joints: Dictionary, clip_on: bool) -> boo
 		sync_sections(lost, skinned)
 	follow_mounts(mecha)
 	follow_armor(mecha)
+	# A swing turns the pivot-drawn sections (another frame type) with their bones too, the same as the
+	# skinned sections beside them; the body pivot alone is held to the attack twist limit.
+	if clip_on:
+		follow_pivot_frames(mecha, skinned)
+	else:
+		release_pivot_frames(mecha)
 	hide_pivot_visuals(mecha, skinned, lost)
 	return true
 

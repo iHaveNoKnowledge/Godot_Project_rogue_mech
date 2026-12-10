@@ -94,7 +94,7 @@ func _ready() -> void:
 		var pilot_col = pilot.get_node_or_null("CollisionShape3D")
 		_check(pilot_col != null and pilot_col.shape is CapsuleShape3D, "pilot has capsule collision shape")
 		if pilot_col and pilot_col.shape is CapsuleShape3D:
-			_check(is_equal_approx(pilot_col.shape.height, 1.8), "pilot height is exactly 1.80m (realistic human adult height)")
+			_check(is_equal_approx(pilot_col.shape.height, 1.75), "pilot height is exactly 1.75m (realistic human adult height)")
 			_check(is_equal_approx(pilot_col.shape.radius, 0.3), "pilot radius is 0.30m (60cm width)")
 
 		var mecha_scene := load("res://scenes/mecha/mecha_base.tscn") as PackedScene

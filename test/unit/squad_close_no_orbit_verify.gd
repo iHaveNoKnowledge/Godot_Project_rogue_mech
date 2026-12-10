@@ -47,21 +47,36 @@ func _ready() -> void:
 	add_child(player)
 	player.global_position = Vector3.ZERO
 
+	# Ranged squad: Balanced pilots hold flank slots (EngageRangedAction).
+	var ranged := await _measure_squad(player, "Balanced", [Vector3(-1, 1.0, -20.0), Vector3(0.5, 1.0, -21.0), Vector3(-2.5, 1.0, -21.5)])
+	# Melee squad: Aggressive pilots prefer the blade inside 20 m (ChargeMeleeAction).
+	var melee := await _measure_squad(player, "Aggressive", [Vector3(18.0, 1.0, -4.0), Vector3(19.0, 1.0, -1.0), Vector3(20.0, 1.0, -6.5)])
+
+	_check(ranged["samples"] > 30, "ranged squad spent time in the 6-14 m band (%d samples)" % ranged["samples"])
+	_check(ranged["share"] <= MAX_SIDEWAYS_SHARE, "ranged squad moves mostly radially near the player (sideways share %.2f, max %.2f)" % [ranged["share"], MAX_SIDEWAYS_SHARE])
+	_check(melee["samples"] > 30, "melee squad spent time in the 6-14 m band (%d samples)" % melee["samples"])
+	_check(melee["share"] <= MAX_SIDEWAYS_SHARE, "melee squad closes in without circling (sideways share %.2f, max %.2f)" % [melee["share"], MAX_SIDEWAYS_SHARE])
+
+	print("SQUAD_NO_ORBIT_VERIFY: checks=%d fails=%d" % [_checks, _fails])
+	get_tree().quit(0 if _fails == 0 else 1)
+
+
+## Spawns a squad of one trait at the given starts and returns its sideways share while the
+## members stand 6-14 m from the player.
+func _measure_squad(player: Node3D, trait_name: String, starts: Array) -> Dictionary:
 	var coord := EnemySquadCoordinator.new()
 	add_child(coord)
-	coord.setup_squad("orbit_squad", "Orbit")
-
+	coord.setup_squad("orbit_" + trait_name, trait_name)
 	var roles := ["vanguard", "flanker_left", "flanker_right"]
-	var starts := [Vector3(-1, 1.0, -20.0), Vector3(0.5, 1.0, -21.0), Vector3(-2.5, 1.0, -21.5)]
 	var enemies: Array = []
-	for i in range(roles.size()):
+	for i in range(starts.size()):
 		var e: CharacterBody3D = (load("res://scenes/mecha/enemy_dummy.tscn") as PackedScene).instantiate()
 		e.archetype = 0
 		add_child(e)
 		e.global_position = starts[i]
 		e.squad_coordinator = coord
-		coord.register_member(e, {"tactical_role": roles[i], "trait": "Balanced"})
-		e.setup_beehave_tree("Balanced")
+		coord.register_member(e, {"tactical_role": roles[i], "trait": trait_name})
+		e.setup_beehave_tree(trait_name)
 		enemies.append(e)
 
 	for _f in range(SETTLE_FRAMES):
@@ -91,9 +106,8 @@ func _ready() -> void:
 			total += speed
 			samples += 1
 
-	var share := sideways / maxf(total, 0.001)
-	_check(samples > 30, "enemies spent time in the 6-14 m band (%d samples)" % samples)
-	_check(share <= MAX_SIDEWAYS_SHARE, "squad moves mostly radially near the player (sideways share %.2f, max %.2f)" % [share, MAX_SIDEWAYS_SHARE])
-
-	print("SQUAD_NO_ORBIT_VERIFY: checks=%d fails=%d" % [_checks, _fails])
-	get_tree().quit(0 if _fails == 0 else 1)
+	for e in enemies:
+		if is_instance_valid(e):
+			e.queue_free()
+	coord.queue_free()
+	return {"share": sideways / maxf(total, 0.001), "samples": samples}

@@ -97,21 +97,21 @@ static func get_variant(vid: String) -> Dictionary:
 				{"hand": Vector3(0, -0.80, 0), "shoulder": Vector3(0, 0.30, 0)},
 				{"natural_speed": 7.0, "bob_scale": 1.15, "lift_scale": 1.2},
 				{"spacing": 0.45, "ray_height": 2.6, "ray_length": 3.6},
-				{"capsule_h": 5.9, "capsule_r": 1.15, "head_collar": Vector3(0, 0.536, -0.16)})
+				{"capsule_h": 5.65, "capsule_r": 1.15, "head_collar": Vector3(0, 0.536, -0.16)})
 		EXTENDED_ID:
 			return _variant(EXTENDED_ID, "Extended Frame",
 				EXTENDED_REST,
 				{"hand": Vector3(0, -0.864, 0), "shoulder": Vector3(0, 0.25, 0)},
 				{"natural_speed": 9.5, "bob_scale": 1.1, "lift_scale": 1.1},
 				{"spacing": 0.40, "ray_height": 2.7, "ray_length": 3.6},
-				{"capsule_h": 6.1, "capsule_r": 1.05, "head_collar": Vector3(0, 0.536, -0.16)})
+				{"capsule_h": 6.10, "capsule_r": 1.05, "head_collar": Vector3(0, 0.536, -0.16)})
 		VALKYRION_ID:
 			var vk := _variant(VALKYRION_ID, "Valkyrion Frame",
 				VALKYRION_REST,
 				{"hand": Vector3(0, -0.72, 0), "shoulder": Vector3(0, 0.25, 0)},
 				{"natural_speed": 8.5, "bob_scale": 1.0, "lift_scale": 1.0},
 				{"spacing": 0.38, "ray_height": 2.4, "ray_length": 3.3},
-				{"capsule_h": 5.5, "capsule_r": 1.05, "head_collar": Vector3(0, 0.536, -0.16)})
+				{"capsule_h": 5.06, "capsule_r": 1.05, "head_collar": Vector3(0, 0.536, -0.16)})
 			vk["family"] = "valkren"
 			vk["type"] = "valkyrion"
 			vk["rest_status"] = "placeholder"
@@ -123,7 +123,7 @@ static func get_variant(vid: String) -> Dictionary:
 				{"hand": Vector3(0, -0.72, 0), "shoulder": Vector3(0, 0.25, 0)},
 				{"natural_speed": 8.5, "bob_scale": 1.0, "lift_scale": 1.0},
 				{"spacing": 0.38, "ray_height": 2.4, "ray_length": 3.3},
-				{"capsule_h": 5.5, "capsule_r": 1.05, "head_collar": Vector3(0, 0.536, -0.16)})
+				{"capsule_h": 5.06, "capsule_r": 1.05, "head_collar": Vector3(0, 0.536, -0.16)})
 
 
 ## SUPPLY multiplier for professional repair. Standard and unknown ids are 1.0.

@@ -170,7 +170,7 @@ func _test_heavy(scene: PackedScene) -> void:
 	_check(fk != null and absf(float(fk.get("foot_spacing_x")) - 0.45) < 0.0001, "heavy footik spacing 0.45")
 	var col_s := std_m.get_node_or_null("CollisionShape3D") as CollisionShape3D
 	var col_h := hvy_m.get_node_or_null("CollisionShape3D") as CollisionShape3D
-	_check(absf((col_h.shape as CapsuleShape3D).height - 5.9) < 0.0001 and absf((col_h.shape as CapsuleShape3D).radius - 1.15) < 0.0001, "heavy capsule 5.9/1.15")
+	_check(absf((col_h.shape as CapsuleShape3D).height - 5.65) < 0.0001 and absf((col_h.shape as CapsuleShape3D).radius - 1.15) < 0.0001, "heavy capsule 5.65/1.15 (game-scene mesh height)")
 	_check(absf((col_s.shape as CapsuleShape3D).height - 5.5) < 0.0001, "standard capsule untouched (shape duplicated)")
 	_check(absf(FrameVariantResolver.natural_speed_for(hvy_m) - 7.0) < 0.0001, "heavy natural_speed 7.0")
 	std_m.queue_free()

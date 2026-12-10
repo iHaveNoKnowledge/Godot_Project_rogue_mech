@@ -9,7 +9,9 @@ Run inside Blender 5.2 (e.g. through the Blender MCP), from any working director
 Both build the model in the scene FRAME_BUILD (emptied and reused on every run) and touch
 no other scene. The pieces are assembled at the mech's joints there for viewing: preview-only
 RIG_* empties place each section, and export_glb writes every piece in its own GLB space.
-build() refuses to export a model that check() rejects. For model id M it writes:
+build() refuses to export a model that check() rejects, and raises when a written file breaks
+the contract (assert_glb reads it back: sockets, piece transforms, wrist face and sole). For
+model id M it writes:
 
     M_body_frame.glb  body-local metres, origin at the Body pivot: CockpitTub (an empty holding
                       the tub_shell mesh), SlidingCarriage, optional WaistCore,
@@ -384,13 +386,51 @@ def _violations(built: dict) -> list:
     return out
 
 
+def glb_problems(section: str, path: str, recipe: dict) -> list:
+    """What a written GLB breaks of the contract, read from the file itself (Godot axes):
+    each Socket_* where LAYOUT and the recipe's x spans put it (to 0.001), every other node
+    with no translation, rotation or scale, and the wrist face and sole heights."""
+    spans = {"Socket_Hip_L": -recipe["leg_unit"]["hip_x"], "Socket_Hip_R": recipe["leg_unit"]["hip_x"],
+             "Socket_Shoulder_L": -recipe["body"]["shoulder_x"], "Socket_Shoulder_R": recipe["body"]["shoulder_x"]}
+    rules = _socket_rules().get(section, {})
+    nodes = lib.read_glb_nodes(path)
+    out = []
+    sockets = sorted(n["name"] for n in nodes if n["name"].startswith(lib.SOCKET_PREFIX))
+    if sockets != sorted(rules):
+        out.append("sockets %s, expected %s" % (sockets, sorted(rules)))
+    for n in nodes:
+        name = n["name"]
+        if name in rules:
+            xr, y, z = rules[name]
+            want = Vector((float(spans.get(name, xr[0])), y, z))
+            got = n["root"].translation
+            if max(abs(got[i] - want[i]) for i in range(3)) > TOL:
+                out.append("%s at %s, the contract puts it at %s" % (name, _fmt(got), _fmt(want)))
+        elif not name.startswith(lib.SOCKET_PREFIX) and not _is_identity(n["local"]):
+            t, r, s = n["local"].decompose()
+            out.append("%s has a transform: translation %s, rotation %s, scale %s" % (name, _fmt(t), _fmt(r), _fmt(s)))
+        base = name[:-2] if name.endswith(("_L", "_R")) else name
+        face = {"arm_forearm": ("wrist face", lib.WRIST_DROP_C), "leg_foot": ("sole", lib.SOLE_DROP_C)}.get(base)
+        if face and n["bounds"] is not None and abs(n["bounds"][0].y + face[1]) > FACE_TOL:
+            out.append("%s lowest point y %.4f, the %s is at %.4f" % (name, n["bounds"][0].y, face[0], -face[1]))
+    return out
+
+
+def assert_glb(section: str, path: str, recipe: dict) -> None:
+    """Raises when the written GLB breaks the contract (see glb_problems)."""
+    problems = glb_problems(section, path, recipe)
+    if problems:
+        raise RuntimeError("%s breaks the frame contract:\n  %s" % (path, "\n  ".join(problems)))
+
+
 def check(model_id: str) -> list:
     """Builds the model in FRAME_BUILD and returns its contract violations ([] when none)."""
     return _violations(_assemble(model_id))
 
 
 def build(model_id: str, out_dir: str) -> dict:
-    """Builds the model, checks it, and exports its GLBs to out_dir. Returns section -> path."""
+    """Builds the model, checks it, exports its GLBs to out_dir, and reads each written file
+    back against the contract (assert_glb), failing loudly. Returns section -> path."""
     built = _assemble(model_id)
     problems = _violations(built)
     if problems:
@@ -400,5 +440,6 @@ def build(model_id: str, out_dir: str) -> dict:
     for section, objs in built["sections"].items():
         path = os.path.join(out, "%s_%s.glb" % (model_id, FILES[section]))
         lib.export_glb(objs, path)
+        assert_glb(section, path, built["recipe"])
         paths[section] = path
     return paths

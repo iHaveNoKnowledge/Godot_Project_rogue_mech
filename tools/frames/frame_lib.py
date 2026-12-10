@@ -21,7 +21,7 @@ import struct
 
 import bmesh
 import bpy
-from mathutils import Matrix, Vector
+from mathutils import Matrix, Quaternion, Vector
 
 WORLD_SCALE = 1.68
 SOCKET_PREFIX = "Socket_"  # Godot reads every node named Socket_* as a socket
@@ -352,10 +352,36 @@ def _write_glb(path: str, doc, rest: bytes) -> None:
         f.write(struct.pack("<4sII", b"glTF", 2, 12 + len(body)) + body)
 
 
-def glb_nodes(path: str) -> list:
-    """(name, translation) of every node in a GLB, in Godot axes as written."""
+def _node_local(node) -> Matrix:
+    if "matrix" in node:  # column-major
+        return Matrix([node["matrix"][i::4] for i in range(4)])
+    x, y, z, w = node.get("rotation", (0.0, 0.0, 0.0, 1.0))
+    return Matrix.LocRotScale(Vector(node.get("translation", (0.0, 0.0, 0.0))), Quaternion((w, x, y, z)),
+                              Vector(node.get("scale", (1.0, 1.0, 1.0))))
+
+
+def read_glb_nodes(path: str) -> list:
+    """Every node of a GLB as written, in its own axes (glTF = Godot axes). Each is a dict:
+    name; local (its transform as stored); root (relative to the scene root, as Godot's
+    MechSocketLayout.sockets_from_scene composes it); is_root; bounds ((min, max) of its
+    mesh positions, None for an empty)."""
     doc, _ = _read_glb(path)
-    return [(n.get("name", ""), tuple(n.get("translation", (0.0, 0.0, 0.0)))) for n in doc.get("nodes", [])]
+    nodes = doc.get("nodes", [])
+    parent = {c: i for i, n in enumerate(nodes) for c in n.get("children", [])}
+    out = []
+    for i, n in enumerate(nodes):
+        local = _node_local(n)
+        root, j = local.copy(), i
+        while j in parent:
+            j = parent[j]
+            root = _node_local(nodes[j]) @ root
+        bounds = None
+        if "mesh" in n:
+            accs = [doc["accessors"][p["attributes"]["POSITION"]] for p in doc["meshes"][n["mesh"]]["primitives"]]
+            bounds = (Vector([min(a["min"][k] for a in accs) for k in range(3)]),
+                      Vector([max(a["max"][k] for a in accs) for k in range(3)]))
+        out.append({"name": n.get("name", ""), "local": local, "root": root, "is_root": i not in parent, "bounds": bounds})
+    return out
 
 
 def export_glb(objs: list, path: str) -> None:
@@ -394,6 +420,6 @@ def export_glb(objs: list, path: str) -> None:
     for node in doc.get("nodes", []):
         node["name"] = names.get(node.get("name", ""), node.get("name", ""))
     _write_glb(path, doc, rest)
-    written = sorted(n for n, _ in glb_nodes(path))
+    written = sorted(n["name"] for n in read_glb_nodes(path))
     if written != sorted(names.values()):
         raise RuntimeError("%s: nodes %s, expected %s" % (path, written, sorted(names.values())))

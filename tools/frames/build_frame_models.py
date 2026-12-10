@@ -1,0 +1,404 @@
+"""Rerunnable frame model build: one recipe per frame model -> five GLBs.
+
+Run inside Blender 5.2 (e.g. through the Blender MCP), from any working directory:
+
+    exec(open(r"<repo>/tools/frames/build_frame_models.py", encoding="utf-8").read())
+    print(check("contract_probe"))                 # [] when the recipe meets the contract
+    print(build("heavy", "assets/models/frames"))  # a relative out_dir is from the repo root
+
+Both build the model in the scene FRAME_BUILD (emptied and reused on every run) and touch
+no other scene. The pieces are assembled at the mech's joints there for viewing: preview-only
+RIG_* empties place each section, and export_glb writes every piece in its own GLB space.
+build() refuses to export a model that check() rejects. For model id M it writes:
+
+    M_body_frame.glb  body-local metres, origin at the Body pivot: CockpitTub (an empty holding
+                      the tub_shell mesh), SlidingCarriage, optional WaistCore,
+                      Socket_Shoulder_L/R, Socket_Neck, Socket_Waist
+    M_arm_left.glb    container units (metres / 1.68): arm_upper_L with its origin at the
+    M_arm_right.glb   shoulder, arm_forearm_L with its origin at the elbow; _R mirrors _L
+    M_leg_unit.glb    metres, origin on the ground: the pelvis pieces, Socket_Waist, Socket_Hip_L/R
+    M_legs.glb        container units, both legs: leg_thigh_L/R at the hip, leg_shin_L/R at the
+                      knee, leg_foot_L/R at the ankle
+
+Recipe: tools/frames/recipes/<id>.py defines RECIPE, data the library interprets:
+
+    RECIPE = {
+        "id": "<id>", "thickness": 1.0,
+        "body":     {"shoulder_x": 1.25, "mesh_units": "metres", "members": [...], "features": [...]},
+        "arm":      {"members": [...], "features": [...]},
+        "leg":      {"members": [...], "features": [...]},
+        "leg_unit": {"hip_x": 0.70, "members": [...], "features": [...]},
+    }
+    member:  {"piece", "name", "path": [(x, y, z), ...], "stations": [(t, half_width, half_depth), ...],
+              optional "exponent" (2.5), "sides" (10), "mirror" (False)}     -> frame_lib.loft_member
+    feature: ("strut",  {"piece", "name", "a", "b", "r", optional "sides" (6), "mirror"})
+             ("piston", {"piece", "name", "a", "b", "r_outer", "r_inner", optional "mirror"})
+                        -> parts "<name>_cylinder" and "<name>_rod"
+             ("bevel",  {"target": an earlier member or part name, "width", optional "segments" (1)})
+
+Stations come already multiplied by the thickness. Coordinates are Blender axes (+X right,
++Y front, +Z up) in the section's units, relative to the piece's joint. "mirror" adds an
+X-mirrored copy to the same piece. The members and parts of a piece join into one mesh.
+  - arm / leg: the recipe draws the LEFT limb (outboard is -X); the right one is its mirror.
+    A piece's joint follows Godot's split (part_mesh_manager._attach_frame_model): arm pieces
+    named *forearm* or *hand* hang from the elbow, the rest from the shoulder; leg pieces named
+    *shin* from the knee, *foot* or *toe* from the ankle, the rest from the hip. Required:
+    arm_upper, arm_forearm, leg_thigh, leg_shin, leg_foot. GLB names get _L / _R.
+  - leg_unit: metres from the ground; any piece names; "hip_x" is |x| of the hip sockets.
+  - body: pieces CockpitTub, SlidingCarriage and optional WaistCore (Godot keeps only these);
+    "shoulder_x" is |x| of the shoulder sockets. Sockets are body-local metres; "mesh_units"
+    ("metres" or "container") only scales the meshes in the FRAME_BUILD preview.
+"""
+import importlib
+import os
+import re
+import sys
+
+
+def _frames_dir() -> str:
+    """tools/frames. exec(open(path).read()) gives the code no __file__, so the path is then
+    taken from the calling code, which holds it as a constant."""
+    f = globals().get("__file__")
+    if f and os.path.basename(f) == "build_frame_models.py":
+        return os.path.dirname(os.path.abspath(f))
+    frame = sys._getframe()
+    while frame is not None:
+        for c in (frame.f_code.co_filename,) + tuple(frame.f_code.co_consts):
+            if isinstance(c, str) and os.path.basename(c) == "build_frame_models.py" and os.path.isfile(c):
+                return os.path.dirname(os.path.abspath(c))
+        frame = frame.f_back
+    raise RuntimeError("cannot locate tools/frames: run this file with exec(open(<full path>).read())")
+
+
+FRAMES_DIR = _frames_dir()
+REPO_DIR = os.path.dirname(os.path.dirname(FRAMES_DIR))
+if FRAMES_DIR not in sys.path:
+    sys.path.insert(0, FRAMES_DIR)
+# Fresh library and recipes on every run, so edits are picked up.
+for _mod in [m for m in sys.modules if m in ("frame_lib", "recipes") or m.startswith("recipes.")]:
+    del sys.modules[_mod]
+import frame_lib as lib  # noqa: E402
+from mathutils import Vector  # noqa: E402
+
+FILES = {"body": "body_frame", "arm_left": "arm_left", "arm_right": "arm_right", "leg_unit": "leg_unit", "legs": "legs"}
+BODY_PIECES = ("CockpitTub", "SlidingCarriage", "WaistCore")
+BODY_SOCKETS = ("Socket_Shoulder_L", "Socket_Shoulder_R", "Socket_Neck", "Socket_Waist")
+LEG_UNIT_SOCKETS = ("Socket_Waist", "Socket_Hip_L", "Socket_Hip_R")
+REQUIRED = {
+    "body": ("CockpitTub", "SlidingCarriage") + BODY_SOCKETS,
+    "arm_left": ("arm_upper_L", "arm_forearm_L"),
+    "arm_right": ("arm_upper_R", "arm_forearm_R"),
+    "leg_unit": LEG_UNIT_SOCKETS,
+    "legs": ("leg_thigh_L", "leg_shin_L", "leg_foot_L", "leg_thigh_R", "leg_shin_R", "leg_foot_R"),
+}
+BUDGETS = {"body": 4000, "arm": 2000, "leg": 2500, "leg_unit": 1500}  # triangles, max
+TOL = 0.001  # socket and origin positions
+JOINT_TOL = 0.02  # a piece's bounds around its joint, container units
+FACE_TOL = 0.005  # wrist face and sole height, container units
+
+
+def _recipe(model_id: str) -> dict:
+    if not re.fullmatch(r"[a-z0-9_]+", model_id):
+        raise ValueError("model id %r: use lower-case letters, digits and _" % model_id)
+    sys.modules.pop("recipes." + model_id, None)
+    recipe = importlib.import_module("recipes." + model_id).RECIPE
+    if recipe.get("id") != model_id:
+        raise ValueError("recipes/%s.py: RECIPE id is %r" % (model_id, recipe.get("id")))
+    return recipe
+
+
+def _limb_joint(kind: str, piece: str) -> str:
+    p = piece.lower()
+    if kind == "arm":
+        return "elbow" if ("forearm" in p or "hand" in p) else "shoulder"
+    if "shin" in p:
+        return "knee"
+    if "foot" in p or "toe" in p:
+        return "ankle"
+    return "hip"
+
+
+def _socket_positions(recipe: dict):
+    """(body sockets, leg-unit sockets) as the recipe places them, Godot axes, metres."""
+    lay = lib.LAYOUT
+    sx = float(recipe["body"]["shoulder_x"])
+    hx = float(recipe["leg_unit"]["hip_x"])
+    body = {
+        "Socket_Shoulder_L": Vector((-sx, lay["shoulder_y"], lay["shoulder_z"])),
+        "Socket_Shoulder_R": Vector((sx, lay["shoulder_y"], lay["shoulder_z"])),
+        "Socket_Neck": Vector(lay["neck"]),
+        "Socket_Waist": Vector(lay["body_waist"]),
+    }
+    unit = {
+        "Socket_Waist": Vector(lay["leg_waist"]),
+        "Socket_Hip_L": Vector((-hx, lay["hip_y"], lay["hip_z"])),
+        "Socket_Hip_R": Vector((hx, lay["hip_y"], lay["hip_z"])),
+    }
+    return body, unit
+
+
+def _build_parts(section: dict) -> dict:
+    """Members and features of one recipe section -> {piece: [objects]}."""
+    parts = {}  # part name -> (piece, object)
+    mirrored = []
+
+    def add(piece, name, obj, mirror):
+        if name in parts:
+            raise ValueError("part name %r is used twice" % name)
+        parts[name] = (piece, obj)
+        if mirror:
+            mirrored.append(name)
+
+    for m in section.get("members", []):
+        obj = lib.loft_member(m["name"], m["path"], m["stations"], m.get("exponent", 2.5), m.get("sides", 10))
+        add(m["piece"], m["name"], obj, m.get("mirror", False))
+    for kind, p in section.get("features", []):
+        if kind == "strut":
+            add(p["piece"], p["name"], lib.strut(p["name"], p["a"], p["b"], p["r"], p.get("sides", 6)), p.get("mirror", False))
+        elif kind == "piston":
+            cyl, rod = lib.piston(p["name"], p["a"], p["b"], p["r_outer"], p["r_inner"])
+            add(p["piece"], p["name"] + "_cylinder", cyl, p.get("mirror", False))
+            add(p["piece"], p["name"] + "_rod", rod, p.get("mirror", False))
+        elif kind == "bevel":
+            if p["target"] not in parts:
+                raise ValueError("bevel target %r is not an earlier member or part" % p["target"])
+            lib.bevel(parts[p["target"]][1], p["width"], p.get("segments", 1))
+        else:
+            raise ValueError("unknown feature %r" % kind)
+    for name in mirrored:
+        piece, obj = parts[name]
+        parts[name + "_mirror"] = (piece, lib.mirror_x(obj, name + "_mirror"))
+    grouped = {}
+    for piece, obj in parts.values():
+        grouped.setdefault(piece, []).append(obj)
+    return grouped
+
+
+def _assemble(model_id: str) -> dict:
+    """Builds the model in FRAME_BUILD. Returns the recipe, the export set of each GLB, and
+    for each piece the world position of its joint (Godot axes, metres) from LAYOUT."""
+    recipe = _recipe(model_id)
+    lib.new_build_scene()
+    mat = lib.frame_material()
+    body_s, unit_s = _socket_positions(recipe)
+    body_pivot = unit_s["Socket_Waist"] - body_s["Socket_Waist"]
+    sections = {k: [] for k in FILES}
+    joints = {}  # object name -> joint world position
+
+    def piece(obj, section, parent, joint_world):
+        if obj.type == 'MESH':
+            obj.data.materials.clear()
+            obj.data.materials.append(mat)
+        obj.parent = parent
+        sections[section].append(obj)
+        joints[obj.name] = joint_world
+        return obj
+
+    # Leg unit: metres, origin on the ground.
+    rig_unit = lib.add_empty("RIG_leg_unit")
+    for name, pos in unit_s.items():
+        sections["leg_unit"].append(lib.add_socket(name, lib.gd(*pos)))
+        sections["leg_unit"][-1].parent = rig_unit
+    for name, objs in _build_parts(recipe["leg_unit"]).items():
+        piece(lib.join(objs, name), "leg_unit", rig_unit, Vector((0.0, 0.0, 0.0)))
+
+    # Body: body-local, origin at the Body pivot (leg-unit waist minus body waist).
+    rig_body = lib.add_empty("RIG_body", lib.gd(*body_pivot))
+    container = recipe["body"].get("mesh_units", "metres") == "container"
+    rig_body_mesh = lib.add_empty("RIG_body_mesh", scale=lib.WORLD_SCALE, parent=rig_body) if container else rig_body
+    for name, pos in body_s.items():
+        sections["body"].append(lib.add_socket(name, lib.gd(*pos)))
+        sections["body"][-1].parent = rig_body
+    for name, objs in _build_parts(recipe["body"]).items():
+        if name == "CockpitTub":
+            tub = piece(lib.add_empty("CockpitTub"), "body", rig_body_mesh, body_pivot)
+            piece(lib.join(objs, "tub_shell"), "body", tub, body_pivot)
+        else:
+            piece(lib.join(objs, name), "body", rig_body_mesh, body_pivot)
+
+    # Limbs: container units, each piece at its joint; preview rigs chain the joints.
+    lay = lib.LAYOUT
+    down = lambda d: Vector((0.0, -d, 0.0))  # noqa: E731
+    arm_parts = _build_parts(recipe["arm"])
+    leg_parts = _build_parts(recipe["leg"])
+    left = {}  # (kind, piece) -> the left piece the right one mirrors
+    for side in ("L", "R"):
+        shoulder = body_s["Socket_Shoulder_" + side]
+        rig_sh = lib.add_empty("RIG_shoulder_" + side, lib.gd(*shoulder), lib.WORLD_SCALE, rig_body)
+        rig_el = lib.add_empty("RIG_elbow_" + side, lib.gd(0.0, -lib.ELBOW_DROP_C, 0.0), parent=rig_sh)
+        sh_world = body_pivot + shoulder
+        arm_rigs = {"shoulder": (rig_sh, sh_world), "elbow": (rig_el, sh_world + down(lay["elbow_drop"]))}
+        hip = unit_s["Socket_Hip_" + side]
+        rig_hip = lib.add_empty("RIG_hip_" + side, lib.gd(*hip), lib.WORLD_SCALE, rig_unit)
+        rig_knee = lib.add_empty("RIG_knee_" + side, lib.gd(0.0, -lib.KNEE_DROP_C, 0.0), parent=rig_hip)
+        rig_ankle = lib.add_empty("RIG_ankle_" + side, lib.gd(0.0, -lib.ANKLE_DROP_C, 0.0), parent=rig_knee)
+        knee_world = hip + down(lay["knee_drop"])
+        leg_rigs = {"hip": (rig_hip, hip), "knee": (rig_knee, knee_world),
+                    "ankle": (rig_ankle, knee_world + down(lay["ankle_drop"]))}
+        for kind, parts, rigs, section in (("arm", arm_parts, arm_rigs, "arm_" + ("left" if side == "L" else "right")),
+                                           ("leg", leg_parts, leg_rigs, "legs")):
+            for name, objs in parts.items():
+                if side == "L":
+                    obj = left[(kind, name)] = lib.join(objs, name + "_L")
+                else:
+                    obj = lib.mirror_x(left[(kind, name)], name + "_R")
+                rig, world = rigs[_limb_joint(kind, name)]
+                piece(obj, section, rig, world)
+    return {"recipe": recipe, "sections": sections, "joints": joints}
+
+
+def _node_matrix(obj, in_set):
+    """The object's transform relative to the GLB root, as export_glb writes it."""
+    m = obj.matrix_basis.copy()
+    while obj.parent is not None and obj.parent in in_set:
+        m = obj.parent.matrix_basis @ obj.matrix_parent_inverse @ m
+        obj = obj.parent
+    return m
+
+
+def _world_matrix(obj):
+    m = obj.matrix_basis.copy()
+    while obj.parent is not None:
+        m = obj.parent.matrix_basis @ obj.matrix_parent_inverse @ m
+        obj = obj.parent
+    return m
+
+
+def _fmt(v) -> str:
+    return "(%s)" % ", ".join("%.4f" % c for c in v)
+
+
+def _socket_rules():
+    """Socket name -> ((x min, x max), y, z), Godot axes, from LAYOUT alone."""
+    lay = lib.LAYOUT
+    hx, sx = lay["hip_x"], lay["shoulder_x"]
+    return {
+        "leg_unit": {
+            "Socket_Waist": ((lay["leg_waist"][0],) * 2, lay["leg_waist"][1], lay["leg_waist"][2]),
+            "Socket_Hip_L": ((-hx[1], -hx[0]), lay["hip_y"], lay["hip_z"]),
+            "Socket_Hip_R": ((hx[0], hx[1]), lay["hip_y"], lay["hip_z"]),
+        },
+        "body": {
+            "Socket_Waist": ((lay["body_waist"][0],) * 2, lay["body_waist"][1], lay["body_waist"][2]),
+            "Socket_Neck": ((lay["neck"][0],) * 2, lay["neck"][1], lay["neck"][2]),
+            "Socket_Shoulder_L": ((-sx[1], -sx[0]), lay["shoulder_y"], lay["shoulder_z"]),
+            "Socket_Shoulder_R": ((sx[0], sx[1]), lay["shoulder_y"], lay["shoulder_z"]),
+        },
+    }
+
+
+def _is_identity(m) -> bool:
+    return all(abs(m[i][j] - (1.0 if i == j else 0.0)) <= 1e-6 for i in range(4) for j in range(4))
+
+
+def _violations(built: dict) -> list:
+    out = []
+    rules = _socket_rules()
+    for section, objs in built["sections"].items():
+        in_set = set(objs)
+        names = [lib.export_name(o) for o in objs]
+        by_name = dict(zip(names, objs))
+        for n in sorted(set(names)):
+            if lib.has_duplicate_suffix(n):
+                out.append("%s: node %r has a Blender duplicate suffix (Godot would drop it)" % (section, n))
+            if names.count(n) > 1:
+                out.append("%s: node name %r is used %d times" % (section, n, names.count(n)))
+        missing = [n for n in REQUIRED[section] if n not in by_name]
+        if missing:
+            out.append("%s: missing nodes %s" % (section, missing))
+        roots = [n for n, o in by_name.items() if o.parent not in in_set]
+        if section == "legs":
+            out += ["legs: root node %r does not end _L or _R (Godot drops it)" % n
+                    for n in roots if not n.lower().endswith(("_l", "_r"))]
+        if section == "body":
+            out += ["body: root node %r is not one of %s or a socket (Godot drops it)" % (n, list(BODY_PIECES))
+                    for n in roots if n not in BODY_PIECES and n not in BODY_SOCKETS]
+            tub = by_name.get("CockpitTub")
+            if tub is not None and not any(c.type == 'MESH' and c in in_set for c in tub.children):
+                out.append("body: CockpitTub holds no mesh")
+
+        # Sockets: positions Godot reads (relative to the GLB root), against LAYOUT.
+        for name, (xr, y, z) in rules.get(section, {}).items():
+            o = by_name.get(name)
+            if o is None:
+                continue
+            if o.type != 'EMPTY':
+                out.append("%s: %s is a %s, not an empty" % (section, name, o.type))
+            p = lib.to_godot(_node_matrix(o, in_set).translation)
+            if not (xr[0] - TOL <= p.x <= xr[1] + TOL):
+                out.append("%s: %s x %.4f is outside %.2f..%.2f" % (section, name, p.x, xr[0], xr[1]))
+            if abs(p.y - y) > TOL or abs(p.z - z) > TOL:
+                out.append("%s: %s at %s, expected y %.4f z %.4f" % (section, name, _fmt(p), y, z))
+        pairs = {"leg_unit": ("Socket_Hip_L", "Socket_Hip_R"), "body": ("Socket_Shoulder_L", "Socket_Shoulder_R")}
+        if section in pairs and all(n in by_name for n in pairs[section]):
+            xl, xr_ = (lib.to_godot(_node_matrix(by_name[n], in_set).translation).x for n in pairs[section])
+            if abs(xl + xr_) > TOL:
+                out.append("%s: %s / %s are not symmetric (x %.4f, %.4f)" % (section, pairs[section][0], pairs[section][1], xl, xr_))
+
+        # Origins at their joints: every piece sits at its GLB origin (its joint), and in the
+        # assembled preview its origin is the joint's world position from LAYOUT.
+        for name, o in by_name.items():
+            if name.startswith(lib.SOCKET_PREFIX):
+                continue
+            m = _node_matrix(o, in_set)
+            if not _is_identity(m):
+                out.append("%s: %s is off its joint: GLB transform is not identity (origin %s)" % (
+                    section, name, _fmt(lib.to_godot(m.translation))))
+            want = built["joints"].get(o.name)
+            got = lib.to_godot(_world_matrix(o).translation)
+            if want is not None and (got - want).length > TOL:
+                out.append("%s: %s origin is at %s in the mech, its joint is at %s" % (section, name, _fmt(got), _fmt(want)))
+            if o.type == 'MESH' and lib.signed_volume(o) <= 0.0:
+                out.append("%s: %s faces point inward" % (section, name))
+
+        # Limb geometry around the joints (container units, Godot axes).
+        for name, o in by_name.items():
+            base = name[:-2] if name.endswith(("_L", "_R")) else name
+            if o.type != 'MESH' or base not in ("arm_upper", "arm_forearm", "leg_thigh", "leg_shin", "leg_foot"):
+                continue
+            pts = [lib.to_godot(v.co) for v in o.data.vertices]
+            lo = Vector([min(p[i] for p in pts) for i in range(3)])
+            hi = Vector([max(p[i] for p in pts) for i in range(3)])
+            if any(lo[i] > JOINT_TOL or hi[i] < -JOINT_TOL for i in range(3)):
+                out.append("%s: %s does not enclose its joint (bounds %s..%s)" % (section, name, _fmt(lo), _fmt(hi)))
+            reach = {"arm_upper": ("the elbow", lib.ELBOW_DROP_C), "leg_thigh": ("the knee", lib.KNEE_DROP_C),
+                     "leg_shin": ("the ankle", lib.ANKLE_DROP_C)}
+            if base in reach and lo.y > -reach[base][1] + JOINT_TOL:
+                out.append("%s: %s ends at y %.4f, short of %s at %.4f" % (section, name, lo.y, reach[base][0], -reach[base][1]))
+            face = {"arm_forearm": ("wrist face", lib.WRIST_DROP_C), "leg_foot": ("sole", lib.SOLE_DROP_C)}
+            if base in face and abs(lo.y + face[base][1]) > FACE_TOL:
+                out.append("%s: %s lowest point y %.4f, the %s is at %.4f" % (section, name, lo.y, face[base][0], -face[base][1]))
+
+        # Triangle budgets.
+        if section == "legs":
+            groups = {"leg L": [o for n, o in by_name.items() if n.endswith("_L")],
+                      "leg R": [o for n, o in by_name.items() if n.endswith("_R")]}
+            budget = BUDGETS["leg"]
+        else:
+            groups = {section: objs}
+            budget = BUDGETS["arm" if section.startswith("arm") else section]
+        for label, group in groups.items():
+            tris = sum(lib.tri_count(o) for o in group)
+            if tris > budget:
+                out.append("%s: %d triangles, budget %d" % (label, tris, budget))
+    return out
+
+
+def check(model_id: str) -> list:
+    """Builds the model in FRAME_BUILD and returns its contract violations ([] when none)."""
+    return _violations(_assemble(model_id))
+
+
+def build(model_id: str, out_dir: str) -> dict:
+    """Builds the model, checks it, and exports its GLBs to out_dir. Returns section -> path."""
+    built = _assemble(model_id)
+    problems = _violations(built)
+    if problems:
+        raise ValueError("%s breaks the frame contract:\n  %s" % (model_id, "\n  ".join(problems)))
+    out = os.path.normpath(out_dir if os.path.isabs(out_dir) else os.path.join(REPO_DIR, out_dir))
+    paths = {}
+    for section, objs in built["sections"].items():
+        path = os.path.join(out, "%s_%s.glb" % (model_id, FILES[section]))
+        lib.export_glb(objs, path)
+        paths[section] = path
+    return paths

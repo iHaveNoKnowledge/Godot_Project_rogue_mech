@@ -871,6 +871,7 @@ func refresh_slots() -> void:
 				hide_slot_completely(slot)
 			continue
 		_rebuild_slot(slot, GlobalData.weapons.equipped_frames.get(data_slot), GlobalData.weapons.equipped_parts.get(data_slot), true)
+	_queue_collision_fit()
 
 
 # Builds every armor slot from explicit per-slot frame + armor dictionaries —
@@ -882,6 +883,15 @@ func refresh_from_loadout(loadout: Dictionary) -> void:
 	for slot in GlobalData.VISUAL_SECTIONS:
 		var entry: Dictionary = loadout.get(GlobalData.data_slot_for_section(slot), {})
 		_rebuild_slot(slot, entry.get("frame"), entry.get("armor"), false)
+	_queue_collision_fit()
+
+
+# Re-fits the owner's capsule to the assembled meshes. Waits one frame: the rebuild
+# queue_frees the old slot meshes, and measuring before they are gone mixes old and new.
+func _queue_collision_fit() -> void:
+	await get_tree().process_frame
+	if is_inside_tree():
+		MechCollisionFit.apply(get_parent() as Node3D)
 
 
 # Core per-slot rebuild shared by refresh_slots() and refresh_from_loadout().

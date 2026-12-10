@@ -114,6 +114,8 @@ func _refresh_node_refs() -> void:
 ## The pivot rest changed (a frame swap changed the socket layout, ADR 0006): take the current pivot
 ## positions as the new rests, so the gait, hip bob and clip retarget work from the new height.
 func recapture_rest() -> void:
+	_run_landing = [NAN, NAN]
+	_run_low = [NAN, NAN]
 	_refresh_node_refs()
 	_original_head_pos = head_mesh.position if head_mesh else Vector3.ZERO
 	_original_body_pos = body_mesh.position if body_mesh else Vector3.ZERO
@@ -486,6 +488,7 @@ func _apply_hip_bob() -> void:
 		_thigh_applied[i] = dt
 		_shin_applied[i] = ds
 	_ground_pelvis()
+	_ground_run()
 	for i in 2:
 		var nodes := _leg_nodes(i)
 		var leg := nodes[0] as Node3D
@@ -508,7 +511,7 @@ func _apply_hip_bob() -> void:
 # then stretched down onto the floor by the leg solve; if it cannot reach, the pelvis goes down the rest of
 # the way and the first leg bends up instead, so the pelvis stays as high as both contacts allow. No height
 # is typed in: any leg unit, any frame height, any stance stands on the floor. The run is not grounded
-# here: its clip leaves the floor between steps.
+# here: its clip leaves the floor between steps (see _ground_run).
 const GROUND_MAX_SHIFT := 3.0      # world metres; a larger gap is a fall, not a stance
 const GROUND_RAY_UP := 2.0
 const GROUND_RAY_DOWN := 4.0
@@ -653,6 +656,46 @@ func _plant_contact(i: int, contact: Array) -> float:
 		last_sol = _solve_leg_plant(leg, shin, holder, pt, at + Vector3.DOWN * last_ask)
 		_record_leg_offset(i, last_sol[0], last_sol[1])
 	return last_rest
+
+
+# ─── Run landings ─────────────────────────────────────────────────────────
+# The run clip carries its own legs, bob and flight between steps, but its pelvis height was authored for
+# one leg: a longer foot (Heavy's toe claws) landed through the floor, and a shorter reach stopped above
+# it. Grounding every frame would pull the pelvis down through each flight. Instead each foot's landing
+# (the deepest it gets while near the floor) is measured as it happens, and the pelvis is shifted by the
+# gap of the next foot to land, easing between the two, so every step lands on the floor while the legs
+# play exactly as authored. A run starts unshifted until its first landing is measured, and since the clip
+# can start mid-landing, a foot's landing counts only once the foot has been seen coming down to it.
+const RUN_NEAR_FLOOR := 0.6      # world metres; a foot below this is landing, planted or pushing off
+const RUN_SHIFT_SPEED := 1.5     # world metres per second
+var _run_landing: Array = [NAN, NAN]
+var _run_low: Array = [NAN, NAN]  # deepest of the foot's current landing; INF between landings, NaN until seen above
+var _run_shift: float = 0.0
+
+
+func _ground_run() -> void:
+	if debug_branch != "clip_run" or mecha == null or not mecha.is_on_floor() or body_mesh == null:
+		_run_shift = 0.0
+		_run_low = [NAN, NAN]
+		return
+	var h: Array = [INF, INF]
+	for i in 2:
+		var c := _leg_contact(i, i == 0)
+		var g := NAN if c.is_empty() else _ground_below(c[0])
+		if is_nan(g):
+			continue
+		h[i] = (c[0] as Vector3).y - g
+		if float(h[i]) >= RUN_NEAR_FLOOR:
+			if float(_run_low[i]) < INF:
+				_run_landing[i] = _run_low[i]
+			_run_low[i] = INF
+		elif not is_nan(float(_run_low[i])):
+			_run_low[i] = minf(float(_run_low[i]), float(h[i]))
+	# No floor under a foot (a ledge) or no drawn leg: the shift holds.
+	var next := 0 if float(h[0]) <= float(h[1]) else 1
+	if float(h[next]) < INF and not is_nan(float(_run_landing[next])):
+		_run_shift = move_toward(_run_shift, float(_run_landing[next]), RUN_SHIFT_SPEED * get_physics_process_delta_time())
+	_lower_pelvis(_run_shift)
 
 
 ## Records a thigh/shin turn the grounding added to leg i, so the next frame takes it off.

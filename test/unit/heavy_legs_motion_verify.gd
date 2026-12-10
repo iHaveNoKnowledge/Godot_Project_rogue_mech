@@ -4,7 +4,8 @@ extends Node
 ## mech runs the same routine as the reference. Every figure is measured in the running game.
 ##  1. Standing: the Heavy soles (the drawn feet) rest on the floor (within 3 cm): the pelvis is grounded.
 ##  2. Standing: the body rides exactly the rest lift above Standard (1.039 m).
-##  3. Walking (flat): the legs swing, the mech is on the run clip, and no foot sinks below its stance.
+##  3. Walking (flat): the legs swing, the mech is on the run clip, no foot sinks below its stance, and
+##     once the first stride is measured the Heavy steps land on the floor like the Standard ones.
 ##  4. Jumping (flat): the mech leaves the ground, lands, and its feet come back to the stance height.
 ##  5. Slope (12 deg): walking up the slope the feet stay on the surface (no sink deeper than 6 cm)
 ##     and the mech stays on the floor for most of the walk; it also lands after a jump there.
@@ -41,11 +42,11 @@ func _ready() -> void:
 	_check(float(heavy_flat["leg_swing_deg"]) > 5.0 and float(std_flat["leg_swing_deg"]) > 5.0,
 		"walking: both variants swing their legs (Heavy %.1f deg, Standard %.1f deg)" % [heavy_flat["leg_swing_deg"], std_flat["leg_swing_deg"]])
 	_check(String(heavy_flat["branch"]).begins_with("clip_"), "walking: the Heavy mech is on the run clip (%s)" % heavy_flat["branch"])
-	# The lowest foot during a stride dips below the stance for both variants (the step bob); what matters is
-	# that no foot reaches the floor and that the Heavy stride dips the same as the Standard one.
+	# The ankles dip with the step bob but never reach the floor; the drawn feet (a Heavy toe claw reaches
+	# further below its ankle than a Standard toe) land on it, the Heavy ones exactly like the Standard ones.
 	_check(float(heavy_flat["walk_feet_min"]) > 0.2, "walking flat: no foot reaches the floor (min %.3f m)" % heavy_flat["walk_feet_min"])
-	_check(absf(float(heavy_flat["walk_feet_min"]) - float(std_flat["walk_feet_min"])) < 0.03,
-		"walking flat: the stride dips the same as Standard (Heavy %.3f, Standard %.3f)" % [heavy_flat["walk_feet_min"], std_flat["walk_feet_min"]])
+	_check(absf(float(heavy_flat["walk_sole_min"])) < 0.03 and absf(float(std_flat["walk_sole_min"])) < 0.03,
+		"walking flat: the steps land on the floor like Standard's (Heavy %.3f, Standard %.3f)" % [heavy_flat["walk_sole_min"], std_flat["walk_sole_min"]])
 	_check(float(heavy_flat["jump_peak"]) > 0.2, "jump flat: the mech leaves the ground (peak %.3f)" % heavy_flat["jump_peak"])
 	_check(bool(heavy_flat["landed"]), "jump flat: the mech lands")
 	_check(absf(float(heavy_flat["land_feet"]) - float(heavy_flat["stand_feet"])) < 0.05,
@@ -90,26 +91,23 @@ func _run(label: String, leg_id: String, tilt_deg: float) -> Dictionary:
 		mecha.set_drive_commands(Vector3.ZERO, Vector3.ZERO)
 		await get_tree().physics_frame
 
-	# Stance: lowest foot, measured along the floor normal.
+	# Stance: lowest foot pivot, measured along the floor normal.
 	var stand := INF
 	for i in 40:
 		mecha.set_drive_commands(Vector3.ZERO, Vector3.ZERO)
 		await get_tree().physics_frame
 		stand = minf(stand, minf(lf.global_position.dot(n), rf.global_position.dot(n)))
-	# The drawn feet: the lowest point of the meshes under the foot pivots, along the floor normal.
-	var stand_sole := INF
-	for foot in [lf, rf]:
-		for mi in (foot as Node3D).find_children("*", "MeshInstance3D", true, false):
-			var mesh := mi as MeshInstance3D
-			if not mesh.is_visible_in_tree() or mesh.mesh == null:
-				continue
-			var b := mesh.get_aabb()
-			for k in 8:
-				var c: Vector3 = b.position + b.size * Vector3(k & 1, (k >> 1) & 1, (k >> 2) & 1)
-				stand_sole = minf(stand_sole, (mesh.global_transform * c).dot(n))
+	var stand_sole := _sole(lf, rf, n, anim)
 
-	# Walk forward for 150 frames.
+	# Walk forward for 150 frames. The drawn feet are judged after the first stride (frame 90 on), once
+	# each foot's first landing has been measured. The run clip starts wherever it was left (at random the
+	# first time): start it just after the left foot's landing, so a landing seen only in part is in play.
+	var retarget: Node = anim.get("clip_retarget")
+	retarget.call("play_clip", MechaRig.CLIP_RUN)
+	var player: AnimationPlayer = retarget.get("player")
+	player.seek(player.current_animation_length * 0.33, true)
 	var walk_min := INF
+	var walk_sole_min := INF
 	var walk_max := -INF
 	var swing_min := INF
 	var swing_max := -INF
@@ -121,6 +119,8 @@ func _run(label: String, leg_id: String, tilt_deg: float) -> Dictionary:
 		var d := minf(lf.global_position.dot(n), rf.global_position.dot(n))
 		walk_min = minf(walk_min, d)
 		walk_max = maxf(walk_max, d)
+		if i >= 90:
+			walk_sole_min = minf(walk_sole_min, _sole(lf, rf, n, anim))
 		swing_min = minf(swing_min, leg.rotation.x)
 		swing_max = maxf(swing_max, leg.rotation.x)
 		if mecha.is_on_floor():
@@ -150,6 +150,7 @@ func _run(label: String, leg_id: String, tilt_deg: float) -> Dictionary:
 		"stand_feet": stand,
 		"stand_sole": stand_sole,
 		"walk_feet_min": walk_min,
+		"walk_sole_min": walk_sole_min,
 		"walk_feet_max": walk_max,
 		"body_rest": float(anim.get("_original_body_pos").y),
 		"leg_swing_deg": rad_to_deg(swing_max - swing_min),
@@ -164,6 +165,27 @@ func _run(label: String, leg_id: String, tilt_deg: float) -> Dictionary:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	return out
+
+
+## The drawn feet: the lowest point of the meshes under the foot pivots, along the floor normal; on skinned
+## legs, the model's lower legs as posed.
+func _sole(lf: Node3D, rf: Node3D, n: Vector3, anim: Node) -> float:
+	var low := INF
+	for foot in [lf, rf]:
+		for mi in (foot as Node3D).find_children("*", "MeshInstance3D", true, false):
+			var mesh := mi as MeshInstance3D
+			if not mesh.is_visible_in_tree() or mesh.mesh == null:
+				continue
+			var b := mesh.get_aabb()
+			for k in 8:
+				var c: Vector3 = b.position + b.size * Vector3(k & 1, (k >> 1) & 1, (k >> 2) & 1)
+				low = minf(low, (mesh.global_transform * c).dot(n))
+	if low == INF:
+		for side in ["left", "right"]:
+			var sk: Array = (anim.get("attack_display") as Node).call("skinned_leg_contact", side)
+			if not sk.is_empty():
+				low = minf(low, (sk[0] as Vector3).dot(n))
+	return low
 
 
 func _dress_legs(mecha: Node3D, leg_id: String) -> void:

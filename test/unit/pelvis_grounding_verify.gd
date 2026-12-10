@@ -3,9 +3,12 @@ extends Node
 ## skinned legs, Heavy and roller pivot legs): the pelvis goes down until the nearer contact rests on the
 ## floor, and the other leg's contact is set down by the leg solve.
 ##  1. Standing still: both feet rest on the floor (within 2 cm), and the stance is steady (under 1 cm).
-##  2. Roller dash: both feet on the floor the whole dash (they neither float nor sink).
-##  3. Pulse dash: both feet on the floor while it lasts.
-##  4. Kneel (pilot out): the kneeling knee and the planted foot are both on the floor.
+##  2. Running: every step after the first lands on the floor (its deepest point within 3 cm), neither
+##     stopping short of it nor going through it. The run starts mid-landing (the clip's start is random
+##     in play), so a landing seen only in part must not count.
+##  3. Roller dash: both feet on the floor the whole dash (they neither float nor sink).
+##  4. Pulse dash: both feet on the floor while it lasts.
+##  5. Kneel (pilot out): the kneeling knee and the planted foot are both on the floor.
 
 var _fails := 0
 var _checks := 0
@@ -74,6 +77,29 @@ func _drive(m: CharacterBody3D, frames: int, dir: Vector3, branch: String, dash_
 	return Vector2(worst, seen)
 
 
+## Runs straight ahead for `frames` physics frames and returns each foot's landings on the run clip, in
+## order: the deepest the foot got each time it came down near the floor (a foot already near it when the
+## run starts is not landing yet).
+func _run(m: CharacterBody3D, frames: int) -> Array:
+	var low := [NAN, NAN]
+	var landings: Array = [[], []]
+	for i in frames:
+		m.set_drive_commands(Vector3(0, 0, -1), m.global_position + Vector3(0, 3, -50))
+		await get_tree().physics_frame
+		await get_tree().process_frame
+		if String(m.get_node("MechaAnimation").get("debug_branch")) != "clip_run":
+			continue
+		for j in 2:
+			var h := _leg_low(m, "left" if j == 0 else "right")
+			if h >= 0.6:
+				if low[j] < INF:
+					(landings[j] as Array).append(low[j])
+				low[j] = INF
+			elif not is_nan(low[j]):
+				low[j] = minf(low[j], h)
+	return landings
+
+
 func _legs(leg_id: String, label: String) -> void:
 	var m := await _spawn(leg_id)
 	# 1. Standing still.
@@ -90,15 +116,33 @@ func _legs(leg_id: String, label: String) -> void:
 	var fr := _leg_low(m, "right")
 	_check(absf(fl) < 0.02 and absf(fr) < 0.02, "%s standing: both feet rest on the floor (left %.3f, right %.3f m)" % [label, fl, fr])
 	_check(hi - lo < 0.01, "%s standing: the stance is steady (body range %.4f)" % [label, hi - lo])
-	# 2. Roller dash, then roll to a stop.
+	# 2. Running, from just after the left foot's landing. The first landing of each foot is measured, not
+	# yet corrected.
+	var retarget: Node = m.get_node("MechaAnimation").get("clip_retarget")
+	retarget.call("play_clip", MechaRig.CLIP_RUN)
+	var player: AnimationPlayer = retarget.get("player")
+	player.seek(player.current_animation_length * 0.33, true)
+	var landings := await _run(m, 300)
+	var gaps: Array = []
+	var worst := 0.0
+	var enough := true
+	for j in 2:
+		var after_first: Array = (landings[j] as Array).slice(1)
+		enough = enough and after_first.size() >= 2
+		for g in after_first:
+			worst = maxf(worst, absf(float(g)))
+			gaps.append(snappedf(float(g), 0.001))
+	_check(enough and worst < 0.03, "%s running: every step lands on the floor (landing gaps %s m)" % [label, gaps])
+	await _drive(m, 60, Vector3.ZERO, "", false, false)
+	# 3. Roller dash, then roll to a stop.
 	var dash := await _drive(m, 90, Vector3(0, 0, -1), "procedural_dash", false, true)
 	_check(dash.y > 30 and dash.x < 0.02, "%s roller dash: both feet on the floor (worst gap %.3f m over %d frames)" % [label, dash.x, int(dash.y)])
 	await _drive(m, 90, Vector3.ZERO, "", false, true)
-	# 3. Pulse dash.
+	# 4. Pulse dash.
 	var pulse := await _drive(m, 40, Vector3(0, 0, -1), "procedural_pulse", true, false)
 	_check(pulse.y > 5 and pulse.x < 0.02, "%s pulse dash: both feet on the floor (worst gap %.3f m over %d frames)" % [label, pulse.x, int(pulse.y)])
 	await _drive(m, 60, Vector3.ZERO, "", false, false)
-	# 4. Kneel.
+	# 5. Kneel.
 	m.get_node("MechaAnimation").call("set_kneeling", true)
 	for i in 150:
 		m.set_drive_commands(Vector3.ZERO, Vector3.ZERO)

@@ -82,6 +82,8 @@ var weapon_manager: Node3D = null
 var spawned_ai: Array[Node3D] = []
 
 var _hud_layer: CanvasLayer = null
+var _crosshair: CanvasLayer = null
+const CROSSHAIR_SCENE := preload("res://scenes/ui/crosshair.tscn")
 var _camera: Node = null
 var _play_mode := false
 
@@ -239,6 +241,8 @@ func _set_play_mode(on: bool) -> void:
 	_play_mode = on
 	if _hud_layer:
 		_hud_layer.visible = not on
+	if _crosshair:
+		_crosshair.visible = on
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if on else Input.MOUSE_MODE_VISIBLE
 	if _camera:
 		_camera.set("is_mouse_captured", on)
@@ -671,6 +675,10 @@ func _build_hud() -> void:
 	_hud_layer = CanvasLayer.new()
 	_hud_layer.layer = 10
 	add_child(_hud_layer)
+	# The reticle only helps while the mech is live, so it shows in play mode alone.
+	_crosshair = CROSSHAIR_SCENE.instantiate()
+	_crosshair.visible = false
+	add_child(_crosshair)
 
 	var panel := PanelContainer.new()
 	panel.position = Vector2(24, 24)

@@ -57,6 +57,7 @@ fi
 "$GODOT_EXE" --headless "res://test/unit/training_room_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/training_crosshair_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/armor_detail_contrast_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/roller_dash_sound_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/training_room_valkren_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/aim_authority_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/attack_clip_playback_verify.tscn"

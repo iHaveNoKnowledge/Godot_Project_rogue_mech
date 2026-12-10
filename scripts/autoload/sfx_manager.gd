@@ -98,11 +98,12 @@ func _generate_sounds() -> void:
 	_sound_cache["roller_skate"] = _gen_roller_skate_grunt()
 	var roller_file: Variant = _load_sfx_file("roller_dash")
 	_sound_cache["roller_dash"] = roller_file if roller_file != null else _gen_roller_loop()
-	# File-based roller loops must loop seamlessly like the procedural one.
-	# MP3/OGG cannot loop sample-accurately, so roller_dash ships as WAV and
-	# gets LOOP_FORWARD here (imported .wav keeps LOOP_DISABLED by default).
+	# File-based roller loops must loop like the procedural one. WAV loops sample-accurately
+	# (LOOP_FORWARD); the ComfyUI MP3 loops through its loop flag, which is near-seamless.
 	var roller_streams: Array = _sound_cache["roller_dash"] if _sound_cache["roller_dash"] is Array else [_sound_cache["roller_dash"]]
 	for stream in roller_streams:
+		if stream is AudioStreamMP3:
+			stream.loop = true
 		if stream is AudioStreamWAV:
 			stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
 			stream.loop_begin = 0

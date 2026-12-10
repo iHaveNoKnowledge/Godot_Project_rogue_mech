@@ -1,0 +1,24 @@
+[gd_scene load_steps=2 format=3]
+
+[sub_resource type="BoxMesh" id="1"]
+size = Vector3(0.2, 0.2, 0.2)
+
+[node name="StubLegs" type="Node3D"]
+
+[node name="leg_thigh_L" type="MeshInstance3D" parent="."]
+mesh = SubResource("1")
+
+[node name="leg_shin_L" type="MeshInstance3D" parent="."]
+mesh = SubResource("1")
+
+[node name="leg_foot_L" type="MeshInstance3D" parent="."]
+mesh = SubResource("1")
+
+[node name="leg_thigh_R" type="MeshInstance3D" parent="."]
+mesh = SubResource("1")
+
+[node name="leg_shin_R" type="MeshInstance3D" parent="."]
+mesh = SubResource("1")
+
+[node name="leg_foot_R" type="MeshInstance3D" parent="."]
+mesh = SubResource("1")

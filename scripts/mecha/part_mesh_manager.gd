@@ -423,6 +423,8 @@ func initialize_slot(slot_name: String, part: ArmorPart, apply_player_damage: bo
 	var arm_model := _frame_model_path(frame_data)
 	if (slot_name == "arm_left" or slot_name == "arm_right") and arm_model != "" and frame_mesh_lower != null:
 		frame_ok = _attach_frame_model(frame_mesh, frame_mesh_lower, arm_model, slot_name)
+	elif slot_name.begins_with("leg_") and arm_model != "" and frame_mesh_lower != null and frame_mesh_foot != null:
+		frame_ok = _attach_frame_model(frame_mesh, frame_mesh_lower, arm_model, slot_name, frame_mesh_foot)
 	if not frame_ok and use_blender_models and part and (part.inner_frame_scene != null or part.inner_frame_scene_lower != null):
 		frame_ok = _attach_custom_mesh_scene(frame_mesh, frame_mesh_lower, part.inner_frame_scene, part.inner_frame_scene_lower, frame_mesh_foot)
 	if not frame_ok:
@@ -834,8 +836,10 @@ func _frame_model_path(frame_data: Variant) -> String:
 ## Splits a frame model into the upper container (shoulder) and the lower container (elbow): children
 ## named forearm or hand go to the lower one. Positions are kept, so each part is authored where its
 ## joint is. An arm model ends at a wrist cuff (FRAME_MODEL_WRIST_Y); the Standard manipulator hand,
-## scaled to the frame, is built below it. Returns true when the upper container holds meshes.
-func _attach_frame_model(upper: Node3D, lower: Node3D, path: String, slot_name: String = "") -> bool:
+## scaled to the frame, is built below it. A leg model holds both sides in one file: a leg section keeps
+## only the children whose name ends _l / _r (its side); shin names go to the lower container, foot or toe
+## names to `foot`, the rest to the upper one. Returns true when the upper container holds meshes.
+func _attach_frame_model(upper: Node3D, lower: Node3D, path: String, slot_name: String = "", foot: Node3D = null) -> bool:
 	if upper == null or lower == null or not ResourceLoader.exists(path):
 		return false
 	var packed := load(path) as PackedScene
@@ -844,9 +848,22 @@ func _attach_frame_model(upper: Node3D, lower: Node3D, path: String, slot_name: 
 	var inst := packed.instantiate() as Node3D
 	if inst == null:
 		return false
+	var is_leg := slot_name == "leg_left" or slot_name == "leg_right"
+	var side_suffix := "_l" if slot_name == "leg_left" else "_r"
 	for child in inst.get_children().duplicate():
 		var cname := String(child.name).to_lower()
-		var target: Node3D = lower if (cname.contains("forearm") or cname.contains("hand")) else upper
+		var target: Node3D
+		if is_leg:
+			if not cname.ends_with(side_suffix):
+				continue
+			if cname.contains("shin"):
+				target = lower
+			elif (cname.contains("foot") or cname.contains("toe")) and foot != null:
+				target = foot
+			else:
+				target = upper
+		else:
+			target = lower if (cname.contains("forearm") or cname.contains("hand")) else upper
 		inst.remove_child(child)
 		target.add_child(child)
 	inst.free()

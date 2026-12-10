@@ -68,6 +68,7 @@ fi
 "$GODOT_EXE" --headless "res://test/unit/per_section_skinned_frame_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/authored_run_arms_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/heavy_run_pose_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/leg_frame_model_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/socket_rest_follows_frames_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/heavy_legs_motion_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/frame_models_verify.tscn"

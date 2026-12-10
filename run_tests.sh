@@ -24,6 +24,7 @@ fi
 "$GODOT_EXE" --headless "res://test/unit/unified_ai_obstacle_jump_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/dynamic_encounter_director_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/missile_lock_cap_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/mech_capsule_fits_mesh_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/missile_lock_release_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/missile_salvo_execution_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/missile_lock_cone_sweep_verify.tscn"

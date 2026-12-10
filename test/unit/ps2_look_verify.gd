@@ -42,5 +42,14 @@ func _ready() -> void:
 		var mat := rect.material as ShaderMaterial
 		_check(mat != null and mat.shader == shader_res, "the rect uses the PS2 look shader")
 
+	# Dither is pinned to screen pixels, so strong dither shimmers while the camera moves.
+	# Godot does not expose float uniform defaults to scripts, so the default is read from source.
+	var src := FileAccess.get_file_as_string("res://shaders/ps2_look.gdshader")
+	var dither_decl := ""
+	for line in src.split("\n"):
+		if line.begins_with("uniform float dither_strength"):
+			dither_decl = line
+	_check(dither_decl.contains("= 0.3;"), "dither strength defaults to 0.3 so moving frames do not shimmer")
+
 	print("PS2_LOOK_VERIFY: checks=%d fails=%d" % [_checks, _fails])
 	get_tree().quit(0 if _fails == 0 else 1)

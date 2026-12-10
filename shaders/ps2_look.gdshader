@@ -5,7 +5,7 @@ shader_type canvas_item;
 uniform sampler2D screen_tex : hint_screen_texture, filter_nearest;
 uniform float block_px : hint_range(1.0, 8.0) = 3.0;
 uniform float levels : hint_range(4.0, 64.0) = 24.0;
-uniform float dither_strength : hint_range(0.0, 2.0) = 0.8;
+uniform float dither_strength : hint_range(0.0, 2.0) = 0.3;
 uniform vec3 tint = vec3(1.03, 1.0, 0.93);
 
 const float BAYER[16] = float[16](

@@ -10,7 +10,7 @@ built in code from `BoxMesh` and `CylinderMesh` (`PartMeshManager._build_procedu
 The Heavy GLBs are blocky too. A player cannot tell one frame model from another by its shape.
 
 The design owner wants each catalog model to look like its own product, the way each car model has
-its own face. The frames are structural skeletons in the genre of Japanese military "walking tank"
+its own face. The frames are steel structures in the genre of Japanese military "walking tank"
 real robots. Limbs have waists (narrow sections) and curves instead of plain boxes and cylinders.
 
 A light frame is thin everywhere (body, arms, legs). A heavy frame is thick everywhere. Frames
@@ -112,9 +112,12 @@ project's house mechs. Every frame now follows the house style in the `mech-styl
 (`references/style-guide.md`) and the design owner's references (a stocky, top-heavy military
 walking tank). The references are used for proportions and style only; every design is original.
 
-**What a frame is.** It is the house mech with its armour plates removed: the inner skeleton the
-armour mounts onto. It has open structural members, visible joint housings, exposed hydraulic
-pistons and see-through gaps. Its silhouette still carries the house mass.
+**What a frame is.** It is the house mech with its armour plates removed: a steel structure the
+armour bolts onto, like a vehicle chassis or a steel building frame. It is NOT a human skeleton
+(owner): no ribs, no spine column, no bone shapes, no skull. It is built from engineering steel parts:
+box-section beams, I-beams and C-channels, steel tubes, gusset plates, bolted brackets and mounting
+flanges, cross bracing, visible joint housings and exposed hydraulic pistons, with see-through gaps
+between members. Its silhouette still carries the house proportions.
 
 **The frame is clearly smaller than the armour (owner).** The stocky, top-heavy bulk of the house
 references is the armour. The frame is the structure inside it and must read clearly thinner than
@@ -127,7 +130,8 @@ is the thickest frame and Pre-Cog the thinnest, and both stay smaller than armou
 cage that the cockpit tub drops into. The tub box that `frame_models_verify` already uses for Heavy
 must fit inside the cage cavity (all eight corners in the cavity, none inside a member), and the
 hatch (`SlidingCarriage`) must open clear of the cage. The body may not shrink below that, whatever
-its thickness factor. Bodies differ in the cage around the tub, not in the tub.
+its thickness factor. Bodies differ in the steel cage around the tub (a box frame of beams with
+cross bracing), not in the tub.
 
 **House rules for every frame** (the design owner's decisions on the style-guide conflicts are
 marked):
@@ -156,7 +160,7 @@ the skill's rule:
 | Valkyrion | 1.00 | forward-raked, taller shoulder mounts; narrower waist column |
 | Medium / High-Mobility | 1.20 | roller wheels in place of claw feet (keeps the roller identity); wedge chest keel |
 | Heavy | 1.45 | doubled, larger shoulder-mount frames; extra-thick shins with big exposed pistons, widest stance |
-| Pre-Cog | 0.70 | open twin-rod lattice limbs; exposed spine column in place of the closed torso back |
+| Pre-Cog | 0.70 | light lattice-girder (truss) limbs; an open cross-braced truss back in place of the closed torso back |
 
 Renders, not AI concepts, settle each model. The local checkpoint could not draw an open frame
 (concept pass 2), so each model goes straight to a Blender recipe that the design owner judges on

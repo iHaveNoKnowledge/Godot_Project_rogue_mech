@@ -29,7 +29,7 @@
 
 | GLB | Units | Origin and nodes |
 |---|---|---|
-| `<model>_body_frame.glb` | Socket empties in body-local mech metres. Meshes follow `heavy_body_frame.glb` (Task 3 Step 1 measures its mesh units). | `CockpitTub` (static shell), `SlidingCarriage` (hatch), optional `WaistCore`, plus `Socket_Shoulder_L/R`, `Socket_Neck`, `Socket_Waist` |
+| `<model>_body_frame.glb` | Socket empties in body-local mech metres. Meshes in container units (mech metres ÷ 1.68), origin at the Body pivot; `PartMeshManager` places them in `Body/FrameMesh` (measured in Task 3). | `CockpitTub` (static shell), `SlidingCarriage` (hatch), optional `WaistCore`, plus `Socket_Shoulder_L/R`, `Socket_Neck`, `Socket_Waist` |
 | `<model>_arm_left.glb` / `_arm_right.glb` | Container units = mech metres ÷ 1.68 (`MechaScaleSystem.WORLD_SCALE`) | `arm_upper_L` with its origin at the shoulder; `arm_forearm_L` with its origin at the elbow (0.3800 below the shoulder); wrist face at y −0.465 in forearm units (`FRAME_MODEL_WRIST_Y`) |
 | `<model>_leg_unit.glb` | Mech metres, origin on the ground | Pelvis meshes, plus `Socket_Waist`, `Socket_Hip_L/R` |
 | `<model>_legs.glb` (new) | Container units | `leg_thigh_L/R` at the hip; `leg_shin_L/R` at the knee (0.7976 below the hip); `leg_foot_L/R` at the ankle (0.7685 below the knee), sole 0.2202 below the ankle |
@@ -154,6 +154,7 @@ One sub-task per model, in this order. Each one repeats Task 3 Steps 2 to 7 with
 
 - [ ] **Per model:** add the `frame_shapes_verify` row and run it (FAIL); recipe, `check` (expected `[]`), `build`, import, catalog and tables; run the row (PASS) and the full suite; render next to Heavy (including the armoured shot) and get the gate approval; commit and push.
 - [ ] After Medium: update `leg_unit_models_verify` check 2 to the rebuilt roller unit's sockets (heights from the layout).
+- [ ] After Medium: restore a torso-clearance check in `leg_unit_models_verify` for roller legs (Task 3 removed it, ledger Ruling 8). The roller pelvis top must sit below the lowest point of the drawn torso (the Standard pivot or model body, not the skinned rig, whose lowest point is 2.74 m). Today the old roller turret top is 3.62 m, which cuts into the torso.
 
 ### Task 5: Standard on the pivot pipeline
 

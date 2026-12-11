@@ -24,6 +24,10 @@ const CARRY_OFFSET_STEP := 0.2222
 # Hand position in the forearm node's local space (bottom of the forearm mesh).
 const HAND_FOREARM_POS := Vector3(0.0, -0.72, 0.0)
 
+# A ranged rifle keeps its forward aim (-Z), which is the camera's view axis, so from the rear camera the
+# barrel sits directly behind the fist. Moving the grip outward (+X right hand, -X left) and up clears it.
+const RANGED_RIFLE_GRIP_OFFSET := Vector3(0.6, 0.42, 0.0)
+
 
 # Returns the mount position for a hand ("left"/"right").
 static func hand_mount_position(hand: String) -> Vector3:
@@ -94,7 +98,8 @@ static func mount_hand(mecha: Node3D, hand: String, weapon: WeaponPart, node_nam
 				mount.position = Vector3(-0.20 if hand == "left" else 0.20, -0.45, 0.0)
 				mount.rotation_degrees = Vector3(0.0, 0.0, 0.0)
 			_: # RANGED_RIFLE
-				mount.position = FrameVariantResolver.hand_mount_local_for(mecha)
+				var grip := RANGED_RIFLE_GRIP_OFFSET * Vector3(-1.0 if hand == "left" else 1.0, 1.0, 1.0)
+				mount.position = FrameVariantResolver.hand_mount_local_for(mecha) + grip
 				mount.rotation_degrees = Vector3(-80.0, 0.0, 0.0)
 	else:
 		mount = mecha.get_node_or_null(node_name)
@@ -236,21 +241,17 @@ static func _apply_material_overlay_recursive(node: Node, mat: Material) -> void
 # ---------------------------------------------------------------------------
 # Material helpers (Master PBR detail)
 # ---------------------------------------------------------------------------
-const MASTER_PBR_SHADER: Shader = preload("res://shaders/mecha_master_pbr.gdshader")
-
+# Weapon parts are plain PBR StandardMaterials. The shared mecha_master_pbr shader drew the box and
+# cylinder primitives invisible (the rifle rendered as nothing from every camera), so weapons skip it.
 static func _mat(albedo: Color, metallic: float, roughness: float, emission: Color = Color.TRANSPARENT, emission_energy: float = 0.0) -> Material:
-	var m := ShaderMaterial.new()
-	m.shader = MASTER_PBR_SHADER
-	m.set_shader_parameter("primary_color", albedo)
-	m.set_shader_parameter("trim_color", albedo.darkened(0.35))
-	m.set_shader_parameter("metallic", metallic)
-	m.set_shader_parameter("roughness", roughness)
-	m.set_shader_parameter("panel_grid_scale", 8.0 if metallic > 0.5 else 0.0)
-	m.set_shader_parameter("panel_line_depth", 0.45)
-	m.set_shader_parameter("edge_wear", 0.15 if metallic > 0.5 else 0.05)
+	var m := StandardMaterial3D.new()
+	m.albedo_color = albedo
+	m.metallic = metallic
+	m.roughness = roughness
 	if emission != Color.TRANSPARENT and emission_energy > 0.0:
-		m.set_shader_parameter("emission_color", emission)
-		m.set_shader_parameter("emission_energy", emission_energy)
+		m.emission_enabled = true
+		m.emission = emission
+		m.emission_energy_multiplier = emission_energy
 	return m
 
 

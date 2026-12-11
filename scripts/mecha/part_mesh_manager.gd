@@ -136,14 +136,22 @@ func hide_slot_completely(slot_name: String) -> void:
 	if entry.get("frame_foot") and entry["frame_foot"]: entry["frame_foot"].visible = false
 
 
-## Hatch motion owner pose — single source of truth for the frame carriage AND
-## the armor carriage. Both must track identically so hatch armor inherits the
-## exact same motion as the hatch mechanism (no per-armor offsets).
-const HATCH_OPEN_POS := Vector3(0.0, -0.22, -0.44)
-## Hatch travel of the body frame in use. A frame model can open its hatch further (HATCH_TRAVEL_BY_MODEL in
-## FrameVariantData); every other body keeps HATCH_OPEN_POS. Set when the body is built.
+## The cockpit opens at the rear (frame shapes spec 4.7). The hatch (SlidingCarriage) slides straight back (+Z),
+## then the CockpitSeat slides straight back out through the opening carrying the pilot; the front stays closed.
+## HATCH_OPEN_POS is the hatch travel, the single source of truth for the frame carriage AND the armor carriage:
+## both track identically so hatch armor inherits the exact motion of the hatch (no per-armor offsets).
+## SEAT_OPEN_POS is the seat travel. Both are the Standard travel in Body/FrameMesh container units; a body model
+## can set its own (HATCH_TRAVEL_BY_MODEL and SEAT_TRAVEL_BY_MODEL in FrameVariantData).
+const HATCH_OPEN_POS := Vector3(0.0, 0.0, 0.44)
+const SEAT_OPEN_POS := Vector3(0.0, 0.0, 1.05)
+const HATCH_SLIDE_TIME := 0.75
+const SEAT_SLIDE_TIME := 0.6
+## Travel of the body frame in use. Set when the body is built.
 var _hatch_open_pos: Vector3 = HATCH_OPEN_POS
-const HATCH_OPEN_ROT := Vector3(10.0, 0.0, 0.0)
+var _seat_open_pos: Vector3 = SEAT_OPEN_POS
+## How far open the hatch and the seat are (0 closed, 1 open).
+var _hatch_open_t := 0.0
+var _seat_open_t := 0.0
 
 
 ## Finds the hatch motion owner under a body container. Recursive: custom
@@ -154,31 +162,21 @@ func _find_hatch_carriage(container: Node) -> Node3D:
 	return container.find_child("SlidingCarriage", true, false) as Node3D
 
 
-## Toggles cockpit hatch extension. When open, front carriage slides forward-down along guide rails.
+## Opens or closes the cockpit at the rear (frame shapes spec 4.7). Opening slides the hatch (frame and armour
+## carriages together) straight back, then the seat with the pilot on it straight back out through the opening;
+## closing runs in reverse: the seat comes back in, then the hatch closes.
 func set_cockpit_open(open: bool, animate: bool = true) -> void:
 	is_cockpit_open = open
-	var target_pos := _hatch_open_pos if open else Vector3.ZERO
-	var target_rot := HATCH_OPEN_ROT if open else Vector3.ZERO
-
-	var carriages: Array[Node3D] = []
-	var body_entry = slot_meshes.get("body")
-	if body_entry:
-		if body_entry.get("frame") and is_instance_valid(body_entry["frame"]):
-			var c = _find_hatch_carriage(body_entry["frame"])
-			if c is Node3D:
-				carriages.append(c)
-		if body_entry.get("armor") and is_instance_valid(body_entry["armor"]):
-			var c = _find_hatch_carriage(body_entry["armor"])
-			if c is Node3D:
-				carriages.append(c)
-
-	if carriages.is_empty():
+	var hatches := _hatch_carriages()
+	var seat := _cockpit_seat()
+	if hatches.is_empty() and seat == null:
 		return
 
 	if AudioManager and AudioManager.has_method("play_hatch_open"):
+		var sfx_node: Node3D = hatches[0] if not hatches.is_empty() else seat
 		var sfx_pos := Vector3.ZERO
-		if is_instance_valid(carriages[0]) and carriages[0].is_inside_tree():
-			sfx_pos = carriages[0].global_position
+		if is_instance_valid(sfx_node) and sfx_node.is_inside_tree():
+			sfx_pos = sfx_node.global_position
 		if open:
 			AudioManager.play_hatch_open(sfx_pos)
 		else:
@@ -187,24 +185,71 @@ func set_cockpit_open(open: bool, animate: bool = true) -> void:
 	if _cockpit_tween and _cockpit_tween.is_valid():
 		_cockpit_tween.kill()
 
+	var target := 1.0 if open else 0.0
 	if not animate or not is_inside_tree():
-		for c in carriages:
-			c.position = target_pos
-			c.rotation_degrees = target_rot
-		_update_hatch_pistons()
+		_pose_hatch(target)
+		_pose_seat(target)
 		return
 
 	_cockpit_tween = create_tween()
-	_cockpit_tween.set_parallel(true)
-	var duration := 0.75
-	var trans := Tween.TRANS_CUBIC
 	var ease := Tween.EASE_OUT if open else Tween.EASE_IN_OUT
+	if open:
+		_cockpit_tween.tween_method(_pose_hatch, _hatch_open_t, target, HATCH_SLIDE_TIME).set_trans(Tween.TRANS_CUBIC).set_ease(ease)
+		_cockpit_tween.tween_method(_pose_seat, _seat_open_t, target, SEAT_SLIDE_TIME).set_trans(Tween.TRANS_CUBIC).set_ease(ease)
+	else:
+		_cockpit_tween.tween_method(_pose_seat, _seat_open_t, target, SEAT_SLIDE_TIME).set_trans(Tween.TRANS_CUBIC).set_ease(ease)
+		_cockpit_tween.tween_method(_pose_hatch, _hatch_open_t, target, HATCH_SLIDE_TIME).set_trans(Tween.TRANS_CUBIC).set_ease(ease)
 
-	for c in carriages:
-		_cockpit_tween.tween_property(c, "position", target_pos, duration).set_trans(trans).set_ease(ease)
-		_cockpit_tween.tween_property(c, "rotation_degrees", target_rot, duration).set_trans(trans).set_ease(ease)
 
-	_cockpit_tween.tween_method(func(_v: float): _update_hatch_pistons(), 0.0, 1.0, duration)
+## The hatch motion owners of the body: the frame carriage and the armour carriage.
+func _hatch_carriages() -> Array[Node3D]:
+	var carriages: Array[Node3D] = []
+	var body_entry = slot_meshes.get("body")
+	if body_entry:
+		for key in ["frame", "armor"]:
+			if body_entry.get(key) and is_instance_valid(body_entry[key]):
+				var c := _find_hatch_carriage(body_entry[key])
+				if c != null:
+					carriages.append(c)
+	return carriages
+
+
+## The seat the pilot rides (Body/FrameMesh/CockpitSeat), or null.
+func _cockpit_seat() -> Node3D:
+	var body_entry = slot_meshes.get("body")
+	if body_entry and body_entry.get("frame") and is_instance_valid(body_entry["frame"]):
+		return (body_entry["frame"] as Node).find_child("CockpitSeat", true, false) as Node3D
+	return null
+
+
+## Closed place of a sliding cockpit part: where its model put it (generated parts sit at zero).
+func _closed_place(n: Node3D) -> Vector3:
+	return n.get_meta("closed_position", Vector3.ZERO)
+
+
+## Poses the hatch `t` of the way open (0 closed, 1 open).
+func _pose_hatch(t: float) -> void:
+	_hatch_open_t = t
+	for c in _hatch_carriages():
+		c.position = _closed_place(c) + _hatch_open_pos * t
+	_update_hatch_pistons()
+
+
+## Poses the seat `t` of the way out (0 in, 1 out behind the body).
+func _pose_seat(t: float) -> void:
+	_seat_open_t = t
+	var seat := _cockpit_seat()
+	if seat != null:
+		seat.position = _closed_place(seat) + _seat_open_pos * t
+
+
+## Where the pilot steps off and boards (world space): the seat's open position, behind the mech. Null when the
+## body has no seat in the tree.
+func cockpit_exit_position() -> Variant:
+	var seat := _cockpit_seat()
+	if seat == null or not seat.is_inside_tree():
+		return null
+	return (seat.get_parent() as Node3D).global_transform * (_closed_place(seat) + _seat_open_pos)
 
 
 ## Dynamically tracks and rotates the hatch hydraulic cylinders on the tub and piston rods on the carriage
@@ -222,13 +267,13 @@ func _update_hatch_pistons() -> void:
 		return
 	var frame_mesh: Node3D = body_entry["frame"]
 	var tub = frame_mesh.get_node_or_null("CockpitTub")
-	var carriage = frame_mesh.get_node_or_null("SlidingCarriage")
-	if not tub or not carriage:
+	if not tub:
 		return
 
+	# The rods' clevis pivots sit on the hatch, or on the closed FrontCowl of a front-opening model.
 	for side in ["L", "R"]:
 		var piv_tub = tub.find_child("HatchPivotTub_" + side, true, false) as Node3D
-		var piv_car = carriage.find_child("HatchPivotCarriage_" + side, true, false) as Node3D
+		var piv_car = frame_mesh.find_child("HatchPivotCarriage_" + side, true, false) as Node3D
 		if piv_tub and piv_car and piv_tub.is_inside_tree() and piv_car.is_inside_tree():
 			var g_tub: Vector3 = piv_tub.global_position
 			var g_car: Vector3 = piv_car.global_position
@@ -287,36 +332,23 @@ func _fit_hatch_rod(piv_car: Node3D, g_tub: Vector3, g_car: Vector3, side: Strin
 		rod.position = local_dir.normalized() * (need * 0.5)
 
 
-## Sets whether the pilot mannequin inside the cockpit tub is visible.
+## Sets whether the pilot mannequin on the cockpit seat is visible.
 func set_cockpit_pilot_seated(seated: bool) -> void:
 	is_cockpit_pilot_seated = seated
-	var body_entry = slot_meshes.get("body")
-	if body_entry and body_entry.get("frame") and is_instance_valid(body_entry["frame"]):
-		var pilot = body_entry["frame"].get_node_or_null("CockpitTub/CockpitPilot")
-		if pilot is Node3D:
-			pilot.visible = seated
+	var seat := _cockpit_seat()
+	var pilot: Node = seat.find_child("CockpitPilot", true, false) if seat != null else null
+	if pilot is Node3D:
+		pilot.visible = seated
 
 
 ## Synchronizes newly rebuilt slot meshes with current cockpit open/seated state.
 func _sync_cockpit_state() -> void:
-	var target_pos := _hatch_open_pos if is_cockpit_open else Vector3.ZERO
-	var target_rot := HATCH_OPEN_ROT if is_cockpit_open else Vector3.ZERO
-	var body_entry = slot_meshes.get("body")
-	if body_entry:
-		if body_entry.get("frame") and is_instance_valid(body_entry["frame"]):
-			var c = _find_hatch_carriage(body_entry["frame"])
-			if c is Node3D:
-				c.position = target_pos
-				c.rotation_degrees = target_rot
-			var pilot = body_entry["frame"].get_node_or_null("CockpitTub/CockpitPilot")
-			if pilot is Node3D:
-				pilot.visible = is_cockpit_pilot_seated
-		if body_entry.get("armor") and is_instance_valid(body_entry["armor"]):
-			var c = _find_hatch_carriage(body_entry["armor"])
-			if c is Node3D:
-				c.position = target_pos
-				c.rotation_degrees = target_rot
-	_update_hatch_pistons()
+	if _cockpit_tween and _cockpit_tween.is_valid():
+		_cockpit_tween.kill()
+	var target := 1.0 if is_cockpit_open else 0.0
+	_pose_hatch(target)
+	_pose_seat(target)
+	set_cockpit_pilot_seated(is_cockpit_pilot_seated)
 
 
 func initialize_slot(slot_name: String, part: ArmorPart, apply_player_damage: bool = true, frame_data: Variant = null) -> void:
@@ -439,6 +471,8 @@ func initialize_slot(slot_name: String, part: ArmorPart, apply_player_damage: bo
 		if frame_mesh_lower: _clear_children(frame_mesh_lower)
 		if frame_mesh_foot: _clear_children(frame_mesh_foot)
 		_build_procedural_inner_frame(slot_name, frame_mesh, frame_mesh_lower, frame_data, frame_mesh_foot)
+	if slot_name.to_lower() == "body":
+		_seat_cockpit(frame_mesh)
 	# Authored dark steel (metallic 0.92 / roughness 0.22) has nothing to reflect and renders
 	# as flat black slabs (chest armour, cockpit walls). Matte it across the whole inner frame.
 	_matte_dark_metal_surfaces(frame_mesh, null)
@@ -453,15 +487,10 @@ func initialize_slot(slot_name: String, part: ArmorPart, apply_player_damage: bo
 	if armor_mesh_lower: _clear_children(armor_mesh_lower)
 	if armor_mesh_foot: _clear_children(armor_mesh_foot)
 
-	# True when the armor above came from a Blender scene (not the procedural
-	# fallback). Only Blender armor needs hatch-ownership binding — procedural
-	# armor already parents its hatch plates under its own carriage.
-	var armor_from_custom_scene := false
 	if part != null:
 		var armor_ok := false
 		if use_blender_models and (part.mesh_scene != null or part.mesh_scene_lower != null):
 			armor_ok = _attach_custom_mesh_scene(armor_mesh, armor_mesh_lower, part.mesh_scene, part.mesh_scene_lower, armor_mesh_foot)
-			armor_from_custom_scene = armor_ok
 			if armor_ok:
 				# Opt-in: armour that ships a FitCavity marker is sized to the frame it
 				# covers. Runs before hatch binding, which reads the fitted transforms.
@@ -541,7 +570,8 @@ func initialize_slot(slot_name: String, part: ArmorPart, apply_player_damage: bo
 								dmg_vis.update_slot_hit(slot_name, m_layer, m_pos as Vector3, m_rad)
 
 	if slot_name.to_lower() == "body":
-		if armor_from_custom_scene:
+		# Body armour over the (rear) hatch rides it; the rest, the front included, stays put.
+		if part != null:
 			_bind_body_hatch_armor(
 				slot_meshes["body"]["frame"] as Node3D,
 				slot_meshes["body"]["armor"] as Node3D)
@@ -552,14 +582,16 @@ func initialize_slot(slot_name: String, part: ArmorPart, apply_player_damage: bo
 ## with the model are mapped, as one group, from their own bounds onto bounds that hold the model's bounds plus
 ## ArmorFrameFit.CLEARANCE on the front, back and both sides. Armour that already reaches past the model on an axis
 ## keeps that axis; pieces above or below the model (pelvis armour, skirts) are not moved. Bounds are taken with
-## both hatches closed (a SlidingCarriage's children are measured in its parent's space), so the armour hatch
-## still follows the frame hatch. Works for any body model, from the model's own bounds.
+## both hatches closed and the seat in (a SlidingCarriage's children are measured in its parent's space), so the
+## armour hatch still follows the frame hatch. Works for any body model, from the model's own bounds.
 func _enclose_body_model(armor: Node3D, frame: Node3D) -> void:
 	var frame_box := AABB()
 	var have_frame := false
 	for c in frame.get_children():
 		if c is Node3D and (c as Node3D).visible:
-			var b := _closed_box(c as Node3D, Transform3D.IDENTITY if String(c.name) == "SlidingCarriage" else (c as Node3D).transform)
+			var n := c as Node3D
+			var closed := Transform3D(n.basis, _closed_place(n)) if String(n.name) in ["SlidingCarriage", "CockpitSeat"] else n.transform
+			var b := _closed_box(n, closed)
 			if b.size != Vector3.ZERO:
 				frame_box = b if not have_frame else frame_box.merge(b)
 				have_frame = true
@@ -621,15 +653,16 @@ func _closed_box(node: Node3D, xf: Transform3D) -> AABB:
 	return box
 
 
-## HATCH ARMOR OWNERSHIP (Body slot, Blender armor only).
+## HATCH ARMOR OWNERSHIP (Body slot, every body armour).
 ##
 ## Motion invariant: the frame carriage and the armor carriage are always posed
-## identically (HATCH_OPEN_POS/ROT), so anything parented under the armor
+## identically (the body's hatch travel), so anything parented under the armor
 ## carriage inherits hatch motion automatically — gameplay code never translates
 ## armor per hatch state.
 ##
-## Blender armor scenes ship as flat geometry_N meshes with no hatch metadata,
-## so at equip time each armor mesh is classified spatially against the FRAME
+## Armor ships with no hatch metadata (Blender armor as flat geometry_N meshes,
+## procedural armor with its front plates under FrontCowl), so at equip time each
+## armor mesh is classified spatially against the FRAME
 ## hatch zone (the frame carriage's own bounds — never armor names): meshes
 ## whose AABB center lies inside the zone are hatch-covering and ride the armor
 ## carriage; the rest stay body-fixed. Reparenting preserves global transform,
@@ -758,7 +791,7 @@ func _bind_body_hatch_armor(frame_mesh: Node3D, armor_mesh: Node3D) -> void:
 	var rest_global: Transform3D = frame_carriage.get_parent().global_transform
 	var zone_world := _aabb_xform(_carriage_local_aabb(frame_carriage), rest_global)
 	if zone_world.size.length_squared() <= 0.0:
-		return
+		return  # A generated hatch has no meshes: it claims no armour.
 	var zone: AABB = _aabb_to_local(zone_world, armor_mesh).grow(HATCH_ZONE_MARGIN)
 	for child in armor_mesh.get_children():
 		if child == armor_carriage:
@@ -2048,9 +2081,12 @@ func _create_cockpit_pilot_mannequin() -> Node3D:
 # ==============================================================================
 # SKELETAL INNER FRAME GENERATOR (UPPER + LOWER JOINT SPLIT)
 # ==============================================================================
-## Draws a body model's cockpit parts into the Body frame container: WaistCore, SlidingCarriage (the hatch, posed
-## open or closed) and CockpitTub (with the HUD material and the seated pilot). A model without its own
-## CockpitTub node is the whole cockpit shell. Returns false when the model cannot load.
+## Draws a body model's cockpit parts into the Body frame container: WaistCore, SlidingCarriage (the rear hatch),
+## CockpitSeat (the seat the pilot rides) and CockpitTub (with the HUD material). A model without its own
+## CockpitTub node is the whole cockpit shell. The cockpit opens at the rear (frame shapes spec 4.7): a
+## SlidingCarriage in front of the body origin is the chest plate of the old front-opening cockpit, so it stays
+## closed as FrontCowl and the body gets a generated rear hatch (_seat_cockpit). Returns false when the model
+## cannot load.
 func _attach_body_model(upper_container: Node3D, path: String) -> bool:
 	if path.is_empty() or not ResourceLoader.exists(path):
 		return false
@@ -2067,19 +2103,24 @@ func _attach_body_model(upper_container: Node3D, path: String) -> bool:
 		b_waist.name = "WaistCore"
 		upper_container.add_child(b_waist)
 
-	# Extract SlidingCarriage (Kenbu front armor cowl & hatch)
+	# Extract SlidingCarriage: the rear hatch, or the closed FrontCowl of a front-opening model.
 	var b_carriage = b_inst.find_child("SlidingCarriage", true, false)
 	if b_carriage:
 		b_carriage.get_parent().remove_child(b_carriage)
 		b_carriage.owner = null
-		b_carriage.name = "SlidingCarriage"
-		if is_cockpit_open:
-			b_carriage.position = _hatch_open_pos
-			b_carriage.rotation_degrees = HATCH_OPEN_ROT
-		else:
-			b_carriage.position = Vector3.ZERO
-			b_carriage.rotation_degrees = Vector3.ZERO
+		var front: bool = _closed_box(b_carriage, (b_carriage as Node3D).transform).get_center().z < 0.0
+		b_carriage.name = "FrontCowl" if front else "SlidingCarriage"
+		b_carriage.set_meta("closed_position", (b_carriage as Node3D).position)
 		upper_container.add_child(b_carriage)
+
+	# Extract CockpitSeat (the pilot rides it) before the tub, which may hold it.
+	var b_seat = b_inst.find_child("CockpitSeat", true, false)
+	if b_seat:
+		b_seat.get_parent().remove_child(b_seat)
+		b_seat.owner = null
+		b_seat.name = "CockpitSeat"
+		b_seat.set_meta("closed_position", (b_seat as Node3D).position)
+		upper_container.add_child(b_seat)
 
 	# Extract CockpitTub (Stationary tub structure)
 	var b_tub = b_inst.find_child("CockpitTub", true, false)
@@ -2104,12 +2145,25 @@ func _attach_body_model(upper_container: Node3D, path: String) -> bool:
 			holo.name = "HoloHUD_Display"
 	if holo and holo is MeshInstance3D:
 		holo.material_override = _get_shared_holo_mat()
-
-	# Mount seated pilot mannequin into cockpit tub
-	var pilot_mannequin = _create_cockpit_pilot_mannequin()
-	pilot_mannequin.visible = is_cockpit_pilot_seated
-	b_tub.add_child(pilot_mannequin)
 	return true
+
+
+## Gives a body frame its rear hatch and its seat (frame shapes spec 4.7), the same for every body: a body model's
+## own SlidingCarriage and CockpitSeat when it carries them, otherwise generated holders at the body origin (closed
+## at zero). The pilot mannequin rides the seat, at the seat's origin.
+func _seat_cockpit(container: Node3D) -> void:
+	if container.get_node_or_null("SlidingCarriage") == null:
+		var hatch := Node3D.new()
+		hatch.name = "SlidingCarriage"
+		container.add_child(hatch)
+	var seat := container.get_node_or_null("CockpitSeat") as Node3D
+	if seat == null:
+		seat = Node3D.new()
+		seat.name = "CockpitSeat"
+		container.add_child(seat)
+	var pilot_mannequin := _create_cockpit_pilot_mannequin()
+	pilot_mannequin.visible = is_cockpit_pilot_seated
+	seat.add_child(pilot_mannequin)
 
 
 func _build_procedural_inner_frame(slot_name: String, upper_container: Node3D, lower_container: Node3D = null, frame_data: Variant = null, foot_container: Node3D = null) -> void:
@@ -2169,6 +2223,7 @@ func _build_procedural_inner_frame(slot_name: String, upper_container: Node3D, l
 				target_frame = GlobalData.frame_catalog["body"][0]
 			var frame_model_path := _frame_model_path(target_frame)
 			_hatch_open_pos = FrameVariantData.hatch_travel_for_model(frame_model_path, HATCH_OPEN_POS)
+			_seat_open_pos = FrameVariantData.seat_travel_for_model(frame_model_path, SEAT_OPEN_POS)
 			# A body frame model (FrameVariantData.BODY_MODEL_BY_FRAME_TYPE) is the whole body frame: no
 			# procedural chassis is built around it (frame shapes design 4.6).
 			if FrameVariantData.has_body_model(frame_type_of(target_frame)) and _attach_body_model(upper_container, frame_model_path):
@@ -2330,16 +2385,9 @@ func _build_procedural_inner_frame(slot_name: String, upper_container: Node3D, l
 				holo_screen.material_override = _get_shared_holo_mat()
 				cockpit_tub.add_child(holo_screen)
 
-				var pilot_mannequin = _create_cockpit_pilot_mannequin()
-				pilot_mannequin.visible = is_cockpit_pilot_seated
-				cockpit_tub.add_child(pilot_mannequin)
-
-				# --- 3. SLIDING FRONT CARRIAGE (Slides forward and down when cockpit open) ---
+				# --- 3. FRONT COWL (stays closed: the cockpit opens at the rear, spec 4.7) ---
 				var carriage = Node3D.new()
-				carriage.name = "SlidingCarriage"
-				if is_cockpit_open:
-					carriage.position = HATCH_OPEN_POS
-					carriage.rotation_degrees = HATCH_OPEN_ROT
+				carriage.name = "FrontCowl"
 				upper_container.add_child(carriage)
 
 				# Front Rib Arc
@@ -3085,14 +3133,10 @@ func _build_procedural_outer_armor(slot_name: String, upper_container: Node3D, l
 			upper_container.add_child(collar)
 
 		"body":
-			# Classic Outer Armor Hatch Plate attached to SlidingCarriage.
-			# Tracks the shared HATCH_OPEN pose exactly like the frame
-			# carriage so both inherit identical hatch motion.
+			# Classic outer chest armour on the FrontCowl. The cockpit opens at the
+			# rear (spec 4.7), so the front armour stays closed.
 			var armor_carriage = Node3D.new()
-			armor_carriage.name = "SlidingCarriage"
-			if is_cockpit_open:
-				armor_carriage.position = HATCH_OPEN_POS
-				armor_carriage.rotation_degrees = HATCH_OPEN_ROT
+			armor_carriage.name = "FrontCowl"
 			upper_container.add_child(armor_carriage)
 
 			# Classic Angled Chest Armor Plate (รูป 2-3)

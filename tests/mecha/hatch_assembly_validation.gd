@@ -1,15 +1,18 @@
 extends Node
 
-## Hatch assembly architecture validation (SLIDE_FORWARD baseline):
+## Hatch assembly architecture validation (SLIDE_BACK: the cockpit opens at the
+## rear, frame shapes spec 4.7):
 ##   HatchArmor must inherit motion from the HatchAssembly (SlidingCarriage),
-##   never be translated piece-by-piece by gameplay code. FixedArmor,
-##   InnerRig/pivots, PilotCompartment and ground must not move with the hatch.
+##   never be translated piece-by-piece by gameplay code. FixedArmor (the front
+##   included), InnerRig/pivots, PilotCompartment and ground must not move with
+##   the hatch. The Standard body has no rear hatch geometry yet, so no armour
+##   rides its hatch.
 ##
 ## Run: godot --headless --path . res://tests/mecha/hatch_assembly_validation.tscn
 
 const MECH_SCENE := "res://scenes/mecha/mecha_base.tscn"
-const OPEN_POS := Vector3(0.0, -0.22, -0.44)
-const OPEN_ROT := Vector3(10.0, 0.0, 0.0)
+const OPEN_POS := Vector3(0.0, 0.0, 0.44)
+const OPEN_ROT := Vector3.ZERO
 
 var _fails := 0
 var _checks := 0
@@ -97,7 +100,9 @@ func _run() -> void:
 		if not ms.is_empty():
 			hatch_armor = ms[0]
 			break
-	_check(hatch_armor != null, "HatchArmor mesh rides the carriage")
+	if hatch_armor != null:
+		var c0: Vector3 = (armor_root as Node3D).global_transform.affine_inverse() * (hatch_armor.global_transform * hatch_armor.get_aabb().get_center())
+		_check(c0.z >= 0.0, "HatchArmor on the carriage sits at the rear (z %.3f)" % c0.z)
 	# FixedArmor sample: first armor mesh NOT under any carriage.
 	var fixed_armor: MeshInstance3D = null
 	if armor_root:

@@ -42,7 +42,9 @@ const ELBOW_DROP_C := 0.6384 / MechaScaleSystem.WORLD_SCALE
 const KNEE_DROP_C := 1.34 / MechaScaleSystem.WORLD_SCALE
 const BAND_C := 0.05  # half-height of the mid-segment slice, container units
 const SHOULDER_BAND := 0.10  # half-height of the shoulder slice, metres
-const BODY_PIECES := ["CockpitTub", "SlidingCarriage", "WaistCore"]
+## The body model's parts in Body/FrameMesh: FrontCowl is the closed chest plate of a front-opening model, CockpitSeat
+## carries the pilot (spec 4.7).
+const BODY_PIECES := ["CockpitTub", "SlidingCarriage", "CockpitSeat", "FrontCowl", "WaistCore"]
 const ARMOUR_MARGIN := 0.015  # metres, half of ArmorFrameFit.CLEARANCE
 const ArmorFrameFitScript := preload("res://scripts/mecha/armor_frame_fit.gd")
 const MechaActionAnimatorScript := preload("res://scripts/mecha/mecha_action_animator.gd")

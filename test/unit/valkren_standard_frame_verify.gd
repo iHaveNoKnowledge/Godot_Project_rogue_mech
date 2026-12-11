@@ -209,7 +209,8 @@ func _test_pilot_fit(mecha: Node3D, pmm: Node) -> void:
 		return
 	var tub: Node = (frame as Node).get_node_or_null("CockpitTub")
 	_check(tub != null, "cockpit tub present")
-	var pilot: Node = (tub as Node).get_node_or_null("CockpitPilot") if tub != null else null
+	# The pilot rides the CockpitSeat (frame shapes spec 4.7), which sits in the tub while the cockpit is closed.
+	var pilot: Node = (frame as Node).find_child("CockpitPilot", true, false)
 	_check(pilot != null, "seated pilot mannequin present")
 	if tub == null or pilot == null:
 		return

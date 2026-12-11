@@ -76,6 +76,7 @@ fi
 "$GODOT_EXE" --headless "res://test/unit/frame_models_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/frame_models_in_game_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/frame_shapes_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/cockpit_rear_access_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/heavy_frame_fixes_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/standard_leg_pelvis_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/leg_unit_models_verify.tscn"

@@ -158,16 +158,24 @@ static func sockets_from_model(path: String, required: Array[String]) -> Diction
 	return out
 
 
-## Hatch travel (Body/FrameMesh container units) of a body frame model whose hatch must clear a tall opening:
-## opened (with PartMeshManager.HATCH_OPEN_ROT), the hatch no longer overlaps where it was closed. The Heavy hatch
-## lifts up and forward, clear of the canopy lip: sliding down, it met the raised thigh of the kneeling (parked)
-## mech. Models not listed keep the Standard travel (PartMeshManager.HATCH_OPEN_POS).
-const HATCH_TRAVEL_BY_MODEL := {"res://assets/models/frames/heavy_body_frame.glb": Vector3(0.0, 0.42, -0.30)}
+## The cockpit opens at the rear (frame shapes spec 4.7): the hatch (SlidingCarriage) slides straight back (+Z) on its
+## rails, then the CockpitSeat slides straight back out through the opening with the pilot on it. Travel is in
+## Body/FrameMesh container units, per body model; models not listed keep the Standard travel
+## (PartMeshManager.HATCH_OPEN_POS and SEAT_OPEN_POS). The seat travels far enough that the pilot on it sits behind
+## the body (the Heavy body ends at z 0.59, the Standard cockpit at z 0.75), where the pilot steps off.
+const HATCH_TRAVEL_BY_MODEL := {"res://assets/models/frames/heavy_body_frame.glb": Vector3(0.0, 0.0, 0.36)}
+const SEAT_TRAVEL_BY_MODEL := {"res://assets/models/frames/heavy_body_frame.glb": Vector3(0.0, 0.0, 0.9)}
 
 
 static func hatch_travel_for_model(path: String, standard: Vector3) -> Vector3:
 	if HATCH_TRAVEL_BY_MODEL.has(path):
 		return HATCH_TRAVEL_BY_MODEL[path] as Vector3
+	return standard
+
+
+static func seat_travel_for_model(path: String, standard: Vector3) -> Vector3:
+	if SEAT_TRAVEL_BY_MODEL.has(path):
+		return SEAT_TRAVEL_BY_MODEL[path] as Vector3
 	return standard
 
 

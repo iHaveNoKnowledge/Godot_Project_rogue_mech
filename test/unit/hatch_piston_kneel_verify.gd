@@ -1,7 +1,9 @@
 extends Node
 ## HATCH PISTON + KNEEL VERIFY — standard frame (frame_body_01) fixes:
 ##  1. Hatch rod telescopes so its tip stays engaged inside the tub cylinder
-##     both closed and open (no floating gap).
+##     (no floating gap). The pistons hold the Standard chest plate, which stays
+##     closed now that the cockpit opens at the rear (frame shapes spec 4.7), so
+##     opening the cockpit leaves them as they were.
 ##  2. Empty-mech kneel is single-knee proposal (left forward, right down),
 ##     not a symmetric squat.
 
@@ -37,8 +39,8 @@ func _rod_need(dist_local: float) -> float:
 func _check_piston_engaged(pmm: Node, tag: String) -> float:
 	var frame_mesh: Node3D = pmm.get("slot_meshes")["body"]["frame"]
 	var tub: Node3D = frame_mesh.get_node_or_null("CockpitTub")
-	var carriage: Node3D = frame_mesh.get_node_or_null("SlidingCarriage")
-	_check(tub != null and carriage != null, tag + ": tub+carriage exist")
+	var carriage: Node3D = frame_mesh.get_node_or_null("FrontCowl")
+	_check(tub != null and carriage != null, tag + ": tub+chest plate (FrontCowl) exist")
 	if tub == null or carriage == null:
 		return -1.0
 	var piv_tub := tub.find_child("HatchPivotTub_L", true, false) as Node3D
@@ -109,13 +111,12 @@ func _ready() -> void:
 	pmm.set_cockpit_open(false, false)
 	await get_tree().process_frame
 	var need_closed := _check_piston_engaged(pmm, "closed")
-	# Open hatch: rod extended and still engaged (the reported floating bug).
+	# Open cockpit: the hatch is at the rear, so the chest plate and its pistons stay put, still engaged.
 	pmm.set_cockpit_open(true, false)
 	await get_tree().process_frame
 	var need_open := _check_piston_engaged(pmm, "open")
-	_check(need_open > need_closed, "rod extends when hatch opens (closed=%.3f open=%.3f)" % [need_closed, need_open])
-	_check(need_open > 0.35 and need_open < 0.65,
-		"open rod length bridges the gap (need=%.3f local)" % need_open)
+	_check(need_closed > 0.0 and absf(need_open - need_closed) < 0.001,
+		"the chest plate pistons stay put when the cockpit opens at the rear (closed=%.3f open=%.3f)" % [need_closed, need_open])
 
 	# Kneel: single-knee proposal, not symmetric squat.
 	var anim = mecha.get_node_or_null("MechaAnimation")

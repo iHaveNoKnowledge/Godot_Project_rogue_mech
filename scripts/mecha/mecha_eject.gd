@@ -54,12 +54,19 @@ func dismount_pilot(is_emergency: bool = false) -> void:
 		parent_node = get_tree().current_scene
 	parent_node.add_child(pilot)
 
+	# The cockpit opens at the rear (frame shapes spec 4.7): the pilot steps off where the seat slides out to,
+	# behind the mech. EjectPoint (also behind) and a fixed offset back are the fallbacks for a mech without a seat.
+	var exit_pos = null
+	var pmm = mecha.get_node_or_null("PartMeshManager")
+	if pmm and pmm.has_method("cockpit_exit_position"):
+		exit_pos = pmm.cockpit_exit_position()
 	var eject_point = mecha.get_node_or_null("EjectPoint")
-	if eject_point:
+	if exit_pos is Vector3:
+		pilot.global_position = exit_pos
+	elif eject_point:
 		pilot.global_position = eject_point.global_position
 	else:
-		# Place pilot on the ground near the mech's front-side
-		var exit_offset := (-mecha.global_transform.basis.z * 2.2)
+		var exit_offset := (mecha.global_transform.basis.z * 2.2)
 		pilot.global_position = mecha.global_position + exit_offset + Vector3(0, 0.1, 0)
 
 	pilot.set_meta("last_mount_toggle_time", now)
@@ -76,7 +83,8 @@ func initiate_eject() -> void:
 	dismount_pilot(true)
 
 
-## Boards any target mecha on the field, waking it up and transferring controls
+## Boards any target mecha on the field, waking it up and transferring controls. Closing the cockpit runs the
+## dismount in reverse: the seat with the pilot slides back in, then the rear hatch closes.
 static func board_mecha(target_mecha: CharacterBody3D) -> void:
 	if target_mecha == null or not is_instance_valid(target_mecha):
 		return

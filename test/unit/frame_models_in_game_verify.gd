@@ -5,9 +5,9 @@ extends Node
 ##  3. Standard legs remove the leg unit model again.
 ##  4. The Heavy body is wide (2.4 m across its shoulder sockets, 2.8 m with the shoulder drums its arms carry)
 ##     and the mech stands at the shared height (ADR 0007).
-##  5. The Heavy cockpit has a hatch that slides forward and clear of its opening (open, it no longer overlaps
-##     where it was closed; it lifts up, so the kneeling mech's raised thigh stays clear) and closes back over the
-##     opening.
+##  5. The Heavy cockpit opens at the rear (spec 4.7): its hatch slides straight back by the model's travel, clear
+##     of its opening (open, it no longer overlaps where it was closed; checked once the hatch carries geometry),
+##     the front (FrontCowl, the old chest plate) stays closed, and the hatch closes back over the opening.
 ##  6. Heavy arms draw an upper arm from the shoulder and a forearm from the elbow.
 
 var _fails := 0
@@ -74,19 +74,27 @@ func _ready() -> void:
 			var corner: Vector3 = b.position + b.size * Vector3(i & 1, (i >> 1) & 1, (i >> 2) & 1)
 			span = maxf(span, absf((inv_m * (piece.global_transform * corner)).x))
 	_check(span * 2.0 >= 2.8, "the shoulders are 2.8 m across with the arms' shoulder drums (%.2f)" % (span * 2.0))
-	# Cockpit: the chest plate is the hatch. It slides clear of the opening, and closes back over it.
+	# Cockpit: it opens at the rear. The hatch slides straight back clear of the opening and closes back over it;
+	# the front stays closed.
 	var hatch := mecha.get_node_or_null("Body/FrameMesh/SlidingCarriage") as Node3D
+	var cowl := mecha.get_node_or_null("Body/FrameMesh/FrontCowl") as Node3D
 	_check(hatch != null, "the Heavy cockpit has a hatch (SlidingCarriage)")
 	if hatch != null:
 		mecha.get_node("PartMeshManager").call("set_cockpit_open", false, false)
 		var closed_box := _local_box(hatch, hatch.get_parent() as Node3D)
+		var cowl_closed: Vector3 = cowl.position if cowl != null else Vector3.ZERO
 		mecha.get_node("PartMeshManager").call("set_cockpit_open", true, false)
 		var open_p := hatch.position
 		var open_box := _local_box(hatch, hatch.get_parent() as Node3D)
 		var travel := FrameVariantData.hatch_travel_for_model("res://assets/models/frames/heavy_body_frame.glb", Vector3.ZERO)
-		_check(open_p.distance_to(travel) < 0.01 and open_p.z < 0.0, "the hatch slides forward by the model's travel (%s)" % str(open_p))
-		_check(open_box.position.y >= closed_box.end.y or open_box.end.y <= closed_box.position.y,
-			"the open hatch clears its opening (open %.3f..%.3f, closed %.3f..%.3f)" % [open_box.position.y, open_box.end.y, closed_box.position.y, closed_box.end.y])
+		_check(open_p.distance_to(travel) < 0.01 and open_p.z > 0.0 and absf(open_p.x) < 0.001 and absf(open_p.y) < 0.001,
+			"the hatch slides straight back by the model's travel (%s)" % str(open_p))
+		if hatch is MeshInstance3D or not hatch.find_children("*", "MeshInstance3D", true, false).is_empty():
+			_check(open_box.position.z >= closed_box.end.z,
+				"the open hatch clears its opening (open z %.3f..%.3f, closed z %.3f..%.3f)" % [open_box.position.z, open_box.end.z, closed_box.position.z, closed_box.end.z])
+		else:
+			print("IN_GAME NOTE: the Heavy hatch carries no geometry yet, so its clearance is not measured")
+		_check(cowl == null or cowl.position.distance_to(cowl_closed) < 0.001, "the front stays closed when the cockpit opens")
 		mecha.get_node("PartMeshManager").call("set_cockpit_open", false, false)
 		_check(hatch.position.length() < 0.01, "the hatch closes back over the opening")
 	_check(mecha.get_node_or_null("Body/FrameMesh/CockpitTub/tub_shell") != null, "the cockpit tub holds the Heavy shell")

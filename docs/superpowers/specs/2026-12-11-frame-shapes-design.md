@@ -116,13 +116,22 @@ walking tank). The references are used for proportions and style only; every des
 armour mounts onto. It has open structural members, visible joint housings, exposed hydraulic
 pistons and see-through gaps. Its silhouette still carries the house mass.
 
+**The frame is clearly smaller than the armour (owner).** The stocky, top-heavy bulk of the house
+references is the armour. The frame is the structure inside it and must read clearly thinner than
+the armoured mech in the references. Proposal (tune on renders): each frame member is about half to
+two-thirds the width of the armour block that covers that section, with a visible gap where the
+armour shell sits outside it. The thickness ladder (4.2) works inside that frame size range: Heavy
+is the thickest frame and Pre-Cog the thinnest, and both stay smaller than armour.
+
 **House rules for every frame** (the design owner's decisions on the style-guide conflicts are
 marked):
-- Top-heavy and stocky: a very wide shoulder yoke with boxy shoulder-mount frames rising high, a deep
-  torso cage, long arms with big rectangular forearm frame blocks, thick shin frames, and flat
-  splayed feet with 3 claw toes in a wide stance.
-- Stockiness comes from mass, not from proportions (owner: "mass first"). The joint layout (4.1)
-  stays. Legs are shortened for every frame together only if renders still read as too leggy.
+- House skeleton proportions, at frame size: a wide stance; a shoulder yoke beam long enough to carry
+  the big shoulder armour (the boxy shoulder pods are armour, so the frame has only their mount
+  brackets); a torso cage around the cockpit; forearm and shin frames made of rails and pistons that
+  the big forearm and shin armour blocks wrap around; flat splayed feet with 3 claw toes.
+- The mech gets stocky from the armour on top of the frame, never from swelling the frame. The
+  joint layout (4.1) stays (owner: "mass first"). Legs are shortened for every frame together only
+  if armoured renders still read as too leggy.
 - No head (owner). A small sensor block sits flush in the top front of the torso, between the
   shoulder mounts. This overrides the style guide's "small sunk head".
 - Normal knees (owner). Legs keep the forward-bending knee that every animation uses. The house

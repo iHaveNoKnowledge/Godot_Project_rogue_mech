@@ -30,6 +30,16 @@ func _freeze(n: Node) -> void:
 		_freeze(c)
 
 
+## Dresses a mech in one catalog model's frames ("04" = Heavy). Since ADR 0006 phase 2 the worn frames decide the
+## rest (PartMeshManager._apply_composed_rest), so a Heavy variant mech wears Heavy frames to keep its rest.
+func _wear(mecha: Node3D, suffix: String) -> void:
+	var loadout := {}
+	for slot in GlobalData.MECHA_SLOTS:
+		var id := "frame_leg_left_%s" % suffix if slot == "leg" else "frame_%s_%s" % [slot, suffix]
+		loadout[slot] = {"frame": GlobalData.get_frame_catalog_entry(id).duplicate(), "armor": null}
+	mecha.get_node("PartMeshManager").call("refresh_from_loadout", loadout)
+
+
 func _joints(mecha: Node3D) -> Dictionary:
 	return {
 		"body": mecha.get_node_or_null("Body"),
@@ -139,6 +149,7 @@ func _test_heavy(scene: PackedScene) -> void:
 	_freeze(hvy_m)
 	add_child(hvy_m)
 	_freeze(hvy_m)
+	_wear(hvy_m, "04")
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var js := _joints(std_m)
@@ -192,6 +203,7 @@ func _test_lifecycle(scene: PackedScene) -> void:
 	var hvy_m: Node3D = scene.instantiate()
 	FrameVariantResolver.apply_variant(hvy_m, "heavy")
 	add_child(hvy_m) # live drivers capture VARIANT rest at their _ready
+	_wear(hvy_m, "04")
 	for i in range(90):
 		await get_tree().physics_frame
 	var s_arm: float = (std_m.get_node_or_null("ArmLeft") as Node3D).position.x

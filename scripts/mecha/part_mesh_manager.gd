@@ -29,6 +29,7 @@ static var _shared_armor_mats: Dictionary = {}
 static var _shared_dark_trim_mat: ShaderMaterial = null
 static var _shared_frame_mat: Material = null
 static var _shared_chrome_mat: Material = null
+static var _shared_plain_trim_mat: Material = null
 static var _shared_eye_mat: Material = null
 static var _shared_holo_mat: StandardMaterial3D = null
 static var _shared_pilot_mat: StandardMaterial3D = null
@@ -472,6 +473,8 @@ func initialize_slot(slot_name: String, part: ArmorPart, apply_player_damage: bo
 			if armor_mesh_lower: _clear_children(armor_mesh_lower)
 			if armor_mesh_foot: _clear_children(armor_mesh_foot)
 			_build_procedural_outer_armor(slot_name, armor_mesh, armor_mesh_lower, part, armor_mesh_foot)
+		if slot_name == "body" and FrameVariantData.has_body_model(frame_type_of(frame_data)):
+			_enclose_body_model(armor_mesh, frame_mesh)
 		# Arms without a shoulder piece in their armour (e.g. the default blue arm) get a
 		# pauldron here; armour that already ships one (tankmech) is left alone.
 		if slot_name == "arm_left" or slot_name == "arm_right":
@@ -543,6 +546,79 @@ func initialize_slot(slot_name: String, part: ArmorPart, apply_player_damage: bo
 				slot_meshes["body"]["frame"] as Node3D,
 				slot_meshes["body"]["armor"] as Node3D)
 		_sync_cockpit_state()
+
+
+## Grows the body armour so it encloses the body frame model in width (X) and depth (Z): the armour pieces level
+## with the model are mapped, as one group, from their own bounds onto bounds that hold the model's bounds plus
+## ArmorFrameFit.CLEARANCE on the front, back and both sides. Armour that already reaches past the model on an axis
+## keeps that axis; pieces above or below the model (pelvis armour, skirts) are not moved. Bounds are taken with
+## both hatches closed (a SlidingCarriage's children are measured in its parent's space), so the armour hatch
+## still follows the frame hatch. Works for any body model, from the model's own bounds.
+func _enclose_body_model(armor: Node3D, frame: Node3D) -> void:
+	var frame_box := AABB()
+	var have_frame := false
+	for c in frame.get_children():
+		if c is Node3D and (c as Node3D).visible:
+			var b := _closed_box(c as Node3D, Transform3D.IDENTITY if String(c.name) == "SlidingCarriage" else (c as Node3D).transform)
+			if b.size != Vector3.ZERO:
+				frame_box = b if not have_frame else frame_box.merge(b)
+				have_frame = true
+	if not have_frame:
+		return
+	# Armour pieces: the container's children, and the children of its hatch carriage.
+	var pieces: Array = []
+	var boxes: Array = []
+	for c in armor.get_children():
+		if not (c is Node3D) or not (c as Node3D).visible:
+			continue
+		var holder := c as Node3D
+		var items: Array = holder.get_children() if String(holder.name) == "SlidingCarriage" else [holder]
+		for it in items:
+			if not (it is Node3D):
+				continue
+			var b := _closed_box(it as Node3D, (it as Node3D).transform)
+			if b.size == Vector3.ZERO or b.end.y < frame_box.position.y or b.position.y > frame_box.end.y:
+				continue
+			pieces.append(it)
+			boxes.append(b)
+	if pieces.is_empty():
+		return
+	var armor_box: AABB = boxes[0]
+	for b in boxes:
+		armor_box = armor_box.merge(b)
+	var gap := ArmorFrameFit.CLEARANCE / WORLD_SCALE
+	var stretch := Vector3.ONE
+	var offset := Vector3.ZERO
+	for axis in [0, 2]:
+		var size: float = armor_box.size[axis]
+		if size <= 0.0001:
+			continue
+		var lo := minf(armor_box.position[axis], frame_box.position[axis] - gap)
+		var hi := maxf(armor_box.end[axis], frame_box.end[axis] + gap)
+		stretch[axis] = (hi - lo) / size
+		offset[axis] = lo - stretch[axis] * armor_box.position[axis]
+	var fit := Transform3D(Basis.from_scale(stretch), offset)
+	for p in pieces:
+		(p as Node3D).transform = fit * (p as Node3D).transform
+
+
+## Bounds of the visible meshes under `node`, with `xf` as the node's transform in the measuring space.
+func _closed_box(node: Node3D, xf: Transform3D) -> AABB:
+	var box := AABB()
+	var any := false
+	var stack: Array = [[node, xf]]
+	while not stack.is_empty():
+		var item: Array = stack.pop_back()
+		var n: Node3D = item[0]
+		var t: Transform3D = item[1]
+		if n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
+			var b := ArmorFrameFit.xform_aabb((n as MeshInstance3D).get_aabb(), t)
+			box = b if not any else box.merge(b)
+			any = true
+		for ch in n.get_children():
+			if ch is Node3D and (ch as Node3D).visible:
+				stack.append([ch, t * (ch as Node3D).transform])
+	return box
 
 
 ## HATCH ARMOR OWNERSHIP (Body slot, Blender armor only).
@@ -903,7 +979,7 @@ func _build_manipulator_hand(parent: Node3D, slot_name: String, frame_mat: Mater
 	# no mount/combat changes. The hand mount (HAND_FOREARM_POS y=-0.72)
 	# lands mid-palm by construction.
 	var hand_side := -1.0 if slot_name.to_lower() == "arm_left" else 1.0
-	var hand_trim := _get_shared_dark_trim_mat()
+	var hand_trim := _get_plain_trim_material()
 
 	# 1. Armored Palm Base
 	var palm = MeshInstance3D.new()
@@ -1769,6 +1845,18 @@ func _get_chrome_material() -> Material:
 		mat.roughness = 0.32
 		_shared_chrome_mat = mat
 	return _shared_chrome_mat
+
+## The dark trim colour as plain PBR. The master shader (_get_shared_dark_trim_mat) writes POSITION only while its
+## PS2 snap is on, so with the snap off its meshes draw nothing: the hand's finger segments were invisible and the
+## chrome finger joints floated below the palm.
+func _get_plain_trim_material() -> Material:
+	if _shared_plain_trim_mat == null or not is_instance_valid(_shared_plain_trim_mat):
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.12, 0.14, 0.18)
+		mat.metallic = 0.12
+		mat.roughness = 0.72
+		_shared_plain_trim_mat = mat
+	return _shared_plain_trim_mat
 
 func _get_eye_sensor_material() -> Material:
 	if _shared_eye_mat == null or not is_instance_valid(_shared_eye_mat):

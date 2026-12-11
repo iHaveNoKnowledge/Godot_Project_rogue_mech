@@ -17,14 +17,16 @@ Standard-equivalent value times THICKNESS, through st() and r(). Paths (position
 as the Heavy places them and are never scaled.
 
 Layout constraints this shape meets (container units unless stated):
-  - the body's lowest point is above the hip joints' tops (hip 3.001 m + 0.2 m): the keels end at -0.33,
-    3.287 m above the ground;
-  - the cockpit cavity (|x| <= 0.24, z -0.34..0.42, y -0.45..0.48) holds the pilot: no body member
-    reaches into it, so the pilot (and frame_models_verify's tub corners) sit in open space;
+  - the body clears the thigh swing (frame_shapes_verify samples a run, a punch and the kneel): everything under
+    the pod lies within 0.21 (0.35 m) of the vertical axis, inside the thighs' inner faces (0.40 m), so turning,
+    bowing or leaning never swings it over a thigh; the lowest point (the waist ring) is at -0.27 (3.387 m);
+  - the cockpit cavity's corners (|x| = 0.24, z = +-0.333, y -0.446 / 0.479; frame_models_verify) lie in open
+    space inside the pod; the lower core's spine, struts and dampers pass behind and beside the seated pilot
+    mannequin's legs (seen only with the hatch open);
   - each upper arm's inner edge stays outside the body's half-width at shoulder height (the drums ride
     on the arms, outboard of the body's socket bosses);
-  - the hatch (SlidingCarriage) covers the cavity's upper front and slides clear down and forward
-    (FrameVariantData.HATCH_TRAVEL_BY_MODEL).
+  - the hatch (SlidingCarriage) covers the cavity's upper front and lifts up and forward clear of its opening
+    and the canopy lip (FrameVariantData.HATCH_TRAVEL_BY_MODEL), away from the kneeling mech's raised thigh.
 """
 from frame_lib import ANKLE_DROP_C, ELBOW_DROP_C, KNEE_DROP_C, SOLE_DROP_C, WRIST_DROP_C
 
@@ -54,8 +56,8 @@ def disc(piece, name, x0, x1, y, z, radius_rows, sides=16, mirror=False):
 
 
 # --- Body -------------------------------------------------------------------------------------------------
-# Wide flattened pod (canopy lid over two rounded flank lobes) on a narrow open core (two keels, back spine,
-# lower front plate). The cockpit cavity between them is left open.
+# Wide flattened pod (canopy lid over two rounded flank lobes, rear bulkhead, hatch in front) on a compact open
+# core (waist ring, spine column, cage struts, dampers). The cockpit cavity inside the pod is left open.
 BODY_MEMBERS = [
     # Canopy: the pod's lid, domed front to back; its underside clears the pilot's head.
     member("CockpitTub", "pod_canopy",
@@ -63,25 +65,23 @@ BODY_MEMBERS = [
            st((0.0, 0.30, 0.021), (0.22, 0.428, 0.041), (0.5, 0.455, 0.052), (0.78, 0.434, 0.041), (1.0, 0.297, 0.021)),
            exponent=2.4, sides=18),
     # Flank lobes: the pod's rounded sides, outboard of the cavity.
-    member("CockpitTub", "pod_flank", [(0.47, -0.50, 0.30), (0.47, 0.08, 0.31), (0.47, 0.58, 0.29)],
-           st((0.0, 0.069, 0.083), (0.1, 0.103, 0.131), (0.3, 0.128, 0.166), (0.55, 0.131, 0.172), (0.8, 0.121, 0.159),
-              (0.93, 0.097, 0.124), (1.0, 0.062, 0.076)),
+    member("CockpitTub", "pod_flank", [(0.47, -0.50, 0.32), (0.47, 0.08, 0.34), (0.47, 0.58, 0.34)],
+           st((0.0, 0.069, 0.075), (0.1, 0.103, 0.12), (0.3, 0.128, 0.152), (0.55, 0.131, 0.152), (0.8, 0.121, 0.135),
+              (0.93, 0.097, 0.105), (1.0, 0.062, 0.066)),
            exponent=2.2, sides=16, mirror=True),
-    # Keels: the narrow core's sides, from the pod down to the body's lowest point.
-    member("CockpitTub", "core_keel", [(0.29, 0.0, -0.33), (0.29, 0.0, 0.20)],
-           st((0.0, 0.024, 0.338), (0.25, 0.028, 0.345), (1.0, 0.028, 0.345)),
-           exponent=3.0, sides=12, mirror=True),
+    # Lower core: everything under the pod stays within CORE_R of the body's vertical axis, inside the thighs'
+    # inner faces, so a torso turn, bow or lean never swings it over a raised thigh. A waist bearing ring, a
+    # spine column at the back and two front cage struts carry the pod.
+    member("CockpitTub", "waist_ring", [(0.0, 0.0, -0.27), (0.0, 0.0, -0.20)],
+           st((0.0, 0.124, 0.124), (0.3, 0.138, 0.138), (1.0, 0.131, 0.131)),
+           exponent=2.0, sides=20),
+    member("CockpitTub", "spine_column", [(0.0, -0.10, -0.22), (0.0, -0.12, 0.12)],
+           st((0.0, 0.055, 0.045), (0.5, 0.048, 0.041), (1.0, 0.062, 0.05)),
+           exponent=2.6, sides=12),
     # Rear: a rounded bulkhead closes the pod behind the cockpit, and a spine closes the core below it.
     member("CockpitTub", "pod_back", [(-0.40, -0.50, 0.27), (0.0, -0.53, 0.27), (0.40, -0.50, 0.27)],
            st((0.0, 0.124, 0.034), (0.3, 0.152, 0.041), (0.5, 0.155, 0.045), (0.7, 0.152, 0.041), (1.0, 0.124, 0.034)),
            exponent=2.6, sides=14),
-    member("CockpitTub", "core_back", [(0.0, -0.49, -0.30), (0.0, -0.50, 0.12)],
-           st((0.0, 0.11, 0.024), (0.5, 0.124, 0.028), (1.0, 0.138, 0.028)),
-           exponent=3.0, sides=12),
-    # Lower front plate: closes the core's front under the hatch.
-    member("CockpitTub", "core_front", [(0.0, 0.53, -0.31), (0.0, 0.53, 0.04)],
-           st((0.0, 0.152, 0.021), (1.0, 0.179, 0.024)),
-           exponent=3.0, sides=12),
     # Arm-joint sockets: a boss on each flank at the shoulder, the drums turn on them.
     disc("CockpitTub", "shoulder_socket", 0.60, 0.72, 0.0, 0.25,
          ((0.0, 0.083, 0.083), (0.75, 0.083, 0.083), (1.0, 0.062, 0.062)), mirror=True),
@@ -97,11 +97,11 @@ BODY_FEATURES = [
     # The built-in camera: a lens flush in the canopy's top-front.
     ("strut", {"piece": "CockpitTub", "name": "camera_lens", "a": (0.0, 0.45, 0.50), "b": (0.0, 0.47, 0.535),
                "r": r(0.028), "sides": 10}),
-    # Core hydraulics: a strut from each keel's foot up into the pod.
-    ("piston", {"piece": "CockpitTub", "name": "core_piston", "a": (0.34, 0.16, -0.30), "b": (0.42, 0.12, 0.10),
-                "r_outer": r(0.019), "r_inner": r(0.011), "mirror": True}),
+    ("strut", {"piece": "CockpitTub", "name": "cage_strut", "a": (0.11, 0.12, -0.22), "b": (0.12, 0.13, 0.08),
+               "r": r(0.015), "sides": 8, "mirror": True}),
+    ("piston", {"piece": "CockpitTub", "name": "waist_damper", "a": (0.14, -0.04, -0.21), "b": (0.12, -0.08, 0.08),
+                "r_outer": r(0.016), "r_inner": r(0.009), "mirror": True}),
     ("bevel", {"target": "pod_flank", "width": 0.012}),
-    ("bevel", {"target": "core_keel", "width": 0.010}),
     ("bevel", {"target": "hatch_plate", "width": 0.008}),
 ]
 
@@ -195,14 +195,14 @@ UNIT_MEMBERS = [
            exponent=3.0, sides=12),
     member("leg_pelvis", "pelvis_front", [(-0.26, 0.29, 2.95), (0.26, 0.29, 2.95)],
            st((0.0, 0.079, 0.021), (0.5, 0.09, 0.028), (1.0, 0.079, 0.021)), exponent=3.0, sides=10),
-    member("leg_pelvis", "waist_column", [(0.0, 0.0, 3.10), (0.0, 0.0, 3.25)],
+    member("leg_pelvis", "waist_column", [(0.0, 0.0, 3.10), (0.0, 0.0, 3.33)],
            st((0.0, 0.138, 0.138), (0.6, 0.138, 0.138), (0.7, 0.172, 0.172), (1.0, 0.172, 0.172)),
            exponent=2.0, sides=16),
 ]
 UNIT_FEATURES = [
     ("strut", {"piece": "leg_pelvis", "name": "hip_axle", "a": (0.30, 0.0, 3.001), "b": (HIP_X - 0.06, 0.0, 3.001),
                "r": r(0.069), "sides": 12, "mirror": True}),
-    ("piston", {"piece": "leg_pelvis", "name": "waist_damper", "a": (0.22, 0.30, 3.05), "b": (0.12, 0.19, 3.24),
+    ("piston", {"piece": "leg_pelvis", "name": "waist_damper", "a": (0.22, 0.30, 3.05), "b": (0.12, 0.19, 3.30),
                 "r_outer": r(0.024), "r_inner": r(0.014), "mirror": True}),
     ("bevel", {"target": "pelvis", "width": 0.012}),
 ]

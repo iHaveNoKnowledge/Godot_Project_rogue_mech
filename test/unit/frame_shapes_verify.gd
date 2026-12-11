@@ -14,6 +14,13 @@ extends Node
 ##  f. Kneel: powered down, the lowest leg mesh point is within 0.12 m of the floor.
 ##  g. Mixed: each row's upper arm, hung on each model body (its own included), keeps its inner edge outside
 ##     the body's half-width at shoulder height (0.05 m tolerance).
+##  h. Hands: each model arm's manipulator hand draws with plain PBR materials (the master shader draws nothing
+##     while its PS2 snap is off), and every finger's root reaches into the palm.
+##  i. Thigh swing: standing, across a run loop, through a punch and kneeling, no body-model vertex lies inside a
+##     thigh piece (ray parity against the posed thigh mesh, in mech space).
+##  j. Armour fit: with a body armour on, the armour's outermost surface lies past the body model's outermost
+##     surface on the front (-Z), back (+Z), left (-X) and right (+X), by at least ARMOUR_MARGIN (Body-local
+##     metres, mesh vertices, both hatches closed).
 
 ## [label, frame suffix (body and arms), leg suffix]
 const MODELS := [
@@ -35,6 +42,9 @@ const KNEE_DROP_C := 1.34 / MechaScaleSystem.WORLD_SCALE
 const BAND_C := 0.05  # half-height of the mid-segment slice, container units
 const SHOULDER_BAND := 0.10  # half-height of the shoulder slice, metres
 const BODY_PIECES := ["CockpitTub", "SlidingCarriage", "WaistCore"]
+const ARMOUR_MARGIN := 0.015  # metres, half of ArmorFrameFit.CLEARANCE
+const ArmorFrameFitScript := preload("res://scripts/mecha/armor_frame_fit.gd")
+const MechaActionAnimatorScript := preload("res://scripts/mecha/mecha_action_animator.gd")
 
 var _fails := 0
 var _checks := 0
@@ -349,11 +359,51 @@ func _test_mech(row: Array) -> void:
 		_check(holder != null and _model_meshes(holder, String(holders[h])) > 0, "%s: %s draws its model piece" % [label, h])
 	var unit := mecha.get_node_or_null("LegUnit/LegUnitModel")
 	_check(unit != null and unit.find_children("*", "MeshInstance3D", true, false).size() > 0, "%s: the leg unit model is mounted" % label)
+	_check_hands(mecha, label)
 
-	# f. Kneel when powered down.
+	# i. Thigh swing against the body, with a pilot aboard (hatch closed): standing, a run loop, a punch.
+	var pmm: Node = mecha.get_node("PartMeshManager")
+	pmm.call("set_cockpit_open", false, false)
+	var worst := {"count": 0, "where": "none"}
+	_thigh_sample(mecha, "standing", worst)
+	for i in 64:
+		mecha.set_drive_commands(Vector3(0, 0, -1), Vector3.ZERO)
+		await get_tree().physics_frame
+		if i >= 16 and i % 3 == 0:
+			_thigh_sample(mecha, "run frame %d" % i, worst)
+	for i in 60:
+		mecha.set_drive_commands(Vector3.ZERO, Vector3.ZERO)
+		await get_tree().physics_frame
+	MechaActionAnimatorScript.use_retargeted_attack = true
+	mecha.get_node("MechaAnimation").get("action_animator").call("play_action", "Mech_Attack1_L", 1.0, 0.06, 0.14)
+	for i in 36:
+		mecha.set_drive_commands(Vector3.ZERO, Vector3.ZERO)
+		await get_tree().physics_frame
+		if i % 2 == 0:
+			_thigh_sample(mecha, "punch frame %d" % i, worst)
+	for i in 60:
+		mecha.set_drive_commands(Vector3.ZERO, Vector3.ZERO)
+		await get_tree().physics_frame
+
+	# j. Armour fit: the same frames with a body armour on.
+	var armoured := loadout.duplicate(true)
+	var body_armour := GlobalData.get_armor_catalog_entry("line_body").duplicate()
+	body_armour["equipped"] = true
+	armoured["body"]["armor"] = body_armour
+	pmm.call("refresh_from_loadout", armoured)
+	pmm.call("set_cockpit_open", false, false)
+	for i in 10:
+		mecha.set_drive_commands(Vector3.ZERO, Vector3.ZERO)
+		await get_tree().physics_frame
+	_check_armour_fit(mecha, label)
+
+	# f. Kneel when powered down (the hatch opens for boarding); i. the thighs clear the body there too.
 	mecha.call("power_down")
 	for i in 120:
 		await get_tree().physics_frame
+	_thigh_sample(mecha, "kneeling", worst)
+	_check(int(worst["count"]) == 0, "%s: no body vertex inside a thigh standing, running, punching or kneeling (%d inside, worst at %s)"
+		% [label, int(worst["count"]), worst["where"]])
 	var low := INF
 	for r in ["LegLeft", "LegRight"]:
 		for m in mecha.get_node(String(r)).find_children("*", "MeshInstance3D", true, false):
@@ -365,6 +415,131 @@ func _test_mech(row: Array) -> void:
 	_check(absf(low) <= 0.12, "%s: kneeling, the lowest leg point is %.3f m from the floor" % [label, low])
 	mecha.queue_free()
 	await get_tree().process_frame
+
+
+## h. The model arms' hands: plain PBR materials, finger roots inside the palm (hand space).
+func _check_hands(mecha: Node3D, label: String) -> void:
+	for side in ["ArmLeft/ForearmLeft", "ArmRight/ForearmRight"]:
+		var hand := mecha.get_node_or_null(side + "/FrameMesh/ManipulatorHand") as Node3D
+		_check(hand != null, "%s: %s carries the manipulator hand" % [label, side])
+		if hand == null:
+			continue
+		var plain := true
+		for m in hand.find_children("*", "MeshInstance3D", true, false):
+			if not ((m as MeshInstance3D).material_override is BaseMaterial3D):
+				plain = false
+		_check(plain, "%s: %s hand draws with plain PBR materials" % [label, side])
+		var palm := hand.get_node("HandPalm") as MeshInstance3D
+		var pb := ArmorFrameFitScript.xform_aabb(palm.get_aabb(), palm.transform)
+		var roots := 0
+		for i in range(1, 5):
+			var f := hand.get_node_or_null("HandFinger%d" % i) as MeshInstance3D
+			if f == null:
+				continue
+			var fb := ArmorFrameFitScript.xform_aabb(f.get_aabb(), f.transform)
+			if fb.end.y >= pb.position.y and fb.position.x >= pb.position.x - 0.001 and fb.end.x <= pb.end.x + 0.001:
+				roots += 1
+		_check(roots == 4, "%s: %s: all four finger roots reach into the palm (%d)" % [label, side, roots])
+
+
+## i. Counts body-model vertices inside either thigh piece (mech space) and keeps the worst sample.
+func _thigh_sample(mecha: Node3D, where: String, worst: Dictionary) -> void:
+	var inv := mecha.global_transform.affine_inverse()
+	var body_pts := PackedVector3Array()
+	var body_names := PackedStringArray()
+	for n in mecha.get_node("Body/FrameMesh").find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if not mi.is_visible_in_tree() or mi.mesh == null:
+			continue
+		var xf: Transform3D = inv * mi.global_transform
+		for v in mi.mesh.get_faces():
+			body_pts.append(xf * v)
+			body_names.append(String(mi.name))
+	var count := 0
+	var hit_names := {}
+	for side in ["LegLeft/FrameMesh", "LegRight/FrameMesh"]:
+		for n in mecha.get_node(side).find_children("*", "MeshInstance3D", true, false):
+			var mi := n as MeshInstance3D
+			if not mi.is_visible_in_tree() or mi.mesh == null:
+				continue
+			var xf: Transform3D = inv * mi.global_transform
+			var faces := mi.mesh.get_faces()
+			var tris := PackedVector3Array()
+			tris.resize(faces.size())
+			var box := AABB(xf * faces[0], Vector3.ZERO)
+			for i in faces.size():
+				tris[i] = xf * faces[i]
+				box = box.expand(tris[i])
+			for j in body_pts.size():
+				if box.has_point(body_pts[j]) and _inside_mesh(tris, body_pts[j]):
+					count += 1
+					hit_names[body_names[j] + " in " + String(mi.name)] = true
+					if count == 1:
+						var bl: Vector3 = (mecha.get_node("Body") as Node3D).global_transform.affine_inverse() * (mecha.global_transform * body_pts[j])
+						print("FRAME_SHAPES first hit at %s (mech space), %s body-local container" % [str(body_pts[j]), str(bl / MechaScaleSystem.WORLD_SCALE)])
+	if count > 0:
+		print("FRAME_SHAPES thigh sample %s: %d body vertices inside (%s)" % [where, count, ", ".join(PackedStringArray(hit_names.keys()))])
+	if count > int(worst["count"]):
+		worst["count"] = count
+		worst["where"] = where
+
+
+## Inside a closed mesh: odd crossings along at least two of three axis rays.
+func _inside_mesh(tris: PackedVector3Array, p: Vector3) -> bool:
+	var odd := 0
+	for d in [Vector3.UP, Vector3.RIGHT, Vector3.BACK]:
+		var hits := 0
+		var i := 0
+		while i + 2 < tris.size():
+			if _ray_tri(p, d, tris[i], tris[i + 1], tris[i + 2]):
+				hits += 1
+			i += 3
+		if hits % 2 == 1:
+			odd += 1
+	return odd >= 2
+
+
+func _ray_tri(o: Vector3, d: Vector3, a: Vector3, b: Vector3, c: Vector3) -> bool:
+	var e1 := b - a
+	var e2 := c - a
+	var h := d.cross(e2)
+	var det := e1.dot(h)
+	if absf(det) < 1e-9:
+		return false
+	var f := 1.0 / det
+	var s := o - a
+	var u := f * s.dot(h)
+	if u < 0.0 or u > 1.0:
+		return false
+	var q := s.cross(e1)
+	var v := f * d.dot(q)
+	if v < 0.0 or u + v > 1.0:
+		return false
+	return f * e2.dot(q) > 1e-6
+
+
+## j. Outermost armour vs outermost body-model point along front, back, left and right (Body-local metres).
+func _check_armour_fit(mecha: Node3D, label: String) -> void:
+	var body := mecha.get_node("Body") as Node3D
+	var inv := body.global_transform.affine_inverse()
+	var dirs := {"front": Vector3(0, 0, -1), "back": Vector3(0, 0, 1), "left": Vector3(-1, 0, 0), "right": Vector3(1, 0, 0)}
+	var reach := {}
+	for part in ["FrameMesh", "ArmorMesh"]:
+		var r := {"front": -INF, "back": -INF, "left": -INF, "right": -INF}
+		for n in body.get_node(part).find_children("*", "MeshInstance3D", true, false):
+			var mi := n as MeshInstance3D
+			if not mi.is_visible_in_tree() or mi.mesh == null:
+				continue
+			var xf: Transform3D = inv * mi.global_transform
+			for v in mi.mesh.get_faces():
+				var p: Vector3 = xf * v
+				for k in dirs:
+					r[k] = maxf(float(r[k]), p.dot(dirs[k]))
+		reach[part] = r
+	for k in dirs:
+		var fr := float(reach["FrameMesh"][k])
+		var ar := float(reach["ArmorMesh"][k])
+		_check(ar >= fr + ARMOUR_MARGIN, "%s: body armour reaches past the body model on the %s (armour %.3f, model %.3f m)" % [label, k, ar, fr])
 
 
 ## Direct-child meshes of `holder` (or of its CockpitTub-style children) named as nodes of the model file.

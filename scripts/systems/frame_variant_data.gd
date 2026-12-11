@@ -159,9 +159,10 @@ static func sockets_from_model(path: String, required: Array[String]) -> Diction
 
 
 ## Hatch travel (Body/FrameMesh container units) of a body frame model whose hatch must clear a tall opening:
-## opened (with PartMeshManager.HATCH_OPEN_ROT), the hatch's top drops below where its bottom was, and it
-## clears the core's front plate. Models not listed keep the Standard travel (PartMeshManager.HATCH_OPEN_POS).
-const HATCH_TRAVEL_BY_MODEL := {"res://assets/models/frames/heavy_body_frame.glb": Vector3(0.0, -0.60, -0.16)}
+## opened (with PartMeshManager.HATCH_OPEN_ROT), the hatch no longer overlaps where it was closed. The Heavy hatch
+## lifts up and forward, clear of the canopy lip: sliding down, it met the raised thigh of the kneeling (parked)
+## mech. Models not listed keep the Standard travel (PartMeshManager.HATCH_OPEN_POS).
+const HATCH_TRAVEL_BY_MODEL := {"res://assets/models/frames/heavy_body_frame.glb": Vector3(0.0, 0.42, -0.30)}
 
 
 static func hatch_travel_for_model(path: String, standard: Vector3) -> Vector3:

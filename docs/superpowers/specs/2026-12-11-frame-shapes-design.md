@@ -238,6 +238,20 @@ moving Standard to the pivot pipeline lowers the count.
 - `FrameVariantData.sockets_for_frames` gets the vertical layout from one table. Models supply only
   their horizontal spans.
 
+### 4.7 Cockpit access opens to the rear (design owner, 2026-12-11)
+
+Today the front carriage (`SlidingCarriage`) slides forward and down, and the pilot steps out 2.2 m in
+front of the mech (`mecha_eject.gd`). The design owner wants the cockpit to open at the back:
+- the hatch at the rear of the body cage slides straight back on rails, and the front stays closed;
+- the seat, carrying the pilot, then slides back out through the opening;
+- the pilot dismounts at the seat's open position behind the mech, and boarding runs the same
+  motion in reverse (seat back in, then hatch closed);
+- every body behaves the same, with or without a frame model. A body model carries a `CockpitSeat`
+  node (the pilot rides on it) next to its hatch. For a body without one, `PartMeshManager` wraps the
+  pilot mannequin in a generated `CockpitSeat` holder;
+- travel per body model comes from data (hatch and seat travel per model, default values for the
+  rest), with the rear (+Z) as the direction.
+
 ## 5. Constraints
 
 ### 5.1 Body requirements (from the design owner, every body)

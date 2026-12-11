@@ -143,6 +143,26 @@ Order note: the spec's §7 step 1 (collapse heights first) is folded into Task 3
   Read the PNGs, then delete the probe. **Gate:** send the renders and the concept for design owner approval. Tune the recipe and rebuild until approved.
 - [ ] **Step 7: Commit** `feat(frames): Heavy gets its own shape at the shared height` and push.
 
+### Task 3b: Cockpit opens to the rear (spec 4.7), then the Heavy house-style rebuild
+
+**Files:**
+- Modify: `scripts/mecha/part_mesh_manager.gd` (`set_cockpit_open`, `_attach_body_model`, the pilot mannequin mount), `scripts/mecha/mecha_eject.gd` (dismount position, boarding order), `scripts/systems/frame_variant_data.gd` (seat travel per body model next to `HATCH_TRAVEL_BY_MODEL`)
+- Test: create `test/unit/cockpit_rear_access_verify.gd` + `.tscn`, registered in `run_tests.sh`
+
+**Interfaces:**
+- Produces: body models may carry `CockpitSeat` (the pilot mannequin rides on it). `PartMeshManager` generates a `CockpitSeat` holder around the mannequin when the model has none. `FrameVariantData.seat_travel_for_model(path: String, standard: Vector3) -> Vector3`, with the rear (+Z) as the direction.
+- Produces: `set_cockpit_open(open, animate)` opens the hatch back, then the seat back; closing runs in reverse. The dismount spawns the pilot at the seat's open position, behind the mech.
+
+- [ ] **Step 1: Write the failing test.** For a Standard mech and a Heavy mech:
+  - after `set_cockpit_open(true, false)`, the hatch (`SlidingCarriage`) and `CockpitSeat` have moved toward the mech's rear (+Z local) by their travel, and the front does not move;
+  - the pilot mannequin stays on the seat;
+  - a voluntary dismount (`mecha_eject`) puts the pilot behind the mech (its offset along the mech's +Z basis is > 0), not in front;
+  - `set_cockpit_open(false, false)` returns both to zero.
+- [ ] **Step 2: Run it and confirm it fails** (today the hatch moves forward and down, and the pilot exits in front).
+- [ ] **Step 3: Implement.** Update the tests that pin the old forward travel (`frame_models_in_game_verify` hatch clearance, `HATCH_OPEN_POS` users) to the rear direction, keeping their behaviour checks (the hatch clears the cage).
+- [ ] **Step 4:** Run the test (PASS), then the full suite. Commit `feat(mech): the cockpit opens to the rear and the seat slides out back`, and push.
+- [ ] **Step 5: Heavy rebuild in the house style (spec 4.3)**, as a separate commit: the recipe follows spec 4.3. The frame is clearly smaller than the armour; Heavy's variation is doubled shoulder-mount frames plus extra-thick shins with pistons and the widest stance; angular tapers; claw feet; no head. The body cage seats the cockpit (check (h)) and carries a rear hatch and a `CockpitSeat` that slide back. Renders: standing, mid-punch, mid-run, armoured, and cockpit open seen from behind. Gate: design owner approval.
+
 ### Task 4: Medium/High-Mobility, Valkyrion, Pre-Cog
 
 One sub-task per model, in this order. Each one repeats Task 3 Steps 2 to 7 with its own row, and commits separately (`feat(frames): <Model> gets its own shape`).

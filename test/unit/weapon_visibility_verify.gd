@@ -1,8 +1,8 @@
 extends Node
 ## WEAPON VISIBILITY VERIFY
-## A held weapon must actually draw and sit clear of the fist. The weapon parts once used the shared
+## A held weapon must actually draw and stay in the hand. The weapon parts once used the shared
 ## mecha_master_pbr shader, which drew the box/cylinder primitives invisible from every camera.
-## A ranged rifle also needs its grip moved outward from the hand so the barrel is not hidden behind it.
+## A ranged rifle's grip must sit on the fist, in both hands.
 
 const MECHA_SCENE := "res://scenes/mecha/mecha_base.tscn"
 const WEAPON_PATHS := [
@@ -43,7 +43,7 @@ func _ready() -> void:
 		_check(all_standard, "%s parts use StandardMaterial3D (draw-safe)" % path.get_file())
 		model.free()
 
-	# 2. A ranged rifle held in the right hand is pushed outward (+X) from the fist; the left hand mirrors it.
+	# 2. A ranged rifle's grip sits on the fist in both hands.
 	var mecha_scene := load(MECHA_SCENE) as PackedScene
 	var mecha: Node3D = mecha_scene.instantiate()
 	add_child(mecha)
@@ -52,12 +52,10 @@ func _ready() -> void:
 	var fist := FrameVariantResolver.hand_mount_local_for(mecha)
 
 	var right := WeaponVisualFactory.mount_hand(mecha, "right", rifle, "WeaponMesh_right")
-	var right_off := right.position - fist
-	_check(right_off.x > 0.4, "right rifle grip sits outward from the fist (x offset %.2f)" % right_off.x)
+	_check(right.position.distance_to(fist) < 0.01, "right rifle grip sits on the fist (%.3f m)" % right.position.distance_to(fist))
 
 	var left := WeaponVisualFactory.mount_hand(mecha, "left", rifle, "WeaponMesh_left")
-	var left_off := left.position - FrameVariantResolver.hand_mount_local_for(mecha)
-	_check(left_off.x < -0.4, "left rifle grip sits outward from the fist (x offset %.2f)" % left_off.x)
+	_check(left.position.distance_to(FrameVariantResolver.hand_mount_local_for(mecha)) < 0.01, "left rifle grip sits on the fist")
 
 	mecha.queue_free()
 

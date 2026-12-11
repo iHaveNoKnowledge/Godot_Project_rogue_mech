@@ -247,8 +247,11 @@ func _set_play_mode(on: bool) -> void:
 	if _camera:
 		_camera.set("is_mouse_captured", on)
 	_set_actor_active(player_mecha, on)
+	# Skip AI that was freed (a destroyed dummy queue_frees itself). Passing a freed
+	# object into a typed Node argument errors before any null check runs.
 	for ai in spawned_ai:
-		_set_actor_active(ai, on)
+		if is_instance_valid(ai):
+			_set_actor_active(ai, on)
 	if status_label:
 		_set_status(PLAY_STATUS if on else IDLE_STATUS)
 

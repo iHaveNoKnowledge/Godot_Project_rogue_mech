@@ -890,7 +890,10 @@ func _start_core_breach_sequence() -> void:
 	_collapse_mech()
 	_play_core_breach_warning()
 	_spawn_breach_glow()
-	_spawn_breach_countdown()
+	# The countdown banner is for the player's own mech only. Another mech blowing up
+	# is not the player's problem, so it gets no popup.
+	if is_player:
+		_spawn_breach_countdown()
 	var elapsed := 0.0
 	var flash_on := false
 	while elapsed < CORE_BREACH_DELAY:

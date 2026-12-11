@@ -24,10 +24,6 @@ const CARRY_OFFSET_STEP := 0.2222
 # Hand position in the forearm node's local space (bottom of the forearm mesh).
 const HAND_FOREARM_POS := Vector3(0.0, -0.72, 0.0)
 
-# A ranged rifle keeps its forward aim (-Z), which is the camera's view axis, so from the rear camera the
-# barrel sits directly behind the fist. Moving the grip outward (+X right hand, -X left) and up clears it.
-const RANGED_RIFLE_GRIP_OFFSET := Vector3(0.6, 0.42, 0.0)
-
 
 # Returns the mount position for a hand ("left"/"right").
 static func hand_mount_position(hand: String) -> Vector3:
@@ -98,8 +94,7 @@ static func mount_hand(mecha: Node3D, hand: String, weapon: WeaponPart, node_nam
 				mount.position = Vector3(-0.20 if hand == "left" else 0.20, -0.45, 0.0)
 				mount.rotation_degrees = Vector3(0.0, 0.0, 0.0)
 			_: # RANGED_RIFLE
-				var grip := RANGED_RIFLE_GRIP_OFFSET * Vector3(-1.0 if hand == "left" else 1.0, 1.0, 1.0)
-				mount.position = FrameVariantResolver.hand_mount_local_for(mecha) + grip
+				mount.position = FrameVariantResolver.hand_mount_local_for(mecha)
 				mount.rotation_degrees = Vector3(-80.0, 0.0, 0.0)
 	else:
 		mount = mecha.get_node_or_null(node_name)

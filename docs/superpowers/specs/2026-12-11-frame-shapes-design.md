@@ -104,21 +104,48 @@ scale lengths. The ladder comes from the catalog weights (body 5 / 6 / 6 / 10 / 
 
 The body's width and depth follow the same factor, and the hand scale follows it too.
 
-### 4.3 Identity briefs (starting points; concepts in 5.1 settle them)
+### 4.3 House style for frames (design owner, 2026-12-11; replaces the first identity briefs)
 
-Each brief names the silhouette cue a player should read at gameplay distance:
+The first concepts (`docs/concepts/frames/`) and the first Heavy model were rejected for two reasons.
+They read as armoured mechs instead of frames, and as tall, slender humanoids instead of the
+project's house mechs. Every frame now follows the house style in the `mech-style-designer` skill
+(`references/style-guide.md`) and the design owner's references (a stocky, top-heavy military
+walking tank). The references are used for proportions and style only; every design is original.
 
-- **Standard Frame**: line infantry. Balanced, chamfered members, one clean taper per limb, ribbed
-  shins, square shoulders.
-- **Valkyrion Frame**: the apex Valkren type. Long swept curves, a narrow waist, forward-raked
-  shoulder members, layered thin plates. The most "designed" look at Standard thickness.
-- **Medium Frame / High-Mobility legs**: armoured cavalry scout. Wedge and angled members, deep
-  chest keel. The legs keep their roller identity (wheels at the ankle, existing
-  `roller_leg_unit.glb` pelvis).
-- **Heavy Frame**: siege walker. Thick paired members, exposed hydraulic pistons, wide deep body,
-  broad feet. Curved and tapered, not slabs.
-- **Pre-Cog Frame** ("Scrap Pilgrim"): exposed skeleton. Open lattice and twin-rod limbs, the
-  thinnest members, symmetric.
+**What a frame is.** It is the house mech with its armour plates removed: the inner skeleton the
+armour mounts onto. It has open structural members, visible joint housings, exposed hydraulic
+pistons and see-through gaps. Its silhouette still carries the house mass.
+
+**House rules for every frame** (the design owner's decisions on the style-guide conflicts are
+marked):
+- Top-heavy and stocky: a very wide shoulder yoke with boxy shoulder-mount frames rising high, a deep
+  torso cage, long arms with big rectangular forearm frame blocks, thick shin frames, and flat
+  splayed feet with 3 claw toes in a wide stance.
+- Stockiness comes from mass, not from proportions (owner: "mass first"). The joint layout (4.1)
+  stays. Legs are shortened for every frame together only if renders still read as too leggy.
+- No head (owner). A small sensor block sits flush in the top front of the torso, between the
+  shoulder mounts. This overrides the style guide's "small sunk head".
+- Normal knees (owner). Legs keep the forward-bending knee that every animation uses. The house
+  leg look comes from thick shin blocks, big knee housings and claw feet. This overrides the style
+  guide's reverse-joint legs.
+- Angular tapers (owner). Waists and tapers are built from flat faces with 45° chamfers, with hard
+  90° and 45° edges. No smooth, curved or organic shells. No spikes, wings, horns or crests.
+- Frames share the dark frame material (4.4). Camo and stencils belong to the armour, not the frame.
+
+**Variation per model.** Each model changes at most two major blocks from the Standard frame, per
+the skill's rule:
+
+| Model | Thickness | Varied blocks |
+|---|---|---|
+| Standard | 1.00 | none (the base house frame) |
+| Valkyrion | 1.00 | forward-raked, taller shoulder mounts; narrower waist column |
+| Medium / High-Mobility | 1.20 | roller wheels in place of claw feet (keeps the roller identity); wedge chest keel |
+| Heavy | 1.45 | doubled, larger shoulder-mount frames; extra-thick shins with big exposed pistons, widest stance |
+| Pre-Cog | 0.70 | open twin-rod lattice limbs; exposed spine column in place of the closed torso back |
+
+Renders, not AI concepts, settle each model. The local checkpoint could not draw an open frame
+(concept pass 2), so each model goes straight to a Blender recipe that the design owner judges on
+renders.
 
 ### 4.4 Pipeline (approach 1, chosen by the design owner)
 

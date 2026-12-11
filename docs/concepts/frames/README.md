@@ -18,3 +18,7 @@ model's Blender recipe (`tools/frames/recipes/`). They are silhouette and detail
 | Pre-Cog | precog.jpg | precog_3 (seed 615) |
 
 Design: `docs/superpowers/specs/2026-12-11-frame-shapes-design.md`.
+
+**Superseded (2026-12-11).** The design owner rejected these concepts: they read as armoured mechs,
+and as tall, slender humanoids instead of the project's stocky, top-heavy house mechs. Frames now
+follow the house style in the frame shapes design §4.3. These images are kept only as a record.

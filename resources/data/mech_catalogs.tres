@@ -1247,6 +1247,7 @@ frame_catalog = {
 "carry_bonus": 10.0,
 "hp": 60.0,
 "id": "frame_leg_left_04",
+"model_path": "res://assets/models/frames/heavy_legs.glb",
 "name": "Heavy Hydraulic Titan Leg Frame (L)",
 "type": "Heavy Frame",
 "weight": 10.0
@@ -1284,6 +1285,7 @@ frame_catalog = {
 "carry_bonus": 10.0,
 "hp": 60.0,
 "id": "frame_leg_right_04",
+"model_path": "res://assets/models/frames/heavy_legs.glb",
 "name": "Heavy Hydraulic Titan Leg Frame (R)",
 "type": "Heavy Frame",
 "weight": 10.0

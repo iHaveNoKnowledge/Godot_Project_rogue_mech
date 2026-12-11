@@ -6,8 +6,7 @@ extends Node
 ##  B. Rifle sprint: same base, arms pinned to hold, legs untouched,
 ##     handling idempotent (no double-transform), gun stable across frames.
 ##  C. Heavy (pile bunker): both arms braced, legs untouched.
-##  D. Frame x Weapon: standard/heavy/extended share handling source.
-##  E. Extended mount follows variant forearm with handling active.
+##  D. Frame x Weapon: standard/heavy share handling source.
 ##  F. Priority: handling -> melee swing owns -> handling reasserts.
 
 const JSON_CLIP := "res://tools/kimodo/samples/valkren_sprint_run.json"
@@ -203,13 +202,13 @@ func _test_heavy(scene: PackedScene, clip: MechaJsonClip) -> void:
 # --- D. frame x weapon composition ------------------------------------------------------
 func _test_frame_weapon_composition(scene: PackedScene, clip: MechaJsonClip) -> void:
 	var mechs := {}
-	for vid in ["standard", "heavy", "extended"]:
+	for vid in ["standard", "heavy"]:
 		mechs[vid] = _build_mech(scene, vid)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var rifle := _rifle()
 	var arm_pose := {}
-	for vid in ["standard", "heavy", "extended"]:
+	for vid in ["standard", "heavy"]:
 		var m: Node3D = mechs[vid]
 		var ma = m.get_node_or_null("MechaAnimation")
 		var j := _joints(m)
@@ -219,15 +218,13 @@ func _test_frame_weapon_composition(scene: PackedScene, clip: MechaJsonClip) -> 
 		await get_tree().process_frame
 		arm_pose[vid] = [(j["arm_right"] as Node3D).rotation, (j["forearm_right"] as Node3D).rotation, (j["arm_left"] as Node3D).rotation]
 	_check((arm_pose["heavy"][0] as Vector3).is_equal_approx(arm_pose["standard"][0]), "heavy shares rifle arm pose with standard")
-	_check((arm_pose["extended"][1] as Vector3).is_equal_approx(arm_pose["standard"][1]), "extended shares rifle forearm pose with standard")
 	# Mounts still follow their own variant pivots (variant-aware, not hardcoded).
 	var w := WeaponPart.new()
 	var mounts := {}
-	for vid in ["standard", "heavy", "extended"]:
+	for vid in ["standard", "heavy"]:
 		mounts[vid] = WeaponVisualFactory.mount_hand(mechs[vid], "left", w, "CompMount")
 	_check(not (mounts["heavy"] as Node3D).global_position.is_equal_approx((mounts["standard"] as Node3D).global_position), "heavy mount follows heavy pivot (not standard position)")
-	_check(((mounts["extended"] as Node3D).get_parent() as Node3D).name == "ForearmLeft", "extended mount stays pivot-parented")
-	for vid in ["standard", "heavy", "extended"]:
+	for vid in ["standard", "heavy"]:
 		(mechs[vid] as Node3D).queue_free()
 	await get_tree().process_frame
 

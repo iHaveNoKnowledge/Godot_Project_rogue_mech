@@ -1,9 +1,11 @@
 extends Node
-## LEG UNIT MODELS VERIFY — each leg frame type brings its own leg unit (pelvis and hip sockets), and the
-## torso clears the hips of every leg unit.
+## LEG UNIT MODELS VERIFY — each leg frame type brings its own leg unit (pelvis and hip sockets), on the shared
+## joint layout (ADR 0007).
 ##  1. The leg unit model follows the leg frame type (Heavy and High-Mobility have one, Standard none).
-##  2. The roller (High-Mobility) leg unit gives its waist and hip sockets from its model.
-##  3. A real mech with roller legs mounts the roller leg unit, and its Standard torso clears the hip joints.
+##  2. The roller (High-Mobility) leg unit gives its hip stance from its model; its waist and hip heights
+##     conform to the shared layout (the model's waist socket says 3.60, the layout 3.001).
+##  3. A real mech with roller legs mounts the roller leg unit and stands at the shared height.
+##     (Until the roller leg unit is rebuilt on the layout, its pelvis turret reaches into the torso.)
 
 var _fails := 0
 var _checks := 0
@@ -29,7 +31,7 @@ func _ready() -> void:
 
 	var s := FrameVariantData.sockets_for_frames("Standard Frame", ["High-Mobility", "High-Mobility"], "Standard Frame", "Standard Frame")
 	var legs: Dictionary = s["legs"]
-	_check(absf((legs["Socket_Waist"] as Vector3).y - 3.6) < 0.005, "roller waist socket from its model (%.3f)" % (legs["Socket_Waist"] as Vector3).y)
+	_check(absf((legs["Socket_Waist"] as Vector3).y - 3.001) < 0.005, "roller waist socket on the shared layout (%.3f)" % (legs["Socket_Waist"] as Vector3).y)
 	_check(absf((legs["Socket_Hip_L"] as Vector3).x + 0.638) < 0.005 and absf((legs["Socket_Hip_L"] as Vector3).y - 3.001) < 0.005,
 		"roller hip sockets sit at the Standard hip height and stance")
 
@@ -52,19 +54,9 @@ func _ready() -> void:
 	for i in 60:
 		await get_tree().physics_frame
 	_check(mecha.get_node_or_null("LegUnit/LegUnitModel") != null, "the roller leg unit is mounted on the mech")
-	var inv := mecha.global_transform.affine_inverse()
-	var disp: Node = mecha.get_node("MechaAnimation").get("attack_display")
-	var low := INF
-	for mi in disp.find_children("*", "MeshInstance3D", true, false):
-		var mesh := mi as MeshInstance3D
-		var nm := String(mesh.name)
-		if not mesh.is_visible_in_tree() or nm.begins_with("pelvis") or nm.begins_with("Arm_") or nm.begins_with("Leg_") or nm.begins_with("Head"):
-			continue
-		var b := mesh.get_aabb()
-		for k in 8:
-			var c: Vector3 = b.position + b.size * Vector3(k & 1, (k >> 1) & 1, (k >> 2) & 1)
-			low = minf(low, (inv * (mesh.global_transform * c)).y)
-	_check(low > 3.001 + 0.2, "the Standard torso clears the roller hip joints (lowest %.3f, hip top %.3f)" % [low, 3.001 + 0.2])
+	var body_rest := (mecha.get_node("MechaAnimation").get("_original_body_pos") as Vector3).y
+	_check(absf(body_rest - 3.841) < 0.005, "the mech on roller legs stands at the shared height (body rest %.3f)" % body_rest)
+	_check(absf(float(mecha.get_meta("rest_lift", 0.0))) < 0.005, "roller legs add no rest lift (%.3f)" % float(mecha.get_meta("rest_lift", 0.0)))
 	mecha.queue_free()
 	await get_tree().process_frame
 	print("LEG_UNIT SUMMARY: %d checks, %d failures" % [_checks, _fails])

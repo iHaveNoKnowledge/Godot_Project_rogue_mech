@@ -1,9 +1,9 @@
 extends Node
-## HEAVY LEGS MOTION VERIFY — a mech on Heavy legs (body raised by the leg unit's waist socket) stands,
+## HEAVY LEGS MOTION VERIFY — a mech on Heavy legs (the shared joint layout, ADR 0007) stands,
 ## walks, jumps and keeps its feet on the ground, on flat ground and on a 12 degree slope. The Standard
 ## mech runs the same routine as the reference. Every figure is measured in the running game.
 ##  1. Standing: the Heavy soles (the drawn feet) rest on the floor (within 3 cm): the pelvis is grounded.
-##  2. Standing: the body rides exactly the rest lift above Standard (1.039 m).
+##  2. Standing: the body rides at the Standard height (no rest lift on the shared layout).
 ##  3. Walking (flat): the legs swing, the mech is on the run clip, no foot sinks below its stance, and
 ##     once the first stride is measured the Heavy steps land on the floor like the Standard ones.
 ##  4. Jumping (flat): the mech leaves the ground, lands, and its feet come back to the stance height.
@@ -37,8 +37,8 @@ func _ready() -> void:
 
 	_check(absf(float(heavy_flat["stand_sole"])) < 0.03,
 		"standing: the Heavy soles rest on the floor (%.3f m)" % float(heavy_flat["stand_sole"]))
-	_check(absf(float(heavy_flat["body_rest"]) - float(std_flat["body_rest"]) - 1.039) < 0.005,
-		"standing: body rest is 1.039 above Standard (%.3f)" % (float(heavy_flat["body_rest"]) - float(std_flat["body_rest"])))
+	_check(absf(float(heavy_flat["body_rest"]) - float(std_flat["body_rest"])) < 0.005,
+		"standing: the body rests at the Standard height (difference %.3f)" % (float(heavy_flat["body_rest"]) - float(std_flat["body_rest"])))
 	_check(float(heavy_flat["leg_swing_deg"]) > 5.0 and float(std_flat["leg_swing_deg"]) > 5.0,
 		"walking: both variants swing their legs (Heavy %.1f deg, Standard %.1f deg)" % [heavy_flat["leg_swing_deg"], std_flat["leg_swing_deg"]])
 	_check(String(heavy_flat["branch"]).begins_with("clip_"), "walking: the Heavy mech is on the run clip (%s)" % heavy_flat["branch"])

@@ -3,8 +3,8 @@ extends Node
 ##
 ## Proves the data-driven variant layer without touching Standard behavior:
 ##  A. Standard parity: variant data reproduces production constants/pivots.
-##  B. Heavy: same JSON clip -> identical rotations, own rest, mounts follow.
-##  C. Extended: +20% limbs, same clip -> identical rotations, hand follows.
+##  B. Heavy: same JSON clip -> identical rotations, own rest (wider, at the shared height of ADR 0007),
+##     mounts follow.
 ##  D. Lifecycle: pre-tree variant rest survives live driver initialization.
 ##  E. Aux joint: unmapped joints idle rigidly while animation runs.
 
@@ -72,7 +72,6 @@ func _ready() -> void:
 
 	_test_standard_parity(scene)
 	await _test_heavy(scene)
-	await _test_extended(scene)
 	await _test_lifecycle(scene)
 	await _test_aux_joint(scene)
 
@@ -146,7 +145,8 @@ func _test_heavy(scene: PackedScene) -> void:
 	var jh := _joints(hvy_m)
 	# Rest differs per data.
 	_check(absf((jh["arm_left"] as Node3D).position.x + 1.30) < 0.0001, "heavy shoulders wider (-1.30)")
-	_check(absf((jh["leg_left"] as Node3D).position.y - 3.30) < 0.0001, "heavy hips raised (3.30)")
+	_check(absf((jh["leg_left"] as Node3D).position.y - 3.001) < 0.0001 and absf((jh["leg_left"] as Node3D).position.x + 0.72) < 0.0001,
+		"heavy hips at the shared height on a wider stance (-0.72, 3.001)")
 	# Same JSON clip -> identical rotations on every joint, own bases.
 	var clip: MechaJsonClip = MechaJsonClip.load_file(JSON_CLIP)
 	_check(clip.is_loaded(), "sprint JSON clip loads")
@@ -178,56 +178,10 @@ func _test_heavy(scene: PackedScene) -> void:
 	var sm := MechCollisionFit.measure(std_m)
 	_check(absf((col_h.shape as CapsuleShape3D).height - float(hm["height"])) < 0.05 and absf((col_h.shape as CapsuleShape3D).radius - float(hm["radius"])) < 0.05, "heavy capsule matches its fitted mesh")
 	_check(absf((col_s.shape as CapsuleShape3D).height - float(sm["height"])) < 0.05, "standard capsule matches its fitted mesh")
-	_check((col_h.shape as CapsuleShape3D).height > (col_s.shape as CapsuleShape3D).height, "heavy capsule is taller than standard")
+	_check(absf((col_h.shape as CapsuleShape3D).height - (col_s.shape as CapsuleShape3D).height) < 0.1, "heavy capsule stands as tall as standard (shared height)")
 	_check(absf(FrameVariantResolver.natural_speed_for(hvy_m) - 7.0) < 0.0001, "heavy natural_speed 7.0")
 	std_m.queue_free()
 	hvy_m.queue_free()
-	await get_tree().process_frame
-
-
-# --- C. Extended ---------------------------------------------------------------
-func _test_extended(scene: PackedScene) -> void:
-	var std_m: Node3D = scene.instantiate()
-	_freeze(std_m)
-	add_child(std_m)
-	_freeze(std_m)
-	var ext_m: Node3D = scene.instantiate()
-	FrameVariantResolver.apply_variant(ext_m, "extended")
-	_freeze(ext_m)
-	add_child(ext_m)
-	_freeze(ext_m)
-	await get_tree().process_frame
-	await get_tree().process_frame
-	var js := _joints(std_m)
-	var je := _joints(ext_m)
-	_check(absf((je["forearm_left"] as Node3D).position.y + 0.7661) < 0.0001, "extended forearm +20% (-0.7661)")
-	_check(absf((je["shin_left"] as Node3D).position.y + 1.608) < 0.0001, "extended shin +20% (-1.608)")
-	_check(absf(absf((je["arm_left"] as Node3D).position.x) - 1.1424) < 0.0001, "extended keeps standard width")
-	var clip: MechaJsonClip = MechaJsonClip.load_file(JSON_CLIP)
-	var w := WeaponPart.new()
-	var me = WeaponVisualFactory.mount_hand(ext_m, "left", w, "ExtHand")
-	_check((me as Node3D).position.is_equal_approx(Vector3(0, -0.864, 0)), "extended hand mount local == (0,-0.864,0)")
-	_check(((me as Node3D).get_parent() as Node3D).name == "ForearmLeft", "extended weapon stays pivot-parented (no root anchoring)")
-	for f in [5, 25, 43]:
-		clip.cursor = float(f)
-		clip.apply_to_joints(js, _bases(js))
-		clip.apply_to_joints(je, _bases(je))
-		await get_tree().process_frame
-		var same := true
-		for k in js:
-			if not ((js[k] as Node3D).rotation as Vector3).is_equal_approx((je[k] as Node3D).rotation):
-				same = false
-		_check(same, "extended frame %d: same clip -> identical rotations" % f)
-	# Mount world differs by construction: raised hips (+0.526 local) outweigh
-	# the longer arm (-0.272 local) -> 0.254 local, scaled once by the live
-	# root scale. The sprint pose adds a small rotational projection on top,
-	# which the tolerance absorbs.
-	var expected_world_delta := (0.526 - 0.272) * MechaScaleSystem.ROOT_SCALE
-	var std_w: Vector3 = (WeaponVisualFactory.mount_hand(std_m, "left", w, "ExtStd") as Node3D).global_position
-	var ext_w: Vector3 = (me as Node3D).global_position
-	_check(absf((ext_w.y - std_w.y) - expected_world_delta) < 0.08, "extended hand weapon offset by construction (+%.3f, got %.3f)" % [expected_world_delta, ext_w.y - std_w.y])
-	std_m.queue_free()
-	ext_m.queue_free()
 	await get_tree().process_frame
 
 
@@ -244,9 +198,12 @@ func _test_lifecycle(scene: PackedScene) -> void:
 	var h_arm: float = (hvy_m.get_node_or_null("ArmLeft") as Node3D).position.x
 	var s_leg: float = (std_m.get_node_or_null("LegLeft") as Node3D).position.y
 	var h_leg: float = (hvy_m.get_node_or_null("LegLeft") as Node3D).position.y
+	var s_hip_x: float = (std_m.get_node_or_null("LegLeft") as Node3D).position.x
+	var h_hip_x: float = (hvy_m.get_node_or_null("LegLeft") as Node3D).position.x
 	print("VARIANT lifecycle std arm=%.4f leg=%.4f | hvy arm=%.4f leg=%.4f" % [s_arm, s_leg, h_arm, h_leg])
 	_check(absf(h_arm + 1.30) < 0.001, "heavy shoulder rest intact after 90 live frames")
-	_check(absf((h_leg - s_leg) - 0.299) < 0.06, "heavy leg keeps +0.299 differential (no pullback to standard)")
+	_check(absf(h_leg - s_leg) < 0.06 and absf((h_hip_x - s_hip_x) + 0.0816) < 0.02,
+		"heavy hip keeps its wider stance at the shared height (no pullback to standard)")
 	_check(absf(h_arm - (s_arm - 0.1576)) < 0.02, "heavy arm keeps width differential under live drivers")
 	# Drivers actually ran (not a frozen null test): idle posture rotates limbs.
 	var moved := ((hvy_m.get_node_or_null("ArmLeft") as Node3D).rotation as Vector3).length() > 0.01

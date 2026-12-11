@@ -19,7 +19,6 @@ extends RefCounted
 
 const STANDARD_ID := "standard"
 const HEAVY_ID := "heavy"
-const EXTENDED_ID := "extended"
 ## Valkyrion: apex type inside the Valkren family (family "valkren", type "valkyrion").
 ## Its rest pose is NOT designed yet, so it reuses STANDARD_REST and is marked
 ## rest_status "placeholder". Replace its sockets when the numbers exist.
@@ -54,24 +53,16 @@ const LEG_UNIT_SOCKETS_STANDARD := {
 	"Socket_Hip_R": Vector3(0.6384, 3.001, 0),
 }
 
-## Heavy legs: taller hips and a wider stance. The pelvis block sits between the hips (on its flanks
-## at 3.30). A waist column rises from the pelvis to the waist socket (4.04), where the body turns;
-## the body's lowest geometry sits about 0.43 under its waist, so the waist is high enough to keep the
-## torso clear of the hip joints (heavy_leg_unit.glb).
+## Heavy legs: a wider stance on the shared joint layout (ADR 0007): hips and waist at the Standard
+## height. The body clears the hip joints by its own shape (heavy_leg_unit.glb, heavy_body_frame.glb).
 const LEG_UNIT_SOCKETS_HEAVY := {
-	"Socket_Waist": Vector3(0, 4.04, 0),
-	"Socket_Hip_L": Vector3(-0.72, 3.30, 0),
-	"Socket_Hip_R": Vector3(0.72, 3.30, 0),
+	"Socket_Waist": Vector3(0, 3.001, 0),
+	"Socket_Hip_L": Vector3(-0.72, 3.001, 0),
+	"Socket_Hip_R": Vector3(0.72, 3.001, 0),
 }
 
-## Extended legs: Standard stance width, hips raised for +20% segments.
-const LEG_UNIT_SOCKETS_EXTENDED := {
-	"Socket_Waist": Vector3(0, 3.527, 0),
-	"Socket_Hip_L": Vector3(-0.6384, 3.527, 0),
-	"Socket_Hip_R": Vector3(0.6384, 3.527, 0),
-}
-
-## Joints inside the limb parts (elbow, knee, ankle).
+## Joints inside the limb parts (elbow, knee, ankle). Every frame shares them (ADR 0007): frames differ in
+## thickness and shape, never in limb length, so the same clips give the same pose on every frame.
 const LIMB_JOINTS_STANDARD := {
 	"ArmLeft/ForearmLeft": Vector3(0, -0.6384, 0),
 	"ArmRight/ForearmRight": Vector3(0, -0.6384, 0),
@@ -79,27 +70,6 @@ const LIMB_JOINTS_STANDARD := {
 	"LegRight/ShinRight": Vector3(0, -1.34, 0),
 	"LegLeft/ShinLeft/FootLeft": Vector3(0, -1.291, 0),
 	"LegRight/ShinRight/FootRight": Vector3(0, -1.291, 0),
-}
-
-## Heavy: +~14% limbs; feet still plant at the Standard ankle height
-## (local ankle 0.37: 3.30 - 1.51 - 1.42 == 3.001 - 1.34 - 1.291).
-const LIMB_JOINTS_HEAVY := {
-	"ArmLeft/ForearmLeft": Vector3(0, -0.72, 0),
-	"ArmRight/ForearmRight": Vector3(0, -0.72, 0),
-	"LegLeft/ShinLeft": Vector3(0, -1.51, 0),
-	"LegRight/ShinRight": Vector3(0, -1.51, 0),
-	"LegLeft/ShinLeft/FootLeft": Vector3(0, -1.42, 0),
-	"LegRight/ShinRight/FootRight": Vector3(0, -1.42, 0),
-}
-
-## Extended: +20% limb segments (3.527 - 1.608 - 1.5492 == 0.3698).
-const LIMB_JOINTS_EXTENDED := {
-	"ArmLeft/ForearmLeft": Vector3(0, -0.7661, 0),
-	"ArmRight/ForearmRight": Vector3(0, -0.7661, 0),
-	"LegLeft/ShinLeft": Vector3(0, -1.608, 0),
-	"LegRight/ShinRight": Vector3(0, -1.608, 0),
-	"LegLeft/ShinLeft/FootLeft": Vector3(0, -1.5492, 0),
-	"LegRight/ShinRight/FootRight": Vector3(0, -1.5492, 0),
 }
 
 ## Skinned full-body model per catalog frame type (frame_catalog entries' "type" field). A mech whose
@@ -115,6 +85,22 @@ static func skinned_model_for_frame_type(frame_type: String) -> String:
 	return String(SKINNED_MODEL_BY_FRAME_TYPE.get(frame_type, ""))
 
 
+## Thickness ladder (frame shapes design 4.2): how much thicker than Standard a frame type's members are,
+## in width and depth only (never in length), from its catalog weight. The model hand scales with it too.
+const THICKNESS_BY_FRAME_TYPE := {
+	"Pre-Cog Frame": 0.70,
+	"Standard Frame": 1.0,
+	"Valkyrion Frame": 1.0,
+	"Medium Frame": 1.2,
+	"High-Mobility": 1.2,
+	"Heavy Frame": 1.45,
+}
+
+
+static func thickness_for_frame_type(frame_type: String) -> float:
+	return float(THICKNESS_BY_FRAME_TYPE.get(frame_type, 1.0))
+
+
 ## ---------------------------------------------------------------------------
 ## REST TABLES — pivot node path -> local rest position. DERIVED from the
 ## sockets above by MechSocketLayout.compose_rest; never edit them directly.
@@ -125,11 +111,7 @@ static var STANDARD_REST: Dictionary = _frozen(MechSocketLayout.compose_rest(
 	BODY_SOCKETS_STANDARD, LEG_UNIT_SOCKETS_STANDARD, LIMB_JOINTS_STANDARD))
 
 static var HEAVY_REST: Dictionary = _frozen(MechSocketLayout.compose_rest(
-	BODY_SOCKETS_HEAVY, LEG_UNIT_SOCKETS_HEAVY, LIMB_JOINTS_HEAVY))
-
-## Extended: same body (and joint widths) as Standard, longer legs and arms.
-static var EXTENDED_REST: Dictionary = _frozen(MechSocketLayout.compose_rest(
-	BODY_SOCKETS_STANDARD, LEG_UNIT_SOCKETS_EXTENDED, LIMB_JOINTS_EXTENDED))
+	BODY_SOCKETS_HEAVY, LEG_UNIT_SOCKETS_HEAVY, LIMB_JOINTS_STANDARD))
 
 static var VALKYRION_REST: Dictionary = STANDARD_REST
 
@@ -142,6 +124,13 @@ static func _frozen(d: Dictionary) -> Dictionary:
 ## Frame models that carry their own socket empties (Socket_*, ADR 0006 phase 2). A frame type listed here
 ## reads its sockets from that model; a model missing a required socket falls back to the table.
 const BODY_MODEL_BY_FRAME_TYPE := {"Heavy Frame": "res://assets/models/frames/heavy_body_frame.glb"}
+
+
+## True when the body frame type is drawn by its own frame model (no procedural chassis, no head frame).
+static func has_body_model(frame_type: String) -> bool:
+	return BODY_MODEL_BY_FRAME_TYPE.has(frame_type)
+
+
 ## Leg unit model per leg frame type: its pelvis, hip and waist sockets come from the model.
 const LEG_UNIT_MODEL_BY_FRAME_TYPE := {
 	"Heavy Frame": "res://assets/models/frames/heavy_leg_unit.glb",
@@ -169,9 +158,10 @@ static func sockets_from_model(path: String, required: Array[String]) -> Diction
 	return out
 
 
-## Hatch travel (metres, cockpit local) of a body frame model whose hatch must clear a tall opening. Models not
-## listed keep the Standard travel (PartMeshManager.HATCH_OPEN_POS).
-const HATCH_TRAVEL_BY_MODEL := {"res://assets/models/frames/heavy_body_frame.glb": Vector3(0.0, -0.536, -0.149)}
+## Hatch travel (Body/FrameMesh container units) of a body frame model whose hatch must clear a tall opening:
+## opened (with PartMeshManager.HATCH_OPEN_ROT), the hatch's top drops below where its bottom was, and it
+## clears the core's front plate. Models not listed keep the Standard travel (PartMeshManager.HATCH_OPEN_POS).
+const HATCH_TRAVEL_BY_MODEL := {"res://assets/models/frames/heavy_body_frame.glb": Vector3(0.0, -0.60, -0.16)}
 
 
 static func hatch_travel_for_model(path: String, standard: Vector3) -> Vector3:
@@ -185,10 +175,6 @@ static func hatch_travel_for_model(path: String, standard: Vector3) -> Vector3:
 const HEAVY_FRAME_TYPE := "Heavy Frame"
 
 
-## ADR 0006 phase 2: the socket tables the worn frames call for. Body: Heavy body frame = Heavy body
-## sockets. Legs: one leg-unit table for the whole mech; if either leg is Heavy both legs use the Heavy
-## table, so the feet stay on the ground (a shorter leg under a taller hip would float). Arms: each
-## arm's own Heavy limb table. Missing or non-Heavy frames give the Standard tables.
 ## The leg unit model for these leg frames (the first leg type that has one), or "" for pivot legs.
 static func leg_unit_model_for(leg_types: Array) -> String:
 	for t in leg_types:
@@ -197,19 +183,16 @@ static func leg_unit_model_for(leg_types: Array) -> String:
 	return ""
 
 
-static func sockets_for_frames(body_type: String, leg_types: Array, arm_left_type: String, arm_right_type: String) -> Dictionary:
+## ADR 0006 phase 2 on the shared joint layout (ADR 0007): the socket tables the worn frames call for. Body: a
+## body frame model's own sockets, else its type's table. Legs: one leg unit for the whole mech; if either
+## leg is Heavy both legs use the Heavy leg unit. Every vertical value comes from the layout
+## (conform_to_layout); frames only choose their horizontal spans (shoulder and hip x). Limb joints are the
+## same for every frame, so the arm types do not change them.
+static func sockets_for_frames(body_type: String, leg_types: Array, _arm_left_type: String, _arm_right_type: String) -> Dictionary:
 	var heavy_legs := false
 	for t in leg_types:
 		if String(t) == HEAVY_FRAME_TYPE:
 			heavy_legs = true
-	var limb: Dictionary = LIMB_JOINTS_STANDARD.duplicate()
-	if heavy_legs:
-		for key in ["LegLeft/ShinLeft", "LegRight/ShinRight", "LegLeft/ShinLeft/FootLeft", "LegRight/ShinRight/FootRight"]:
-			limb[key] = LIMB_JOINTS_HEAVY[key]
-	if arm_left_type == HEAVY_FRAME_TYPE:
-		limb["ArmLeft/ForearmLeft"] = LIMB_JOINTS_HEAVY["ArmLeft/ForearmLeft"]
-	if arm_right_type == HEAVY_FRAME_TYPE:
-		limb["ArmRight/ForearmRight"] = LIMB_JOINTS_HEAVY["ArmRight/ForearmRight"]
 	var body_sockets: Dictionary = BODY_SOCKETS_HEAVY if body_type == HEAVY_FRAME_TYPE else BODY_SOCKETS_STANDARD
 	if BODY_MODEL_BY_FRAME_TYPE.has(body_type):
 		var from_body := sockets_from_model(String(BODY_MODEL_BY_FRAME_TYPE[body_type]), MechSocketLayout.BODY_REQUIRED)
@@ -221,7 +204,26 @@ static func sockets_for_frames(body_type: String, leg_types: Array, arm_left_typ
 		var from_legs := sockets_from_model(leg_model, MechSocketLayout.LEG_UNIT_REQUIRED)
 		if not from_legs.is_empty():
 			leg_sockets = from_legs
-	return {"body": body_sockets, "legs": leg_sockets, "limb": limb}
+	return {
+		"body": conform_to_layout(body_sockets, BODY_SOCKETS_STANDARD),
+		"legs": conform_to_layout(leg_sockets, LEG_UNIT_SOCKETS_STANDARD),
+		"limb": LIMB_JOINTS_STANDARD,
+	}
+
+
+## The sockets on the shared joint layout (ADR 0007): each socket keeps its own x (the frame's width) and takes
+## y and z from `layout` (BODY_SOCKETS_STANDARD or LEG_UNIT_SOCKETS_STANDARD). Sockets the layout does not
+## name are kept as they are.
+static func conform_to_layout(sockets: Dictionary, layout: Dictionary) -> Dictionary:
+	var out := {}
+	for k in sockets:
+		var p: Vector3 = sockets[k]
+		if layout.has(k):
+			var l: Vector3 = layout[k]
+			out[k] = Vector3(p.x, l.y, l.z)
+		else:
+			out[k] = p
+	return out
 
 
 ## Socket sets per variant: {"body": BODY_SOCKETS_*, "legs": LEG_UNIT_SOCKETS_*}.
@@ -229,8 +231,6 @@ static func sockets_for(vid: String) -> Dictionary:
 	match String(vid):
 		HEAVY_ID:
 			return {"body": BODY_SOCKETS_HEAVY, "legs": LEG_UNIT_SOCKETS_HEAVY}
-		EXTENDED_ID:
-			return {"body": BODY_SOCKETS_STANDARD, "legs": LEG_UNIT_SOCKETS_EXTENDED}
 		_:
 			return {"body": BODY_SOCKETS_STANDARD, "legs": LEG_UNIT_SOCKETS_STANDARD}
 
@@ -261,13 +261,6 @@ static func _variant_base(vid: String) -> Dictionary:
 				{"natural_speed": 7.0, "bob_scale": 1.15, "lift_scale": 1.2},
 				{"spacing": 0.45, "ray_height": 2.6, "ray_length": 3.6},
 				{"capsule_h": 5.65, "capsule_r": 0.96, "head_collar": Vector3(0, 0.536, -0.16)})
-		EXTENDED_ID:
-			return _variant(EXTENDED_ID, "Extended Frame",
-				EXTENDED_REST,
-				{"hand": Vector3(0, -0.864, 0), "shoulder": Vector3(0, 0.25, 0)},
-				{"natural_speed": 9.5, "bob_scale": 1.1, "lift_scale": 1.1},
-				{"spacing": 0.40, "ray_height": 2.7, "ray_length": 3.6},
-				{"capsule_h": 6.10, "capsule_r": 0.96, "head_collar": Vector3(0, 0.536, -0.16)})
 		VALKYRION_ID:
 			var vk := _variant(VALKYRION_ID, "Valkyrion Frame",
 				VALKYRION_REST,
@@ -295,4 +288,4 @@ static func repair_supply_multiplier(vid: String) -> float:
 
 
 static func variant_ids() -> Array[String]:
-	return [STANDARD_ID, HEAVY_ID, EXTENDED_ID, VALKYRION_ID]
+	return [STANDARD_ID, HEAVY_ID, VALKYRION_ID]

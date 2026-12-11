@@ -187,7 +187,7 @@ func _test_mirror(pmm: Node) -> void:
 
 # --- 5. variants carry the same structure --------------------------------------------------
 func _test_variants() -> void:
-	for vid in ["heavy", "extended"]:
+	for vid in ["heavy"]:
 		var holder := _build_arms(vid)
 		var mech: Node3D = holder[0]
 		var pmm = mech.get_node_or_null("PartMeshManager")

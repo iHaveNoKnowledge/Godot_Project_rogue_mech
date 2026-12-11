@@ -5,10 +5,14 @@ extends Node
 ##     and the Standard procedural arm still builds the same hand.
 ##  3. A swing never hides a pivot-drawn mech: sockets and frame meshes stay, the skinned rig stays
 ##     hidden and the arm pivot carries the clip pose.
-##  4. Pelvis (Leg Unit): waist socket on top (4.04), hip sockets on its flanks (3.30). When the legs
-##     turn away from the body, the pelvis turns with them and the hips stay on its sockets.
+##  4. Pelvis (Leg Unit): waist and hip sockets on the shared joint layout (3.001, ADR 0007), the hips on its
+##     flanks (x 0.72); the torso clears the hip joints by its own shape. When the legs turn away from the
+##     body, the pelvis turns with them and the hips stay on its sockets.
 
 const MechaActionAnimatorScript := preload("res://scripts/mecha/mecha_action_animator.gd")
+## Horizontal reach (mech-local metres) around a hip joint inside which the torso must stay above the joint:
+## the hip ball (0.2) and the thigh's hip housing around it.
+const HIP_REACH := 0.4
 
 var _fails := 0
 var _checks := 0
@@ -49,25 +53,33 @@ func _ready() -> void:
 	# 4. Pelvis sockets.
 	var waist := mecha.get_node("LegUnit/Socket_Waist") as Node3D
 	var hip_l := mecha.get_node("LegUnit/Socket_Hip_L") as Node3D
-	_check(absf(waist.position.y - 4.04) < 0.005 and absf(hip_l.position.y - 3.30) < 0.005,
-		"pelvis: waist socket on top (%.2f), hips on its flanks (%.2f)" % [waist.position.y, hip_l.position.y])
+	_check(absf(waist.position.y - 3.001) < 0.005 and absf(hip_l.position.y - 3.001) < 0.005 and absf(hip_l.position.x + 0.72) < 0.005,
+		"pelvis: waist socket (%.3f) and hips on its flanks (%.3f, x %.2f) at the shared height" % [waist.position.y, hip_l.position.y, hip_l.position.x])
 	# The rest height comes from the waist socket; standing, the grounding lowers the whole pelvis from it.
-	_check(absf((mecha.get_node("MechaAnimation").get("_original_body_pos") as Vector3).y - 4.88) < 0.005,
-		"the body's rest rides the waist socket (4.88)")
-	# The torso's lowest geometry (mech-local) clears the hip joints' tops (hip height + 0.2 ball radius).
+	_check(absf((mecha.get_node("MechaAnimation").get("_original_body_pos") as Vector3).y - 3.841) < 0.005,
+		"the body's rest rides the waist socket (3.841)")
+	# The torso's lowest geometry over the hip joints (mech-local) clears the hip joints' tops (hip height +
+	# 0.2 ball radius). On the shared layout the body sits just above the hips, so this is measured on the
+	# torso's vertices within HIP_REACH of a hip joint (not its bounding box, and not the hatch hanging open in
+	# front of the mech).
 	var inv := mecha.global_transform.affine_inverse()
+	var hips: Array = []
+	for h in [hip_l, mecha.get_node("LegUnit/Socket_Hip_R") as Node3D]:
+		hips.append(inv * (h as Node3D).global_position)
 	var body_low := INF
 	for mi in mecha.get_node("Body/FrameMesh").find_children("*", "MeshInstance3D", true, false):
 		var mesh := mi as MeshInstance3D
-		if not mesh.is_visible_in_tree():
+		if not mesh.is_visible_in_tree() or mesh.mesh == null:
 			continue
-		var box := mesh.get_aabb()
-		for k in 8:
-			var c: Vector3 = box.position + box.size * Vector3(k & 1, (k >> 1) & 1, (k >> 2) & 1)
-			body_low = minf(body_low, (inv * (mesh.global_transform * c)).y )
+		var xf: Transform3D = inv * mesh.global_transform
+		for v in mesh.mesh.get_faces():
+			var p: Vector3 = xf * v
+			for hp in hips:
+				if Vector2(p.x - (hp as Vector3).x, p.z - (hp as Vector3).z).length() <= HIP_REACH:
+					body_low = minf(body_low, p.y)
 	# Measured where the hip joint is now (the grounding moves the hips and the torso together).
 	var hip_top: float = (inv * hip_l.global_position).y + 0.2
-	_check(body_low > hip_top, "the torso clears the hip joints (lowest %.3f, hip top %.3f)" % [body_low, hip_top])
+	_check(body_low > hip_top, "the torso clears the hip joints (lowest over the hips %.3f, hip top %.3f)" % [body_low, hip_top])
 
 	# 2a. Heavy hands.
 	var hand := mecha.get_node_or_null("ArmLeft/ForearmLeft/FrameMesh/ManipulatorHand") as Node3D

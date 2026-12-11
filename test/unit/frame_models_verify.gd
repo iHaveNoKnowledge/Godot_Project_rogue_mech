@@ -2,10 +2,11 @@ extends Node
 ## FRAME MODELS VERIFY — the Heavy frame models (assets/models/frames) carry the sockets the leg frames and body
 ## use, and the body is built to seat the pilot.
 ##  1. The body model carries every body socket; the leg unit carries every leg-unit socket.
-##  2. Socket positions read from the models equal the Heavy tables (the model conforms to the layout).
+##  2. Socket positions read from the models equal the Heavy tables (the shared joint layout of ADR 0007 with
+##     the Heavy shoulder and hip spans).
 ##  3. sockets_for_frames("Heavy Frame", heavy legs) reads from the models.
-##  4. Seat: the body is at least 2.4 m wide (with pauldrons) and the cockpit tub's eight corners lie in
-##     the cockpit cavity, not in the armour (ray parity on the body mesh).
+##  4. Seat: the body is at least 2.4 m wide (across its shoulder sockets) and the cockpit tub's eight corners
+##     lie in the cockpit cavity, not in the body's members (ray parity on the body shell, tub_shell).
 ##  5. A model missing a required socket falls back (sockets_from_model returns nothing).
 
 const BODY_PATH := "res://assets/models/frames/heavy_body_frame.glb"
@@ -47,7 +48,7 @@ func _ready() -> void:
 	var root := packed.instantiate() as Node3D
 	var mesh_node: MeshInstance3D = null
 	for c in root.find_children("*", "MeshInstance3D", true, false):
-		if String(c.name).begins_with("Heavy_Body"):
+		if String(c.name) == "tub_shell":
 			mesh_node = c as MeshInstance3D
 	_check(mesh_node != null, "body mesh is present")
 	if mesh_node == null:

@@ -3,8 +3,10 @@ extends Node
 ##  1. A Heavy body frame draws its shell as the cockpit (Body/FrameMesh/CockpitTub), with a dark frame material.
 ##  2. Heavy legs draw the leg unit (pelvis and hip plates) under LegUnit.
 ##  3. Standard legs remove the leg unit model again.
-##  4. The Heavy shell is wide enough for the seat (2.82 m with pauldrons) and the mech stands at the Heavy height.
-##  5. The Heavy cockpit has a hatch that opens forward and down and closes back over the opening.
+##  4. The Heavy body is wide (2.4 m across its shoulder sockets, 2.8 m with the shoulder drums its arms carry)
+##     and the mech stands at the shared height (ADR 0007).
+##  5. The Heavy cockpit has a hatch that opens forward and down clear of its opening (its top drops below where
+##     its bottom was) and closes back over the opening.
 ##  6. Heavy arms draw an upper arm from the shoulder and a forearm from the elbow.
 
 var _fails := 0
@@ -46,32 +48,49 @@ func _ready() -> void:
 			local_min_y = minf(local_min_y, m.y)
 			local_max_y = maxf(local_max_y, m.y)
 		var shoulder_y := (inv * (mecha.get_node("ArmLeft") as Node3D).global_position).y
-		_check(local_min_y < shoulder_y - 0.6 and local_max_y < shoulder_y + 0.35,
+		# The shoulder drum rides on the upper arm, so the piece reaches a little above the shoulder joint.
+		_check(local_min_y < shoulder_y - 0.6 and local_max_y < shoulder_y + 0.40,
 			"the Heavy upper arm hangs from the shoulder (y %.2f..%.2f, shoulder %.2f)" % [local_min_y, local_max_y, shoulder_y])
 	var tub := mecha.get_node_or_null("Body/FrameMesh/CockpitTub")
 	var shell: MeshInstance3D = null
 	if tub != null:
 		for c in tub.find_children("*", "MeshInstance3D", true, false):
-			if String(c.name) == "Heavy_Body":
+			if String(c.name) == "tub_shell":
 				shell = c as MeshInstance3D
 	_check(shell != null, "Heavy body frame draws its shell as the cockpit")
 	if shell != null:
 		var mat := shell.get_active_material(0)
-		_check(mat != null and String(mat.resource_name) == "HeavyFrame_Gunmetal", "the shell carries the frame's gunmetal material from its model")
-		_check(shell.get_aabb().size.x * MechaScaleSystem.WORLD_SCALE >= 2.8, "the shell is 2.8 m across in mecha units with pauldrons (%.2f)" % (shell.get_aabb().size.x * MechaScaleSystem.WORLD_SCALE))
+		_check(mat != null and String(mat.resource_name) == "FrameBuild_Gunmetal", "the shell carries the frame's gunmetal material from its model")
+		_check(shell.get_aabb().size.x * MechaScaleSystem.WORLD_SCALE >= 2.4, "the shell is 2.4 m across in mecha units (%.2f)" % (shell.get_aabb().size.x * MechaScaleSystem.WORLD_SCALE))
+	var span := 0.0
+	var inv_m: Transform3D = mecha.global_transform.affine_inverse()
+	for path in ["ArmLeft/FrameMesh/arm_upper_L", "ArmRight/FrameMesh/arm_upper_R"]:
+		var piece := mecha.get_node_or_null(path) as MeshInstance3D
+		if piece == null:
+			continue
+		var b: AABB = piece.get_aabb()
+		for i in 8:
+			var corner: Vector3 = b.position + b.size * Vector3(i & 1, (i >> 1) & 1, (i >> 2) & 1)
+			span = maxf(span, absf((inv_m * (piece.global_transform * corner)).x))
+	_check(span * 2.0 >= 2.8, "the shoulders are 2.8 m across with the arms' shoulder drums (%.2f)" % (span * 2.0))
 	# Cockpit: the chest plate is the hatch. It opens forward and down, and closes back over the opening.
 	var hatch := mecha.get_node_or_null("Body/FrameMesh/SlidingCarriage") as Node3D
 	_check(hatch != null, "the Heavy cockpit has a hatch (SlidingCarriage)")
 	if hatch != null:
+		mecha.get_node("PartMeshManager").call("set_cockpit_open", false, false)
+		var closed_box := _local_box(hatch, hatch.get_parent() as Node3D)
 		mecha.get_node("PartMeshManager").call("set_cockpit_open", true, false)
 		var open_p := hatch.position
-		_check(open_p.distance_to(Vector3(0.0, -0.536, -0.149)) < 0.01, "the hatch slides clear of the opening, down and forward (%s)" % str(open_p))
+		var open_box := _local_box(hatch, hatch.get_parent() as Node3D)
+		var travel := FrameVariantData.hatch_travel_for_model("res://assets/models/frames/heavy_body_frame.glb", Vector3.ZERO)
+		_check(open_p.distance_to(travel) < 0.01 and open_p.y < 0.0 and open_p.z < 0.0, "the hatch slides down and forward by the model's travel (%s)" % str(open_p))
+		_check(open_box.end.y <= closed_box.position.y, "the open hatch clears its opening (top %.3f, closed bottom %.3f)" % [open_box.end.y, closed_box.position.y])
 		mecha.get_node("PartMeshManager").call("set_cockpit_open", false, false)
 		_check(hatch.position.length() < 0.01, "the hatch closes back over the opening")
-	_check(mecha.get_node_or_null("Body/FrameMesh/CockpitTub/Heavy_Body") != null, "the cockpit tub holds the Heavy shell")
+	_check(mecha.get_node_or_null("Body/FrameMesh/CockpitTub/tub_shell") != null, "the cockpit tub holds the Heavy shell")
 	var unit := mecha.get_node_or_null("LegUnit/LegUnitModel")
 	_check(unit != null and unit.find_child("leg_pelvis", true, false) != null, "Heavy legs draw the leg unit (pelvis)")
-	_check(absf((mecha.get_node("Body") as Node3D).position.y - 4.88) < 0.005, "Heavy body and legs stand at 4.88")
+	_check(absf((mecha.get_node("Body") as Node3D).position.y - 3.841) < 0.005, "Heavy body and legs stand at the shared 3.841")
 
 	_dress(pmm, "frame_body_01", "frame_leg_left_01", "frame_arm_left_01", "frame_arm_right_01")
 	await get_tree().process_frame
@@ -80,6 +99,27 @@ func _ready() -> void:
 
 	print("IN_GAME SUMMARY: %d checks, %d failures" % [_checks, _fails])
 	get_tree().quit(0 if _fails == 0 else 1)
+
+
+## Bounding box of the meshes under `node`, in `space` (the hatch's container, so open and closed compare).
+func _local_box(node: Node3D, space: Node3D) -> AABB:
+	var inv := space.global_transform.affine_inverse()
+	var box := AABB()
+	var first := true
+	var meshes: Array = node.find_children("*", "MeshInstance3D", true, false)
+	if node is MeshInstance3D:
+		meshes.append(node)
+	for m in meshes:
+		var mi := m as MeshInstance3D
+		var b := mi.get_aabb()
+		for i in 8:
+			var p: Vector3 = inv * (mi.global_transform * (b.position + b.size * Vector3(i & 1, (i >> 1) & 1, (i >> 2) & 1)))
+			if first:
+				box = AABB(p, Vector3.ZERO)
+				first = false
+			else:
+				box = box.expand(p)
+	return box
 
 
 func _dress(pmm: Node, body_id: String, leg_id: String, arm_l_id: String, arm_r_id: String) -> void:

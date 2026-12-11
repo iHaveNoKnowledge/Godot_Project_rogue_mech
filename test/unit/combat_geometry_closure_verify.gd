@@ -8,7 +8,7 @@ extends Node
 ##     per variant (reach grows only by measured arm delta; lunge shrinks).
 ##  C. Capsule per variant; hitbox sphere intentionally invariant (gameplay
 ##     abstraction, documented).
-##  D. Enemy/ally dummies resolve heavy/extended through the same resolver
+##  D. Enemy/ally dummies resolve heavy through the same resolver
 ##     (no duplicated tables); Standard dummies byte-unchanged.
 
 const STOCK := {
@@ -71,17 +71,15 @@ func _ready() -> void:
 func _test_muzzle_fallback() -> void:
 	var std_m := _variant_mech("standard")
 	var hvy_m := _variant_mech("heavy")
-	var ext_m := _variant_mech("extended")
 	await get_tree().process_frame
 	# Standard reproduces the legacy design points exactly.
 	_check(FrameVariantResolver.hand_fallback_for(std_m, "left").distance_to(Vector3(-0.65, 1.4, -1.1)) < 0.001, "standard hand fallback == legacy (-0.65,1.4,-1.1)")
 	_check(FrameVariantResolver.hand_fallback_for(std_m, "right").distance_to(Vector3(0.65, 1.4, -1.1)) < 0.001, "standard hand fallback mirrored")
 	_check(FrameVariantResolver.shoulder_fallback_for(std_m, "left").distance_to(Vector3(-1.1424, 4.511, 0)) < 0.0001, "standard shoulder fallback == SHOULDER_LEFT_POS")
-	# Heavy / Extended derive from variant rest (independently computed values).
-	_check(FrameVariantResolver.hand_fallback_for(hvy_m, "left").distance_to(Vector3(-0.7397, 1.5395, -1.1)) < 0.002, "heavy hand fallback derived (%.4f)" % FrameVariantResolver.hand_fallback_for(hvy_m, "left").x)
-	_check(FrameVariantResolver.shoulder_fallback_for(hvy_m, "left").distance_to(Vector3(-1.30, 4.86, 0)) < 0.0001, "heavy shoulder fallback == arm rest + mount")
-	_check(FrameVariantResolver.hand_fallback_for(ext_m, "left").distance_to(Vector3(-0.65, 1.6453, -1.1)) < 0.002, "extended hand fallback derived")
-	_check(FrameVariantResolver.shoulder_fallback_for(ext_m, "right").distance_to(Vector3(1.1424, 5.037, 0)) < 0.0001, "extended shoulder fallback == arm rest + mount")
+	# Heavy derives from variant rest (independently computed values).
+	# Heavy stands on the shared joint layout (ADR 0007): its hips and shoulders are at the Standard heights.
+	_check(FrameVariantResolver.hand_fallback_for(hvy_m, "left").distance_to(Vector3(-0.7397, 1.4, -1.1)) < 0.002, "heavy hand fallback derived (%.4f)" % FrameVariantResolver.hand_fallback_for(hvy_m, "left").x)
+	_check(FrameVariantResolver.shoulder_fallback_for(hvy_m, "left").distance_to(Vector3(-1.30, 4.561, 0)) < 0.0001, "heavy shoulder fallback == arm rest + mount")
 	# Mounted visual muzzle stays authoritative (model marker, not fallback).
 	var rifle: WeaponPart = load(STOCK["rifle"])
 	var mount = WeaponVisualFactory.mount_hand(std_m, "right", rifle, "GeoRifle")
@@ -89,7 +87,7 @@ func _test_muzzle_fallback() -> void:
 	_check(muzzle != null, "mounted rifle exposes model muzzle marker")
 	if muzzle != null:
 		_check((muzzle as Node3D).global_position.distance_to(FrameVariantResolver.hand_fallback_for(std_m, "right")) > 0.5, "mounted muzzle != fallback (marker authoritative)")
-	for m in [std_m, hvy_m, ext_m]:
+	for m in [std_m, hvy_m]:
 		(m as Node3D).queue_free()
 	await get_tree().process_frame
 
@@ -135,7 +133,7 @@ func _test_melee_invariant() -> void:
 	# Per variant, through REAL manager nodes parented to variant mechs
 	# (same pattern as melee_sync_verify; process-local side effects only):
 	# range == lunge + reach, with reach grown only by measured arm delta.
-	for vid in ["standard", "heavy", "extended"]:
+	for vid in ["standard", "heavy"]:
 		var mech := _variant_mech(vid)
 		var wmn = Node3D.new()
 		wmn.set_script(load("res://scripts/mecha/weapon_manager.gd"))
@@ -159,7 +157,7 @@ func _test_melee_invariant() -> void:
 # --- C. collision envelope -----------------------------------------------------------------
 func _test_collision_envelope() -> void:
 	var shapes := {}
-	for vid in ["standard", "heavy", "extended"]:
+	for vid in ["standard", "heavy"]:
 		var mech := _variant_mech(vid)
 		for i in 3:
 			await get_tree().process_frame
@@ -178,7 +176,7 @@ func _test_collision_envelope() -> void:
 		_check(hb != null and hb.shape is SphereShape3D and absf((hb.shape as SphereShape3D).radius - 2.688) < 0.0001, vid + " hitbox sphere r=2.688 unchanged")
 		mech.queue_free()
 		await get_tree().process_frame
-	_check(shapes.get("standard") != shapes.get("heavy") and shapes.get("heavy") != shapes.get("extended"), "capsule shapes duplicated per instance (no shared-subresource leak)")
+	_check(shapes.get("standard") != shapes.get("heavy"), "capsule shapes duplicated per instance (no shared-subresource leak)")
 
 
 # --- D. enemy / ally dummy geometry ----------------------------------------------------------------
@@ -197,7 +195,7 @@ func _dummy_variant_probe(scene_path: String, kind: String) -> void:
 	_check((arm_s as Vector3).is_equal_approx(Vector3(-1.1424, 4.261, 0)), kind + " standard ArmLeft untouched (-1.1424,4.261,0)")
 	std_d.queue_free()
 	await get_tree().process_frame
-	for vid in ["heavy", "extended"]:
+	for vid in ["heavy"]:
 		var d: Node3D = scene.instantiate()
 		d.set("frame_variant", vid)
 		add_child(d)
@@ -227,7 +225,7 @@ func _ally_variant_probe() -> void:
 	_check((arm_s as Vector3).is_equal_approx(Vector3(-1.14, 3.444, 0)), "ally standard ArmLeft keeps tscn placeholder (-1.14,3.444,0)")
 	std_a.queue_free()
 	await get_tree().process_frame
-	for vid in ["heavy", "extended"]:
+	for vid in ["heavy"]:
 		var a: Node3D = scene.instantiate()
 		a.set("template_id", "ally_gm")
 		a.set("frame_variant", vid)

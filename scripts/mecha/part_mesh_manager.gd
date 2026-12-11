@@ -421,8 +421,13 @@ func initialize_slot(slot_name: String, part: ArmorPart, apply_player_damage: bo
 	# A frame model (catalog model_path) defines the arm's inner frame: upper arm on the shoulder, forearm
 	# on the elbow. Geometry stays in container units (no counter-scale), like the body frame model.
 	var arm_model := _frame_model_path(frame_data)
-	if (slot_name == "arm_left" or slot_name == "arm_right") and arm_model != "" and frame_mesh_lower != null:
-		frame_ok = _attach_frame_model(frame_mesh, frame_mesh_lower, arm_model, slot_name)
+	if slot_name == "head" and FrameVariantData.has_body_model(frame_type_of(frame_data)):
+		# The head is part of the body (ADR 0001). A body frame model has its camera built in, so the head
+		# draws no frame; the Head pivot stays as the camera and aim anchor.
+		frame_ok = true
+	elif (slot_name == "arm_left" or slot_name == "arm_right") and arm_model != "" and frame_mesh_lower != null:
+		frame_ok = _attach_frame_model(frame_mesh, frame_mesh_lower, arm_model, slot_name, null,
+			FrameVariantData.thickness_for_frame_type(frame_type_of(frame_data)))
 	elif slot_name.begins_with("leg_") and arm_model != "" and frame_mesh_lower != null and frame_mesh_foot != null:
 		frame_ok = _attach_frame_model(frame_mesh, frame_mesh_lower, arm_model, slot_name, frame_mesh_foot)
 	if not frame_ok and use_blender_models and part and (part.inner_frame_scene != null or part.inner_frame_scene_lower != null):
@@ -838,8 +843,9 @@ func _frame_model_path(frame_data: Variant) -> String:
 ## joint is. An arm model ends at a wrist cuff (FRAME_MODEL_WRIST_Y); the Standard manipulator hand,
 ## scaled to the frame, is built below it. A leg model holds both sides in one file: a leg section keeps
 ## only the children whose name ends _l / _r (its side); shin names go to the lower container, foot or toe
-## names to `foot`, the rest to the upper one. Returns true when the upper container holds meshes.
-func _attach_frame_model(upper: Node3D, lower: Node3D, path: String, slot_name: String = "", foot: Node3D = null) -> bool:
+## names to `foot`, the rest to the upper one. An arm's hand is the Standard hand times `hand_scale` (the
+## frame's thickness, FrameVariantData.thickness_for_frame_type). Returns true when the upper container holds meshes.
+func _attach_frame_model(upper: Node3D, lower: Node3D, path: String, slot_name: String = "", foot: Node3D = null, hand_scale: float = 1.0) -> bool:
 	if upper == null or lower == null or not ResourceLoader.exists(path):
 		return false
 	var packed := load(path) as PackedScene
@@ -865,23 +871,23 @@ func _attach_frame_model(upper: Node3D, lower: Node3D, path: String, slot_name: 
 		else:
 			target = lower if (cname.contains("forearm") or cname.contains("hand")) else upper
 		inst.remove_child(child)
+		child.owner = null
 		target.add_child(child)
 	inst.free()
 	if slot_name == "arm_left" or slot_name == "arm_right":
 		var hand := Node3D.new()
 		hand.name = "ManipulatorHand"
-		hand.scale = Vector3.ONE * FRAME_MODEL_HAND_SCALE
+		hand.scale = Vector3.ONE * hand_scale
 		# The Standard palm top sits at HAND_PALM_TOP_Y; scaled, it meets the model's wrist cuff.
-		hand.position.y = FRAME_MODEL_WRIST_Y - HAND_PALM_TOP_Y * FRAME_MODEL_HAND_SCALE
+		hand.position.y = FRAME_MODEL_WRIST_Y - HAND_PALM_TOP_Y * hand_scale
 		lower.add_child(hand)
 		_build_manipulator_hand(hand, slot_name, _get_dark_frame_material(), _get_chrome_material())
 	return _container_has_meshes(upper)
 
 
-# Frame-model arms (container units): the wrist cuff's lower face, and how much bigger than the
-# Standard hand their hand is. HAND_PALM_TOP_Y is the top of the Standard palm (-0.66 + 0.11).
+# Frame-model arms (container units): the wrist cuff's lower face. HAND_PALM_TOP_Y is the top of the
+# Standard palm (-0.66 + 0.11).
 const FRAME_MODEL_WRIST_Y := -0.465
-const FRAME_MODEL_HAND_SCALE := 1.2
 const HAND_PALM_TOP_Y := -0.55
 
 
@@ -1954,6 +1960,70 @@ func _create_cockpit_pilot_mannequin() -> Node3D:
 # ==============================================================================
 # SKELETAL INNER FRAME GENERATOR (UPPER + LOWER JOINT SPLIT)
 # ==============================================================================
+## Draws a body model's cockpit parts into the Body frame container: WaistCore, SlidingCarriage (the hatch, posed
+## open or closed) and CockpitTub (with the HUD material and the seated pilot). A model without its own
+## CockpitTub node is the whole cockpit shell. Returns false when the model cannot load.
+func _attach_body_model(upper_container: Node3D, path: String) -> bool:
+	if path.is_empty() or not ResourceLoader.exists(path):
+		return false
+	var scene := load(path) as PackedScene
+	if scene == null:
+		return false
+	var b_inst = scene.instantiate()
+
+	# Extract WaistCore (Mailes Kenbu style hemispherical ball joint + hydraulic dampers)
+	var b_waist = b_inst.find_child("WaistCore", true, false)
+	if b_waist:
+		b_waist.get_parent().remove_child(b_waist)
+		b_waist.owner = null
+		b_waist.name = "WaistCore"
+		upper_container.add_child(b_waist)
+
+	# Extract SlidingCarriage (Kenbu front armor cowl & hatch)
+	var b_carriage = b_inst.find_child("SlidingCarriage", true, false)
+	if b_carriage:
+		b_carriage.get_parent().remove_child(b_carriage)
+		b_carriage.owner = null
+		b_carriage.name = "SlidingCarriage"
+		if is_cockpit_open:
+			b_carriage.position = _hatch_open_pos
+			b_carriage.rotation_degrees = HATCH_OPEN_ROT
+		else:
+			b_carriage.position = Vector3.ZERO
+			b_carriage.rotation_degrees = Vector3.ZERO
+		upper_container.add_child(b_carriage)
+
+	# Extract CockpitTub (Stationary tub structure)
+	var b_tub = b_inst.find_child("CockpitTub", true, false)
+	if b_tub:
+		b_tub.get_parent().remove_child(b_tub)
+		b_tub.owner = null
+		b_tub.name = "CockpitTub"
+		upper_container.add_child(b_tub)
+		b_inst.queue_free()
+	else:
+		# A frame model without its own cockpit parts is the whole cockpit shell.
+		b_inst.name = "CockpitTub"
+		_fill_frame_material(b_inst)
+		upper_container.add_child(b_inst)
+		b_tub = b_inst
+
+	# Set holographic display shader material on HUD if present
+	var holo = b_tub.find_child("HoloHUD_Display", true, false)
+	if holo == null:
+		holo = b_tub.find_child("CenterHUD", true, false)
+		if holo:
+			holo.name = "HoloHUD_Display"
+	if holo and holo is MeshInstance3D:
+		holo.material_override = _get_shared_holo_mat()
+
+	# Mount seated pilot mannequin into cockpit tub
+	var pilot_mannequin = _create_cockpit_pilot_mannequin()
+	pilot_mannequin.visible = is_cockpit_pilot_seated
+	b_tub.add_child(pilot_mannequin)
+	return true
+
+
 func _build_procedural_inner_frame(slot_name: String, upper_container: Node3D, lower_container: Node3D = null, frame_data: Variant = null, foot_container: Node3D = null) -> void:
 	var frame_mat = _get_dark_frame_material()
 	var chrome_mat = _get_chrome_material()
@@ -2002,6 +2072,19 @@ func _build_procedural_inner_frame(slot_name: String, upper_container: Node3D, l
 				upper_container.add_child(flange)
 
 		"body":
+			# Resolve custom 3D inner frame model if specified for this body frame series
+			var target_frame = frame_data
+			if target_frame == null and GlobalData != null and GlobalData.weapons != null:
+				target_frame = GlobalData.weapons.equipped_frames.get("body")
+			# If still null/unspecified and in standalone testing, fallback to default standard frame (frame_body_01)
+			if target_frame == null and GlobalData != null and GlobalData.frame_catalog.has("body") and not GlobalData.frame_catalog["body"].is_empty():
+				target_frame = GlobalData.frame_catalog["body"][0]
+			var frame_model_path := _frame_model_path(target_frame)
+			_hatch_open_pos = FrameVariantData.hatch_travel_for_model(frame_model_path, HATCH_OPEN_POS)
+			# A body frame model (FrameVariantData.BODY_MODEL_BY_FRAME_TYPE) is the whole body frame: no
+			# procedural chassis is built around it (frame shapes design 4.6).
+			if FrameVariantData.has_body_model(frame_type_of(target_frame)) and _attach_body_model(upper_container, frame_model_path):
+				return
 			# --- 1. SEGMENTED TWIN-RAIL SPINE (primary load-bearing members) ---
 			# Two articulated rails run behind the cockpit tub (never inside the
 			# pilot clearance volume) with pivot pins and gaps between segments.
@@ -2031,84 +2114,10 @@ func _build_procedural_inner_frame(slot_name: String, upper_container: Node3D, l
 			ch_pin.material_override = chrome_mat
 			upper_container.add_child(ch_pin)
 
-			# Resolve custom 3D inner frame model if specified for this body frame series
-			var frame_model_path: String = ""
-			var target_frame = frame_data
-			if target_frame == null and GlobalData != null and GlobalData.weapons != null:
-				target_frame = GlobalData.weapons.equipped_frames.get("body")
-			# If still null/unspecified and in standalone testing, fallback to default standard frame (frame_body_01)
-			if target_frame == null and GlobalData != null and GlobalData.frame_catalog.has("body") and not GlobalData.frame_catalog["body"].is_empty():
-				target_frame = GlobalData.frame_catalog["body"][0]
-
-			if target_frame is Dictionary:
-				frame_model_path = target_frame.get("model_path", "")
-				if frame_model_path.is_empty() and target_frame.has("id"):
-					var entry = ArmorSystem.get_frame_catalog_entry(target_frame.get("id", ""))
-					frame_model_path = entry.get("model_path", "")
-			elif target_frame is String and not target_frame.is_empty():
-				var entry = ArmorSystem.get_frame_catalog_entry(target_frame)
-				frame_model_path = entry.get("model_path", "")
-
-			_hatch_open_pos = FrameVariantData.hatch_travel_for_model(frame_model_path, HATCH_OPEN_POS)
 			# --- 2. COCKPIT TUB & SLIDING CARRIAGE (Blender 3D Asset or Procedural Fallback) ---
 			var has_waist_core := false
-			var blender_cockpit_scene: PackedScene = null
-			if not frame_model_path.is_empty() and ResourceLoader.exists(frame_model_path):
-				blender_cockpit_scene = load(frame_model_path) as PackedScene
-			if blender_cockpit_scene != null:
-				var b_inst = blender_cockpit_scene.instantiate()
-
-				# Extract WaistCore (Mailes Kenbu style hemispherical ball joint + hydraulic dampers)
-				var b_waist = b_inst.find_child("WaistCore", true, false)
-				if b_waist:
-					b_waist.get_parent().remove_child(b_waist)
-					b_waist.owner = null
-					b_waist.name = "WaistCore"
-					upper_container.add_child(b_waist)
-					has_waist_core = true
-
-				# Extract SlidingCarriage (Kenbu front armor cowl & hatch)
-				var b_carriage = b_inst.find_child("SlidingCarriage", true, false)
-				if b_carriage:
-					b_carriage.get_parent().remove_child(b_carriage)
-					b_carriage.owner = null
-					b_carriage.name = "SlidingCarriage"
-					if is_cockpit_open:
-						b_carriage.position = _hatch_open_pos
-						b_carriage.rotation_degrees = HATCH_OPEN_ROT
-					else:
-						b_carriage.position = Vector3.ZERO
-						b_carriage.rotation_degrees = Vector3.ZERO
-					upper_container.add_child(b_carriage)
-
-				# Extract CockpitTub (Stationary tub structure)
-				var b_tub = b_inst.find_child("CockpitTub", true, false)
-				if b_tub:
-					b_tub.get_parent().remove_child(b_tub)
-					b_tub.owner = null
-					b_tub.name = "CockpitTub"
-					upper_container.add_child(b_tub)
-					b_inst.queue_free()
-				else:
-					# A frame model without its own cockpit parts is the whole cockpit shell (Heavy body).
-					b_inst.name = "CockpitTub"
-					_fill_frame_material(b_inst)
-					upper_container.add_child(b_inst)
-					b_tub = b_inst
-
-				# Set holographic display shader material on HUD if present
-				var holo = b_tub.find_child("HoloHUD_Display", true, false)
-				if holo == null:
-					holo = b_tub.find_child("CenterHUD", true, false)
-					if holo:
-						holo.name = "HoloHUD_Display"
-				if holo and holo is MeshInstance3D:
-					holo.material_override = _get_shared_holo_mat()
-
-								# Mount seated pilot mannequin into cockpit tub
-				var pilot_mannequin = _create_cockpit_pilot_mannequin()
-				pilot_mannequin.visible = is_cockpit_pilot_seated
-				b_tub.add_child(pilot_mannequin)
+			if _attach_body_model(upper_container, frame_model_path):
+				has_waist_core = upper_container.get_node_or_null("WaistCore") != null
 			else:
 				# --- Procedural Fallback ---
 				var cockpit_tub = Node3D.new()

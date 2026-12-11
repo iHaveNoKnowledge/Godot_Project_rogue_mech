@@ -44,7 +44,7 @@ and the pelvis has a hip socket for each leg.
 - Adding a frame variant means writing sockets, not a pivot table.
 - `_follow_shoulder` and `HEAD_COLLAR_LOCAL` remain until Phase 3.
 - The Leg Unit node is the pelvis: its waist socket sits on top of the pelvis block and its hip
-  sockets on the flanks (Heavy: waist 3.55, hips 3.30). `MechaAnimation` turns the Leg Unit with the
+  sockets on the flanks (Heavy: waist and hips at 3.001; ADR 0007 put every frame on one joint layout). `MechaAnimation` turns the Leg Unit with the
   hip yaw about the waist axis and lifts it with the mean hip height, so the pelvis follows the
   running legs while the body turns on the waist socket. This gives the Phase 3 look without the
   hierarchy change.

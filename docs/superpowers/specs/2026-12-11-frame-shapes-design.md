@@ -123,6 +123,12 @@ two-thirds the width of the armour block that covers that section, with a visibl
 armour shell sits outside it. The thickness ladder (4.2) works inside that frame size range: Heavy
 is the thickest frame and Pre-Cog the thinnest, and both stay smaller than armour.
 
+**The body is the exception: the cockpit sets its minimum size (owner).** Every body frame is a
+cage that the cockpit tub drops into. The tub box that `frame_models_verify` already uses for Heavy
+must fit inside the cage cavity (all eight corners in the cavity, none inside a member), and the
+hatch (`SlidingCarriage`) must open clear of the cage. The body may not shrink below that, whatever
+its thickness factor. Bodies differ in the cage around the tub, not in the tub.
+
 **House rules for every frame** (the design owner's decisions on the style-guide conflicts are
 marked):
 - House skeleton proportions, at frame size: a wide stance; a shoulder yoke beam long enough to carry

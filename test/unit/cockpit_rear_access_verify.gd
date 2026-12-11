@@ -8,13 +8,16 @@ extends Node
 ##     origin moves at all.
 ##  3. The pilot rides the seat: the mannequin (CockpitPilot) is under CockpitSeat, moves with it, and open it sits
 ##     wholly behind the body (its box starts past the rear face of the rest of the body frame).
-##  4. A voluntary dismount (MechaEject) puts the pilot at the seat's open position, behind the mech (its offset
-##     along the mech's +Z basis is > 0), not in front.
+##  4. A voluntary dismount (MechaEject) puts the pilot on the ground (feet within 0.1 m of the floor) under the
+##     seat's open position, behind the mech (its offset along the mech's +Z basis is > 0), not in front.
 ##  5. set_cockpit_open(false, false) returns the hatch and the seat to zero.
 
 const PMM_PATH := "res://scripts/mecha/part_mesh_manager.gd"
 const FVD_PATH := "res://scripts/systems/frame_variant_data.gd"
 const EPS := 0.001
+## The floor sits a little below the mech's feet (ground falling away behind it), so the pilot must find the
+## ground rather than copy the mech's height.
+const FLOOR_Y := -0.3
 
 var _fails := 0
 var _checks := 0
@@ -30,7 +33,18 @@ func _check(cond: bool, name: String) -> void:
 
 
 func _ready() -> void:
+	# The floor the mech stands on (top at FLOOR_Y, on the pilot's ground layer).
+	var ground := StaticBody3D.new()
+	ground.collision_layer = 2
+	ground.position = Vector3(0, FLOOR_Y - 1.0, 0)
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(80, 2, 80)
+	shape.shape = box
+	ground.add_child(shape)
+	add_child(ground)
 	await get_tree().process_frame
+	await get_tree().physics_frame
 	await _verify("Standard", "01")
 	await _verify("Heavy", "04")
 	print("REAR_ACCESS SUMMARY: %d checks, %d failures" % [_checks, _fails])
@@ -120,7 +134,7 @@ func _verify(label: String, suffix: String) -> void:
 	_check(hatch.position.length() < EPS and (seat == null or seat.position.length() < EPS),
 		"%s: closed again, the hatch and the seat return to zero (%s)" % [label, str(hatch.position)])
 
-	# Dismount: the on-foot pilot appears at the seat's open position, behind the mech.
+	# Dismount: the on-foot pilot stands on the floor under the seat's open position, behind the mech.
 	var eject := mecha.get_node("MechaEject")
 	eject.call("dismount_pilot", false)
 	var spawned: Array = get_tree().get_nodes_in_group("pilot")
@@ -130,10 +144,13 @@ func _verify(label: String, suffix: String) -> void:
 		var off: Vector3 = p.global_position - mecha.global_position
 		var back: float = off.dot(mecha.global_transform.basis.z.normalized())
 		_check(back > 0.0, "%s: the pilot steps off behind the mech (%.2f m along +Z basis)" % [label, back])
+		_check(absf(p.global_position.y - FLOOR_Y) <= 0.1,
+			"%s: the pilot stands on the floor (feet y %.3f, floor %.3f)" % [label, p.global_position.y, FLOOR_Y])
 		if seat != null:
 			var seat_open_global: Vector3 = (seat.get_parent() as Node3D).global_transform * seat_travel
-			_check(p.global_position.distance_to(seat_open_global) < 0.05,
-				"%s: the pilot steps off at the seat's open position (%s, seat %s)" % [label, str(p.global_position), str(seat_open_global)])
+			var flat := Vector2(p.global_position.x - seat_open_global.x, p.global_position.z - seat_open_global.z)
+			_check(flat.length() < 0.05,
+				"%s: the pilot steps down under the seat's open position (%s, seat %s)" % [label, str(p.global_position), str(seat_open_global)])
 	for p in spawned:
 		(p as Node).queue_free()
 	mecha.queue_free()

@@ -54,20 +54,20 @@ func dismount_pilot(is_emergency: bool = false) -> void:
 		parent_node = get_tree().current_scene
 	parent_node.add_child(pilot)
 
-	# The cockpit opens at the rear (frame shapes spec 4.7): the pilot steps off where the seat slides out to,
-	# behind the mech. EjectPoint (also behind) and a fixed offset back are the fallbacks for a mech without a seat.
+	# The cockpit opens at the rear (frame shapes spec 4.7): the pilot steps down to the ground below where the seat
+	# slides out to, behind the mech. EjectPoint (also behind) and a fixed offset back are the fallbacks for a mech
+	# without a seat.
 	var exit_pos = null
 	var pmm = mecha.get_node_or_null("PartMeshManager")
 	if pmm and pmm.has_method("cockpit_exit_position"):
 		exit_pos = pmm.cockpit_exit_position()
 	var eject_point = mecha.get_node_or_null("EjectPoint")
-	if exit_pos is Vector3:
-		pilot.global_position = exit_pos
-	elif eject_point:
-		pilot.global_position = eject_point.global_position
-	else:
-		var exit_offset := (mecha.global_transform.basis.z * 2.2)
-		pilot.global_position = mecha.global_position + exit_offset + Vector3(0, 0.1, 0)
+	if not (exit_pos is Vector3):
+		if eject_point:
+			exit_pos = eject_point.global_position
+		else:
+			exit_pos = mecha.global_position + mecha.global_transform.basis.z * 2.2
+	pilot.global_position = _ground_below(exit_pos as Vector3, pilot)
 
 	pilot.set_meta("last_mount_toggle_time", now)
 
@@ -76,6 +76,20 @@ func dismount_pilot(is_emergency: bool = false) -> void:
 	EventBus.mecha_occupancy_changed.emit(false)
 	EventBus.pilot_spawned.emit(pilot)
 	GameManager.enter_eject()
+
+
+## The ground under `point` (the pilot's feet go there): the first surface the pilot stands on that a ray down
+## from `point` meets, the mech and the pilot excluded. Without one in reach, the level the mech stands on.
+func _ground_below(point: Vector3, pilot: CharacterBody3D) -> Vector3:
+	var floor_y: float = mecha.global_position.y
+	var world := mecha.get_world_3d()
+	if world != null:
+		var query := PhysicsRayQueryParameters3D.create(point, Vector3(point.x, floor_y - 5.0, point.z),
+			pilot.collision_mask, [mecha.get_rid(), pilot.get_rid()])
+		var hit := world.direct_space_state.intersect_ray(query)
+		if not hit.is_empty():
+			floor_y = (hit["position"] as Vector3).y
+	return Vector3(point.x, floor_y, point.z)
 
 
 ## Emergency eject backwards compatibility alias

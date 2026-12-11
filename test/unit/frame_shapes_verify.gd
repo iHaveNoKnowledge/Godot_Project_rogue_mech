@@ -14,13 +14,14 @@ extends Node
 ##  f. Kneel: powered down, the lowest leg mesh point is within 0.12 m of the floor.
 ##  g. Mixed: each row's upper arm, hung on each model body (its own included), keeps its inner edge outside
 ##     the body's half-width at shoulder height (0.05 m tolerance).
-##  h. Hands: each model arm's manipulator hand draws with plain PBR materials (the master shader draws nothing
-##     while its PS2 snap is off), and every finger's root reaches into the palm.
+##  (h is kept for the planned cockpit-fit check, plan Task 3 Step 2.)
 ##  i. Thigh swing: standing, across a run loop, through a punch and kneeling, no body-model vertex lies inside a
 ##     thigh piece (ray parity against the posed thigh mesh, in mech space).
 ##  j. Armour fit: with a body armour on, the armour's outermost surface lies past the body model's outermost
 ##     surface on the front (-Z), back (+Z), left (-X) and right (+X), by at least ARMOUR_MARGIN (Body-local
 ##     metres, mesh vertices, both hatches closed).
+##  k. Hands: each model arm's manipulator hand draws with plain PBR materials (the master shader draws nothing
+##     while its PS2 snap is off), and every finger's root reaches into the palm.
 
 ## [label, frame suffix (body and arms), leg suffix]
 const MODELS := [
@@ -417,7 +418,7 @@ func _test_mech(row: Array) -> void:
 	await get_tree().process_frame
 
 
-## h. The model arms' hands: plain PBR materials, finger roots inside the palm (hand space).
+## k. The model arms' hands: plain PBR materials, finger roots inside the palm (hand space).
 func _check_hands(mecha: Node3D, label: String) -> void:
 	for side in ["ArmLeft/ForearmLeft", "ArmRight/ForearmRight"]:
 		var hand := mecha.get_node_or_null(side + "/FrameMesh/ManipulatorHand") as Node3D

@@ -14,8 +14,10 @@ the contract (assert_glb reads it back: sockets, piece transforms, wrist face an
 model id M it writes:
 
     M_body_frame.glb  body-local metres, origin at the Body pivot: CockpitTub (an empty holding
-                      the tub_shell mesh), SlidingCarriage, optional WaistCore,
-                      Socket_Shoulder_L/R, Socket_Neck, Socket_Waist
+                      the tub_shell mesh), SlidingCarriage (an empty holding the rear hatch: the
+                      hatch_door mesh and any other hatch meshes), optional CockpitSeat (an empty
+                      holding the seat_frame mesh; Godot seats the pilot at its origin), optional
+                      WaistCore, Socket_Shoulder_L/R, Socket_Neck, Socket_Waist
     M_arm_left.glb    container units (metres / 1.68): arm_upper_L with its origin at the
     M_arm_right.glb   shoulder, arm_forearm_L with its origin at the elbow; _R mirrors _L
     M_leg_unit.glb    metres, origin on the ground: the pelvis pieces, Socket_Waist, Socket_Hip_L/R
@@ -33,9 +35,14 @@ Recipe: tools/frames/recipes/<id>.py defines RECIPE, data the library interprets
     }
     member:  {"piece", "name", "path": [(x, y, z), ...], "stations": [(t, half_width, half_depth), ...],
               optional "exponent" (2.5), "sides" (10), "mirror" (False)}     -> frame_lib.loft_member
+             with "profile" ("box", "ibeam" or "channel"; optional "chamfer", "web", "flange", "roll")
+                                                                             -> frame_lib.beam_member
+             body members may name the mesh they join into with "mesh" (see body below)
     feature: ("strut",  {"piece", "name", "a", "b", "r", optional "sides" (6), "mirror"})
              ("piston", {"piece", "name", "a", "b", "r_outer", "r_inner", optional "mirror"})
                         -> parts "<name>_cylinder" and "<name>_rod"
+             ("plate",  {"piece", "name", "pts": [(x, y, z), ...] planar, "thickness", optional "mirror"})
+                                                                             -> frame_lib.prism
              ("bevel",  {"target": an earlier member or part name, "width", optional "segments" (1)})
 
 Stations come already multiplied by the thickness. Coordinates are Blender axes (+X right,
@@ -47,11 +54,20 @@ X-mirrored copy to the same piece. The members and parts of a piece join into on
     *shin* from the knee, *foot* or *toe* from the ankle, the rest from the hip. Required:
     arm_upper, arm_forearm, leg_thigh, leg_shin, leg_foot. GLB names get _L / _R.
   - leg_unit: metres from the ground; any piece names; "hip_x" is |x| of the hip sockets.
-  - body: pieces CockpitTub, SlidingCarriage and optional WaistCore (Godot keeps only these);
-    "shoulder_x" is |x| of the shoulder sockets. Sockets are body-local metres; "mesh_units"
-    ("metres" or "container") only scales the meshes in the FRAME_BUILD preview.
+  - body: pieces CockpitTub, SlidingCarriage, optional CockpitSeat and optional WaistCore (Godot
+    keeps only these); "shoulder_x" is |x| of the shoulder sockets. Sockets are body-local metres;
+    "mesh_units" ("metres" or "container") only scales the meshes in the FRAME_BUILD preview.
+    CockpitTub, SlidingCarriage and CockpitSeat are empties holding meshes: a member's "mesh"
+    names the one it joins (defaults tub_shell, hatch_door, seat_frame). A body with a CockpitSeat
+    opens at the rear (frame shapes spec 4.7) and gives "hatch_travel" and "seat_travel": how far
+    the hatch and then the seat slide back (container units, Godot +Z), the values
+    FrameVariantData.HATCH_TRAVEL_BY_MODEL / SEAT_TRAVEL_BY_MODEL carry for its GLB. check() then
+    proves the cockpit (_cockpit_problems): the tub box sits in the cage, the hatch slides clear of
+    the cage, and the seat with a seated pilot mannequin slides out clear of the cage and the open
+    hatch and ends wholly behind the rest of the frame.
 """
 import importlib
+import math
 import os
 import re
 import sys
@@ -83,7 +99,9 @@ import frame_lib as lib  # noqa: E402
 from mathutils import Vector  # noqa: E402
 
 FILES = {"body": "body_frame", "arm_left": "arm_left", "arm_right": "arm_right", "leg_unit": "leg_unit", "legs": "legs"}
-BODY_PIECES = ("CockpitTub", "SlidingCarriage", "WaistCore")
+BODY_PIECES = ("CockpitTub", "SlidingCarriage", "CockpitSeat", "WaistCore")
+# Body pieces drawn as an empty holding named meshes, with the default mesh name.
+BODY_HOLDERS = {"CockpitTub": "tub_shell", "SlidingCarriage": "hatch_door", "CockpitSeat": "seat_frame"}
 BODY_SOCKETS = ("Socket_Shoulder_L", "Socket_Shoulder_R", "Socket_Neck", "Socket_Waist")
 LEG_UNIT_SOCKETS = ("Socket_Waist", "Socket_Hip_L", "Socket_Hip_R")
 REQUIRED = {
@@ -140,27 +158,37 @@ def _socket_positions(recipe: dict):
 
 
 def _build_parts(section: dict) -> dict:
-    """Members and features of one recipe section -> {piece: [objects]}."""
-    parts = {}  # part name -> (piece, object)
+    """Members and features of one recipe section -> {group: [objects]}. A group is the piece, or
+    "piece/mesh" for a part that names its mesh ("mesh", body holder pieces only)."""
+    parts = {}  # part name -> (group, object)
     mirrored = []
 
-    def add(piece, name, obj, mirror):
+    def group(p):
+        return p["piece"] + "/" + p["mesh"] if p.get("mesh") else p["piece"]
+
+    def add(p, name, obj):
         if name in parts:
             raise ValueError("part name %r is used twice" % name)
-        parts[name] = (piece, obj)
-        if mirror:
+        parts[name] = (group(p), obj)
+        if p.get("mirror", False):
             mirrored.append(name)
 
     for m in section.get("members", []):
-        obj = lib.loft_member(m["name"], m["path"], m["stations"], m.get("exponent", 2.5), m.get("sides", 10))
-        add(m["piece"], m["name"], obj, m.get("mirror", False))
+        if m.get("profile", "superellipse") == "superellipse":
+            obj = lib.loft_member(m["name"], m["path"], m["stations"], m.get("exponent", 2.5), m.get("sides", 10))
+        else:
+            obj = lib.beam_member(m["name"], m["path"], m["stations"], m["profile"], m.get("chamfer", 0.3),
+                                  m.get("web", 0.3), m.get("flange", 0.3), m.get("roll", 0.0))
+        add(m, m["name"], obj)
     for kind, p in section.get("features", []):
         if kind == "strut":
-            add(p["piece"], p["name"], lib.strut(p["name"], p["a"], p["b"], p["r"], p.get("sides", 6)), p.get("mirror", False))
+            add(p, p["name"], lib.strut(p["name"], p["a"], p["b"], p["r"], p.get("sides", 6)))
         elif kind == "piston":
             cyl, rod = lib.piston(p["name"], p["a"], p["b"], p["r_outer"], p["r_inner"])
-            add(p["piece"], p["name"] + "_cylinder", cyl, p.get("mirror", False))
-            add(p["piece"], p["name"] + "_rod", rod, p.get("mirror", False))
+            add(p, p["name"] + "_cylinder", cyl)
+            add(p, p["name"] + "_rod", rod)
+        elif kind == "plate":
+            add(p, p["name"], lib.prism(p["name"], p["pts"], p["thickness"]))
         elif kind == "bevel":
             if p["target"] not in parts:
                 raise ValueError("bevel target %r is not an earlier member or part" % p["target"])
@@ -211,10 +239,15 @@ def _assemble(model_id: str) -> dict:
     for name, pos in body_s.items():
         sections["body"].append(lib.add_socket(name, lib.gd(*pos)))
         sections["body"][-1].parent = rig_body
-    for name, objs in _build_parts(recipe["body"]).items():
-        if name == "CockpitTub":
-            tub = piece(lib.add_empty("CockpitTub"), "body", rig_body_mesh, body_pivot)
-            piece(lib.join(objs, "tub_shell"), "body", tub, body_pivot)
+    holders = {}
+    for key, objs in sorted(_build_parts(recipe["body"]).items()):
+        name, _, mesh = key.partition("/")
+        if name in BODY_HOLDERS:
+            if name not in holders:
+                holders[name] = piece(lib.add_empty(name), "body", rig_body_mesh, body_pivot)
+            piece(lib.join(objs, mesh or BODY_HOLDERS[name]), "body", holders[name], body_pivot)
+        elif mesh:
+            raise ValueError("body piece %r cannot name a mesh (%r); only %s hold meshes" % (name, mesh, list(BODY_HOLDERS)))
         else:
             piece(lib.join(objs, name), "body", rig_body_mesh, body_pivot)
 
@@ -223,6 +256,9 @@ def _assemble(model_id: str) -> dict:
     down = lambda d: Vector((0.0, -d, 0.0))  # noqa: E731
     arm_parts = _build_parts(recipe["arm"])
     leg_parts = _build_parts(recipe["leg"])
+    for key in list(arm_parts) + list(leg_parts):
+        if "/" in key:
+            raise ValueError("limb part group %r: only body holder pieces name a mesh" % key)
     left = {}  # (kind, piece) -> the left piece the right one mirrors
     for side in ("L", "R"):
         shoulder = body_s["Socket_Shoulder_" + side]
@@ -293,6 +329,174 @@ def _is_identity(m) -> bool:
     return all(abs(m[i][j] - (1.0 if i == j else 0.0)) <= 1e-6 for i in range(4) for j in range(4))
 
 
+# --- Cockpit (bodies with a CockpitSeat; frame shapes spec 4.3 and 4.7) ---------------------------------------
+# The cockpit tub box frame_models_verify seats (Godot body-local metres, min and max corners).
+TUB_BOX_M = ((-0.402, -0.56, -0.805), (0.402, 0.56, 0.75))
+# The seated pilot mannequin (part_mesh_manager._create_cockpit_pilot_mannequin), in its own metres: boxes as
+# (size, position, rotation about X in degrees), and the head sphere (centre, radius). It hangs at the seat's origin
+# scaled by 1 / WORLD_SCALE, so in body container units it is these metres / WORLD_SCALE.
+PILOT_BOXES = (
+    ((0.28, 0.42, 0.18), (0.0, -0.06, 0.16), 24.0),  # torso
+    ((0.13, 0.04, 0.06), (0.0, 0.32, 0.20), 24.0),  # visor
+    ((0.06, 0.06, 0.26), (-0.20, -0.08, -0.04), 18.0), ((0.06, 0.06, 0.26), (0.20, -0.08, -0.04), 18.0),  # arms
+    ((0.08, 0.07, 0.38), (-0.12, -0.32, -0.24), -68.0), ((0.08, 0.07, 0.38), (0.12, -0.32, -0.24), -68.0),  # legs
+)
+PILOT_HEAD = ((0.0, 0.32, 0.28), 0.09)
+COCKPIT_STEPS = 8  # samples along each slide
+_RAY_DIRS = None
+
+
+def _pilot_mesh():
+    """The mannequin as (verts, polys) in body container units, Blender axes, seated at the origin."""
+    from mathutils import Matrix
+    k = 1.0 / lib.WORLD_SCALE
+    verts, polys = [], []
+
+    def add(local_pts, faces, xf):
+        base = len(verts)
+        verts.extend(lib.gd(*((xf @ Vector(p)) * k)) for p in local_pts)
+        polys.extend(tuple(base + i for i in f) for f in faces)
+
+    box_faces = [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]
+    for size, pos, rot in PILOT_BOXES:
+        h = Vector(size) * 0.5
+        corners = [(sx * h.x, sy * h.y, sz * h.z) for sx in (-1, 1) for sy in (-1, 1) for sz in (-1, 1)]
+        add(corners, box_faces, Matrix.Translation(pos) @ Matrix.Rotation(math.radians(rot), 4, 'X'))
+    (cx, cy, cz), r = PILOT_HEAD
+    seg, rings = 8, 6
+    pts = [(0.0, r, 0.0)]
+    for i in range(1, rings):
+        a = math.pi * i / rings
+        pts += [(r * math.sin(a) * math.cos(2 * math.pi * j / seg), r * math.cos(a), r * math.sin(a) * math.sin(2 * math.pi * j / seg))
+                for j in range(seg)]
+    pts.append((0.0, -r, 0.0))
+    faces = [(0, 1 + (j + 1) % seg, 1 + j) for j in range(seg)]
+    for i in range(rings - 2):
+        a, b = 1 + i * seg, 1 + (i + 1) * seg
+        faces += [(a + j, a + (j + 1) % seg, b + (j + 1) % seg, b + j) for j in range(seg)]
+    last = len(pts) - 1
+    faces += [(last, 1 + (rings - 2) * seg + j, 1 + (rings - 2) * seg + (j + 1) % seg) for j in range(seg)]
+    add(pts, faces, Matrix.Translation((cx, cy, cz)))
+    return verts, polys
+
+
+def _mesh_data(objs, shift=Vector((0.0, 0.0, 0.0))):
+    """(verts, polys) of mesh objects in body container units (their GLB transforms are identity), moved by shift."""
+    verts, polys = [], []
+    for o in objs:
+        base = len(verts)
+        verts.extend(v.co + shift for v in o.data.vertices)
+        polys.extend(tuple(base + i for i in p.vertices) for p in o.data.polygons)
+    return verts, polys
+
+
+def _inside(bvh, p) -> bool:
+    """Inside a closed mesh: odd crossings along at least two of three skewed rays (as the Godot tests count)."""
+    global _RAY_DIRS
+    if _RAY_DIRS is None:
+        _RAY_DIRS = [Vector(d).normalized() for d in ((1.0, 0.013, 0.007), (0.011, 1.0, 0.017), (0.009, 0.015, 1.0))]
+    odd = 0
+    for d in _RAY_DIRS:
+        hits, o = 0, p.copy()
+        for _ in range(256):
+            loc, _n, _i, _dist = bvh.ray_cast(o, d)
+            if loc is None:
+                break
+            hits += 1
+            o = loc + d * 1e-6
+        odd += hits % 2
+    return odd >= 2
+
+
+def _clash(a, b) -> str:
+    """'' when meshes a and b (verts, polys) are apart: no crossing triangles and neither has a vertex inside the
+    other. Otherwise what clashes."""
+    from mathutils.bvhtree import BVHTree
+    ta, tb = BVHTree.FromPolygons(a[0], a[1]), BVHTree.FromPolygons(b[0], b[1])
+    crossing = len(ta.overlap(tb))
+    a_in = sum(1 for v in a[0] if _inside(tb, v))
+    b_in = sum(1 for v in b[0] if _inside(ta, v))
+    if crossing or a_in or b_in:
+        return "%d crossing triangle pairs, %d and %d vertices inside" % (crossing, a_in, b_in)
+    return ""
+
+
+def _cockpit_problems(body: dict, objs: list, by_name: dict) -> list:
+    """The cockpit of a rear-opening body (spec 4.3, 4.7), in body container units (Blender axes, the rear is -Y):
+      - the tub box's eight corners lie in the cage (CockpitTub) bounds and outside its members;
+      - the hatch (SlidingCarriage) slides back by hatch_travel clear of the cage, sampled along the slide;
+      - with the hatch open, the seat (CockpitSeat) carrying the seated pilot slides back by seat_travel clear of the
+        cage, the rest of the frame and the open hatch; closed it also clears the closed hatch; the pilot clears
+        the seat it rides;
+      - open, the pilot lies wholly behind the rest of the frame, and the hatch door clears its closed place."""
+    out = []
+    hatch_t, seat_t = body.get("hatch_travel"), body.get("seat_travel")
+    if not hatch_t or not seat_t or hatch_t <= 0.0 or seat_t <= 0.0:
+        return ["a body with a CockpitSeat needs hatch_travel and seat_travel > 0 (got %r, %r)" % (hatch_t, seat_t)]
+    meshes = {}
+    for o in objs:
+        if o.type == 'MESH':
+            parent = lib.export_name(o.parent) if o.parent is not None else ""
+            top = parent if parent in BODY_HOLDERS else lib.export_name(o)
+            meshes.setdefault(top, []).append(o)
+    cage = meshes.get("CockpitTub", [])
+    rest = [o for k, group in meshes.items() if k not in ("SlidingCarriage", "CockpitSeat") for o in group]
+    hatch, seat = meshes.get("SlidingCarriage", []), meshes.get("CockpitSeat", [])
+    if not cage or not hatch or not seat:
+        return ["the cage, the hatch and the seat each need meshes (%d, %d, %d)" % (len(cage), len(hatch), len(seat))]
+    from mathutils.bvhtree import BVHTree
+    cage_d = _mesh_data(cage)
+    rest_d = _mesh_data(rest)
+    cage_bvh = BVHTree.FromPolygons(cage_d[0], cage_d[1])
+    lo = Vector([min(v[i] for v in cage_d[0]) for i in range(3)])
+    hi = Vector([max(v[i] for v in cage_d[0]) for i in range(3)])
+    k = 1.0 / lib.WORLD_SCALE
+    a, b = TUB_BOX_M
+    for x in (a[0], b[0]):
+        for y in (a[1], b[1]):
+            for z in (a[2], b[2]):
+                c = lib.gd(x * k, y * k, z * k)
+                if not all(lo[i] <= c[i] <= hi[i] for i in range(3)):
+                    out.append("tub corner %s lies outside the cage bounds %s..%s" % (_fmt(c), _fmt(lo), _fmt(hi)))
+                elif _inside(cage_bvh, c):
+                    out.append("tub corner %s lies inside a cage member" % _fmt(c))
+    back = lambda d: Vector((0.0, -d, 0.0))  # noqa: E731  Godot +Z (the rear) is Blender -Y
+    for i in range(COCKPIT_STEPS + 1):
+        t = i / COCKPIT_STEPS
+        why = _clash(_mesh_data(hatch, back(hatch_t * t)), rest_d)
+        if why:
+            out.append("the hatch %d%% open hits the frame: %s" % (round(t * 100), why))
+    pilot = _pilot_mesh()
+    seat_d = _mesh_data(seat)
+    why = _clash(pilot, seat_d)
+    if why:
+        out.append("the seated pilot hits the seat: %s" % why)
+    hatch_closed, hatch_open = _mesh_data(hatch), _mesh_data(hatch, back(hatch_t))
+    for label, (verts, polys) in (("the seat", seat_d), ("the seated pilot", pilot)):
+        why = _clash((verts, polys), hatch_closed)
+        if why:
+            out.append("%s hits the closed hatch: %s" % (label, why))
+        for i in range(COCKPIT_STEPS + 1):
+            t = i / COCKPIT_STEPS
+            moved = ([v + back(seat_t * t) for v in verts], polys)
+            for other, d in (("the frame", rest_d), ("the open hatch", hatch_open)):
+                why = _clash(moved, d)
+                if why:
+                    out.append("%s %d%% out hits %s: %s" % (label, round(t * 100), other, why))
+    pilot_front = max(v.y for v in pilot[0]) - seat_t
+    rest_back = min(v.y for v in rest_d[0])
+    if pilot_front >= rest_back:
+        out.append("open, the pilot (front at y %.4f) is not wholly behind the frame (rear at y %.4f)" % (pilot_front, rest_back))
+    door = [o for o in hatch if lib.export_name(o) == BODY_HOLDERS["SlidingCarriage"]]
+    if not door:
+        out.append("the hatch has no %s mesh" % BODY_HOLDERS["SlidingCarriage"])
+    else:
+        ys = [v.co.y for o in door for v in o.data.vertices]
+        if max(ys) - hatch_t > min(ys):
+            out.append("open, the hatch door (front y %.4f) still overlaps its closed place (back y %.4f)" % (max(ys) - hatch_t, min(ys)))
+    return out
+
+
 def _violations(built: dict) -> list:
     out = []
     rules = _socket_rules()
@@ -315,9 +519,12 @@ def _violations(built: dict) -> list:
         if section == "body":
             out += ["body: root node %r is not one of %s or a socket (Godot drops it)" % (n, list(BODY_PIECES))
                     for n in roots if n not in BODY_PIECES and n not in BODY_SOCKETS]
-            tub = by_name.get("CockpitTub")
-            if tub is not None and not any(c.type == 'MESH' and c in in_set for c in tub.children):
-                out.append("body: CockpitTub holds no mesh")
+            for holder in BODY_HOLDERS:
+                h = by_name.get(holder)
+                if h is not None and not any(c.type == 'MESH' and c in in_set for c in h.children):
+                    out.append("body: %s holds no mesh" % holder)
+            if "CockpitSeat" in by_name:
+                out += ["body: " + p for p in _cockpit_problems(built["recipe"]["body"], objs, by_name)]
 
         # Sockets: positions Godot reads (relative to the GLB root), against LAYOUT.
         for name, (xr, y, z) in rules.get(section, {}).items():

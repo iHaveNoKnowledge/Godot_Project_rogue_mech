@@ -172,19 +172,16 @@ def _along(pts, t: float):
     raise AssertionError("unreachable")
 
 
-def loft_member(name: str, path: list, stations: list, exponent: float = 2.5, sides: int = 10):
-    """A capped tube along `path` (a polyline). Each station is (t along the path 0..1,
-    half-width, half-depth); the section between stations is linear, so add stations
-    for waists and curves. The section is a superellipse (2 = ellipse, higher = boxier).
-    Half-width runs along world X, or along Z for a member running mostly along X;
-    half-depth runs along the remaining axis."""
+def _loft(name: str, path: list, stations: list, ring):
+    """A capped tube along `path` (a polyline) whose section at each station is ring(hw, hd): a list
+    of (w, d) offsets in the section plane, the same count at every station."""
     pts = [Vector(p) for p in path]
     if len(pts) < 2 or len(stations) < 2:
         raise ValueError("%s: a member needs 2+ path points and 2+ stations" % name)
     span = pts[-1] - pts[0]
     ref = Vector((0.0, 0.0, 1.0)) if span.length > 0 and abs(span.normalized().x) > 0.7 else Vector((1.0, 0.0, 0.0))
-    unit = _superellipse(sides, exponent)
     verts = []
+    sides = None
     for t, hw, hd in sorted(stations, key=lambda s: s[0]):
         pos, tan = _along(pts, t)
         w = ref - ref.dot(tan) * tan
@@ -192,7 +189,11 @@ def loft_member(name: str, path: list, stations: list, exponent: float = 2.5, si
             w = Vector((0.0, 1.0, 0.0)) - Vector((0.0, 1.0, 0.0)).dot(tan) * tan
         w.normalize()
         d = tan.cross(w)
-        verts.extend(pos + w * (cx * hw) + d * (cy * hd) for cx, cy in unit)
+        section = ring(hw, hd)
+        if sides is not None and len(section) != sides:
+            raise ValueError("%s: every station needs the same section point count" % name)
+        sides = len(section)
+        verts.extend(pos + w * cx + d * cy for cx, cy in section)
     rings = len(stations)
     faces = []
     for r in range(rings - 1):
@@ -201,6 +202,75 @@ def loft_member(name: str, path: list, stations: list, exponent: float = 2.5, si
             faces.append((a, b, b + sides, a + sides))
     faces.append(tuple(reversed(range(sides))))
     faces.append(tuple(range((rings - 1) * sides, rings * sides)))
+    return _mesh_object(name, verts, faces)
+
+
+def loft_member(name: str, path: list, stations: list, exponent: float = 2.5, sides: int = 10):
+    """A capped tube along `path` (a polyline). Each station is (t along the path 0..1,
+    half-width, half-depth); the section between stations is linear, so add stations
+    for waists and curves. The section is a superellipse (2 = ellipse, higher = boxier).
+    Half-width runs along world X, or along Z for a member running mostly along X;
+    half-depth runs along the remaining axis."""
+    unit = _superellipse(sides, exponent)
+    return _loft(name, path, stations, lambda hw, hd: [(cx * hw, cy * hd) for cx, cy in unit])
+
+
+PROFILES = ("box", "ibeam", "channel")
+
+
+def section_points(profile: str, hw: float, hd: float, chamfer: float = 0.3, web: float = 0.3,
+                   flange: float = 0.3, roll: float = 0.0) -> list:
+    """Steel sections as (w, d) points, counter-clockwise, for a section hw by hd (half sizes):
+      box      a box section with 45-degree chamfered corners (chamfer x the smaller half size);
+      ibeam    an I-beam: flanges at +-d over the full width, a web of half-thickness web x hw;
+      channel  a C-channel: the web on the -w side (thickness 2 x web x hw), flanges at +-d
+               (thickness flange x hd), open toward +w.
+    roll turns the section in its plane (degrees)."""
+    if profile == "box":
+        c = chamfer * min(hw, hd)
+        pts = [(hw, -(hd - c)), (hw, hd - c), (hw - c, hd), (-(hw - c), hd),
+               (-hw, hd - c), (-hw, -(hd - c)), (-(hw - c), -hd), (hw - c, -hd)]
+    elif profile == "ibeam":
+        tf, tw = flange * hd, web * hw
+        pts = [(hw, -hd), (hw, -hd + tf), (tw, -hd + tf), (tw, hd - tf), (hw, hd - tf), (hw, hd),
+               (-hw, hd), (-hw, hd - tf), (-tw, hd - tf), (-tw, -hd + tf), (-hw, -hd + tf), (-hw, -hd)]
+    elif profile == "channel":
+        tf, tw = flange * hd, 2.0 * web * hw
+        pts = [(-hw, -hd), (hw, -hd), (hw, -hd + tf), (-hw + tw, -hd + tf),
+               (-hw + tw, hd - tf), (hw, hd - tf), (hw, hd), (-hw, hd)]
+    else:
+        raise ValueError("unknown profile %r (use one of %s)" % (profile, PROFILES))
+    if roll:
+        c, s = math.cos(math.radians(roll)), math.sin(math.radians(roll))
+        pts = [(x * c - y * s, x * s + y * c) for x, y in pts]
+    return pts
+
+
+def beam_member(name: str, path: list, stations: list, profile: str = "box", chamfer: float = 0.3,
+                web: float = 0.3, flange: float = 0.3, roll: float = 0.0):
+    """A steel member along `path` with a section_points() profile; stations as loft_member (the
+    section scales with each station's half-width and half-depth, chamfers stay at 45 degrees)."""
+    return _loft(name, path, stations,
+                 lambda hw, hd: section_points(profile, hw, hd, chamfer, web, flange, roll))
+
+
+def prism(name: str, pts: list, thickness: float):
+    """A flat plate (gusset, bracket, claw blade): the planar polygon `pts` (3+ points, in order)
+    thickened by `thickness` along its normal, centred on the polygon."""
+    p = [Vector(v) for v in pts]
+    if len(p) < 3:
+        raise ValueError("%s: a plate needs 3+ points" % name)
+    n = Vector((0.0, 0.0, 0.0))
+    for i, a in enumerate(p):  # Newell normal
+        b = p[(i + 1) % len(p)]
+        n += Vector(((a.y - b.y) * (a.z + b.z), (a.z - b.z) * (a.x + b.x), (a.x - b.x) * (a.y + b.y)))
+    if n.length < 1e-9:
+        raise ValueError("%s: plate points are collinear" % name)
+    off = n.normalized() * (thickness * 0.5)
+    k = len(p)
+    verts = [v - off for v in p] + [v + off for v in p]
+    faces = [tuple(reversed(range(k))), tuple(range(k, 2 * k))]
+    faces += [(i, (i + 1) % k, k + (i + 1) % k, k + i) for i in range(k)]
     return _mesh_object(name, verts, faces)
 
 

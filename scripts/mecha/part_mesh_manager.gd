@@ -665,10 +665,13 @@ func _closed_box(node: Node3D, xf: Transform3D) -> AABB:
 ## armor mesh is classified spatially against the FRAME
 ## hatch zone (the frame carriage's own bounds — never armor names): meshes
 ## whose AABB center lies inside the zone are hatch-covering and ride the armor
-## carriage; the rest stay body-fixed. Reparenting preserves global transform,
+## carriage; the rest stay body-fixed. A hatch that carries more than its door (the rails it slides on) names the
+## door HATCH_DOOR_NODE, and only the door's bounds make the zone: the armour over the door rides it, the armour
+## over the rails' reach does not. Reparenting preserves global transform,
 ## so the closed pose is unchanged. Replacement rebuilds the slot from scratch,
 ## so no drift can accumulate across swaps.
 const HATCH_ZONE_MARGIN := 0.10
+const HATCH_DOOR_NODE := "hatch_door"
 
 
 ## World-space AABB of one mesh: 8 local corners through the global transform.
@@ -728,14 +731,14 @@ func _subtree_world_aabb(n: Node) -> AABB:
 	return box
 
 
-## Mesh bounds of the carriage in CARRIAGE-LOCAL space. Rigid (pose-invariant):
+## Mesh bounds of the carriage (or of its door, `part`, when given) in CARRIAGE-LOCAL space. Rigid (pose-invariant):
 ## sliding the carriage never changes these, so the hatch zone derived from
 ## them is identical whether the hatch is open or closed at equip time.
-func _carriage_local_aabb(carriage: Node3D) -> AABB:
+func _carriage_local_aabb(carriage: Node3D, part: Node = null) -> AABB:
 	var box := AABB()
 	var any := false
 	var inv: Transform3D = carriage.global_transform.affine_inverse()
-	var stack: Array = [carriage]
+	var stack: Array = [carriage if part == null else part]
 	while not stack.is_empty():
 		var cur: Node = stack.pop_back()
 		if cur is MeshInstance3D and (cur as MeshInstance3D).mesh != null:
@@ -789,7 +792,8 @@ func _bind_body_hatch_armor(frame_mesh: Node3D, armor_mesh: Node3D) -> void:
 	# bounds are rigid, so this zone is identical whether the hatch is open
 	# or closed at equip time — classification never depends on hatch state.
 	var rest_global: Transform3D = frame_carriage.get_parent().global_transform
-	var zone_world := _aabb_xform(_carriage_local_aabb(frame_carriage), rest_global)
+	var door := frame_carriage.find_child(HATCH_DOOR_NODE, true, false)
+	var zone_world := _aabb_xform(_carriage_local_aabb(frame_carriage, door), rest_global)
 	if zone_world.size.length_squared() <= 0.0:
 		return  # A generated hatch has no meshes: it claims no armour.
 	var zone: AABB = _aabb_to_local(zone_world, armor_mesh).grow(HATCH_ZONE_MARGIN)

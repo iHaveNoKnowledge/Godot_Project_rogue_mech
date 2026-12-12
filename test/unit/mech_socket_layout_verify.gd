@@ -16,7 +16,7 @@ var _fails := 0
 var _checks := 0
 
 ## Expected rest tables. Standard: the hand-typed table that existed before sockets (verbatim copy).
-## Heavy: the shared joint layout (ADR 0007), shoulders x 1.30 and hips x 0.72.
+## Heavy: the shared joint layout (ADR 0007), shoulders x 1.30 and hips x 0.80.
 const LEGACY := {
 	"standard": {
 		"Head": Vector3(0, 4.377, -0.16), "Body": Vector3(0, 3.841, 0),
@@ -30,7 +30,7 @@ const LEGACY := {
 		"Head": Vector3(0, 4.377, -0.16), "Body": Vector3(0, 3.841, 0),
 		"ArmLeft": Vector3(-1.30, 4.261, 0), "ArmRight": Vector3(1.30, 4.261, 0),
 		"ArmLeft/ForearmLeft": Vector3(0, -0.6384, 0), "ArmRight/ForearmRight": Vector3(0, -0.6384, 0),
-		"LegLeft": Vector3(-0.72, 3.001, 0), "LegRight": Vector3(0.72, 3.001, 0),
+		"LegLeft": Vector3(-0.80, 3.001, 0), "LegRight": Vector3(0.80, 3.001, 0),
 		"LegLeft/ShinLeft": Vector3(0, -1.34, 0), "LegRight/ShinRight": Vector3(0, -1.34, 0),
 		"LegLeft/ShinLeft/FootLeft": Vector3(0, -1.291, 0), "LegRight/ShinRight/FootRight": Vector3(0, -1.291, 0),
 	},

@@ -11,6 +11,9 @@ extends Node
 ##  4. A voluntary dismount (MechaEject) puts the pilot on the ground (feet within 0.1 m of the floor) under the
 ##     seat's open position, behind the mech (its offset along the mech's +Z basis is > 0), not in front.
 ##  5. set_cockpit_open(false, false) returns the hatch and the seat to zero.
+##  6. The pilot never lands inside something (controller ruling 13): with the seat's open position inside a wall
+##     taller than the mech, the pilot stands on the floor clear of the wall, still behind the mech; with another
+##     body (a parked character) under the open position, the pilot neither stands on it nor inside it.
 
 const PMM_PATH := "res://scripts/mecha/part_mesh_manager.gd"
 const FVD_PATH := "res://scripts/systems/frame_variant_data.gd"
@@ -47,6 +50,7 @@ func _ready() -> void:
 	await get_tree().physics_frame
 	await _verify("Standard", "01")
 	await _verify("Heavy", "04")
+	await _verify_landing()
 	print("REAR_ACCESS SUMMARY: %d checks, %d failures" % [_checks, _fails])
 	get_tree().quit(0 if _fails == 0 else 1)
 
@@ -153,6 +157,69 @@ func _verify(label: String, suffix: String) -> void:
 				"%s: the pilot steps down under the seat's open position (%s, seat %s)" % [label, str(p.global_position), str(seat_open_global)])
 	for p in spawned:
 		(p as Node).queue_free()
+	mecha.queue_free()
+	await get_tree().process_frame
+
+
+## 6. Landing: a Heavy mech dismounts with a wall, then another body, where the seat opens.
+func _verify_landing() -> void:
+	var mecha: Node3D = (load("res://scenes/mecha/mecha_base.tscn") as PackedScene).instantiate()
+	mecha.process_mode = Node.PROCESS_MODE_DISABLED
+	mecha.rotation.y = 0.7
+	add_child(mecha)
+	await get_tree().process_frame
+	var pmm: Node = mecha.get_node("PartMeshManager")
+	_dress(pmm, "04")
+	await get_tree().process_frame
+	var exit_pos = pmm.call("cockpit_exit_position")
+	_check(exit_pos is Vector3, "landing: the Heavy seat has an open position")
+	if not (exit_pos is Vector3):
+		mecha.queue_free()
+		return
+	var exit_v := exit_pos as Vector3
+	# A wall 1.6 m across and 12 m tall, centred on the seat's open position (taller than the exit point plus the
+	# raised search), then a parked character body 1.2 m across and 1 m tall standing there.
+	for case in [["a wall", Vector3(1.6, 12.0, 1.6), false], ["another body", Vector3(1.2, 1.0, 1.2), true]]:
+		var size: Vector3 = case[1]
+		var blocker: PhysicsBody3D = CharacterBody3D.new() if bool(case[2]) else StaticBody3D.new()
+		blocker.collision_layer = 2
+		blocker.position = Vector3(exit_v.x, FLOOR_Y + size.y * 0.5, exit_v.z)
+		var cs := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = size
+		cs.shape = box
+		blocker.add_child(cs)
+		add_child(blocker)
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		mecha.remove_meta("is_parked")
+		mecha.remove_meta("is_unoccupied")
+		mecha.get_node("MechaEject").call("dismount_pilot", false)
+		var spawned: Array = get_tree().get_nodes_in_group("pilot")
+		_check(spawned.size() == 1, "landing with %s: the dismount spawns one pilot (%d)" % [String(case[0]), spawned.size()])
+		if spawned.size() == 1:
+			var p := spawned[0] as CharacterBody3D
+			var col := p.get_node("CollisionShape3D") as CollisionShape3D
+			var query := PhysicsShapeQueryParameters3D.new()
+			query.shape = col.shape
+			query.transform = Transform3D(Basis(), p.global_position + Vector3.UP * 0.05) * col.transform
+			query.collision_mask = p.collision_mask
+			query.exclude = [p.get_rid(), (mecha as CollisionObject3D).get_rid()]
+			var overlaps: Array = get_viewport().world_3d.direct_space_state.intersect_shape(query, 4)
+			var in_blocker := false
+			for o in overlaps:
+				if o["collider"] == blocker:
+					in_blocker = true
+			_check(not in_blocker, "landing with %s under the open seat: the pilot is not inside it (at %s)" % [String(case[0]), str(p.global_position)])
+			_check(absf(p.global_position.y - FLOOR_Y) <= 0.1,
+				"landing with %s: the pilot stands on the floor, not on top of it (feet y %.3f, floor %.3f)" % [String(case[0]), p.global_position.y, FLOOR_Y])
+			var back: float = (p.global_position - mecha.global_position).dot(mecha.global_transform.basis.z.normalized())
+			_check(back > 0.0, "landing with %s: the pilot still steps off behind the mech (%.2f m)" % [String(case[0]), back])
+		for p in spawned:
+			(p as Node).queue_free()
+		blocker.queue_free()
+		await get_tree().process_frame
+		await get_tree().physics_frame
 	mecha.queue_free()
 	await get_tree().process_frame
 

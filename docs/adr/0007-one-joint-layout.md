@@ -31,7 +31,8 @@ All frames share one joint layout; frames differ by thickness and shape.
 - The same clip gives the same pose on every frame; the mech is the same height on every frame, and
   the camera height lift (`rest_lift`) is zero for all of them.
 - `LIMB_JOINTS_HEAVY`, the `EXTENDED` variant and its tables are deleted. `LEG_UNIT_SOCKETS_HEAVY` keeps
-  only its wider stance (hips x 0.72).
+  only its wider stance (hips x 0.80, the top of the range: the Heavy house-style rebuild of 2026-12-12 needs
+  it for the thighs to clear the cockpit cage).
 - The High-Mobility leg unit's waist socket (3.60 in `roller_leg_unit.glb`) now conforms to 3.001, so
   roller legs no longer lift the mech by 0.6 m. Its pelvis turret still reaches 3.62 until the roller
   leg unit is rebuilt on this layout.

@@ -10,11 +10,18 @@ extends Node
 ##  d. Thickness: mid-upper-arm and mid-thigh width (x spread of the mesh within 0.05 container units of the
 ##     segment's mid-length) divided by the row's thickness factor lie within 15% of the median over all rows;
 ##     widths rise along the ladder (equal factors: within 10%).
-##  e. The body model carries CockpitTub, SlidingCarriage and the four body sockets.
+##  e. The body model carries CockpitTub, SlidingCarriage and the four body sockets. A body that opens at the rear
+##     (spec 4.7) carries a real hatch: SlidingCarriage holds the door mesh (hatch_door), and a CockpitSeat holds the
+##     seat frame. A hatch without meshes fails (controller ruling 13: the hatch clearance and hatch-armour checks
+##     must measure something).
 ##  f. Kneel: powered down, the lowest leg mesh point is within 0.12 m of the floor.
 ##  g. Mixed: each row's upper arm, hung on each model body (its own included), keeps its inner edge outside
 ##     the body's half-width at shoulder height (0.05 m tolerance).
-##  (h is kept for the planned cockpit-fit check, plan Task 3 Step 2.)
+##  h. Cockpit fit (spec 4.3, 4.7), on the mech with a seated pilot (Body/FrameMesh space, container units): the
+##     cockpit tub box's eight corners lie inside the cage's (CockpitTub's) bounds and outside its members; the hatch,
+##     sampled along its travel, crosses nothing of the rest of the frame; closed, the seated pilot mannequin crosses
+##     nothing (cage, hatch, seat); with the hatch open, the seat carrying the pilot, sampled along its travel,
+##     crosses neither the rest of the frame nor the open hatch.
 ##  i. Thigh swing: standing, across a run loop, through a punch and kneeling, no body-model vertex lies inside a
 ##     thigh piece (ray parity against the posed thigh mesh, in mech space).
 ##  j. Armour fit: with a body armour on, the armour's outermost surface lies past the body model's outermost
@@ -22,6 +29,9 @@ extends Node
 ##     metres, mesh vertices, both hatches closed).
 ##  k. Hands: each model arm's manipulator hand draws with plain PBR materials (the master shader draws nothing
 ##     while its PS2 snap is off), and every finger's root reaches into the palm.
+##  l. Hatch armour: with a body armour on, armour rides the rear hatch (ArmorMesh/SlidingCarriage holds meshes),
+##     none of it in front of the body origin; over three open/close cycles every rider moves exactly with the hatch
+##     door, the rest of the armour stays put, and closing returns everything (Body-local metres, 0.001).
 
 ## [label, frame suffix (body and arms), leg suffix]
 const MODELS := [
@@ -47,6 +57,12 @@ const SHOULDER_BAND := 0.10  # half-height of the shoulder slice, metres
 const BODY_PIECES := ["CockpitTub", "SlidingCarriage", "CockpitSeat", "FrontCowl", "WaistCore"]
 const ARMOUR_MARGIN := 0.015  # metres, half of ArmorFrameFit.CLEARANCE
 const ArmorFrameFitScript := preload("res://scripts/mecha/armor_frame_fit.gd")
+const PartMeshManagerScript := preload("res://scripts/mecha/part_mesh_manager.gd")
+## The cockpit tub box frame_models_verify seats (Body-local metres, min and max corners).
+const TUB_BOX_M := [Vector3(-0.402, -0.56, -0.805), Vector3(0.402, 0.56, 0.75)]
+const SLIDE_STEPS := 8
+## Skewed rays for the inside test (axis rays graze the faces of axis-aligned beams).
+const RAY_DIRS := [Vector3(1.0, 0.013, 0.007), Vector3(0.011, 1.0, 0.017), Vector3(0.009, 0.015, 1.0)]
 const MechaActionAnimatorScript := preload("res://scripts/mecha/mecha_action_animator.gd")
 
 var _fails := 0
@@ -136,6 +152,20 @@ func _points(root: Node3D, keep: Callable) -> PackedVector3Array:
 	return out
 
 
+## Triangles of the meshes in `node`'s subtree (the node included), 0 for null.
+func _mesh_tris(node: Node) -> int:
+	if node == null:
+		return 0
+	var n_tris := 0
+	var meshes: Array = node.find_children("*", "MeshInstance3D", true, false)
+	if node is MeshInstance3D:
+		meshes.append(node)
+	for m in meshes:
+		if (m as MeshInstance3D).mesh != null:
+			n_tris += (m as MeshInstance3D).mesh.get_faces().size() / 3
+	return n_tris
+
+
 func _tris(root: Node3D, keep: Callable) -> int:
 	var n_tris := 0
 	for n in root.find_children("*", "MeshInstance3D", true, false):
@@ -209,6 +239,12 @@ func _test_model_files(row: Array) -> void:
 			if not names.has(want):
 				missing.append(want)
 		_check(missing.is_empty(), "%s: body has CockpitTub, SlidingCarriage and the body sockets (missing %s)" % [label, str(missing)])
+		var hatch := body.find_child("SlidingCarriage", true, false)
+		var door := body.find_child(PartMeshManagerScript.HATCH_DOOR_NODE, true, false)
+		_check(hatch != null and door != null and hatch.is_ancestor_of(door) and _mesh_tris(door) > 0,
+			"%s: the hatch carries its door (SlidingCarriage/%s, %d triangles)" % [label, PartMeshManagerScript.HATCH_DOOR_NODE, _mesh_tris(door)])
+		var seat := body.find_child("CockpitSeat", true, false)
+		_check(seat != null and _mesh_tris(seat) > 0, "%s: the body carries a CockpitSeat with its seat frame (%d triangles)" % [label, _mesh_tris(seat)])
 		var t := _tris(body, func(_n: String) -> bool: return true)
 		_check(t <= int(BUDGET["body"]), "%s: body %d triangles (budget %d)" % [label, t, BUDGET["body"]])
 		body.free()
@@ -388,6 +424,9 @@ func _test_mech(row: Array) -> void:
 		mecha.set_drive_commands(Vector3.ZERO, Vector3.ZERO)
 		await get_tree().physics_frame
 
+	# h. The cockpit seats the tub and the pilot; the hatch and the seat slide out clear.
+	_check_cockpit(mecha, label, String(paths["body"]))
+
 	# j. Armour fit: the same frames with a body armour on.
 	var armoured := loadout.duplicate(true)
 	var body_armour := GlobalData.get_armor_catalog_entry("line_body").duplicate()
@@ -399,6 +438,7 @@ func _test_mech(row: Array) -> void:
 		mecha.set_drive_commands(Vector3.ZERO, Vector3.ZERO)
 		await get_tree().physics_frame
 	_check_armour_fit(mecha, label)
+	_check_hatch_armour(mecha, label, String(paths["body"]))
 
 	# f. Kneel when powered down (the hatch opens for boarding); i. the thighs clear the body there too.
 	mecha.call("power_down")
@@ -543,6 +583,261 @@ func _check_armour_fit(mecha: Node3D, label: String) -> void:
 		var fr := float(reach["FrameMesh"][k])
 		var ar := float(reach["ArmorMesh"][k])
 		_check(ar >= fr + ARMOUR_MARGIN, "%s: body armour reaches past the body model on the %s (armour %.3f, model %.3f m)" % [label, k, ar, fr])
+
+
+## h. Cockpit fit, in Body/FrameMesh space (container units), with the pilot seated and the cockpit closed.
+func _check_cockpit(mecha: Node3D, label: String, body_path: String) -> void:
+	var pmm: Node = mecha.get_node("PartMeshManager")
+	pmm.call("set_cockpit_pilot_seated", true)
+	pmm.call("set_cockpit_open", false, false)
+	var fm := mecha.get_node("Body/FrameMesh") as Node3D
+	var tub := fm.get_node_or_null("CockpitTub") as Node3D
+	var hatch := fm.get_node_or_null("SlidingCarriage") as Node3D
+	var seat := fm.get_node_or_null("CockpitSeat") as Node3D
+	var pilot := fm.find_child("CockpitPilot", true, false) as Node3D
+	_check(tub != null and hatch != null and seat != null and pilot != null and seat.is_ancestor_of(pilot),
+		"%s: the cockpit has its cage, hatch, seat and the seated pilot" % label)
+	if tub == null or hatch == null or seat == null or pilot == null:
+		return
+	var hatch_travel := FrameVariantData.hatch_travel_for_model(body_path, PartMeshManagerScript.HATCH_OPEN_POS)
+	var seat_travel := FrameVariantData.seat_travel_for_model(body_path, PartMeshManagerScript.SEAT_OPEN_POS)
+	var cage := _soup(fm, [tub], [])
+	var rest := _soup(fm, [fm], [hatch, seat])
+	var seat_frame := _soup(fm, [seat], [pilot])
+	_check(_soup(fm, [hatch], []).size() > 0 and seat_frame.size() > 0, "%s: the hatch and the seat the cockpit opens have geometry" % label)
+	if _soup(fm, [hatch], []).is_empty() or seat_frame.is_empty():
+		return
+	# h1. The tub box in the cage.
+	var box := _soup_box(cage)
+	var lo: Vector3 = TUB_BOX_M[0] / MechaScaleSystem.WORLD_SCALE
+	var hi: Vector3 = TUB_BOX_M[1] / MechaScaleSystem.WORLD_SCALE
+	var outside := []
+	var buried := []
+	for x in [lo.x, hi.x]:
+		for y in [lo.y, hi.y]:
+			for z in [lo.z, hi.z]:
+				var c := Vector3(x, y, z)
+				if not box.has_point(c):
+					outside.append(c)
+				elif _inside_skewed(cage, c):
+					buried.append(c)
+	_check(outside.is_empty() and buried.is_empty(),
+		"%s: the tub's eight corners lie in the cage (%d outside its bounds, %d inside a member)" % [label, outside.size(), buried.size()])
+	# h2. The hatch slides clear of the rest of the frame.
+	var worst_hatch := 0
+	for i in SLIDE_STEPS + 1:
+		pmm.call("_pose_hatch", float(i) / SLIDE_STEPS)
+		var moved := _soup(fm, [hatch], [])
+		worst_hatch = maxi(worst_hatch, _clash(moved, rest, PackedVector3Array([moved[0]])))
+	_check(worst_hatch == 0, "%s: the hatch slides %s back clear of the frame (worst %d crossings)" % [label, str(hatch_travel), worst_hatch])
+	# h3. The seated pilot, closed, and the seat with the pilot along its slide (hatch open).
+	pmm.call("set_cockpit_open", false, false)
+	var pilot_soup := _soup(fm, [pilot], [])
+	var probes := _part_centres(fm, pilot)
+	var closed_hits := _clash(pilot_soup, cage, probes) + _clash(pilot_soup, _soup(fm, [hatch], []), probes) \
+		+ _clash(pilot_soup, _soup(fm, [seat], [pilot]), probes) + _clash(pilot_soup, rest, probes)
+	_check(closed_hits == 0, "%s: closed, the seated pilot touches no frame member, the hatch or the seat (%d)" % [label, closed_hits])
+	pmm.call("_pose_hatch", 1.0)
+	var open_hatch := _soup(fm, [hatch], [])
+	var worst_seat := 0
+	for i in SLIDE_STEPS + 1:
+		pmm.call("_pose_seat", float(i) / SLIDE_STEPS)
+		var moving := _soup(fm, [seat], [])
+		var centres := _part_centres(fm, pilot)
+		centres.append(_soup(fm, [seat], [pilot])[0])
+		worst_seat = maxi(worst_seat, _clash(moving, rest, centres) + _clash(moving, open_hatch, centres))
+	_check(worst_seat == 0, "%s: the seat with the pilot slides %s back clear of the frame and the open hatch (worst %d)"
+		% [label, str(seat_travel), worst_seat])
+	pmm.call("set_cockpit_open", false, false)
+
+
+## l. Armour over the rear hatch rides it, exactly with the door; the rest of the armour stays (Body-local metres).
+func _check_hatch_armour(mecha: Node3D, label: String, body_path: String) -> void:
+	var pmm: Node = mecha.get_node("PartMeshManager")
+	pmm.call("set_cockpit_open", false, false)
+	var body := mecha.get_node("Body") as Node3D
+	var armour := body.get_node("ArmorMesh") as Node3D
+	var carriage := armour.get_node_or_null("SlidingCarriage") as Node3D
+	var door := body.get_node("FrameMesh").find_child(PartMeshManagerScript.HATCH_DOOR_NODE, true, false) as Node3D
+	var riders: Array = carriage.find_children("*", "MeshInstance3D", true, false) if carriage != null else []
+	_check(riders.size() > 0 and door != null, "%s: armour rides the rear hatch (%d meshes on ArmorMesh/SlidingCarriage)" % [label, riders.size()])
+	if riders.is_empty() or door == null:
+		return
+	var front := 0
+	for m in riders:
+		var c: Vector3 = armour.global_transform.affine_inverse() * ((m as MeshInstance3D).global_transform * (m as MeshInstance3D).get_aabb().get_center())
+		if c.z < 0.0:
+			front += 1
+	_check(front == 0, "%s: no armour in front of the body origin rides the hatch (%d)" % [label, front])
+	var fixed := []
+	for m in armour.find_children("*", "MeshInstance3D", true, false):
+		if not carriage.is_ancestor_of(m):
+			fixed.append(m)
+	var closed := _places(body, riders + fixed + [door])
+	var worst_ride := 0.0
+	var worst_fixed := 0.0
+	var worst_return := 0.0
+	var door_shift := 0.0
+	for cycle in 3:
+		pmm.call("set_cockpit_open", true, false)
+		var open := _places(body, riders + fixed + [door])
+		var shift: Vector3 = (open[door] as Vector3) - (closed[door] as Vector3)
+		door_shift = shift.length()
+		for m in riders:
+			worst_ride = maxf(worst_ride, ((open[m] as Vector3) - (closed[m] as Vector3)).distance_to(shift))
+		for m in fixed:
+			worst_fixed = maxf(worst_fixed, (open[m] as Vector3).distance_to(closed[m] as Vector3))
+		pmm.call("set_cockpit_open", false, false)
+		var back := _places(body, riders + fixed + [door])
+		for m in back:
+			worst_return = maxf(worst_return, (back[m] as Vector3).distance_to(closed[m] as Vector3))
+	_check(door_shift > 0.3 and worst_ride < 0.001, "%s: open, every armour rider moves with the hatch door (door %.3f m, worst off %.4f)" % [label, door_shift, worst_ride])
+	_check(worst_fixed < 0.001, "%s: open, the rest of the armour stays put (worst %.4f)" % [label, worst_fixed])
+	_check(worst_return < 0.001, "%s: three open/close cycles return the hatch and its armour (worst drift %.4f)" % [label, worst_return])
+
+
+## Body-local positions (metres) of each node.
+func _places(body: Node3D, nodes: Array) -> Dictionary:
+	var inv := body.global_transform.affine_inverse()
+	var out := {}
+	for n in nodes:
+		out[n] = inv * (n as Node3D).global_position
+	return out
+
+
+## Triangles (3 points each) of the visible meshes under `roots`, minus the subtrees of `skip`, in `space`.
+func _soup(space: Node3D, roots: Array, skip: Array) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var inv := space.global_transform.affine_inverse()
+	for r in roots:
+		var meshes: Array = (r as Node).find_children("*", "MeshInstance3D", true, false)
+		if r is MeshInstance3D:
+			meshes.append(r)
+		for m in meshes:
+			var mi := m as MeshInstance3D
+			if mi.mesh == null or not mi.is_visible_in_tree():
+				continue
+			var skipped := false
+			for s in skip:
+				if s == mi or (s as Node).is_ancestor_of(mi):
+					skipped = true
+			if skipped:
+				continue
+			var xf: Transform3D = inv * mi.global_transform
+			for v in mi.mesh.get_faces():
+				out.append(xf * v)
+	return out
+
+
+## Centre of each mesh under `root` (the pilot's boxes and head), in `space`.
+func _part_centres(space: Node3D, root: Node) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var inv := space.global_transform.affine_inverse()
+	for m in root.find_children("*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		if mi.mesh != null:
+			out.append(inv * (mi.global_transform * mi.get_aabb().get_center()))
+	return out
+
+
+func _soup_box(soup: PackedVector3Array) -> AABB:
+	var box := AABB(soup[0], Vector3.ZERO)
+	for p in soup:
+		box = box.expand(p)
+	return box
+
+
+## Crossings between two triangle soups (an edge of either through a face of the other), plus each probe point of
+## `a` (a point inside each closed part of it) that lies inside `b`. 0 when they are apart. Only triangles near the
+## other soup are compared (two rounds of bounds filtering).
+func _clash(a: PackedVector3Array, b: PackedVector3Array, probes: PackedVector3Array) -> int:
+	if a.is_empty() or b.is_empty():
+		return 0
+	var hits := 0
+	for p in probes:
+		if _soup_box(b).has_point(p) and _inside_skewed(b, p):
+			hits += 1
+	var near_a := _near(a, _soup_box(b).grow(0.003))
+	var near_b := _near(b, _tris_box(near_a).grow(0.003)) if not near_a.is_empty() else []
+	if near_b.is_empty():
+		return hits
+	near_a = _near_tris(near_a, _tris_box(near_b).grow(0.003))
+	for ta in near_a:
+		for tb in near_b:
+			if not (ta[3] as AABB).intersects(tb[3] as AABB):
+				continue
+			if _edges_cross(ta, tb) or _edges_cross(tb, ta):
+				hits += 1
+	return hits
+
+
+## Triangles of `soup` whose bounds meet `box`, as [a, b, c, bounds].
+func _near(soup: PackedVector3Array, box: AABB) -> Array:
+	var out := []
+	var i := 0
+	while i + 2 < soup.size():
+		var tb := AABB(soup[i], Vector3.ZERO).expand(soup[i + 1]).expand(soup[i + 2]).grow(0.0005)
+		if tb.intersects(box):
+			out.append([soup[i], soup[i + 1], soup[i + 2], tb])
+		i += 3
+	return out
+
+
+func _near_tris(tris: Array, box: AABB) -> Array:
+	var out := []
+	for t in tris:
+		if (t[3] as AABB).intersects(box):
+			out.append(t)
+	return out
+
+
+func _tris_box(tris: Array) -> AABB:
+	var box: AABB = tris[0][3]
+	for t in tris:
+		box = box.merge(t[3] as AABB)
+	return box
+
+
+## True when an edge of triangle `s` passes through triangle `t`.
+func _edges_cross(s: Array, t: Array) -> bool:
+	for k in 3:
+		var p: Vector3 = s[k]
+		var q: Vector3 = s[(k + 1) % 3]
+		var d := q - p
+		var e1: Vector3 = t[1] - t[0]
+		var e2: Vector3 = t[2] - t[0]
+		var h := d.cross(e2)
+		var det := e1.dot(h)
+		if absf(det) < 1e-12:
+			continue
+		var f := 1.0 / det
+		var w: Vector3 = p - t[0]
+		var u := f * w.dot(h)
+		if u < 0.0 or u > 1.0:
+			continue
+		var qv := w.cross(e1)
+		var v := f * d.dot(qv)
+		if v < 0.0 or u + v > 1.0:
+			continue
+		var r := f * e2.dot(qv)
+		if r > 1e-6 and r < 1.0 - 1e-6:
+			return true
+	return false
+
+
+## Inside a closed triangle soup: odd crossings along at least two of three skewed rays.
+func _inside_skewed(tris: PackedVector3Array, p: Vector3) -> bool:
+	var odd := 0
+	for d in RAY_DIRS:
+		var dir := (d as Vector3).normalized()
+		var hits := 0
+		var i := 0
+		while i + 2 < tris.size():
+			if _ray_tri(p, dir, tris[i], tris[i + 1], tris[i + 2]):
+				hits += 1
+			i += 3
+		odd += hits % 2
+	return odd >= 2
 
 
 ## Direct-child meshes of `holder` (or of its CockpitTub-style children) named as nodes of the model file.

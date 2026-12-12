@@ -78,18 +78,73 @@ func dismount_pilot(is_emergency: bool = false) -> void:
 	GameManager.enter_eject()
 
 
-## The ground under `point` (the pilot's feet go there): the first surface the pilot stands on that a ray down
-## from `point` meets, the mech and the pilot excluded. Without one in reach, the level the mech stands on.
+## Landing search: how far below the mech's feet the ground may lie, how far above the exit point the second, higher
+## search starts (an exit point inside a wall lower than that lands on the wall's top), and the candidate spots as
+## (sideways, further back) offsets from the exit point in metres along the mech's own axes, nearest first. None lies
+## toward the mech: the pilot steps off away from it.
+const LANDING_DROP := 5.0
+const LANDING_RISE := 3.0
+const LANDING_OFFSETS := [
+	Vector2(0.0, 0.0), Vector2(0.0, 0.8), Vector2(0.9, 0.0), Vector2(-0.9, 0.0), Vector2(0.9, 0.8), Vector2(-0.9, 0.8),
+	Vector2(0.0, 1.6), Vector2(1.8, 0.0), Vector2(-1.8, 0.0), Vector2(1.8, 0.8), Vector2(-1.8, 0.8), Vector2(0.0, 2.4),
+]
+## Lift of the free-spot test above the ground, so the ground the pilot stands on does not count as blocking.
+const LANDING_CLEARANCE := 0.05
+
+
+## Where the pilot's feet go when stepping off at `point` (the seat's open position): the ground under it, at a spot
+## where the pilot's body fits. A ray down from `point` finds the first static surface the pilot stands on (the mech,
+## the pilot and other bodies, such as another mech or a pilot, are never ground). A spot inside a wall, under a
+## ledge, inside another body or inside the mech itself is rejected by a shape test with the pilot's collision shape;
+## then the spots around it are tried (further back, then to the sides), then the same spots searched from
+## LANDING_RISE higher (the top of a low wall). If no spot fits, the pilot steps down under the exit point.
 func _ground_below(point: Vector3, pilot: CharacterBody3D) -> Vector3:
-	var floor_y: float = mecha.global_position.y
+	var base: Vector3 = mecha.global_position
 	var world := mecha.get_world_3d()
-	if world != null:
-		var query := PhysicsRayQueryParameters3D.create(point, Vector3(point.x, floor_y - 5.0, point.z),
-			pilot.collision_mask, [mecha.get_rid(), pilot.get_rid()])
-		var hit := world.direct_space_state.intersect_ray(query)
-		if not hit.is_empty():
-			floor_y = (hit["position"] as Vector3).y
-	return Vector3(point.x, floor_y, point.z)
+	if world == null:
+		return Vector3(point.x, base.y, point.z)
+	var space := world.direct_space_state
+	var basis: Basis = mecha.global_transform.basis
+	var side := Vector3(basis.x.x, 0.0, basis.x.z).normalized()
+	var back := Vector3(basis.z.x, 0.0, basis.z.z).normalized()
+	for rise in [0.0, LANDING_RISE]:
+		for o in LANDING_OFFSETS:
+			var off: Vector2 = o
+			var spot := point + side * off.x + back * off.y + Vector3.UP * float(rise)
+			var ground = _ground_at(space, spot, base.y - LANDING_DROP, pilot)
+			if ground is Vector3 and _spot_free(space, ground as Vector3, pilot):
+				return ground as Vector3
+	var below = _ground_at(space, point, base.y - LANDING_DROP, pilot)
+	return below if below is Vector3 else Vector3(point.x, base.y, point.z)
+
+
+## The first static surface straight down from `from` to height `low_y`, or null. Bodies that move (characters and
+## rigid bodies: other mechs, pilots, debris) are skipped, so the pilot never lands on top of one.
+func _ground_at(space: PhysicsDirectSpaceState3D, from: Vector3, low_y: float, pilot: CharacterBody3D) -> Variant:
+	var exclude: Array[RID] = [mecha.get_rid(), pilot.get_rid()]
+	for i in 8:
+		var query := PhysicsRayQueryParameters3D.create(from, Vector3(from.x, low_y, from.z), pilot.collision_mask, exclude)
+		var hit := space.intersect_ray(query)
+		if hit.is_empty():
+			return null
+		if hit["collider"] is CharacterBody3D or hit["collider"] is RigidBody3D:
+			exclude.append(hit["rid"] as RID)
+			continue
+		return hit["position"] as Vector3
+	return null
+
+
+## True when the pilot's collision shape, standing with its feet at `feet`, overlaps nothing (the mech included).
+func _spot_free(space: PhysicsDirectSpaceState3D, feet: Vector3, pilot: CharacterBody3D) -> bool:
+	var col := pilot.get_node_or_null("CollisionShape3D") as CollisionShape3D
+	if col == null or col.shape == null:
+		return true
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = col.shape
+	query.transform = Transform3D(Basis(), feet + Vector3.UP * LANDING_CLEARANCE) * col.transform
+	query.collision_mask = pilot.collision_mask
+	query.exclude = [pilot.get_rid()]
+	return space.intersect_shape(query, 1).is_empty()
 
 
 ## Emergency eject backwards compatibility alias

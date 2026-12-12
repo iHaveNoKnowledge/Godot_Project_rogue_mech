@@ -156,8 +156,8 @@ func _test_heavy(scene: PackedScene) -> void:
 	var jh := _joints(hvy_m)
 	# Rest differs per data.
 	_check(absf((jh["arm_left"] as Node3D).position.x + 1.30) < 0.0001, "heavy shoulders wider (-1.30)")
-	_check(absf((jh["leg_left"] as Node3D).position.y - 3.001) < 0.0001 and absf((jh["leg_left"] as Node3D).position.x + 0.72) < 0.0001,
-		"heavy hips at the shared height on a wider stance (-0.72, 3.001)")
+	_check(absf((jh["leg_left"] as Node3D).position.y - 3.001) < 0.0001 and absf((jh["leg_left"] as Node3D).position.x + 0.80) < 0.0001,
+		"heavy hips at the shared height on the widest stance (-0.80, 3.001)")
 	# Same JSON clip -> identical rotations on every joint, own bases.
 	var clip: MechaJsonClip = MechaJsonClip.load_file(JSON_CLIP)
 	_check(clip.is_loaded(), "sprint JSON clip loads")

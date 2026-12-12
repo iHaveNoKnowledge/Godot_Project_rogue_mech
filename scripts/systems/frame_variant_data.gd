@@ -53,12 +53,13 @@ const LEG_UNIT_SOCKETS_STANDARD := {
 	"Socket_Hip_R": Vector3(0.6384, 3.001, 0),
 }
 
-## Heavy legs: a wider stance on the shared joint layout (ADR 0007): hips and waist at the Standard
-## height. The body clears the hip joints by its own shape (heavy_leg_unit.glb, heavy_body_frame.glb).
+## Heavy legs: the widest stance (hips x 0.80, the top of the layout range) on the shared joint layout (ADR 0007):
+## hips and waist at the Standard height. The body clears the hip joints and the thighs by its own shape
+## (heavy_leg_unit.glb, heavy_body_frame.glb).
 const LEG_UNIT_SOCKETS_HEAVY := {
 	"Socket_Waist": Vector3(0, 3.001, 0),
-	"Socket_Hip_L": Vector3(-0.72, 3.001, 0),
-	"Socket_Hip_R": Vector3(0.72, 3.001, 0),
+	"Socket_Hip_L": Vector3(-0.80, 3.001, 0),
+	"Socket_Hip_R": Vector3(0.80, 3.001, 0),
 }
 
 ## Joints inside the limb parts (elbow, knee, ankle). Every frame shares them (ADR 0007): frames differ in
@@ -162,9 +163,12 @@ static func sockets_from_model(path: String, required: Array[String]) -> Diction
 ## rails, then the CockpitSeat slides straight back out through the opening with the pilot on it. Travel is in
 ## Body/FrameMesh container units, per body model; models not listed keep the Standard travel
 ## (PartMeshManager.HATCH_OPEN_POS and SEAT_OPEN_POS). The seat travels far enough that the pilot on it sits behind
-## the body (the Heavy body ends at z 0.59, the Standard cockpit at z 0.75), where the pilot steps off.
-const HATCH_TRAVEL_BY_MODEL := {"res://assets/models/frames/heavy_body_frame.glb": Vector3(0.0, 0.0, 0.36)}
-const SEAT_TRAVEL_BY_MODEL := {"res://assets/models/frames/heavy_body_frame.glb": Vector3(0.0, 0.0, 0.9)}
+## the body (the Standard cockpit ends at z 0.75), where the pilot steps off. The Heavy cage ends at z 0.522: its
+## seat travels 0.79 so the pilot (front at z -0.205) ends 0.064 (0.107 m) behind it, and its hatch door travels
+## 0.58, on rails over the cage's top beams, to stand 0.054 behind the open seat (tools/frames/recipes/heavy.py
+## HATCH_TRAVEL and SEAT_TRAVEL; build_frame_models.check sweeps both slides).
+const HATCH_TRAVEL_BY_MODEL := {"res://assets/models/frames/heavy_body_frame.glb": Vector3(0.0, 0.0, 0.58)}
+const SEAT_TRAVEL_BY_MODEL := {"res://assets/models/frames/heavy_body_frame.glb": Vector3(0.0, 0.0, 0.79)}
 
 
 static func hatch_travel_for_model(path: String, standard: Vector3) -> Vector3:

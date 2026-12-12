@@ -39,6 +39,18 @@ func _ready() -> void:
 	var enemy_layer := _breach_layer_for(false)
 	_check(enemy_layer == null, "enemy core breach shows no CORE BREACH popup")
 
+	# A mecha_base.tscn mech spawned as an enemy (convoy ambush tags it "enemy") uses the
+	# shared mecha_health.gd script. It must not be treated as the player's mech.
+	var convoy := Node3D.new()
+	convoy.add_to_group("enemy")
+	add_child(convoy)
+	var convoy_health = PlayerHealthScript.new()
+	convoy.add_child(convoy_health)
+	convoy_health._init_parts()
+	_check(convoy_health.is_player == false, "mecha_base mech tagged enemy is not the player's mech")
+	convoy_health._start_core_breach_sequence()
+	_check(convoy.get_node_or_null("BreachCountdown") == null, "mecha_base enemy shows no CORE BREACH popup")
+
 	# The player's own mech: the popup is shown.
 	var player_layer := _breach_layer_for(true)
 	_check(player_layer != null, "player core breach shows the CORE BREACH popup")

@@ -1088,6 +1088,7 @@ frame_catalog = {
 "carry_bonus": 7.0,
 "hp": 32.0,
 "id": "frame_arm_left_03",
+"model_path": "res://assets/models/frames/medium_arm_left.glb",
 "name": "High-Torque Hydraulic Arm Frame (L)",
 "type": "Medium Frame",
 "weight": 5.0
@@ -1126,6 +1127,7 @@ frame_catalog = {
 "carry_bonus": 7.0,
 "hp": 32.0,
 "id": "frame_arm_right_03",
+"model_path": "res://assets/models/frames/medium_arm_right.glb",
 "name": "High-Torque Hydraulic Arm Frame (R)",
 "type": "Medium Frame",
 "weight": 5.0
@@ -1165,6 +1167,7 @@ frame_catalog = {
 "carry_bonus": 16.0,
 "hp": 75.0,
 "id": "frame_body_03",
+"model_path": "res://assets/models/frames/medium_body_frame.glb",
 "name": "Reinforced Composite Torso Frame",
 "type": "Medium Frame",
 "weight": 10.0
@@ -1240,6 +1243,7 @@ frame_catalog = {
 "carry_bonus": 8.0,
 "hp": 40.0,
 "id": "frame_leg_left_03",
+"model_path": "res://assets/models/frames/roller_legs.glb",
 "name": "Roller Suspension Leg Frame (L)",
 "type": "High-Mobility",
 "weight": 6.5
@@ -1278,6 +1282,7 @@ frame_catalog = {
 "carry_bonus": 8.0,
 "hp": 40.0,
 "id": "frame_leg_right_03",
+"model_path": "res://assets/models/frames/roller_legs.glb",
 "name": "Roller Suspension Leg Frame (R)",
 "type": "High-Mobility",
 "weight": 6.5

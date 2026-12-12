@@ -124,7 +124,10 @@ static func _frozen(d: Dictionary) -> Dictionary:
 
 ## Frame models that carry their own socket empties (Socket_*, ADR 0006 phase 2). A frame type listed here
 ## reads its sockets from that model; a model missing a required socket falls back to the table.
-const BODY_MODEL_BY_FRAME_TYPE := {"Heavy Frame": "res://assets/models/frames/heavy_body_frame.glb"}
+const BODY_MODEL_BY_FRAME_TYPE := {
+	"Heavy Frame": "res://assets/models/frames/heavy_body_frame.glb",
+	"Medium Frame": "res://assets/models/frames/medium_body_frame.glb",
+}
 
 
 ## True when the body frame type is drawn by its own frame model (no procedural chassis, no head frame).
@@ -132,7 +135,9 @@ static func has_body_model(frame_type: String) -> bool:
 	return BODY_MODEL_BY_FRAME_TYPE.has(frame_type)
 
 
-## Leg unit model per leg frame type: its pelvis, hip and waist sockets come from the model.
+## Leg unit model per leg frame type: its pelvis, hip and waist sockets come from the model. The roller
+## (High-Mobility) leg unit is built with the Medium frame (tools/frames/recipes/medium.py): hips x 0.74 on the shared
+## layout, its pelvis top (3.066) below every model body's lowest point (controller ruling 8).
 const LEG_UNIT_MODEL_BY_FRAME_TYPE := {
 	"Heavy Frame": "res://assets/models/frames/heavy_leg_unit.glb",
 	"High-Mobility": "res://assets/models/frames/roller_leg_unit.glb",
@@ -166,9 +171,16 @@ static func sockets_from_model(path: String, required: Array[String]) -> Diction
 ## the body (the Standard cockpit ends at z 0.75), where the pilot steps off. The Heavy cage ends at z 0.522: its
 ## seat travels 0.79 so the pilot (front at z -0.205) ends 0.064 (0.107 m) behind it, and its hatch door travels
 ## 0.58, on rails over the cage's top beams, to stand 0.054 behind the open seat (tools/frames/recipes/heavy.py
-## HATCH_TRAVEL and SEAT_TRAVEL; build_frame_models.check sweeps both slides).
-const HATCH_TRAVEL_BY_MODEL := {"res://assets/models/frames/heavy_body_frame.glb": Vector3(0.0, 0.0, 0.58)}
-const SEAT_TRAVEL_BY_MODEL := {"res://assets/models/frames/heavy_body_frame.glb": Vector3(0.0, 0.0, 0.79)}
+## HATCH_TRAVEL and SEAT_TRAVEL; build_frame_models.check sweeps both slides). The Medium cage ends at z 0.510: its seat
+## travels 0.78 (the pilot ends 0.065 behind it) and its door 0.58 (tools/frames/recipes/medium.py).
+const HATCH_TRAVEL_BY_MODEL := {
+	"res://assets/models/frames/heavy_body_frame.glb": Vector3(0.0, 0.0, 0.58),
+	"res://assets/models/frames/medium_body_frame.glb": Vector3(0.0, 0.0, 0.58),
+}
+const SEAT_TRAVEL_BY_MODEL := {
+	"res://assets/models/frames/heavy_body_frame.glb": Vector3(0.0, 0.0, 0.79),
+	"res://assets/models/frames/medium_body_frame.glb": Vector3(0.0, 0.0, 0.78),
+}
 
 
 static func hatch_travel_for_model(path: String, standard: Vector3) -> Vector3:

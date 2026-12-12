@@ -36,6 +36,7 @@ extends Node
 ## [label, frame suffix (body and arms), leg suffix]
 const MODELS := [
 	["Heavy", "04", "04"],
+	["Medium", "03", "03"],
 ]
 const SUFFIXES := ["01", "02", "03", "04", "vagrant"]
 ## The shared joint layout (mecha-local metres): pivot heights, and limb joints below their parent.

@@ -32,6 +32,7 @@ Recipe: tools/frames/recipes/<id>.py defines RECIPE, data the library interprets
         "arm":      {"members": [...], "features": [...]},
         "leg":      {"members": [...], "features": [...]},
         "leg_unit": {"hip_x": 0.70, "members": [...], "features": [...]},
+        "files":    {"leg_unit": "roller_leg_unit", ...},   # optional: a section's file name (no .glb)
     }
     member:  {"piece", "name", "path": [(x, y, z), ...], "stations": [(t, half_width, half_depth), ...],
               optional "exponent" (2.5), "sides" (10), "mirror" (False)}     -> frame_lib.loft_member
@@ -644,8 +645,9 @@ def build(model_id: str, out_dir: str) -> dict:
         raise ValueError("%s breaks the frame contract:\n  %s" % (model_id, "\n  ".join(problems)))
     out = os.path.normpath(out_dir if os.path.isabs(out_dir) else os.path.join(REPO_DIR, out_dir))
     paths = {}
+    names = built["recipe"].get("files", {})
     for section, objs in built["sections"].items():
-        path = os.path.join(out, "%s_%s.glb" % (model_id, FILES[section]))
+        path = os.path.join(out, "%s.glb" % names.get(section, "%s_%s" % (model_id, FILES[section])))
         lib.export_glb(objs, path)
         assert_glb(section, path, built["recipe"])
         paths[section] = path

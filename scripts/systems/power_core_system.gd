@@ -62,6 +62,15 @@ const DESCRIPTIONS := {
 	"ancient": "GN-Drive relic. Zero fuel cost on board, sustains beam fire, but cannot drop parts and attracts Hunter-Killer fleets.",
 }
 
+# ---- Refill methods (how a generator gets its energy back) ----
+# Only the id is stored here. The refill itself belongs to the energy system.
+const REFILL_HANGAR_CHARGE := "hangar_charge"   # return to hangar and charge
+const REFILL_RESERVE_TANK := "reserve_tank"     # draw from an external reserve tank
+const REFILL_SWAP_CELL := "swap_cell"           # swap a spent battery for a full one
+const REFILL_AUTO_REGEN := "auto_regen"         # regenerates itself in the field
+# Breach delay used when a generator has no entry (seconds, PROVISIONAL).
+const DEFAULT_BREACH_DELAY := 1.8
+
 # ---- Data-Driven Generator Registry (Extensible Data Model) ----
 const GENERATOR_REGISTRY: Dictionary = {
 	"combustion": {
@@ -73,6 +82,8 @@ const GENERATOR_REGISTRY: Dictionary = {
 		"energy_generation": 6.5,
 		"heat_generation": 1.0,
 		"frame_compatibility": ["all"],
+		"breach_delay": 2.0,          # PROVISIONAL: seconds from destruction to detonation
+		"refill_method": REFILL_HANGAR_CHARGE,
 		"desc": "Heavy diesel engine. Standard military power generation.",
 	},
 	"hybrid": {
@@ -84,6 +95,8 @@ const GENERATOR_REGISTRY: Dictionary = {
 		"energy_generation": 8.5,
 		"heat_generation": 1.5,
 		"frame_compatibility": ["all"],
+		"breach_delay": 1.6,          # PROVISIONAL
+		"refill_method": REFILL_RESERVE_TANK,
 		"desc": "High-output turbine with aggressive acceleration.",
 	},
 	"ancient": {
@@ -95,6 +108,8 @@ const GENERATOR_REGISTRY: Dictionary = {
 		"energy_generation": 15.0,
 		"heat_generation": 0.3,
 		"frame_compatibility": ["all"],
+		"breach_delay": 1.2,          # PROVISIONAL
+		"refill_method": REFILL_AUTO_REGEN,
 		"desc": "GN-Drive relic offering sustained high-output generation.",
 	},
 }
@@ -215,6 +230,12 @@ static func get_generator_def(core_id: String = "") -> Dictionary:
 		"heat_generation": 1.0,
 		"frame_compatibility": ["all"],
 	}
+
+
+## Seconds from a core breach to detonation, from the generator in use.
+static func breach_delay(core_id: String = "") -> float:
+	var gen := get_generator_def(core_id)
+	return float(gen.get("breach_delay", DEFAULT_BREACH_DELAY))
 
 
 static func get_current_core_def() -> Dictionary:

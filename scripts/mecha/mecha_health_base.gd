@@ -822,6 +822,9 @@ func _on_frame_destroyed(slot_name: String, damage_type: String = "") -> void:
 # How long the core-breach warning lasts before the machine detonates (safety
 # window so the pilot can eject / the player can see the mech is going down).
 const CORE_BREACH_DELAY := 1.8
+# The breach window of the current death: the player's comes from its generator,
+# everything else uses CORE_BREACH_DELAY. Set when the breach starts.
+var _breach_window: float = CORE_BREACH_DELAY
 
 # How long the destroyed mech's NODE stays alive after death: the warning
 # window + the explosion + a short breather. The dummy scripts (enemy/ally)
@@ -903,20 +906,21 @@ func _start_core_breach_sequence() -> void:
 	_collapse_mech()
 	_play_core_breach_warning()
 	_spawn_breach_glow()
+	_breach_window = PowerCoreSystem.breach_delay() if is_player else CORE_BREACH_DELAY
 	# The countdown banner is for the player's own mech only. Another mech blowing up
 	# is not the player's problem, so it gets no popup.
 	if is_player:
 		_spawn_breach_countdown()
 	var elapsed := 0.0
 	var flash_on := false
-	while elapsed < CORE_BREACH_DELAY:
+	while elapsed < _breach_window:
 		await get_tree().create_timer(0.15).timeout
 		if not is_instance_valid(self):
 			return
 		elapsed += 0.15
 		flash_on = not flash_on
 		_core_breach_flash(flash_on)
-		_update_breach_glow(elapsed / CORE_BREACH_DELAY, flash_on)
+		_update_breach_glow(elapsed / _breach_window, flash_on)
 		_update_breach_countdown(elapsed)
 	if not is_instance_valid(self):
 		return
@@ -1112,7 +1116,7 @@ func _spawn_breach_countdown() -> void:
 	_breach_countdown_label.add_theme_stylebox_override("normal", style)
 	_breach_countdown_label.add_theme_font_size_override("font_size", 32)
 	_breach_countdown_label.add_theme_color_override("font_color", Color.WHITE)
-	_breach_countdown_label.text = "CORE BREACH %.1fs" % CORE_BREACH_DELAY
+	_breach_countdown_label.text = "CORE BREACH %.1fs" % _breach_window
 	root.add_child(_breach_countdown_label)
 
 	# Pulse the alpha so the banner throbs like the emissive flash.
@@ -1124,11 +1128,11 @@ func _spawn_breach_countdown() -> void:
 func _update_breach_countdown(elapsed: float) -> void:
 	if _breach_countdown_label == null or not is_instance_valid(_breach_countdown_label):
 		return
-	var remaining := maxf(CORE_BREACH_DELAY - elapsed, 0.0)
+	var remaining := maxf(_breach_window - elapsed, 0.0)
 	_breach_countdown_label.text = "CORE BREACH %.1fs" % remaining
 	# Urgency ramp: the background shifts from red toward white-hot near the
 	# end, matching the breach glow's colour ramp.
-	var progress := clampf(elapsed / CORE_BREACH_DELAY, 0.0, 1.0)
+	var progress := clampf(elapsed / _breach_window, 0.0, 1.0)
 	var bg := Color(0.85, 0.08, 0.05, 0.88).lerp(Color(1.0, 0.75, 0.6, 0.95), progress)
 	var style: StyleBoxFlat = _breach_countdown_label.get_theme_stylebox("normal") as StyleBoxFlat
 	if style:

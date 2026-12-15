@@ -830,7 +830,20 @@ const CORE_BREACH_DELAY := 1.8
 const DESTROYED_NODE_LIFETIME := CORE_BREACH_DELAY + 1.0
 
 
+## True when the mech this node belongs to is an enemy, ally, or friendly squad mech
+## rather than the player's. These all share mecha_base.tscn and its health script.
+func _is_non_player_mech() -> bool:
+	var owner_mecha := get_parent()
+	if owner_mecha == null:
+		return false
+	return owner_mecha.is_in_group("enemy") or owner_mecha.is_in_group("ally") or owner_mecha.is_in_group("friendly")
+
+
 func _on_mecha_destroyed() -> void:
+	# Team tags can be added after this node enters the tree (war pilot agent tags
+	# after add_child), so the player flag is settled again here, before any death path.
+	if is_player and _is_non_player_mech():
+		is_player = false
 	is_destroyed = true
 	mecha_destroyed.emit()
 	var mecha := get_parent()

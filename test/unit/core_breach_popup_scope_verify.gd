@@ -51,6 +51,18 @@ func _ready() -> void:
 	convoy_health._start_core_breach_sequence()
 	_check(convoy.get_node_or_null("BreachCountdown") == null, "mecha_base enemy shows no CORE BREACH popup")
 
+	# A friendly squad mech tagged after it enters the tree (war pilot agent does this).
+	# Its destruction must not run the player's path, so the flag is settled at death.
+	var squad := Node3D.new()
+	add_child(squad)
+	var squad_health = PlayerHealthScript.new()
+	squad.add_child(squad_health)
+	squad_health._init_parts()
+	squad.add_to_group("friendly")
+	squad_health._on_mecha_destroyed()
+	_check(squad_health.is_player == false, "friendly squad mech tagged after entry is not the player's at death")
+	_check(squad.get_node_or_null("BreachCountdown") == null, "friendly squad mech shows no CORE BREACH popup")
+
 	# The player's own mech: the popup is shown.
 	var player_layer := _breach_layer_for(true)
 	_check(player_layer != null, "player core breach shows the CORE BREACH popup")

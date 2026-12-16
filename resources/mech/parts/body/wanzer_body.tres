@@ -1,14 +1,16 @@
 [gd_resource type="Resource" load_steps=3 format=3]
 [ext_resource type="Script" path="res://resources/mech/armor_part.gd" id="1"]
-[ext_resource type="PackedScene" path="res://scenes/mecha/parts/body/wanzer_body.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/mecha/parts/body/wanzer_body.glb" id="2"]
 [resource]
 script = ExtResource("1")
-part_name = "Wanzer Boxy Torso"
+part_name = "WA-38 Drover Body"
 slot_id = "body"
 mesh_scene = ExtResource("2")
+use_authored_mesh = true
+shoulder_half_span = 1.4
 max_hp = 60.0
 max_frame_hp = 60.0
 weight = 12.0
 armor_class = 45.0
 break_threshold = 0.3
-part_color = Color(0.35, 0.42, 0.28, 1)
+part_color = Color(0.43, 0.39, 0.29, 1)

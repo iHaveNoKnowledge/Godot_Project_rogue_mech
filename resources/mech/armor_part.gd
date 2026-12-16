@@ -5,6 +5,14 @@ class_name ArmorPart
 @export var slot_id: String = ""
 @export var mesh_scene: PackedScene
 @export var mesh_scene_lower: PackedScene
+## This armour's mesh is authored on the game's joints and fitted to the frame, so it draws even
+## while PartMeshManager.use_blender_models is off (that switch hides the old AI-cut sets).
+@export var use_authored_mesh: bool = false
+## Joint span this armour is shaped for, metres from the centre line (0 = keep the frame's own).
+## Body armour sets the shoulders, leg armour the hips, so bulky plates do not close the gaps
+## between arms, torso and legs. Widths only: heights and limb lengths stay on ADR 0007's layout.
+@export var shoulder_half_span: float = 0.0
+@export var hip_half_span: float = 0.0
 @export var inner_frame_scene: PackedScene
 @export var inner_frame_scene_lower: PackedScene
 @export var max_hp: float = 100.0

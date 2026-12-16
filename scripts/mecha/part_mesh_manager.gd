@@ -93,8 +93,45 @@ func skinned_sections() -> Array:
 	var out: Array = []
 	for section in GlobalData.VISUAL_SECTIONS:
 		var m := FrameVariantData.skinned_model_for_frame_type(String(slot_frame_types.get(section, "")))
-		if m != "":
+		if m != "" and not _authored_armor:
 			out.append(section)
+	return out
+
+
+## True while any section wears re-authored armour (ArmorPart.use_authored_mesh). That armour is shaped
+## on the pivot joints and may widen them, which the skinned Standard model cannot follow, so the whole
+## mech is drawn on its pivot frames.
+var _authored_armor: bool = false
+## Section -> ArmorPart drawn there (only re-authored parts).
+var _authored_parts: Dictionary = {}
+
+
+func _note_authored_part(section: String, part: ArmorPart) -> void:
+	if part != null and part.use_authored_mesh:
+		_authored_parts[section] = part
+	else:
+		_authored_parts.erase(section)
+	_authored_armor = not _authored_parts.is_empty()
+
+
+## The frame's sockets with the spans the worn armour asks for (shoulder and hip x only).
+func _with_armor_spans(sockets: Dictionary) -> Dictionary:
+	var out := sockets.duplicate()
+	var body_part := _authored_parts.get("body") as ArmorPart
+	if body_part != null and body_part.shoulder_half_span > 0.0:
+		out["body"] = _widened(sockets["body"], MechSocketLayout.SHOULDER_L, MechSocketLayout.SHOULDER_R, body_part.shoulder_half_span)
+	var leg_part := _authored_parts.get("leg_left") as ArmorPart
+	if leg_part != null and leg_part.hip_half_span > 0.0:
+		out["legs"] = _widened(sockets["legs"], MechSocketLayout.HIP_L, MechSocketLayout.HIP_R, leg_part.hip_half_span)
+	return out
+
+
+static func _widened(sockets: Dictionary, left: String, right: String, half_span: float) -> Dictionary:
+	var out := sockets.duplicate()
+	for pair in [[left, -1.0], [right, 1.0]]:
+		var p: Vector3 = sockets[pair[0]]
+		# Never narrower than the frame itself.
+		out[pair[0]] = Vector3(float(pair[1]) * maxf(absf(p.x), half_span), p.y, p.z)
 	return out
 
 
@@ -487,9 +524,10 @@ func initialize_slot(slot_name: String, part: ArmorPart, apply_player_damage: bo
 	if armor_mesh_lower: _clear_children(armor_mesh_lower)
 	if armor_mesh_foot: _clear_children(armor_mesh_foot)
 
+	_note_authored_part(slot_name, part)
 	if part != null:
 		var armor_ok := false
-		if use_blender_models and (part.mesh_scene != null or part.mesh_scene_lower != null):
+		if (use_blender_models or part.use_authored_mesh) and (part.mesh_scene != null or part.mesh_scene_lower != null):
 			armor_ok = _attach_custom_mesh_scene(armor_mesh, armor_mesh_lower, part.mesh_scene, part.mesh_scene_lower, armor_mesh_foot)
 			if armor_ok:
 				# Opt-in: armour that ships a FitCavity marker is sized to the frame it
@@ -497,6 +535,8 @@ func initialize_slot(slot_name: String, part: ArmorPart, apply_player_damage: bo
 				_fit_armor_to_frame(armor_mesh, frame_mesh)
 				_fit_armor_to_frame(armor_mesh_lower, frame_mesh_lower)
 				_fit_armor_to_frame(armor_mesh_foot, frame_mesh_foot)
+				if part.use_authored_mesh and slot_name.begins_with("arm_"):
+					_float_pauldron(armor_mesh)
 		if not armor_ok:
 			_clear_children(armor_mesh)
 			if armor_mesh_lower: _clear_children(armor_mesh_lower)
@@ -574,7 +614,8 @@ func initialize_slot(slot_name: String, part: ArmorPart, apply_player_damage: bo
 		if part != null:
 			_bind_body_hatch_armor(
 				slot_meshes["body"]["frame"] as Node3D,
-				slot_meshes["body"]["armor"] as Node3D)
+				slot_meshes["body"]["armor"] as Node3D,
+				part.use_authored_mesh)
 		_sync_cockpit_state()
 
 
@@ -672,6 +713,23 @@ func _closed_box(node: Node3D, xf: Transform3D) -> AABB:
 ## so no drift can accumulate across swaps.
 const HATCH_ZONE_MARGIN := 0.10
 const HATCH_DOOR_NODE := "hatch_door"
+## Rear door mesh name in re-authored body armor (ArmorPart.use_authored_mesh).
+const ARMOR_DOOR_NODE := "HatchRear"
+
+
+## Hangs the pod of re-authored arm armour on a FloatingPauldron at the shoulder joint.
+func _float_pauldron(armor_mesh: Node3D) -> void:
+	var pod := armor_mesh.find_child("pauldron_shell", true, false) as Node3D
+	var mecha := get_parent() as Node3D
+	if pod == null or mecha == null:
+		return
+	var pivot := FloatingPauldron.new()
+	pivot.name = "PauldronPivot"
+	armor_mesh.add_child(pivot)
+	pod.reparent(pivot, false)
+	# The GLB root carries the container counter-scale; the pivot does not.
+	pod.scale = Vector3.ONE * INV_WORLD_SCALE
+	pivot.setup(mecha)
 
 
 ## World-space AABB of one mesh: 8 local corners through the global transform.
@@ -774,7 +832,9 @@ func _fit_armor_to_frame(armor_container: Node3D, frame_container: Node3D) -> bo
 ## Guarantees the armor-side hatch motion owner exists and sorts the equipped
 ## Blender armor meshes under it by spatial ownership. Safe to call on every
 ## body rebuild: the slot is cleared first, so classification is deterministic.
-func _bind_body_hatch_armor(frame_mesh: Node3D, armor_mesh: Node3D) -> void:
+## Re-authored armor (`by_name`) names its door ARMOR_DOOR_NODE, so only that mesh moves: its big torso
+## plates overlap the hatch zone and would otherwise be taken by position.
+func _bind_body_hatch_armor(frame_mesh: Node3D, armor_mesh: Node3D, by_name: bool = false) -> void:
 	if frame_mesh == null or armor_mesh == null:
 		return
 	if not frame_mesh.is_inside_tree() or not armor_mesh.is_inside_tree():
@@ -787,6 +847,13 @@ func _bind_body_hatch_armor(frame_mesh: Node3D, armor_mesh: Node3D) -> void:
 		armor_carriage = Node3D.new()
 		armor_carriage.name = "SlidingCarriage"
 		armor_mesh.add_child(armor_carriage)
+	if by_name:
+		var armor_door := armor_mesh.find_child(ARMOR_DOOR_NODE, true, false) as Node3D
+		if armor_door != null:
+			armor_door.reparent(armor_carriage, false)
+			# The GLB root carries the container counter-scale; the carriage does not.
+			armor_door.scale = Vector3.ONE * INV_WORLD_SCALE
+		return
 	# Hatch zone = frame carriage's own mesh bounds, placed at the carriage
 	# REST pose (closed) and expressed in armor-local space. Carriage-local
 	# bounds are rigid, so this zone is identical whether the hatch is open
@@ -1211,6 +1278,9 @@ func build_part_for_slot(equipped: Variant) -> ArmorPart:
 		if authored != null:
 			part_obj.mesh_scene = authored.mesh_scene
 			part_obj.mesh_scene_lower = authored.mesh_scene_lower
+			part_obj.use_authored_mesh = authored.use_authored_mesh
+			part_obj.shoulder_half_span = authored.shoulder_half_span
+			part_obj.hip_half_span = authored.hip_half_span
 			part_obj.inner_frame_scene = authored.inner_frame_scene
 			part_obj.inner_frame_scene_lower = authored.inner_frame_scene_lower
 			part_obj.slot_id = authored.slot_id
@@ -1323,6 +1393,7 @@ func _apply_composed_rest() -> void:
 		[String(slot_frame_types.get("leg_left", "")), String(slot_frame_types.get("leg_right", ""))],
 		String(slot_frame_types.get("arm_left", "")),
 		String(slot_frame_types.get("arm_right", "")))
+	sockets = _with_armor_spans(sockets)
 	var rest := MechSocketLayout.compose_rest(sockets["body"], sockets["legs"], sockets["limb"])
 	if rest.is_empty():
 		return

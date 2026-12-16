@@ -108,6 +108,8 @@ func _verify_model(label: String, path: String, mover_name: String, static_names
 ## shells, and ends closed and loaded.
 func _verify_break_action() -> void:
 	var weapon: WeaponPart = load("res://resources/mech/stock/weapon_sawed_off.tres")
+	_check(weapon.max_ammo == 2, "SAWED: one round per barrel by default")
+	_check(not weapon.ejects_shell_casing(), "SAWED: no casing per shot, shells leave on reload")
 	var mount := WeaponVisualFactory.build(weapon)
 	add_child(mount)
 	await get_tree().process_frame

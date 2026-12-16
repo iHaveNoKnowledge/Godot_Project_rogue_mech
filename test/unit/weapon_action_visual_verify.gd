@@ -1,11 +1,11 @@
 extends Node3D
 
-## Submachine Gun MK1 / MK2: authored models, muzzle marker, and action clips.
+## M12 Hornet (MK1) / M12A1 Hornet (MK2) submachine guns: authored models, muzzle marker, and action clips.
 ## Firing must move only the slide (MK1) or rear bolt (MK2); reloading must move
 ## the magazine and end with it seated.
 
-const SMG := "res://resources/mech/stock/weapon_submachine_gun.tres"
-const SMG_MK2 := "res://resources/mech/stock/weapon_submachine_gun_mk2.tres"
+const SMG := "res://resources/mech/stock/weapon_m12_hornet.tres"
+const SMG_MK2 := "res://resources/mech/stock/weapon_m12a1_hornet.tres"
 
 var _checks: int = 0
 var _fails: int = 0

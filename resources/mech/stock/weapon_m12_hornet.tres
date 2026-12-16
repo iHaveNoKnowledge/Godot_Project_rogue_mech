@@ -2,23 +2,23 @@
 
 [ext_resource type="Script" path="res://resources/mech/weapon_part.gd" id="1"]
 [ext_resource type="AudioStream" path="res://resources/audio/sfx/machine_gun02.wav" id="2"]
-[ext_resource type="PackedScene" path="res://scenes/weapons/smg_mk2.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://scenes/weapons/smg_mk1.tscn" id="3"]
 
 [resource]
 script = ExtResource("1")
-weapon_name = "Submachine Gun MK2"
+weapon_name = "M12 Hornet"
 damage_type = "pierce"
 weapon_type = 1
-damage = 6.5
+damage = 5.5
 fire_rate = 0.1
 max_ammo = 60
 ammo_per_shot = 1
 projectile_speed = 75.0
-spread = 0.028
-weight = 3.8
-range_distance = 55.0
-description = "ปืนกลเล็กรุ่นปรับปรุง ลูกเลื่อนท้ายปืนพร้อมสปริงคู่ แรงและนิ่งกว่ารุ่นแรก แต่หนักขึ้น"
-rarity = 1
+spread = 0.035
+weight = 3.0
+range_distance = 50.0
+description = "ปืนกลเล็ก เบาและรีโหลดไว แมกกาซีนความจุน้อย เหมาะกับระยะใกล้"
+rarity = 0
 mesh_scene = ExtResource("3")
 fire_sfx = ExtResource("2")
 heat_capacity = 100.0

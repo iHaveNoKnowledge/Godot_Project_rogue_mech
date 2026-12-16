@@ -131,6 +131,11 @@ static func get_weapon_instance(uid: String) -> Dictionary:
 	return _instance_by_uid(uid)
 
 
+## The ref itself when it names an owned weapon, "" otherwise (legacy path refs, unknown uids).
+static func _owned_uid(ref) -> String:
+	return str(ref) if not _instance_by_uid(str(ref)).is_empty() else ""
+
+
 static func _instance_by_uid(uid: String) -> Dictionary:
 	if uid == "":
 		return {}
@@ -236,6 +241,7 @@ static func get_equipped_weapon(side: String) -> WeaponPart:
 		if res is WeaponPart:
 			var dup: WeaponPart = (res as WeaponPart).duplicate(true) as WeaponPart
 			dup.source_path = path
+			dup.instance_uid = _owned_uid(GlobalData.weapons.weapon_loadout.get(key, ""))
 			return dup
 	return null
 
@@ -256,6 +262,7 @@ static func get_equipped_shoulder(side: String) -> WeaponPart:
 	if res is WeaponPart:
 		var dup: WeaponPart = (res as WeaponPart).duplicate(true) as WeaponPart
 		dup.source_path = path
+		dup.instance_uid = _owned_uid(GlobalData.weapons.weapon_loadout.get(key, ""))
 		return dup
 	return null
 
@@ -279,6 +286,7 @@ static func get_carry_weapons() -> Array[WeaponPart]:
 			if res is WeaponPart:
 				var dup: WeaponPart = (res as WeaponPart).duplicate(true) as WeaponPart
 				dup.source_path = path
+				dup.instance_uid = _owned_uid(ref)
 				result.append(dup)
 	return result
 
@@ -605,7 +613,10 @@ static func remove_carry_weapon(ref) -> void:
 # a spare/fresh instance.
 # -----------------------------------------------------------------------------
 
-static func resolve_hand_uid_for_sync(side: String, path: String) -> String:
+## `known_uid` is the live weapon's own identity; only a weapon without one is matched by model.
+static func resolve_hand_uid_for_sync(side: String, path: String, known_uid: String = "") -> String:
+	if _owned_uid(known_uid) != "":
+		return known_uid
 	if path == "":
 		return ""
 	var key := "left" if side == "left" else "right"
@@ -616,7 +627,9 @@ static func resolve_hand_uid_for_sync(side: String, path: String) -> String:
 	return _uid_for_equip(path)
 
 
-static func resolve_shoulder_uid_for_sync(side: String, path: String) -> String:
+static func resolve_shoulder_uid_for_sync(side: String, path: String, known_uid: String = "") -> String:
+	if _owned_uid(known_uid) != "":
+		return known_uid
 	if path == "":
 		return ""
 	var key := "shoulder_left" if side == "left" else "shoulder_right"
@@ -627,14 +640,20 @@ static func resolve_shoulder_uid_for_sync(side: String, path: String) -> String:
 	return _uid_for_equip(path)
 
 
-static func resolve_carry_uids_for_sync(paths: Array) -> Array:
+static func resolve_carry_uids_for_sync(paths: Array, known_uids: Array = []) -> Array:
 	var current = GlobalData.weapons.weapon_loadout.get("carry", [])
 	if not (current is Array):
 		current = []
 	var used := {}
+	for k in known_uids:
+		if _owned_uid(k) != "":
+			used[str(k)] = true
 	var result: Array = []
-	for p in paths:
-		var path := str(p)
+	for i in range(paths.size()):
+		if i < known_uids.size() and _owned_uid(known_uids[i]) != "":
+			result.append(str(known_uids[i]))
+			continue
+		var path := str(paths[i])
 		if path == "":
 			continue
 		var found := ""

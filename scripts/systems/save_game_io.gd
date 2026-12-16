@@ -208,7 +208,7 @@ static func save_run() -> bool:
 		"stalking_aces": GlobalData.narrative.stalking_aces,
 		"stalking_chance": GlobalData.narrative.stalking_chance,
 		"ammo_inventory": GlobalData.weapons.ammo_inventory.duplicate(),
-		"weapon_inventory": GlobalData.weapons.weapon_inventory.duplicate(),
+		"weapon_inventory": GlobalData.weapons.weapon_inventory.duplicate(true),
 		"weapon_loadout": GlobalData.weapons.weapon_loadout.duplicate(true),
 		"theme_id": GlobalData.narrative.theme_id,
 		"reputation": GlobalData.narrative.reputation,
@@ -702,7 +702,7 @@ static func restore_from_dict(data: Dictionary) -> void:
 	if loaded_weapons is Array:
 		for entry in loaded_weapons:
 			if entry is Dictionary and entry.has("uid"):
-				GlobalData.weapons.weapon_inventory.append(entry.duplicate())
+				GlobalData.weapons.weapon_inventory.append(entry.duplicate(true))
 			elif entry is Dictionary:
 				# Legacy count-based stash: expand each copy into its own instance.
 				var count = int(entry.get("count", 1))

@@ -120,6 +120,11 @@ enum DamageType { HEAT, PIERCE, BLUNT }
 ## Module sockets this weapon hosts (a weapon can carry modules). Read by FrameModuleSystem.
 @export var module_sockets: int = 1
 
+## Which physical weapon this runtime copy is: the uid of its GlobalData.weapons.weapon_inventory
+## entry ("" for a model that is not an owned weapon). Not saved in the .tres.
+## Modules belong to that entry, so they follow the weapon through swaps, drops and other mechs.
+var instance_uid: String = ""
+
 
 func get_fire_interval() -> float:
 	return fire_rate

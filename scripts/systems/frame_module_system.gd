@@ -39,6 +39,9 @@ const MODULE_CATALOG: Dictionary = {
 	# "level" is the module's own grade (1 generic, 2 genuine from a blueprint). Each grade is its own catalog entry.
 	"weapon_sight_mount": {"id": "weapon_sight_mount", "name": "Sight Mount", "category": "weapon", "tier": "military", "level": 1,
 		"desc": "A mount on a weapon. Its effect is not wired yet.", "weight": 1.0, "effects": {}, "stats": {}},
+	"weapon_extended_magazine": {"id": "weapon_extended_magazine", "name": "Extended Magazine", "category": "weapon", "tier": "military", "level": 1,
+		"desc": "A larger feed for the weapon it is fitted to: +30% magazine size, at least 1 extra round.", "weight": 2.0,
+		"effects": {"mag_size_pct": 0.30}, "stats": {}},
 	"backpack_cargo_rack": {"id": "backpack_cargo_rack", "name": "Cargo Rack", "category": "backpack", "tier": "military", "level": 1,
 		"desc": "A cargo rack on the backpack: +8% load.", "weight": 2.0, "effects": {}, "stats": {"max_load_pct": 0.08}},
 	"stride_servo_l": {"id": "stride_servo_l", "name": "Stride Servo (L)", "category": "leg", "tier": "military", "level": 2,
@@ -428,7 +431,8 @@ static func init_slots_if_needed() -> void:
 	if GlobalData == null or GlobalData.weapons == null:
 		return
 	var modules: Dictionary = GlobalData.weapons.frame_modules
-	var all_slots := ["body", "arm_left", "arm_right", "leg", "backpack", "weapon_left", "weapon_right"]
+	_move_hand_modules_to_weapons()
+	var all_slots := ["body", "arm_left", "arm_right", "leg", "backpack"]
 	for slot in all_slots:
 		var target_count: int = get_socket_count(slot)
 		if not modules.has(slot) or not (modules[slot] is Array):
@@ -442,6 +446,61 @@ static func init_slots_if_needed() -> void:
 				arr.append("")
 			if arr.size() > target_count:
 				arr.resize(target_count)
+
+
+## The sockets of a slot, by reference. A hand has no sockets of its own: "weapon_left" / "weapon_right" mean the
+## weapon held there, and its modules live on that weapon's inventory entry.
+static func _slot_array(norm: String) -> Array:
+	if norm == "weapon_left" or norm == "weapon_right":
+		var uid := str(GlobalData.weapons.weapon_loadout.get("left" if norm == "weapon_left" else "right", ""))
+		var target := _weapon_socket_count(norm)
+		var inst := _weapon_instance(uid)
+		if inst.is_empty() or target <= 0:
+			return []
+		if not (inst.get("modules") is Array):
+			inst["modules"] = []
+		var arr: Array = inst["modules"]
+		while arr.size() < target:
+			arr.append("")
+		return arr
+	var v: Variant = GlobalData.weapons.frame_modules.get(norm, [])
+	return (v as Array) if v is Array else []
+
+
+static func _weapon_instance(uid: String) -> Dictionary:
+	if uid == "" or GlobalData == null or GlobalData.weapons == null:
+		return {}
+	for inst in GlobalData.weapons.weapon_inventory:
+		if inst is Dictionary and str((inst as Dictionary).get("uid", "")) == uid:
+			return inst
+	return {}
+
+
+## The modules fitted on one owned weapon, wherever it is (hand, shoulder, back, stash, another mech).
+static func weapon_modules(uid: String) -> Array:
+	var v: Variant = _weapon_instance(uid).get("modules", [])
+	return (v as Array) if v is Array else []
+
+
+## Older saves kept weapon modules per hand. They move onto the weapon held there; one that has no free socket
+## goes back to the module inventory.
+static func _move_hand_modules_to_weapons() -> void:
+	for slot in ["weapon_left", "weapon_right"]:
+		if not GlobalData.weapons.frame_modules.has(slot):
+			continue
+		var old: Variant = GlobalData.weapons.frame_modules[slot]
+		GlobalData.weapons.frame_modules.erase(slot)
+		if not (old is Array):
+			continue
+		var arr := _slot_array(slot)
+		for id in old:
+			if str(id) == "":
+				continue
+			var open_socket := arr.find("")
+			if open_socket >= 0:
+				arr[open_socket] = str(id)
+			else:
+				GlobalData.weapons.module_inventory.append(str(id))
 
 
 static func get_socket_count(slot: String) -> int:
@@ -469,7 +528,7 @@ static func get_module(module_id: String) -> Dictionary:
 static func get_installed_module_id(slot: String, socket_index: int) -> String:
 	init_slots_if_needed()
 	var norm := normalize_slot_name(slot)
-	var arr: Array = GlobalData.weapons.frame_modules.get(norm, [])
+	var arr: Array = _slot_array(norm)
 	if socket_index >= 0 and socket_index < arr.size():
 		return str(arr[socket_index])
 	return ""
@@ -515,7 +574,7 @@ static func install_module(slot: String, socket_index: int, module_id: String) -
 		return false
 	
 	var norm := normalize_slot_name(slot)
-	var arr: Array = GlobalData.weapons.frame_modules.get(norm, [])
+	var arr: Array = _slot_array(norm)
 	if socket_index < 0 or socket_index >= arr.size():
 		return false
 	
@@ -531,7 +590,7 @@ static func install_module(slot: String, socket_index: int, module_id: String) -
 		inv.remove_at(idx)
 	
 	arr[socket_index] = module_id
-	if placement_entry(norm, socket_index).is_empty():
+	if not norm.begins_with("weapon_") and placement_entry(norm, socket_index).is_empty():
 		set_placement(norm, socket_index, default_placement(norm))
 	return true
 
@@ -539,7 +598,7 @@ static func install_module(slot: String, socket_index: int, module_id: String) -
 static func uninstall_module(slot: String, socket_index: int) -> String:
 	init_slots_if_needed()
 	var norm := normalize_slot_name(slot)
-	var arr: Array = GlobalData.weapons.frame_modules.get(norm, [])
+	var arr: Array = _slot_array(norm)
 	if socket_index < 0 or socket_index >= arr.size():
 		return ""
 	var old_id: String = str(arr[socket_index])
@@ -553,6 +612,9 @@ static func uninstall_module(slot: String, socket_index: int) -> String:
 # -----------------------------------------------------------------------------
 # THE ONE MODULE STORE (owner decision 2026-12-07)
 # A module belongs to a frame: it sits in one of the frame's sockets, weapons.frame_modules[slot][socket].
+# A weapon module belongs to one physical weapon (owner decision 2026-12-16): it sits on that weapon's own
+# weapon_inventory entry, entry["modules"][socket], and stays with it when the weapon is swapped, stored or on
+# another mech.
 # A module that is not fitted waits in weapons.module_inventory. Where a fitted module sits on the mech
 # (drag in the hangar) is kept per socket in weapons.module_placements[slot][str(socket)]. Nothing else
 # stores modules: the old attachments list is gone. Armour carries no modules.
@@ -589,7 +651,7 @@ static func owned_count(module_id: String) -> int:
 ## The first socket of a slot that holds `module_id`, or -1.
 static func find_fitted(module_id: String, slot: String) -> int:
 	init_slots_if_needed()
-	var arr: Array = GlobalData.weapons.frame_modules.get(normalize_slot_name(slot), [])
+	var arr: Array = _slot_array(normalize_slot_name(slot))
 	for i in range(arr.size()):
 		if str(arr[i]) == module_id:
 			return i
@@ -669,7 +731,7 @@ static func installed_entries_for_slot(slot: String) -> Array:
 	var out: Array = []
 	if (norm == "backpack" or norm == "weapon_left" or norm == "weapon_right") and get_socket_count(norm) == 0:
 		return out
-	var arr: Array = GlobalData.weapons.frame_modules.get(norm, [])
+	var arr: Array = _slot_array(norm)
 	for i in range(arr.size()):
 		var mid := str(arr[i])
 		if mid == "" or not MODULE_CATALOG.has(mid):
@@ -712,7 +774,7 @@ static func equip_from_inventory(module_id: String, slot: String) -> Dictionary:
 	var norm := normalize_slot_name(slot)
 	if not is_slot_compatible(str(MODULE_CATALOG[module_id].get("category", "")), norm):
 		return {"ok": false, "reason": "incompatible_slot", "module_id": module_id}
-	var arr: Array = GlobalData.weapons.frame_modules.get(norm, [])
+	var arr: Array = _slot_array(norm)
 	var socket := -1
 	for i in range(arr.size()):
 		if str(arr[i]) == "":
@@ -761,7 +823,7 @@ static func migrate_legacy(legacy: Array, backpack_ids: Variant) -> Dictionary:
 			continue
 		var placed := false
 		if is_slot_compatible(str(MODULE_CATALOG[aid].get("category", "")), norm):
-			var arr: Array = GlobalData.weapons.frame_modules.get(norm, [])
+			var arr: Array = _slot_array(norm)
 			for i in range(arr.size()):
 				if str(arr[i]) == "":
 					if install_module(norm, i, aid):
@@ -884,6 +946,24 @@ static func calculate_heat_per_shot_multiplier() -> float:
 
 
 ## Counts total damaged / broken / patched outer armor slots for Berserk synergy
+## Rounds this weapon holds, its own modules included. Percentages add up, and any bonus gives at least 1 round
+## so a 2-round gun still gains. A weapon without a magazine, or one nobody owns, keeps its base size.
+static func magazine_size(weapon: WeaponPart) -> int:
+	if weapon == null:
+		return 0
+	var base := weapon.max_ammo
+	if base <= 0 or base >= 999 or weapon.instance_uid == "":
+		return base
+	var fitted := weapon_modules(weapon.instance_uid)
+	var pct := 0.0
+	for i in range(mini(fitted.size(), weapon.module_sockets)):
+		var effects: Dictionary = get_module(str(fitted[i])).get("effects", {})
+		pct += float(effects.get("mag_size_pct", 0.0))
+	if pct <= 0.0:
+		return base
+	return base + maxi(1, roundi(base * pct))
+
+
 static func get_total_broken_or_bound_slots() -> int:
 	if GlobalData == null or GlobalData.weapons == null:
 		return 0

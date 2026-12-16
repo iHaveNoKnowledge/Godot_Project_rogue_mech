@@ -142,7 +142,10 @@ func _on_pickup_body_entered(body: Node3D, pickup: Area3D) -> void:
 			if weapon:
 				var wm = body.get_node_or_null("WeaponManager")
 				if wm:
-					wm.add_weapon(weapon.duplicate(true) as WeaponPart)
+					var looted := weapon.duplicate(true) as WeaponPart
+					if not weapon.resource_path.is_empty():
+						looted.source_path = weapon.resource_path # a duplicate loses its path
+					wm.add_weapon(looted)
 		"ammo":
 			var amount: int = loot_data.get("amount", 10)
 			if body.is_in_group("mecha"):

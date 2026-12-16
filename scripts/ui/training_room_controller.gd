@@ -419,7 +419,7 @@ func set_hand_weapon(hand: String, option_index: int) -> bool:
 	if weapon:
 		var core = weapon_manager.call("_core_for_weapon", weapon)
 		if core:
-			core.ammo = weapon.max_ammo
+			core.ammo = core.max_ammo
 		weapon_manager.call("add_battle_reserve", weapon.get_ammo_type(), SANDBOX_AMMO_RESERVE)
 	if weapon_manager.has_method("_enforce_two_hand_grip"):
 		weapon_manager.call("_enforce_two_hand_grip")

@@ -1,9 +1,11 @@
 extends Node3D
 
-## Submachine Gun Mk I: authored model, muzzle marker, and slide/magazine clips.
-## Firing must move only the slide; reloading must move the magazine and end seated.
+## Submachine Gun MK1 / MK2: authored models, muzzle marker, and action clips.
+## Firing must move only the slide (MK1) or rear bolt (MK2); reloading must move
+## the magazine and end with it seated.
 
 const SMG := "res://resources/mech/stock/weapon_submachine_gun.tres"
+const SMG_MK2 := "res://resources/mech/stock/weapon_submachine_gun_mk2.tres"
 
 var _checks: int = 0
 var _fails: int = 0
@@ -24,39 +26,8 @@ func _ready() -> void:
 	_check(is_equal_approx(WeaponActionVisual.fire_speed(0.1, 0.5), 1.0), "fire clip never drags on slow guns")
 	_check(is_equal_approx(WeaponActionVisual.reload_speed(1.4, 2.8), 0.5), "reload clip stretches to reload_time")
 
-	var weapon: WeaponPart = load(SMG)
-	_check(weapon != null and weapon.mesh_scene != null, "SMG resource has its authored model")
-	var mount := WeaponVisualFactory.build(weapon)
-	add_child(mount)
-	await get_tree().process_frame
-
-	var muzzle := WeaponVisualFactory.find_muzzle_node(mount)
-	_check(muzzle != null and muzzle.name == "Muzzle" and muzzle.position.z < -1.0, "authored Muzzle sits in front (-Z)")
-	var visual := WeaponActionVisual.find_in(mount)
-	_check(visual != null, "action visual found under the mount")
-	var players := mount.find_children("*", "AnimationPlayer", true, false)
-	var slide := mount.find_child("Slide", true, false) as Node3D
-	var magazine := mount.find_child("Magazine", true, false) as Node3D
-	_check(players.size() == 1 and slide != null and magazine != null, "model has AnimationPlayer, Slide and Magazine")
-
-	if visual != null and players.size() == 1 and slide != null and magazine != null:
-		var player := players[0] as AnimationPlayer
-		_check(player.has_animation("fire") and player.has_animation("reload"), "fire and reload clips imported")
-		var slide_rest := slide.position
-		var mag_rest := magazine.position
-
-		visual.play_fire(weapon.fire_rate)
-		player.seek(1.0 / 30.0, true)
-		_check(slide.position.distance_to(slide_rest) > 0.02, "slide travels on fire")
-		_check(magazine.position.is_equal_approx(mag_rest), "magazine stays put on fire")
-
-		visual.play_reload(weapon.reload_time)
-		player.seek(0.4, true)
-		_check(magazine.position.distance_to(mag_rest) > 0.05, "magazine leaves the gun on reload")
-		visual.play_fire(weapon.fire_rate)
-		player.seek(player.current_animation_length, true)
-		_check(magazine.position.distance_to(mag_rest) < 0.001, "a shot right after reload finds the magazine seated")
-		_check(slide.position.distance_to(slide_rest) < 0.001, "slide returns home")
+	await _verify_model("MK1", SMG, "Slide", ["Frame"])
+	await _verify_model("MK2", SMG_MK2, "Bolt", ["Body"])
 
 	var mg: WeaponPart = load("res://resources/mech/stock/weapon_machine_gun.tres")
 	var plain := WeaponVisualFactory.build(mg)
@@ -65,3 +36,52 @@ func _ready() -> void:
 
 	print("ACTION_VISUAL_VERIFY: checks=%d fails=%d" % [_checks, _fails])
 	get_tree().quit(1 if _fails > 0 else 0)
+
+
+func _verify_model(label: String, path: String, mover_name: String, static_names: Array) -> void:
+	var weapon: WeaponPart = load(path)
+	_check(weapon != null and weapon.mesh_scene != null, "%s: resource has its authored model" % label)
+	if weapon == null:
+		return
+	var mount := WeaponVisualFactory.build(weapon)
+	add_child(mount)
+	await get_tree().process_frame
+
+	var muzzle := WeaponVisualFactory.find_muzzle_node(mount)
+	_check(muzzle != null and muzzle.name == "Muzzle" and muzzle.position.z < -1.0, "%s: authored Muzzle sits in front (-Z)" % label)
+	var visual := WeaponActionVisual.find_in(mount)
+	var players := mount.find_children("*", "AnimationPlayer", true, false)
+	var mover := mount.find_child(mover_name, true, false) as Node3D
+	var magazine := mount.find_child("Magazine", true, false) as Node3D
+	var complete := visual != null and players.size() == 1 and mover != null and magazine != null
+	_check(complete, "%s: has action visual, AnimationPlayer, %s and Magazine" % [label, mover_name])
+	if not complete:
+		mount.queue_free()
+		return
+
+	var player := players[0] as AnimationPlayer
+	_check(player.has_animation("fire") and player.has_animation("reload"), "%s: fire and reload clips imported" % label)
+	var mover_rest := mover.position
+	var mag_rest := magazine.position
+	var static_rest := {}
+	for n in static_names:
+		var part := mount.find_child(n, true, false) as Node3D
+		_check(part != null, "%s: static part %s exists" % [label, n])
+		if part != null:
+			static_rest[part] = part.position
+
+	visual.play_fire(weapon.fire_rate)
+	player.seek(1.0 / 30.0, true)
+	_check(mover.position.distance_to(mover_rest) > 0.02, "%s: %s travels on fire" % [label, mover_name])
+	_check(magazine.position.is_equal_approx(mag_rest), "%s: magazine stays put on fire" % label)
+	for part in static_rest:
+		_check(part.position.is_equal_approx(static_rest[part]), "%s: %s stays put on fire" % [label, part.name])
+
+	visual.play_reload(weapon.reload_time)
+	player.seek(0.4, true)
+	_check(magazine.position.distance_to(mag_rest) > 0.05, "%s: magazine leaves the gun on reload" % label)
+	visual.play_fire(weapon.fire_rate)
+	player.seek(player.current_animation_length, true)
+	_check(magazine.position.distance_to(mag_rest) < 0.001, "%s: a shot right after reload finds the magazine seated" % label)
+	_check(mover.position.distance_to(mover_rest) < 0.001, "%s: %s returns home" % [label, mover_name])
+	mount.queue_free()

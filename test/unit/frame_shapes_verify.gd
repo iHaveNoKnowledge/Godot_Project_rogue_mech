@@ -572,7 +572,8 @@ func _check_armour_fit(mecha: Node3D, label: String) -> void:
 		var r := {"front": -INF, "back": -INF, "left": -INF, "right": -INF}
 		for n in body.get_node(part).find_children("*", "MeshInstance3D", true, false):
 			var mi := n as MeshInstance3D
-			if not mi.is_visible_in_tree() or mi.mesh == null:
+			# The shoulder axles run out past the armour to the arms (ShoulderSpan); they are not the body model.
+			if not mi.is_visible_in_tree() or mi.mesh == null or String(mi.name).begins_with("axle_"):
 				continue
 			var xf: Transform3D = inv * mi.global_transform
 			for v in mi.mesh.get_faces():

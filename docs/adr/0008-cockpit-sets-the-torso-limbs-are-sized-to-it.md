@@ -42,6 +42,18 @@ The shared joint layout, in mecha-local metres:
 - Gameplay numbers (move speed, weapon and melee range) did not change.
 - Pinned by `frame_shapes_verify`, `mech_socket_layout_verify` and `wanzer_armor_sets_verify`.
 
+## Shoulders follow the armour (2026-12-16)
+
+The shoulder span (x 1.55) is the least span. When the armour a mech wears would leave less than 0.1 m between
+the torso and the upper arm, both shoulders slide out until it does, at most 0.3 m per side
+(`scripts/systems/shoulder_span.gd`).
+
+- The width is measured on the armour as worn, because Medium and Heavy cages spread the same torso armour wider
+  (half width 0.94 on Standard, 1.16 on Medium, 1.24 on Heavy).
+- `ArmorPart.shoulder_push` on a body or arm armour replaces the measurement.
+- Only the axles get longer. The cockpit, the torso and the arms keep their size.
+- It is worked out when a loadout is built. Armour that breaks in combat does not move the arms.
+
 ## The pelvis (2026-12-16)
 
 With the waist at hip height there was no room for a pelvis, and the legs looked as if they grew out of the

@@ -9,6 +9,8 @@ const ArmorFrameFit = preload("res://scripts/mecha/armor_frame_fit.gd")
 var slot_meshes: Dictionary = {}
 # Visual section -> catalog frame type of its equipped frame ("" = no frame). Set on every rebuild.
 var slot_frame_types: Dictionary = {}
+## section -> ArmorPart of the armour the section was last built with (absent when it wears none).
+var _worn_armor: Dictionary = {}
 # Visual section -> true while the section is hidden (no frame, or its frame was destroyed).
 var slot_hidden: Dictionary = {}
 # When true, slots without an inner frame render a faint translucent skeleton
@@ -1255,6 +1257,7 @@ func build_part_for_slot(equipped: Variant) -> ArmorPart:
 			part_obj.mesh_scene = authored.mesh_scene
 			part_obj.mesh_scene_lower = authored.mesh_scene_lower
 			part_obj.use_authored_mesh = authored.use_authored_mesh
+			part_obj.shoulder_push = authored.shoulder_push
 			part_obj.inner_frame_scene = authored.inner_frame_scene
 			part_obj.inner_frame_scene_lower = authored.inner_frame_scene_lower
 			part_obj.slot_id = authored.slot_id
@@ -1367,6 +1370,13 @@ func _apply_composed_rest() -> void:
 		[String(slot_frame_types.get("leg_left", "")), String(slot_frame_types.get("leg_right", ""))],
 		String(slot_frame_types.get("arm_left", "")),
 		String(slot_frame_types.get("arm_right", "")))
+	var shoulder: Vector3 = sockets["body"][MechSocketLayout.SHOULDER_L]
+	var push := _worn_shoulder_push(shoulder)
+	mecha.set_meta(ShoulderSpan.PUSH_KEY, push)
+	sockets["body"] = ShoulderSpan.pushed(sockets["body"], push)
+	if slot_meshes.has("body"):
+		ShoulderSpan.draw_axles(slot_meshes["body"]["frame"], String(slot_frame_types.get("body", "")), shoulder, push,
+			_get_chrome_material(), _get_shared_dark_trim_mat())
 	var rest := MechSocketLayout.compose_rest(sockets["body"], sockets["legs"], sockets["limb"])
 	if rest.is_empty():
 		return
@@ -1386,6 +1396,26 @@ func _apply_composed_rest() -> void:
 	var fk = mecha.get_node_or_null("FootIKSystem")
 	if fk != null and fk.has_method("recapture_rest"):
 		fk.recapture_rest()
+
+
+## The hangar draws one armour on its own (initialize_slot) before it is equipped: the shoulders follow it too.
+func fit_shoulders_to_preview(slot: String, part: ArmorPart) -> void:
+	if not slot in ["body", "arm_left", "arm_right"]:
+		return
+	_worn_armor[slot] = part
+	_apply_composed_rest()
+
+
+## How far the armour now worn pushes the shoulders out (ShoulderSpan).
+func _worn_shoulder_push(shoulder: Vector3) -> float:
+	var armor := {}
+	var authored: Array = []
+	for slot in ["body", "arm_left", "arm_right"]:
+		armor[slot] = null
+		if _worn_armor.has(slot) and slot_meshes.has(slot):
+			armor[slot] = slot_meshes[slot]["armor"]
+			authored.append((_worn_armor[slot] as ArmorPart).shoulder_push)
+	return ShoulderSpan.push_for(armor["body"], [armor["arm_left"], armor["arm_right"]], shoulder, authored)
 
 
 ## The LegUnit node (the pelvis and its sockets). Enemy and ally scenes without one get it here.
@@ -1513,6 +1543,7 @@ func _rebuild_slot(slot: String, frame_data: Variant, equipped: Variant, apply_p
 	var data_slot := GlobalData.data_slot_for_section(slot)
 	var has_frame = frame_data != null and not (frame_data is Dictionary and frame_data.is_empty())
 	slot_frame_types[slot] = frame_type_of(frame_data) if has_frame else ""
+	_worn_armor.erase(slot)
 
 	var is_armor_equipped = (
 		equipped != null and
@@ -1548,7 +1579,8 @@ func _rebuild_slot(slot: String, frame_data: Variant, equipped: Variant, apply_p
 		_show_inner_frame(slot)
 	else:
 		# INNER FRAME + OUTER ARMOR EQUIPPED: Render armor over inner frame
-		initialize_slot(slot, build_part_for_slot(equipped), apply_player_scrap, frame_data)
+		_worn_armor[slot] = build_part_for_slot(equipped)
+		initialize_slot(slot, _worn_armor[slot], apply_player_scrap, frame_data)
 
 
 # Rebuilds (or removes) the ScrapPatch primitive visuals for a patched slot.

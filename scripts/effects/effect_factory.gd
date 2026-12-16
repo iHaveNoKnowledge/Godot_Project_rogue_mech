@@ -146,30 +146,8 @@ static func spawn_dust_puffs(scene: SceneTree, pos: Vector3,
 		color: Color = Color(0.75, 0.70, 0.65, 0.7),
 		duration: float = 0.4, parent: Node3D = null) -> void:
 	var container: Node = parent if parent else (scene.current_scene if scene.current_scene else scene.root)
-	for i in range(count):
-		var dust := MeshInstance3D.new()
-		var sphere := SphereMesh.new()
-		sphere.radius = randf_range(min_radius, max_radius)
-		sphere.height = sphere.radius * 2.0
-		dust.mesh = sphere
-
-		var d_mat := StandardMaterial3D.new()
-		d_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		d_mat.albedo_color = Color(color.r, color.g, color.b, color.a)
-		dust.material_override = d_mat
-
-		container.add_child(dust)
-		var angle := (float(i) / float(count)) * TAU
-		var dir := Vector3(cos(angle), 0.1, sin(angle))
-		dust.global_position = pos + dir * 0.3
-
-		var dtween := scene.create_tween().set_parallel(true)
-		var target := pos + dir * randf_range(push_min, push_max) \
-			+ Vector3(0, randf_range(0.3, 0.7), 0)
-		dtween.tween_property(dust, "global_position", target, duration) \
-			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		dtween.tween_property(d_mat, "albedo_color:a", 0.0, duration)
-		dtween.chain().tween_callback(dust.queue_free)
+	SmokeFX.spawn_ring(container, pos, count, min_radius * 2.5, max_radius * 2.5,
+			push_min, push_max, duration * 2.0, color)
 
 
 ## Emissive trail strip (dash trails, beam tracers).  The caller supplies the
@@ -370,32 +348,9 @@ static func spawn_smoke_plume(scene: SceneTree, pos: Vector3,
 		return
 	var container: Node = parent if parent else (scene.current_scene if scene.current_scene else scene.root)
 
-	for i in range(count):
-		var smoke := MeshInstance3D.new()
-		var sphere := SphereMesh.new()
-		sphere.radius = randf_range(min_radius, max_radius)
-		sphere.height = sphere.radius * 2.0
-		smoke.mesh = sphere
-
-		var s_mat := StandardMaterial3D.new()
-		s_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		s_mat.albedo_color = Color(color.r + randf_range(-0.04, 0.04), color.g + randf_range(-0.04, 0.04), color.b + randf_range(-0.04, 0.04), color.a)
-		s_mat.roughness = 0.95
-		smoke.material_override = s_mat
-
-		container.add_child(smoke)
-		var angle := randf_range(0, TAU)
-		var spread := randf_range(0.1, 0.4)
-		smoke.global_position = pos + Vector3(cos(angle) * spread, randf_range(0.0, 0.3), sin(angle) * spread)
-
-		var stween := scene.create_tween().set_parallel(true)
-		var rise_y := randf_range(1.5, 3.2)
-		var drift := Vector3(randf_range(-0.6, 0.6), rise_y, randf_range(-0.6, 0.6))
-		stween.tween_property(smoke, "global_position", smoke.global_position + drift, duration) \
-			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		stween.tween_property(smoke, "scale", Vector3(2.5, 2.5, 2.5), duration)
-		stween.tween_property(s_mat, "albedo_color:a", 0.0, duration)
-		stween.chain().tween_callback(smoke.queue_free)
+	# Callers pass the starting puff size; puffs grow to 2.5x it, and linger a
+	# little past `duration` so they thin out instead of vanishing.
+	SmokeFX.spawn_plume(container, pos, count, min_radius * 2.5, max_radius * 2.5, duration * 1.6, color)
 
 
 static var _cached_puff_tex: GradientTexture2D = null
@@ -519,35 +474,7 @@ static func spawn_damaged_smoke_emitter(parent: Node3D, local_pos: Vector3 = Vec
 	parent.add_child(emitter)
 	emitter.position = local_pos
 
-	var particles := GPUParticles3D.new()
-	particles.amount = 24
-	particles.lifetime = 1.2
-	particles.explosiveness = 0.1
-	particles.randomness = 0.8
-
-	var pmat := ParticleProcessMaterial.new()
-	pmat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
-	pmat.emission_sphere_radius = 0.15
-	pmat.direction = Vector3(0, 1, 0)
-	pmat.spread = 35.0
-	pmat.initial_velocity_min = 0.8
-	pmat.initial_velocity_max = 1.8
-	pmat.gravity = Vector3(0, 0.5, 0) # Smoke rises
-	pmat.scale_min = 0.15
-	pmat.scale_max = 0.45
-	pmat.color = Color(0.2, 0.2, 0.22, 0.7)
-	particles.process_material = pmat
-
-	var draw_mesh := SphereMesh.new()
-	draw_mesh.radius = 0.15
-	draw_mesh.height = 0.3
-	var dmat := StandardMaterial3D.new()
-	dmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	dmat.albedo_color = Color(0.18, 0.18, 0.20, 0.65)
-	dmat.roughness = 0.9
-	draw_mesh.material = dmat
-	particles.draw_pass_1 = draw_mesh
-
+	var particles := SmokeFX.make_emitter(18, 0.3, 0.7, 2.6, 2.2, Color(0.2, 0.2, 0.22, 0.7))
 	emitter.add_child(particles)
 	return emitter
 

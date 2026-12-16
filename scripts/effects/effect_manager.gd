@@ -14,7 +14,7 @@ func _ready() -> void:
 	_get_cached_explosion_ring_mat()
 	_get_cached_explosion_core_mat()
 	_get_cached_explosion_particle_mat()
-	_get_cached_explosion_smoke_mat()
+	SmokeFX.prewarm()
 	_get_cached_hit_material(Color(1.0, 0.95, 0.6))
 	_get_cached_spark_material(Color(1.0, 0.75, 0.25))
 
@@ -204,7 +204,6 @@ static var _cached_spark_mats: Dictionary = {}
 static var _cached_explosion_ring_mat: StandardMaterial3D = null
 static var _cached_explosion_core_mat: StandardMaterial3D = null
 static var _cached_explosion_particle_mat: StandardMaterial3D = null
-static var _cached_explosion_smoke_mat: StandardMaterial3D = null
 
 static func _get_cached_quad() -> QuadMesh:
 	if _cached_quad_mesh == null:
@@ -364,16 +363,6 @@ static func _get_cached_explosion_particle_mat() -> StandardMaterial3D:
 	m.emission = Color(1.0, 0.5, 0.1)
 	m.emission_energy_multiplier = 4.0
 	_cached_explosion_particle_mat = m
-	return m
-
-
-static func _get_cached_explosion_smoke_mat() -> StandardMaterial3D:
-	if _cached_explosion_smoke_mat != null:
-		return _cached_explosion_smoke_mat
-	var m := StandardMaterial3D.new()
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.albedo_color = Color(0.2, 0.2, 0.22, 0.6)
-	_cached_explosion_smoke_mat = m
 	return m
 
 
@@ -665,38 +654,12 @@ static func spawn_explosion(position: Vector3, radius: float = 8.0) -> void:
 	explosion.global_position = position
 
 	# 7. Billowing Smoke Puff
-	var smoke = GPUParticles3D.new()
-	var smoke_mat = ParticleProcessMaterial.new()
-	smoke_mat.direction = Vector3(0, 1, 0)
-	smoke_mat.spread = 80.0
-	smoke_mat.initial_velocity_min = 3.0
-	smoke_mat.initial_velocity_max = 7.0
-	smoke_mat.gravity = Vector3(0, 2.5, 0)
-	smoke_mat.scale_min = 0.5
-	smoke_mat.scale_max = 1.4
-
-	smoke.process_material = smoke_mat
-	smoke.amount = 20
-	smoke.lifetime = 0.9
-	smoke.one_shot = true
-	smoke.explosiveness = 0.8
-	smoke.emitting = true
-
-	var smoke_inst = MeshInstance3D.new()
-	var smoke_sphere = SphereMesh.new()
-	smoke_sphere.radius = 0.3
-	smoke_inst.mesh = smoke_sphere
-	var sm_mat: StandardMaterial3D = _get_cached_explosion_smoke_mat().duplicate() as StandardMaterial3D
-	smoke_inst.material_override = sm_mat
-	smoke.add_child(smoke_inst)
-
-	instance.add_child(smoke)
-	smoke.global_position = position
+	var blast := clampf(radius / 8.0, 0.4, 2.0)
+	SmokeFX.spawn_plume(instance, position, 14, 0.9 * blast, 2.0 * blast, 2.0, Color(0.2, 0.2, 0.22, 0.8), 85.0)
 
 	var cleanup_tween := explosion.create_tween()
 	cleanup_tween.tween_interval(1.1)
 	cleanup_tween.tween_callback(explosion.queue_free)
-	cleanup_tween.tween_callback(smoke.queue_free)
 
 
 ## Deals area of effect explosion damage.
@@ -929,37 +892,7 @@ static func spawn_jam_sparks(position: Vector3) -> void:
 	spark_tween.tween_callback(sparks.queue_free)
 
 	# 2. Small grey smoke puff
-	var smoke := GPUParticles3D.new()
-	var smoke_mat := ParticleProcessMaterial.new()
-	smoke_mat.direction = Vector3(0, 1, 0)
-	smoke_mat.spread = 60.0
-	smoke_mat.initial_velocity_min = 1.0
-	smoke_mat.initial_velocity_max = 2.5
-	smoke_mat.gravity = Vector3(0, 0.5, 0)
-	smoke_mat.scale_min = 0.08
-	smoke_mat.scale_max = 0.18
-	smoke.process_material = smoke_mat
-	smoke.amount = 6
-	smoke.lifetime = 0.6
-	smoke.one_shot = true
-	smoke.explosiveness = 0.8
-	smoke.emitting = true
-	var smoke_mesh := MeshInstance3D.new()
-	var smoke_sphere := SphereMesh.new()
-	smoke_sphere.radius = 0.08
-	smoke_mesh.mesh = smoke_sphere
-	var smoke_std := StandardMaterial3D.new()
-	smoke_std.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	smoke_std.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	smoke_std.albedo_color = Color(0.5, 0.5, 0.5, 0.6)
-	smoke_mesh.material_override = smoke_std
-	smoke.add_child(smoke_mesh)
-	instance.add_child(smoke)
-	smoke.global_position = position + Vector3(0, 0.1, 0)
-
-	var smoke_tween := smoke.create_tween()
-	smoke_tween.tween_interval(0.7)
-	smoke_tween.tween_callback(smoke.queue_free)
+	SmokeFX.spawn_plume(instance, position + Vector3(0, 0.1, 0), 4, 0.15, 0.3, 0.9, Color(0.5, 0.5, 0.5, 0.6))
 
 	# 3. Tiny flash light (warm orange, short-lived)
 	var light := OmniLight3D.new()
@@ -979,39 +912,9 @@ static func spawn_ground_dust(position: Vector3, direction: Vector3 = Vector3.UP
 	if target_parent == null:
 		return
 
-	var dust := GPUParticles3D.new()
-	var mat := ParticleProcessMaterial.new()
-	mat.direction = direction + Vector3(randf_range(-0.4, 0.4), 0.2, randf_range(-0.4, 0.4))
-	mat.spread = 45.0
-	mat.initial_velocity_min = 2.5
-	mat.initial_velocity_max = 6.0
-	mat.gravity = Vector3(0, 1.2, 0)
-	mat.scale_min = 0.25
-	mat.scale_max = 0.65
-	dust.process_material = mat
-	dust.amount = 10
-	dust.lifetime = 0.45
-	dust.one_shot = true
-	dust.explosiveness = 0.85
-	dust.emitting = true
-
-	var mesh_inst := MeshInstance3D.new()
-	var sphere := SphereMesh.new()
-	sphere.radius = 0.2
-	mesh_inst.mesh = sphere
-	var std_mat := StandardMaterial3D.new()
-	std_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	std_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	std_mat.albedo_color = color
-	mesh_inst.material_override = std_mat
-	dust.add_child(mesh_inst)
-
-	target_parent.add_child(dust)
-	dust.global_position = position
-
-	var tween := target_parent.create_tween()
-	tween.tween_interval(0.5)
-	tween.tween_callback(dust.queue_free)
+	var lean := direction + Vector3(randf_range(-0.4, 0.4), 0.2, randf_range(-0.4, 0.4))
+	var dust := SmokeFX.spawn_plume(target_parent, position, 8, 0.35, 0.8, 0.9, color, 45.0)
+	(dust.process_material as ParticleProcessMaterial).direction = lean
 
 
 static func spawn_thruster_burst(position: Vector3, direction: Vector3 = Vector3.BACK, color: Color = Color(0.3, 0.75, 1.0)) -> void:

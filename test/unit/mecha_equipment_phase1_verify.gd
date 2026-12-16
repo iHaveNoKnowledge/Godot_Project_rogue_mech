@@ -173,15 +173,16 @@ func _test_total_weight_calculation() -> void:
 
 
 func _test_legacy_data_fallback_and_migration() -> void:
-	print("\n-- [8] Old Data Without New Fields Does Not Crash & Migrates --")
-	# Craft a legacy save dictionary where backpack and modules are in attachments
+	print("
+-- [8] Old Data Without New Fields Does Not Crash & Migrates --")
+	# A legacy save keeps its backpack and modules in "attachments". Loading it moves them into the one
+	# module store (ADR 0006): the backpack to its own field, the module into its frame socket.
 	var legacy_save: Dictionary = {
 		"chassis": "standard",
 		"power_core": "hybrid",
 		"attachments": [
 			{"id": "cargo", "type": "backpack", "slot": "backpack", "weight": 2.0},
 			{"id": "mod_targeting_fcs", "slot": "head", "type": "sensor"},
-			{"id": "cosmetic_antenna", "slot": "head", "type": "cosmetic", "position": {"x": 0, "y": 1, "z": 0}}
 		],
 		"parts": {},
 		"frames": {},
@@ -190,31 +191,22 @@ func _test_legacy_data_fallback_and_migration() -> void:
 
 	SaveGameIO.restore_from_dict(legacy_save)
 
-	# Check that backpack was migrated to equipped_backpack
 	_check(BackpackSystem.get_equipped_backpack().get("id") == "cargo", "Legacy backpack in attachments migrated to equipped_backpack")
-	# Check that module was migrated to frame_modules
-	_check(FrameModuleSys.get_installed_module_id("head", 0) == "mod_targeting_fcs", "Legacy module in attachments migrated to frame_modules")
-	# Check that cosmetic attachment remained in attachments
-	var has_cosmetic := false
-	for att in GlobalData.weapons.attachments:
-		if att is Dictionary and att.get("id") == "cosmetic_antenna":
-			has_cosmetic = true
-	_check(has_cosmetic, "Cosmetic antenna remains in attachments array")
+	_check(FrameModuleSys.find_fitted("mod_targeting_fcs", "head") >= 0 or GlobalData.weapons.module_inventory.has("mod_targeting_fcs"), "Legacy module in attachments reaches the one module store")
+	_check(not ("attachments" in GlobalData.weapons), "The attachments list no longer exists on the weapon state")
 
 
 func _test_attachments_not_silently_lost() -> void:
-	print("\n-- [9] Existing Attachments Data Does Not Silently Disappear --")
-	GlobalData.weapons.attachments.clear()
-	GlobalData.weapons.attachments.append({
-		"id": "scrap_plate_alpha",
-		"type": "scrap",
-		"weight": 1.5,
-		"position": Vector3(0.1, 0.2, 0.3)
-	})
-
-	GlobalData.migrate_legacy_attachments()
-	_check(GlobalData.weapons.attachments.size() == 1, "Scrap plate attachment preserved during migration")
-	_check(GlobalData.weapons.attachments[0].get("id") == "scrap_plate_alpha", "Attachment ID preserved")
+	print("
+-- [9] Legacy Attachments Are Reported, Not Silently Lost --")
+	# A module that does not fit goes to the inventory (not lost); an item that is no module at all is
+	# dropped, and the count says so.
+	var counts := FrameModuleSys.migrate_legacy([
+		{"id": "scrap_plate_alpha", "type": "scrap", "weight": 1.5},
+		{"id": "mod_reactor_fission", "slot": "leg", "type": "reactor"},
+	], [])
+	_check(int(counts.get("dropped", 0)) == 1, "A legacy item that is no module is reported as dropped")
+	_check(GlobalData.weapons.module_inventory.has("mod_reactor_fission") or FrameModuleSys.find_fitted("mod_reactor_fission", "leg") >= 0, "A legacy module is kept: fitted, or in the inventory")
 
 
 func _test_combat_behavior_unchanged() -> void:

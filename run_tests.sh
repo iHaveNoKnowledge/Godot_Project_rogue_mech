@@ -1,5 +1,23 @@
 #!/bin/sh
 set -e
+
+# Several suites save the player's run (user://savegame.json). Keep the player's file as it was:
+# copy it before the run, and put it back when the run ends (C5-20). If there was no file, remove
+# the one the suites created.
+if [ -n "${APPDATA:-}" ]; then
+	SAVE_DIR="$(cygpath -u "$APPDATA" 2>/dev/null || echo "$APPDATA")/Godot/app_userdata"
+else
+	SAVE_DIR="${HOME:-/tmp}/.local/share/godot/app_userdata"
+fi
+PROJECT_NAME="$(sed -n 's/^config\/name="\(.*\)"$/\1/p' project.godot | head -1)"
+SAVE_FILE="$SAVE_DIR/$PROJECT_NAME/savegame.json"
+if [ -f "$SAVE_FILE" ]; then
+	SAVE_COPY="$(mktemp)"
+	cp -p "$SAVE_FILE" "$SAVE_COPY"
+	trap 'cp -p "$SAVE_COPY" "$SAVE_FILE"; rm -f "$SAVE_COPY"' EXIT
+else
+	trap 'rm -f "$SAVE_FILE"' EXIT
+fi
 if [ -n "${GODOT_EXE:-}" ]; then
 	if [ ! -f "$GODOT_EXE" ]; then
 		echo "GODOT_EXE does not point to a file: $GODOT_EXE" >&2
@@ -30,6 +48,11 @@ fi
 "$GODOT_EXE" --headless "res://test/unit/missile_lock_cone_sweep_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/missile_dual_trigger_contention_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/weapon_drop_side_effects_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/weapon_equip_badge_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/ally_loadout_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/weapon_drop_and_fist_select_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/arm_destruction_weapon_drop_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/phase_2e_25_runtime_combat_execution_boundary_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/salvo_recoil_routing_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/melee_combat_pacing_and_telegraph_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/campaign_territory_geometry_verify.tscn"
@@ -46,6 +69,29 @@ fi
 "$GODOT_EXE" --headless "res://test/unit/campaign_hiring_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/campaign_squad_phase_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/campaign_pilot_pool_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/campaign_pilot_crew_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/campaign_pilot_round_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/campaign_research_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/campaign_research_panel_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/campaign_model_choice_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/campaign_model_stats_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/campaign_hangar_base_rule_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/campaign_templates_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/template_design_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/template_preset_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/template_armour_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/campaign_template_choice_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/campaign_template_combat_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/campaign_auto_resolve_pilots_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/campaign_pilot_award_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/campaign_model_lines_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/campaign_data_core_points_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/campaign_squad_pilots_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/campaign_dealer_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/campaign_ai_routes_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/campaign_module_transplant_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/module_single_store_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/campaign_mech_stats_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/mech_factory_enemy_profile_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/mech_factory_loadout_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/mech_factory_weapon_profile_verify.tscn"

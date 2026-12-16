@@ -1,7 +1,7 @@
 #!/bin/bash
 # CI-style aggregated verify runner for the Valkren Godot project.
 #
-# Runs every *verify*.tscn / *audit*.tscn under tests/ and test/ headless and
+# Runs every *verify*.tscn / *audit*.tscn under test/ headless and
 # classifies each result:
 #   PASS          exit 0 + a "checks=N fails=0"-style summary (noise counted)
 #   FAIL          exit != 0, summary with fails>0, or watchdog timeout
@@ -11,7 +11,7 @@
 #   CRASH         native CrashHandlerException / segfault in the log
 #
 # Usage:
-#   ./run_verify_all.sh [pattern ...]     # subset, e.g. ./run_verify_all.sh tests/mecha
+#   ./run_verify_all.sh [pattern ...]     # subset, e.g. ./run_verify_all.sh test/unit/mecha
 # Options:
 #   --timeout=N   per-scene watchdog seconds (default 120)
 #
@@ -19,6 +19,22 @@
 # when every scene is an outright PASS.
 
 set -u
+
+# Same protection as run_tests.sh: the suites save the player's run; keep the player's savegame as it was.
+if [ -n "${APPDATA:-}" ]; then
+	SAVE_DIR="$(cygpath -u "$APPDATA" 2>/dev/null || echo "$APPDATA")/Godot/app_userdata"
+else
+	SAVE_DIR="${HOME:-/tmp}/.local/share/godot/app_userdata"
+fi
+PROJECT_NAME="$(sed -n 's/^config\/name="\(.*\)"$/\1/p' project.godot | head -1)"
+SAVE_FILE="$SAVE_DIR/$PROJECT_NAME/savegame.json"
+if [ -f "$SAVE_FILE" ]; then
+	SAVE_COPY="$(mktemp)"
+	cp -p "$SAVE_FILE" "$SAVE_COPY"
+	trap 'cp -p "$SAVE_COPY" "$SAVE_FILE"; rm -f "$SAVE_COPY"' EXIT
+else
+	trap 'rm -f "$SAVE_FILE"' EXIT
+fi
 GODOT_EXE="${GODOT_EXE:-/h/hack/project/godot/Godot_v4.6.2-stable_win64.exe}"
 TIMEOUT_S=120
 LOGROOT=".godot/verify_logs"
@@ -32,8 +48,8 @@ while [ $# -gt 0 ]; do
 	esac
 done
 
-# Collect scenes: *verify* / *audit* .tscn under tests/ and test/.
-SCENES=$(find tests test -name "*.tscn" 2>/dev/null | grep -Ei "verify|audit" | sort)
+# Collect scenes: *verify* / *audit* .tscn under test/.
+SCENES=$(find test -name "*.tscn" 2>/dev/null | grep -Ei "verify|audit" | sort)
 if [ ${#FILTER_ARGS[@]} -gt 0 ]; then
 	PATTERN="(${FILTER_ARGS[*]})"
 	SCENES=$(printf '%s\n' "$SCENES" | grep -E "$PATTERN" || true)

@@ -106,9 +106,14 @@ func _test_selection_and_panel(map) -> void:
 	_check(str(map._selected_block_id) == "blk_09", "a click on a block selects it")
 	_check(str(map._territory_title.text) == "terr_frontier_sector_beta", "the panel titles the block's territory")
 	_check(str(map._territory_info.text).contains(FactionSystem.get_faction_name("zeon")), "the panel names the controlling faction")
+	_check(str(map._territory_info.text).contains("นักบินว่าง: %d" % CampaignPilotPool.get_pool().size()) and not str(map._territory_info.text).contains("Grunt"), "the panel counts the pilots available to form squads, not the old Grunt pool")
 	_check(_button_with(map, "START TURF WAR") != null, "an enemy territory next to the player offers START TURF WAR")
 	_check(_button_with(map, "CLAIM TERRITORY") == null, "an enemy-held territory offers no claim")
 
+	# This test seeds its own map, so the block_frontier data core points are placed here.
+	CampaignDataCorePoints.reset_for_scenario("block_frontier")
+	_click(map, _center_of("blk_12"))
+	_check(str(map._territory_info.text).contains("Data core points: 2"), "a block with two data core points says so in its panel")
 	_click(map, _center_of("blk_01"))
 	_check(_button_with(map, "START TURF WAR") == null, "the player's own territory offers no war")
 	_click(map, _center_of("blk_05"))
@@ -132,12 +137,14 @@ func _test_war_buttons(map) -> void:
 	_check(_button_with(map, "COMMIT") == null, "the Turf War panel no longer has COMMIT")
 	# Hiring needs a held base: give the player one where they stand.
 	CampaignBase.register_base("base_ui_test_home", CampaignPlayerMovement.get_current_node_id(), "OUTPOST", "federation", "")
-	var hire := _button_with(map, "HIRE +5")
+	# ADR 0005: the troops are pilots; the grunt hire button is gone.
+	_check(_button_with(map, "HIRE +5") == null, "no grunt hire button (troops are pilots)")
+	var hire := _button_with(map, "HIRE 1 PILOT")
 	var before := GlobalData.currency.credits
 	hire.pressed.emit()
-	_check(int(CampaignPlayerManpowerPool.get_state()["available"]) == 5 and GlobalData.currency.credits < before, "HIRE adds Grunts to the pool and spends credits")
+	_check(CampaignPilotPool.get_pool().size() == 1 and GlobalData.currency.credits < before, "HIRE 1 PILOT adds a pilot to the pool and spends credits")
 	var war_now: Dictionary = CampaignTurfWarManager.get_war_for_territory("terr_frontier_sector_beta")[0]
-	_check(int(war_now.get("attacker_units", 0)) == 0, "hiring does not put Grunts into the war by itself (squads walk in)")
+	_check(int(war_now.get("attacker_units", 0)) == 0, "hiring does not put troops into the war by itself (squads walk in)")
 
 	var auto := _button_with(map, "AUTO-RESOLVE")
 	auto.pressed.emit()

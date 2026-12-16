@@ -114,6 +114,7 @@ static func move_player_detachment(force_id: String, destination_node_id: String
 		"force_id": force_id,
 		"from_node_id": source,
 		"to_node_id": destination_node_id,
+		"data_cores": CampaignDataCorePoints.on_arrival(destination_node_id),
 	}
 
 

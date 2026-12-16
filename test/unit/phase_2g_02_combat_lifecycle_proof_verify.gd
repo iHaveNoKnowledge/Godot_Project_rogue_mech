@@ -15,7 +15,7 @@ extends Node
 
 const MechaHealthBase = preload("res://scripts/mecha/mecha_health_base.gd")
 const ProjectileScript = preload("res://scripts/systems/projectile.gd")
-const DummyTarget = preload("res://tests/melee_dummy_target.gd")
+const DummyTarget = preload("res://test/unit/melee_dummy_target.gd")
 
 var _fails := 0
 var _checks := 0

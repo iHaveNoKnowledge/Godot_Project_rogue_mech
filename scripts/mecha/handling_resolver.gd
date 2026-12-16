@@ -225,7 +225,7 @@ static func resolve(weapon: WeaponPart, mount: String, powers: Dictionary) -> Di
 		else:
 			out["aim_stability"] = AIM_LOW
 
-	# Recovery: exposed for tests/telemetry. Deliberately NOT wired into the
+	# Recovery: exposed for test/unit/telemetry. Deliberately NOT wired into the
 	## recoil-decay path (which already consumes leg power): compounding a
 	## second multiplier there would silently rebalance combat.
 	if arm_load <= 0.0 and stability <= 0.0:

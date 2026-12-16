@@ -3,6 +3,8 @@ extends RefCounted
 
 const PowerCoreSys = preload("res://scripts/systems/power_core_system.gd")
 const FrameModuleSys = preload("res://scripts/systems/frame_module_system.gd")
+const MechStats = preload("res://scripts/systems/mech_stats.gd")
+const FrameSetSystem = preload("res://scripts/systems/frame_set_system.gd")
 
 # -----------------------------------------------------------------------------
 # WEAPON LOADOUT + FIELD PACK + FRAME UPGRADES
@@ -129,6 +131,11 @@ static func get_weapon_instance(uid: String) -> Dictionary:
 	return _instance_by_uid(uid)
 
 
+## The ref itself when it names an owned weapon, "" otherwise (legacy path refs, unknown uids).
+static func _owned_uid(ref) -> String:
+	return str(ref) if not _instance_by_uid(str(ref)).is_empty() else ""
+
+
 static func _instance_by_uid(uid: String) -> Dictionary:
 	if uid == "":
 		return {}
@@ -234,6 +241,7 @@ static func get_equipped_weapon(side: String) -> WeaponPart:
 		if res is WeaponPart:
 			var dup: WeaponPart = (res as WeaponPart).duplicate(true) as WeaponPart
 			dup.source_path = path
+			dup.instance_uid = _owned_uid(GlobalData.weapons.weapon_loadout.get(key, ""))
 			return dup
 	return null
 
@@ -254,6 +262,7 @@ static func get_equipped_shoulder(side: String) -> WeaponPart:
 	if res is WeaponPart:
 		var dup: WeaponPart = (res as WeaponPart).duplicate(true) as WeaponPart
 		dup.source_path = path
+		dup.instance_uid = _owned_uid(GlobalData.weapons.weapon_loadout.get(key, ""))
 		return dup
 	return null
 
@@ -277,6 +286,7 @@ static func get_carry_weapons() -> Array[WeaponPart]:
 			if res is WeaponPart:
 				var dup: WeaponPart = (res as WeaponPart).duplicate(true) as WeaponPart
 				dup.source_path = path
+				dup.instance_uid = _owned_uid(ref)
 				result.append(dup)
 	return result
 
@@ -314,17 +324,12 @@ static func get_total_mecha_weight() -> float:
 				total += float(p.weight)
 			elif p is Dictionary:
 				total += float(p.get("weight", 0.0))
-	for attachment in GlobalData.weapons.attachments:
-		total += float(attachment.get("weight", 0.0))
+	# Fitted modules are counted once, from the frame sockets (the one module store).
 	total += get_loadout_weapon_weight()
 	total += BackpackSystem.get_backpack_weight()
 	total += PowerCoreSys.get_current_core_weight()
-	for slot in GlobalData.weapons.frame_modules:
-		var mods = GlobalData.weapons.frame_modules[slot]
-		if mods is Array:
-			for mod_id in mods:
-				var mdef = FrameModuleSys.get_module(str(mod_id))
-				total += float(mdef.get("weight", 0.0))
+	for entry in FrameModuleSys.installed_entries():
+		total += float((entry as Dictionary).get("weight", 0.0))
 	return total
 
 
@@ -608,7 +613,10 @@ static func remove_carry_weapon(ref) -> void:
 # a spare/fresh instance.
 # -----------------------------------------------------------------------------
 
-static func resolve_hand_uid_for_sync(side: String, path: String) -> String:
+## `known_uid` is the live weapon's own identity; only a weapon without one is matched by model.
+static func resolve_hand_uid_for_sync(side: String, path: String, known_uid: String = "") -> String:
+	if _owned_uid(known_uid) != "":
+		return known_uid
 	if path == "":
 		return ""
 	var key := "left" if side == "left" else "right"
@@ -619,7 +627,9 @@ static func resolve_hand_uid_for_sync(side: String, path: String) -> String:
 	return _uid_for_equip(path)
 
 
-static func resolve_shoulder_uid_for_sync(side: String, path: String) -> String:
+static func resolve_shoulder_uid_for_sync(side: String, path: String, known_uid: String = "") -> String:
+	if _owned_uid(known_uid) != "":
+		return known_uid
 	if path == "":
 		return ""
 	var key := "shoulder_left" if side == "left" else "shoulder_right"
@@ -630,14 +640,20 @@ static func resolve_shoulder_uid_for_sync(side: String, path: String) -> String:
 	return _uid_for_equip(path)
 
 
-static func resolve_carry_uids_for_sync(paths: Array) -> Array:
+static func resolve_carry_uids_for_sync(paths: Array, known_uids: Array = []) -> Array:
 	var current = GlobalData.weapons.weapon_loadout.get("carry", [])
 	if not (current is Array):
 		current = []
 	var used := {}
+	for k in known_uids:
+		if _owned_uid(k) != "":
+			used[str(k)] = true
 	var result: Array = []
-	for p in paths:
-		var path := str(p)
+	for i in range(paths.size()):
+		if i < known_uids.size() and _owned_uid(known_uids[i]) != "":
+			result.append(str(known_uids[i]))
+			continue
+		var path := str(paths[i])
 		if path == "":
 			continue
 		var found := ""
@@ -706,6 +722,10 @@ static func get_chassis_stats() -> Dictionary:
 	var result: Dictionary = GlobalData.chassis_catalog.get(GlobalData.weapons.chassis_id, GlobalData.chassis_catalog.get("standard", {
 		"name": "Standard", "speed": 14.0, "max_weight": 75.0, "color": Color(0.6, 0.65, 0.7)
 	})).duplicate(true)
+	# Module bonuses (ADR 0006 stats): the fielded mech's speed and load grow with the modules fitted in its frames.
+	# The body's model sets the base (a Standard body changes nothing), then the modules and the set add on top.
+	result["speed"] = float(result.get("speed", 7.0)) * MechStats.body_model_factor("speed") * MechStats.fielded_multiplier("speed")
+	result["max_weight"] = float(result.get("max_weight", 75.0)) * MechStats.body_model_factor("max_load") * MechStats.fielded_multiplier("max_load") + FrameSetSystem.set_carry_flat()
 	if not result.has("attachment_capacity"):
 		var capacity := float(result.get("max_weight", 75.0))
 		result["attachment_capacity"] = {"body": capacity * 0.45, "arm_left": capacity * 0.14, "arm_right": capacity * 0.14, "leg": capacity * 0.32}
@@ -721,6 +741,11 @@ static func get_chassis_stats() -> Dictionary:
 # -----------------------------------------------------------------------------
 # FRAME UPGRADES — the Inner Frame research branch adds flat HP / carry bonuses.
 # -----------------------------------------------------------------------------
+
+
+## Flat HP a full frame set adds to one slot: the body only (the set's hp bonus is the body frame's).
+static func get_frame_set_hp_bonus(slot: String, frames: Variant = null) -> float:
+	return FrameSetSystem.set_hp_flat(frames) if slot == "body" else 0.0
 
 
 static func get_frame_upgrade_hp_bonus() -> float:

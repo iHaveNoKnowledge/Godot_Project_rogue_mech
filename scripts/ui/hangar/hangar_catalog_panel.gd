@@ -338,13 +338,20 @@ func stats_text_for_index(index: int) -> String:
 		]
 
 	if controller.current_mode == "attachment":
-		if index < 0 or index >= controller.attachment_catalog.size():
+		if "visible_attachment_indices" not in controller or index < 0 or index >= controller.visible_attachment_indices.size():
 			return ""
-		var info = controller.attachment_catalog[index]
+		var info := FrameModuleSystem.view(str(controller.visible_attachment_indices[index]))
+		if info.is_empty():
+			return ""
 		var capacity = controller.garage_panel.get_attachment_capacity(controller.selected_slot)
 		var used = controller.garage_panel.get_attachment_weight(controller.selected_slot, info["id"])
-		return "ATTACHMENT: %s\n\nTARGET SECTION: %s\nWEIGHT: %.1f kg\nSECTION CAPACITY: %.1f kg\nCURRENT LOAD: %.1f kg\nPOWER COST: %.1f" % [
-			info["name"], controller.selected_slot.to_upper(), info["weight"], capacity, used, info["power_cost"]
+		return "MODULE: %s
+
+TARGET SECTION: %s
+WEIGHT: %.1f kg
+SECTION CAPACITY: %.1f kg
+CURRENT LOAD: %.1f kg" % [
+			info["name"], controller.selected_slot.to_upper(), info["weight"], capacity, used
 		]
 
 	if controller.current_mode == "frame" and controller.frame_catalog.has(controller.selected_slot):

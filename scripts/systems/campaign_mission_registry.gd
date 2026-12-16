@@ -21,21 +21,20 @@ extends RefCounted
 ##
 ## Authority boundaries:
 ##   - Rewards go only through GlobalData.currency (credits, scrap) and
-##     CampaignPlayerManpowerPool.award (bonus Grunts).
+##     CampaignPilotPool.award (bonus pilots).
 ##   - Mission rewards never touch territory income (C5-D).
 ##   - Templates and reward amounts are configuration, supplied by the caller.
 ##     The defaults are PLACEHOLDER values marked as unbalanced.
 ## ---------------------------------------------------------------------------
 
 const CampaignNodeRegistry = preload("res://scripts/systems/campaign_node_registry.gd")
-const CampaignPlayerManpowerPool = preload("res://scripts/systems/campaign_player_manpower_pool.gd")
 
 ## PLACEHOLDER templates (unbalanced). Callers may replace them with
 ## configuration via set_daily_templates().
 const DEFAULT_DAILY_TEMPLATES := [
-	{"id": "daily_patrol", "reward_credits": 20, "reward_scrap": 0, "reward_grunts": 0},
-	{"id": "daily_cache", "reward_credits": 0, "reward_scrap": 5, "reward_grunts": 0},
-	{"id": "daily_recruit", "reward_credits": 0, "reward_scrap": 0, "reward_grunts": 1},
+	{"id": "daily_patrol", "reward_credits": 20, "reward_scrap": 0, "reward_pilots": 0},
+	{"id": "daily_cache", "reward_credits": 0, "reward_scrap": 5, "reward_pilots": 0},
+	{"id": "daily_recruit", "reward_credits": 0, "reward_scrap": 0, "reward_pilots": 1},
 ]
 
 static var _daily_templates: Array = []
@@ -177,18 +176,18 @@ static func _template(mission_id: String) -> Dictionary:
 static func _pay(reward: Dictionary) -> void:
 	var credits := int(reward.get("reward_credits", reward.get("credits", 0)))
 	var scrap := int(reward.get("reward_scrap", reward.get("scrap", 0)))
-	var grunts := int(reward.get("reward_grunts", reward.get("grunts", 0)))
+	var pilots := int(reward.get("reward_pilots", reward.get("pilots", 0)))
 	if credits > 0:
 		GlobalData.currency.gain_credits(credits)
 	if scrap > 0:
 		GlobalData.currency.gain_scrap(scrap)
-	if grunts > 0:
-		CampaignPlayerManpowerPool.award(grunts)
+	if pilots > 0:
+		CampaignPilotPool.award(pilots)
 
 
 static func _reward_summary(template: Dictionary) -> Dictionary:
 	return {
 		"credits": int(template.get("reward_credits", 0)),
 		"scrap": int(template.get("reward_scrap", 0)),
-		"grunts": int(template.get("reward_grunts", 0)),
+		"pilots": int(template.get("reward_pilots", 0)),
 	}

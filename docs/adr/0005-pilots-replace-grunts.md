@@ -15,6 +15,7 @@ The design owner decided on 2026-12-04 that the campaign's troops are pilots, no
 - **Squads:** formed from 1 to 10 pilots on a held base's block. One pilot is the **squad leader**. The leader's trait sets the squad's break point (ADR 0004), so the leader's personality matters to the whole squad.
 - **Turf War:** a Force Count is the number of pilots. Each pilot has HP.
 - **HP means the pilot's HP.** The mech's HP is separate and is not the pilot's.
+- **Standard mass-production set (chosen 2026-12-05):** the Heavy frame (`frame_*_04`: arms 48+48, body 110, head 50, legs 60+60 = 376) with Heavy armour (`vanguard_*`: arms 50+50, body 130, head 55, legs 70+70 = 425). Mech HP is 801. Pilot HP is the game's pilot maximum (`PilotSystem.PILOT_MAX_HP_DEFAULT`, 100). The earlier numbers 100 and 100 were invented and are replaced.
 - **Every pilot has a mass-production mech assigned** (their own unit, from the mass-production line). In a squad round, the mech takes damage first. The pilot's HP drops only after the mech is destroyed.
 - **Round damage:** the side that fires each shot at a random living enemy pilot. The number of shots is proportional to the attacker's count and its readiness, and each hit removes HP. A pilot whose HP reaches 0 is removed and never returns. Damage rules are tunable in the balance file.
 - **Losses:** dead pilots are removed. They are not returned to any pool.

@@ -31,13 +31,16 @@ const CampaignTerritoryVisualizer = preload("res://scripts/ui/campaign_territory
 const CampaignSquadTokens = preload("res://scripts/ui/campaign_squad_tokens.gd")
 const CampaignMapBlocks = preload("res://scripts/systems/campaign_map_blocks.gd")
 const CampaignTurfWarManager = preload("res://scripts/systems/campaign_turf_war_manager.gd")
-const CampaignPlayerManpowerPool = preload("res://scripts/systems/campaign_player_manpower_pool.gd")
 const CampaignC5Balance = preload("res://scripts/data/campaign_c5_balance.gd")
 const FactionSystem = preload("res://scripts/systems/faction_system.gd")
 const CampaignTerritoryClaimAction = preload("res://scripts/systems/campaign_territory_claim_action.gd")
 const CampaignBase = preload("res://scripts/systems/campaign_base.gd")
 const MonoTacticalStyle = preload("res://scripts/ui/mono_tactical_style.gd")
 const CampaignHiring = preload("res://scripts/systems/campaign_hiring.gd")
+const CampaignResearch = preload("res://scripts/systems/campaign_research.gd")
+var _research_info: Label
+var _research_buttons: VBoxContainer
+const CampaignSquadPhase = preload("res://scripts/systems/campaign_squad_phase.gd")
 const CampaignResupplyAction = preload("res://scripts/systems/campaign_resupply_action.gd")
 const CampaignTradeAction = preload("res://scripts/systems/campaign_trade_action.gd")
 
@@ -317,6 +320,18 @@ func _create_ui_structure() -> void:
 	sidebar_vbox.add_child(_create_separator())
 
 	# --- Sidebar Section 2b: Player Detachments (Phase C8-B) ---
+	# ADR 0006: research lines (BASTION, RAPTOR) and the data cores that pay for them.
+	var sec_research := _hud_section_label("RESEARCH")
+	sidebar_vbox.add_child(sec_research)
+	_research_info = Label.new()
+	_research_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_research_info.add_theme_font_override("font", FONT_REGULAR)
+	_research_info.add_theme_font_size_override("font_size", 11)
+	_research_info.add_theme_color_override("font_color", COLOR_TEXT_MAIN)
+	sidebar_vbox.add_child(_research_info)
+	_research_buttons = VBoxContainer.new()
+	sidebar_vbox.add_child(_research_buttons)
+	_refresh_research_panel()
 	var sec_forces_label := _hud_section_label("YOUR DETACHMENTS")
 	sidebar_vbox.add_child(sec_forces_label)
 
@@ -355,6 +370,7 @@ func _create_ui_structure() -> void:
 # -----------------------------------------------------------------------------
 func refresh_map() -> void:
 	_update_header()
+	_refresh_research_panel()
 	_rebuild_node_widgets()
 	_rebuild_routes_data()
 	if _map_canvas:
@@ -602,6 +618,9 @@ func _on_map_canvas_draw() -> void:
 			if str((b as Dictionary).get("id", "")) == _selected_block_id:
 				_draw_block_outline(b, Color(1.0, 1.0, 1.0, 0.95), 4.0)
 
+	# Data core points (ADR 0006) and the arms dealer (ADR 0006) sit under the tokens.
+	_draw_data_core_markers()
+	_draw_dealer_marker()
 	# Squad tokens and the convoy marker sit on top of everything
 	var tokens := get_squad_tokens()
 	for t in tokens:
@@ -629,6 +648,36 @@ func get_route_path(a_id: String, b_id: String) -> PackedVector2Array:
 	if not _rendered_nodes.has(a_id) or not _rendered_nodes.has(b_id):
 		return PackedVector2Array()
 	return PackedVector2Array([_rendered_nodes[a_id]["position"], _rendered_nodes[b_id]["position"]])
+
+
+## The arms dealer (ADR 0006): a magenta diamond on its block while it is out.
+func _draw_dealer_marker() -> void:
+	var node := CampaignDealer.dealer_node()
+	if node == "" or not _rendered_nodes.has(node):
+		return
+	var c: Vector2 = _rendered_nodes[node]["position"] + Vector2(30.0, -30.0)
+	var pts := PackedVector2Array([c + Vector2(0, -9), c + Vector2(9, 0), c + Vector2(0, 9), c + Vector2(-9, 0), c + Vector2(0, -9)])
+	_map_canvas.draw_colored_polygon(pts, Color(0.9, 0.3, 0.85, 0.95))
+	_map_canvas.draw_polyline(pts, Color(0.0, 0.0, 0.0, 0.85), 1.5, true)
+
+
+## Data core points (ADR 0006): a gold disc on each open point's block, grey when guarded.
+func _draw_data_core_markers() -> void:
+	var stacked := {}
+	for p in CampaignDataCorePoints.get_points():
+		var d: Dictionary = p
+		if str(d.get("state", "")) != "open":
+			continue
+		var bid := str(d.get("block_id", ""))
+		if not _rendered_nodes.has(bid):
+			continue
+		var index := int(stacked.get(bid, 0))
+		stacked[bid] = index + 1
+		var at: Vector2 = _rendered_nodes[bid]["position"] + Vector2(-30.0, -30.0 - 16.0 * index)
+		var guarded := CampaignDataCorePoints.is_guarded(bid)
+		var fill := Color(0.55, 0.55, 0.55, 0.95) if guarded else Color(1.0, 0.82, 0.25, 0.95)
+		_map_canvas.draw_circle(at, 7.0, fill)
+		_map_canvas.draw_arc(at, 7.0, 0.0, TAU, 24, Color(0.0, 0.0, 0.0, 0.85), 1.5, true)
 
 
 func _draw_block_outline(block: Dictionary, color: Color, width: float) -> void:
@@ -938,7 +987,7 @@ func travel_to_node(destination_node_id: String) -> Dictionary:
 	var receipt := CampaignPlayerMovement.order_move(destination_node_id)
 	if bool(receipt.get("ok", false)) and bool(receipt.get("changed", false)):
 		if _feedback_label:
-			_feedback_label.text = "Traveled to %s" % destination_node_id
+			_feedback_label.text = "Traveled to %s%s%s" % [destination_node_id, _data_core_note(receipt), _dealer_note(receipt)]
 			_feedback_label.add_theme_color_override("font_color", COLOR_SUCCESS)
 		select_node(destination_node_id)
 		refresh_map()
@@ -1395,6 +1444,14 @@ func _clear_territory_buttons() -> void:
 		c.queue_free()
 
 
+## The data core line of a block's panel (ADR 0006); empty when the block has no open point.
+func _data_core_text(block_id: String) -> String:
+	var n := CampaignDataCorePoints.open_points_at(block_id).size()
+	if n == 0:
+		return ""
+	return "\nData core points: %d%s" % [n, " (guarded: take the block first)" if CampaignDataCorePoints.is_guarded(block_id) else ""]
+
+
 func _refresh_territory_panel() -> void:
 	if _territory_title == null:
 		return
@@ -1407,18 +1464,51 @@ func _refresh_territory_panel() -> void:
 	if tid == "" or not CampaignTerritory.has_territory(tid):
 		_territory_title.text = "BLOCK %s" % _selected_block_id.to_upper()
 		_territory_info.text = "บล็อกนี้ยังไม่มีดินแดน"
+		_territory_info.text += _data_core_text(_selected_block_id)
+		_build_dealer_buttons(_selected_block_id)
 		return
 	var controller := CampaignTerritory.get_controller(tid)
 	var owner_name := FactionSystem.get_faction_name(controller) if controller != "" else "ไม่มีเจ้าของ"
 	var state := CampaignTerritory.control_to_name(CampaignTerritory.get_control_state(tid))
-	var pool := CampaignPlayerManpowerPool.get_state()
 	_territory_title.text = tid
-	_territory_info.text = "สถานะ: %s\nเจ้าของ: %s\nGrunt ว่าง: %d" % [state, owner_name, int(pool["available"])]
+	# The pilots hired at bases are the pool squads are formed from (ADR 0005); the old Grunt pool is not shown.
+	var dc_text := _data_core_text(_selected_block_id)
+	_territory_info.text = "สถานะ: %s\nเจ้าของ: %s\nนักบินว่าง: %d%s" % [state, owner_name, CampaignPilotPool.get_pool().size(), dc_text]
 	var wars := CampaignTurfWarManager.get_war_for_territory(tid)
 	if not wars.is_empty():
 		_build_war_buttons(wars[0])
 	else:
 		_build_idle_buttons(tid)
+	_build_dealer_buttons(_selected_block_id)
+
+
+## ADR 0006 arms dealer: its offer on this block, and the two ways to buy it when the convoy is here.
+func _build_dealer_buttons(block_id: String) -> void:
+	var offer := CampaignDealer.offer_at(block_id)
+	if offer.is_empty():
+		return
+	var price := int(offer.get("price", 0))
+	var label := str(offer.get("name", ""))
+	var here := str(CampaignPlayerMovement.get_current_node_id()) == block_id
+	_territory_info.text += "
+ARMS DEALER: %s, %d cr (%s)" % [label, price, "here" if here else "bring the convoy here to trade"]
+	if not here:
+		return
+	var install_btn := _create_button("BUY & INSTALL (%d cr)" % price, false, false, Vector2(0, 32))
+	install_btn.pressed.connect(_on_dealer_buy_pressed.bind(block_id, "install"))
+	_territory_buttons.add_child(install_btn)
+	var research_btn := _create_button("BUY & RESEARCH (%d cr, %d DC)" % [price, int(offer.get("cores", 1))], false, false, Vector2(0, 32))
+	research_btn.pressed.connect(_on_dealer_buy_pressed.bind(block_id, "research"))
+	_territory_buttons.add_child(research_btn)
+
+
+func _on_dealer_buy_pressed(block_id: String, mode: String) -> void:
+	var r := CampaignDealer.buy(block_id, mode)
+	var ok := bool(r.get("ok", false))
+	var detail := "Bought %s (%s); it reaches a base with the convoy" % [str(r.get("name", "")), mode] if ok else "Dealer: %s" % str(r.get("reason", "failed"))
+	if ok:
+		GlobalData.save_run()
+	_set_territory_feedback(detail, ok)
 
 
 func _build_idle_buttons(tid: String) -> void:
@@ -1435,23 +1525,20 @@ func _build_idle_buttons(tid: String) -> void:
 		_territory_buttons.add_child(war_btn)
 
 
-## ADR 0004: hiring works from any place once the player holds a base. A squad
-## can be formed on a held base's block.
+## ADR 0005: troops are pilots. Hire 1 or 5 pilots (any place once a base is held);
+## a squad of pilots is formed on a held base's block, first pilot = leader.
 func _build_hiring_buttons() -> void:
-	var pilot_btn := _create_button("HIRE 1 PILOT (%d cr)" % CampaignC5Balance.load_default().pilot_hire_cost, false, false, Vector2(0, 32))
-	pilot_btn.pressed.connect(_on_hire_pilot_pressed)
-	_territory_buttons.add_child(pilot_btn)
-	var hire_btn := _create_button("HIRE +5 GRUNTS (%d cr each)" % CampaignC5Balance.load_default().hire_cost_per_grunt, false, false, Vector2(0, 32))
-	hire_btn.pressed.connect(_on_hire_pressed.bind(5))
-	_territory_buttons.add_child(hire_btn)
+	var price := CampaignC5Balance.load_default().pilot_hire_cost
+	for count in [1, 5]:
+		var hire_btn := _create_button("HIRE %d PILOT%s (%d cr each)" % [count, "S" if count > 1 else "", price], false, false, Vector2(0, 32))
+		hire_btn.pressed.connect(_on_hire_pilot_pressed.bind(count))
+		_territory_buttons.add_child(hire_btn)
 	var base := CampaignBase.get_base_at_node(_selected_block_id)
 	if base.is_empty() or not CampaignHiring.held_bases().has(base):
 		return
-	var form_btn := _create_button("FORM SQUAD: 5 GRUNTS ON THIS BASE", false, false, Vector2(0, 32))
+	var form_btn := _create_button("FORM SQUAD: UP TO 5 PILOTS ON THIS BASE", false, false, Vector2(0, 32))
 	form_btn.pressed.connect(_on_form_squad_pressed.bind(str(base.get("id", "")), 5))
 	_territory_buttons.add_child(form_btn)
-
-
 
 func _build_war_buttons(w: Dictionary) -> void:
 	var wid := str(w.get("id", ""))
@@ -1460,6 +1547,9 @@ func _build_war_buttons(w: Dictionary) -> void:
 		wid, int(w.get("attacker_units", 0)), int(w.get("pending_grunts", 0)),
 		int(w.get("defender_units", 0)), int(w.get("segment_days_elapsed", 0)), int(w.get("segment_length", 1))]
 	_build_hiring_buttons()
+	var round_btn := _create_button("FIGHT ROUND (pilots)", false, false, Vector2(0, 32))
+	round_btn.pressed.connect(_on_fight_round_pressed.bind(wid))
+	_territory_buttons.add_child(round_btn)
 	var auto_btn := _create_button("AUTO-RESOLVE (ให้ระบบสรุป)", false, false, Vector2(0, 32))
 	auto_btn.pressed.connect(_on_auto_resolve_pressed.bind(wid, balance.auto_config()))
 	_territory_buttons.add_child(auto_btn)
@@ -1468,6 +1558,20 @@ func _build_war_buttons(w: Dictionary) -> void:
 		or CampaignTurfCombatBridge.get_pending_war_id() != ""
 	mecha_btn.pressed.connect(_on_send_mecha_pressed.bind(wid, balance.tactical_config()))
 	_territory_buttons.add_child(mecha_btn)
+
+
+## " | N dealer parts delivered" when the convoy reached a base with bought parts (ADR 0006), else "".
+func _dealer_note(receipt: Dictionary) -> String:
+	var n := Array((receipt.get("dealer_delivery", {}) as Dictionary).get("delivered", [])).size()
+	return "" if n <= 0 else " | %d dealer part%s delivered" % [n, "" if n == 1 else "s"]
+
+
+## " | data cores +N" when the arrival collected data cores (ADR 0006), else "".
+func _data_core_note(receipt: Dictionary) -> String:
+	var found := 0
+	for c in Array((receipt.get("data_cores", {}) as Dictionary).get("collected", [])):
+		found += int((c as Dictionary).get("cores", 0))
+	return "" if found <= 0 else " | data cores +%d" % found
 
 
 func _set_territory_feedback(text: String, ok: bool) -> void:
@@ -1493,29 +1597,80 @@ func _on_start_war_pressed(tid: String) -> void:
 	_set_territory_feedback("Turf War %s: %s" % [tid, "started" if ok else str(r.get("reason", "rejected"))], ok)
 
 
-func _on_hire_pressed(count: int) -> void:
-	var r := CampaignPilotPoints.run_order("hire", func() -> Dictionary: return CampaignHiring.hire(count))
+## Shows the research lines: the data-core balance, unlocked models, and one button per
+## next step (ADR 0006). A step is researched through CampaignResearch.
+func _refresh_research_panel() -> void:
+	if _research_info == null or _research_buttons == null:
+		return
+	for c in _research_buttons.get_children():
+		c.queue_free()
+	var unlocked := CampaignResearch.get_unlocked()
+	_research_info.text = "DATA CORES: %d  |  UNLOCKED: %s
+DEFAULT MODEL: %s" % [
+		int(GlobalData.currency.data_cores), ", ".join(unlocked),
+		str(CampaignResearch.MODELS[CampaignResearch.default_model()]["name"])]
+	for line in CampaignResearch.LINES.keys():
+		var step := CampaignResearch.next_step(str(line))
+		if step == "":
+			continue
+		var model: Dictionary = CampaignResearch.MODELS[step]
+		var btn := _create_button("RESEARCH %s (%d DC)" % [str(model["name"]), int(model["cost"])], false, false, Vector2(0, 32))
+		btn.pressed.connect(_on_research_pressed.bind(step))
+		_research_buttons.add_child(btn)
+	# Genuine modules: a blueprint is researched once; with it owned, the genuine module can be fabricated.
+	for mid in FrameModuleSystem.MODULE_CATALOG:
+		if not CampaignResearch.is_genuine(str(mid)):
+			continue
+		var mod_name := str(FrameModuleSystem.get_module(str(mid)).get("name", mid))
+		var owned := CampaignResearch.has_blueprint(str(mid))
+		var label := ("FABRICATE %s" % mod_name) if owned else ("BLUEPRINT %s (%d DC)" % [mod_name, CampaignResearch.BLUEPRINT_CORE_COST])
+		var mbtn := _create_button(label, false, false, Vector2(0, 32))
+		mbtn.pressed.connect(_on_blueprint_pressed.bind(str(mid), owned))
+		_research_buttons.add_child(mbtn)
+
+
+## Researches a module's blueprint, or fabricates the genuine module from an owned blueprint.
+func _on_blueprint_pressed(module_id: String, owned: bool) -> void:
+	var r: Dictionary = CampaignResearch.fabricate_genuine(module_id) if owned else CampaignResearch.research_blueprint(module_id)
 	var ok := bool(r.get("ok", false))
-	_set_territory_feedback("Hire %d Grunts: %s" % [count, "ok" if ok else str(r.get("reason", "rejected"))], ok)
+	var mod_name := str(FrameModuleSystem.get_module(module_id).get("name", module_id))
+	var what := "fabricate %s" % mod_name if owned else "blueprint %s" % mod_name
+	_set_territory_feedback("%s: %s" % [what, "done" if ok else str(r.get("reason", "rejected"))], ok)
+	_refresh_research_panel()
+	if GlobalData:
+		GlobalData.save_run()
 
 
-func _on_hire_pilot_pressed() -> void:
-	var r := CampaignPilotPool.hire(1)
+func _on_research_pressed(model_id: String) -> void:
+	var r := CampaignResearch.research(model_id)
 	var ok := bool(r.get("ok", false))
-	_set_territory_feedback("Hire pilot: %s" % ("ok" if ok else str(r.get("reason", "rejected"))), ok)
+	var name := str(CampaignResearch.MODELS[model_id]["name"])
+	_set_territory_feedback("Research %s: %s" % [name, "unlocked" if ok else str(r.get("reason", "rejected"))], ok)
+	_refresh_research_panel()
+	if GlobalData:
+		GlobalData.save_run()
 
+
+func _on_hire_pilot_pressed(count: int) -> void:
+	var r := CampaignPilotPool.hire(count)
+	var ok := bool(r.get("ok", false))
+	_set_territory_feedback("Hire %d pilot(s): %s" % [count, "ok" if ok else str(r.get("reason", "rejected"))], ok)
 
 func _on_form_squad_pressed(base_id: String, count: int) -> void:
-	var r := CampaignHiring.form_squad(base_id, count)
+	var ids: Array = []
+	for p in CampaignPilotPool.get_pool():
+		if ids.size() >= count:
+			break
+		ids.append(str((p as Dictionary).get("id", "")))
+	if ids.is_empty():
+		_set_territory_feedback("Form squad: no pilots waiting in the pool", false)
+		return
+	var r := CampaignHiring.form_squad(base_id, ids)
 	var ok := bool(r.get("ok", false))
-	var detail := "squad %s formed" % str(r.get("force_id", "")) if ok else str(r.get("reason", "rejected"))
+	var detail := "squad %s formed, leader %s" % [str(r.get("force_id", "")), str(r.get("leader_id", ""))] if ok else str(r.get("reason", "rejected"))
 	_set_territory_feedback("Form squad: %s" % detail, ok)
 	refresh_map()
 
-
-## C5-H: deploys the Mecha into the war and enters tactical combat. The bridge
-## records the engagement first; the result returns through combat_ended /
-## combat_escaped / the GameManager exit funnels.
 func _on_send_mecha_pressed(wid: String, config: Dictionary) -> void:
 	var r := CampaignPilotPoints.run_order("send_mecha", func() -> Dictionary:
 		return CampaignTurfCombatBridge.begin_engagement(wid, config))
@@ -1525,8 +1680,17 @@ func _on_send_mecha_pressed(wid: String, config: Dictionary) -> void:
 	GameManager.enter_combat("grunt")
 
 
+## ADR 0005 step 4: one round with the pilots in the war.
+func _on_fight_round_pressed(wid: String) -> void:
+	var r := CampaignSquadPhase.resolve_war_round(wid)
+	var ok := bool(r.get("ok", false))
+	var detail := "round: %s, pilots left %d, defenders left %d" % [str(r.get("outcome", "")), int(r.get("attackers_left", 0)), int(r.get("defenders_left", 0))] if ok else str(r.get("reason", "rejected"))
+	_set_territory_feedback("Fight round: %s" % detail, ok)
+	refresh_map()
+
+
 func _on_auto_resolve_pressed(wid: String, config: Dictionary) -> void:
-	var r := CampaignTurfWarManager.auto_resolve(wid, config)
+	var r := CampaignSquadPhase.auto_resolve_war(wid, config)
 	var ok := bool(r.get("ok", false))
 	var detail := str(r.get("outcome", "")) if ok else str(r.get("reason", "rejected"))
 	_set_territory_feedback("Auto-battle: %s" % detail, ok)

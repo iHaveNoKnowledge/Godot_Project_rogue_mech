@@ -52,9 +52,9 @@ func _ready() -> void:
 	_check(bool(r.get("ok", false)) and GlobalData.currency.credits == 1000 - 2 * price, "A: hiring 2 pilots spends 2 x the price")
 
 	# B: the cap is 2 per held base.
-	_check(CampaignPilotPool.capacity() == int(bal.pilot_cap_per_base), "B: one held base gives room for pilot_cap_per_base pilots")
+	_check(CampaignPilotPool.capacity() == int(bal.pilot_cap_per_base) and int(bal.pilot_cap_per_base) == 20, "B: one held base gives room for 20 pilots")
 	var before := GlobalData.currency.credits
-	var over := CampaignPilotPool.hire(1)
+	var over := CampaignPilotPool.hire(CampaignPilotPool.capacity() + 1)
 	_check(str(over.get("reason")) == "over_capacity" and GlobalData.currency.credits == before, "B: a hire past the cap is refused and costs nothing")
 
 	# C: generated pilots.

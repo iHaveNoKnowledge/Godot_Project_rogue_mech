@@ -99,6 +99,9 @@ enum DamageType { HEAT, PIERCE, BLUNT }
 # Sound override (null = use type default)
 @export var fire_sfx: AudioStream
 @export var sfx_reload: String = "" # reload sound name override (empty = default)
+## Break actions keep the spent shells in the chamber: no casing flies out per
+## shot, the model throws them on reload instead.
+@export var casing_on_reload: bool = false
 
 # Damage type this weapon deals: "heat" / "pierce" / "blunt". Empty means
 # get_damage_type() derives it from the weapon category (beam/missile = heat,
@@ -114,6 +117,13 @@ enum DamageType { HEAT, PIERCE, BLUNT }
 # against its OWN type and 100% against the other two — an anti-pierce plate
 # soaks pierce hits for ages but melts against heat or blunt.
 @export var shield_type: String = ""
+## Module sockets this weapon hosts (a weapon can carry modules). Read by FrameModuleSystem.
+@export var module_sockets: int = 1
+
+## Which physical weapon this runtime copy is: the uid of its GlobalData.weapons.weapon_inventory
+## entry ("" for a model that is not an owned weapon). Not saved in the .tres.
+## Modules belong to that entry, so they follow the weapon through swaps, drops and other mechs.
+var instance_uid: String = ""
 
 
 func get_fire_interval() -> float:
@@ -156,6 +166,8 @@ func get_shield_type() -> String:
 ## firearms eject shells — energy guns (beam), missiles, melee and shields
 ## never do (the pile bunker's loaded blast keeps its own exception in code).
 func ejects_shell_casing() -> bool:
+	if casing_on_reload:
+		return false
 	match weapon_type:
 		WeaponType.MACHINE_GUN, WeaponType.SHOTGUN, WeaponType.RAILGUN, WeaponType.MINIGUN:
 			return true

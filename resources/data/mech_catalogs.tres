@@ -988,35 +988,6 @@ armor_catalog = {
 "weight": 8.0
 }]
 }
-attachment_catalog = [{
-"color": Color(0.9, 0.8, 0.2, 1),
-"id": "booster_mk1",
-"name": "Thrust Booster MK-I",
-"power_cost": 12.0,
-"size": Vector3(0.28, 0.5, 0.28),
-"weight": 6.0
-}, {
-"color": Color(0.1, 0.75, 1, 1),
-"id": "sensor_mk1",
-"name": "Sensor Module MK-I",
-"power_cost": 5.0,
-"size": Vector3(0.3, 0.2, 0.25),
-"weight": 2.0
-}, {
-"color": Color(0.35, 0.45, 0.55, 1),
-"id": "ammo_pod",
-"name": "Universal Ammo Pod",
-"power_cost": 0.0,
-"size": Vector3(0.4, 0.35, 0.3),
-"weight": 5.0
-}, {
-"color": Color(0.9, 0.4, 0.15, 1),
-"id": "armor_module",
-"name": "Reactive Armor Module",
-"power_cost": 0.0,
-"size": Vector3(0.45, 0.3, 0.2),
-"weight": 4.0
-}]
 chassis_catalog = {
 "aegis": {
 "color": Color(0.2, 0.4, 0.5, 1),
@@ -1071,6 +1042,14 @@ chassis_catalog = {
 frame_catalog = {
 "arm_left": [
 {
+"carry_bonus": 4.0,
+"hp": 25.0,
+"id": "frame_arm_left_thanatos",
+"name": "Thanatos Light Arm Frame (L)",
+"type": "Thanatos Frame",
+"weight": 3.0
+}, 
+{
 "carry_bonus": 3.0,
 "hp": 15.0,
 "id": "frame_arm_left_01",
@@ -1110,6 +1089,14 @@ frame_catalog = {
 }],
 "arm_right": [
 {
+"carry_bonus": 4.0,
+"hp": 25.0,
+"id": "frame_arm_right_thanatos",
+"name": "Thanatos Light Arm Frame (R)",
+"type": "Thanatos Frame",
+"weight": 3.0
+}, 
+{
 "carry_bonus": 3.0,
 "hp": 15.0,
 "id": "frame_arm_right_01",
@@ -1148,6 +1135,14 @@ frame_catalog = {
 "weight": 2.5
 }],
 "body": [
+{
+"carry_bonus": 12.0,
+"hp": 60.0,
+"id": "frame_body_thanatos",
+"name": "Thanatos Light Core Spine",
+"type": "Thanatos Frame",
+"weight": 7.0
+}, 
 {
 "carry_bonus": 8.0,
 "hp": 40.0,
@@ -1226,6 +1221,14 @@ frame_catalog = {
 }],
 "leg_left": [
 {
+"carry_bonus": 6.0,
+"hp": 40.0,
+"id": "frame_leg_left_thanatos",
+"name": "Thanatos Light Leg Frame (L)",
+"type": "Thanatos Frame",
+"weight": 4.0
+}, 
+{
 "carry_bonus": 4.0,
 "hp": 20.0,
 "id": "frame_leg_left_01",
@@ -1264,6 +1267,14 @@ frame_catalog = {
 "weight": 3.5
 }],
 "leg_right": [
+{
+"carry_bonus": 6.0,
+"hp": 40.0,
+"id": "frame_leg_right_thanatos",
+"name": "Thanatos Light Leg Frame (R)",
+"type": "Thanatos Frame",
+"weight": 4.0
+}, 
 {
 "carry_bonus": 4.0,
 "hp": 20.0,

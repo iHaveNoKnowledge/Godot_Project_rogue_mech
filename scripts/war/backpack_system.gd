@@ -62,21 +62,14 @@ static func get_backpack_def(id: String) -> Dictionary:
 
 
 ## Returns the currently equipped backpack dictionary (or empty dict if none).
-## Seamlessly checks dedicated storage first, with fallback to legacy attachments.
+## The equipped backpack lives in its own field (weapons.equipped_backpack).
 static func get_equipped_backpack() -> Dictionary:
 	if GlobalData == null or GlobalData.weapons == null:
 		return {}
 	if "equipped_backpack" in GlobalData.weapons and not GlobalData.weapons.equipped_backpack.is_empty():
 		return GlobalData.weapons.equipped_backpack
 
-	# Backward compatibility fallback: check attachments
-	if "attachments" in GlobalData.weapons and GlobalData.weapons.attachments is Array:
-		for att in GlobalData.weapons.attachments:
-			if att is Dictionary:
-				var aid := str(att.get("id", ""))
-				var aslot := str(att.get("slot", ""))
-				if aid in BACKPACKS or aslot == "backpack":
-					return att
+
 	return {}
 
 
@@ -103,16 +96,6 @@ static func equip(slot_or_id: String, backpack_id: String = "") -> bool:
 	# Dedicated storage assignment
 	GlobalData.weapons.equipped_backpack = def
 
-	# Remove any legacy backpack lingering in attachments
-	if "attachments" in GlobalData.weapons and GlobalData.weapons.attachments is Array:
-		var erase_indices: Array[int] = []
-		for i in range(GlobalData.weapons.attachments.size()):
-			var att = GlobalData.weapons.attachments[i]
-			if att is Dictionary and (str(att.get("id", "")) in BACKPACKS or str(att.get("slot", "")) == "backpack"):
-				erase_indices.append(i)
-		erase_indices.reverse()
-		for idx in erase_indices:
-			GlobalData.weapons.attachments.remove_at(idx)
 
 	GlobalData.save_run()
 	return true
@@ -123,16 +106,6 @@ static func unequip() -> void:
 		return
 	GlobalData.weapons.equipped_backpack = {}
 
-	# Clean up any legacy backpack in attachments
-	if "attachments" in GlobalData.weapons and GlobalData.weapons.attachments is Array:
-		var erase_indices: Array[int] = []
-		for i in range(GlobalData.weapons.attachments.size()):
-			var att = GlobalData.weapons.attachments[i]
-			if att is Dictionary and (str(att.get("id", "")) in BACKPACKS or str(att.get("slot", "")) == "backpack"):
-				erase_indices.append(i)
-		erase_indices.reverse()
-		for idx in erase_indices:
-			GlobalData.weapons.attachments.remove_at(idx)
 
 	GlobalData.save_run()
 

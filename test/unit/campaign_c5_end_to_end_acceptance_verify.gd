@@ -107,8 +107,8 @@ func _foothold() -> void:
 	CampaignTerritory.register_adjacency("terr_e_home", "terr_e_mine")
 	CampaignTerritory.register_adjacency("terr_e_mine", "terr_e_front")
 	CampaignMissionRegistry.set_daily_templates([
-		{"id": "e_patrol", "reward_credits": 12, "reward_scrap": 0, "reward_grunts": 0},
-		{"id": "e_salvage", "reward_credits": 0, "reward_scrap": 6, "reward_grunts": 0},
+		{"id": "e_patrol", "reward_credits": 12, "reward_scrap": 0, "reward_pilots": 0},
+		{"id": "e_salvage", "reward_credits": 0, "reward_scrap": 6, "reward_pilots": 0},
 	])
 	GlobalData.currency.credits = 300
 	GlobalData.currency.scrap = 0

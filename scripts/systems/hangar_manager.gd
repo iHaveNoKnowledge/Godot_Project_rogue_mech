@@ -24,6 +24,8 @@ extends RefCounted
 # -----------------------------------------------------------------------------
 
 const PLAYER_PILOT_ID := "player"
+const TemplateDesign = preload("res://scripts/systems/template_design.gd")
+const CampaignResearch = preload("res://scripts/systems/campaign_research.gd")
 
 # Combat archetype a parked mech fights as when fielded as an ally. Matches the
 # enemy archetype enum: 0=Rusher melee, 1=Ranged, 2=Heavy, 3=Support. Stored in
@@ -127,7 +129,7 @@ static func ensure_roster() -> void:
 		return
 	if GlobalData.hangar.hangar_mechs.is_empty():
 		var first_id := _new_id()
-		GlobalData.hangar.hangar_mechs.append(_capture_snapshot(first_id, "Mech 01", PLAYER_PILOT_ID, 1))
+		GlobalData.hangar.hangar_mechs.append(_capture_snapshot(first_id, default_mech_name(1), PLAYER_PILOT_ID, 1))
 		GlobalData.hangar.active_hangar_mech_id = first_id
 	else:
 		if GlobalData.hangar.active_hangar_mech_id == "" or _find(GlobalData.hangar.active_hangar_mech_id).is_empty():
@@ -196,7 +198,22 @@ static func get_active_mech() -> Dictionary:
 	return _find(GlobalData.hangar.active_hangar_mech_id)
 
 
+## While a template design is open (ADR 0006) the live working set holds the draft, not the
+## fielded mech. Nothing may write the live set into a roster entry, or switch mechs, until it closes.
+static var _design_frozen := false
+
+
+static func set_design_frozen(on: bool) -> void:
+	_design_frozen = on
+
+
+static func is_design_frozen() -> bool:
+	return _design_frozen
+
+
 static func save_active() -> bool:
+	if _design_frozen:
+		return false
 	ensure_roster()
 	var active := _find(GlobalData.hangar.active_hangar_mech_id)
 	if active.is_empty():
@@ -236,7 +253,7 @@ static func build(mech_name: String = "", requested_slot: int = 0) -> Dictionary
 	var mech_id := _new_id()
 	var display_name := mech_name.strip_edges()
 	if display_name == "":
-		display_name = "Mech %02d" % requested_slot
+		display_name = default_mech_name(requested_slot)
 	var snapshot := _capture_snapshot(mech_id, display_name, "", requested_slot)
 	GlobalData.hangar.hangar_mechs.append(snapshot)
 	GlobalData.narrative.mech_less = false
@@ -391,6 +408,8 @@ static func park_ally_mech(mech_name: String, pilot_id: String, archetype: int, 
 	save_active()
 	var mech_id := _new_id()
 	var slot := _next_free_slot()
+	if mech_name.strip_edges() == "":
+		mech_name = default_mech_name(slot)
 	var arch := clampi(archetype, ARCHETYPE_RUSHER, ARCHETYPE_SUPPORT)
 
 	# 1. Determine signature chassis for the ally
@@ -463,7 +482,7 @@ static func park_ally_mech(mech_name: String, pilot_id: String, archetype: int, 
 		"frames": frames,
 		"parts": parts,
 		"damage": {},
-		"attachments": [],
+		"module_placements": {},
 		"weapon_loadout": ally_weapon_loadout,
 		"scrap_patches": {},
 		"archetype": arch,
@@ -515,9 +534,32 @@ static func rename_mech(mech_id: String, new_name: String) -> bool:
 		return false
 	var clean := new_name.strip_edges()
 	if clean == "":
-		clean = "Mech %02d" % int(target.get("slot", 1))
+		clean = default_mech_name(int(target.get("slot", 1)))
 	target["name"] = clean
 	return true
+
+
+## The model the mech is fielded as: its body's model name (STANDARD when the body is unknown).
+static func body_model_name() -> String:
+	var body: Variant = GlobalData.weapons.equipped_frames.get("body", {})
+	var m := ""
+	if body is Dictionary:
+		m = CampaignResearch.model_for_frame_type(str((body as Dictionary).get("type", "")))
+	if m == "":
+		return "STANDARD"
+	return str(CampaignResearch.MODELS[m].get("name", "STANDARD")).to_upper()
+
+
+## The name a new mech gets: its body's model name and its slot ("BASTION 02"). Falls back to "Mech NN" when the body is unknown.
+## The name belongs to the mech, not to its parts: renaming never touches a frame or a module.
+static func default_mech_name(slot: int) -> String:
+	var body = GlobalData.weapons.equipped_frames.get("body", {})
+	var model := ""
+	if body is Dictionary and not (body as Dictionary).is_empty():
+		model = CampaignResearch.model_for_frame_type(str((body as Dictionary).get("type", "")))
+	if model == "":
+		return "Mech %02d" % slot
+	return "%s %02d" % [str(CampaignResearch.MODELS[model].get("name", "Mech")), slot]
 
 
 static func get_archetype(mech_id: String) -> int:
@@ -539,6 +581,8 @@ static func set_archetype(mech_id: String, archetype: int) -> bool:
 
 
 static func switch_mech(mech_id: String) -> bool:
+	if _design_frozen:
+		return false
 	ensure_roster()
 	var target := _find(mech_id)
 	if target.is_empty() or mech_id == GlobalData.hangar.active_hangar_mech_id:
@@ -554,8 +598,17 @@ static func switch_mech(mech_id: String) -> bool:
 # Used by the customize page so the player can edit another berth's mech while
 # the mech they will actually pilot in combat stays untouched.
 static func load_mech_state(mech_id: String) -> bool:
+	if _design_frozen:
+		return false
 	ensure_roster()
 	var target := _find(mech_id)
+	if target.is_empty():
+		return false
+	return apply_snapshot_to_live(target)
+
+
+# Loads any loadout snapshot (a berth entry, or a template design) into the live working set.
+static func apply_snapshot_to_live(target: Dictionary) -> bool:
 	if target.is_empty():
 		return false
 
@@ -584,7 +637,7 @@ static func load_mech_state(mech_id: String) -> bool:
 	GlobalData.weapons.part_damage = target.get("damage", {}).duplicate(true)
 	GlobalData.weapons.equipped_backpack = target.get("equipped_backpack", {}).duplicate(true)
 	GlobalData.weapons.frame_modules = target.get("frame_modules", {}).duplicate(true)
-	GlobalData.weapons.attachments = target.get("attachments", []).duplicate(true)
+	GlobalData.weapons.module_placements = SaveGameIO.deserialize_module_placements(target.get("module_placements", {}))
 	GlobalData.weapons.weapon_loadout = target.get("weapon_loadout", GlobalData.weapons.weapon_loadout).duplicate(true)
 	GlobalData.weapons.scrap_patches = target.get("scrap_patches", {}).duplicate(true)
 	return true
@@ -594,6 +647,8 @@ static func load_mech_state(mech_id: String) -> bool:
 # save_active (which writes to the active driver's mech), this targets any berth
 # so the customize page can persist edits made to a non-active mech.
 static func save_mech_state(mech_id: String) -> bool:
+	if _design_frozen:
+		return false
 	ensure_roster()
 	var target := _find(mech_id)
 	if target.is_empty():
@@ -620,7 +675,7 @@ static func restore_berth_loadout(mech_id: String, snapshot: Dictionary) -> bool
 		var entry = GlobalData.hangar.hangar_mechs[i]
 		if entry is Dictionary and str(entry.get("id", "")) == mech_id:
 			var updated: Dictionary = entry.duplicate(true)
-			for key in ["chassis_id", "frames", "parts", "damage", "equipped_backpack", "frame_modules", "attachments", "weapon_loadout", "scrap_patches"]:
+			for key in ["chassis_id", "frames", "parts", "damage", "equipped_backpack", "frame_modules", "module_placements", "weapon_loadout", "scrap_patches"]:
 				if snapshot.has(key):
 					var value = snapshot[key]
 					updated[key] = value.duplicate(true) if value is Dictionary or value is Array else value
@@ -642,7 +697,7 @@ static func _capture_snapshot(mech_id: String, mech_name: String, pilot_id: Stri
 		"damage": GlobalData.weapons.part_damage.duplicate(true),
 		"equipped_backpack": GlobalData.weapons.equipped_backpack.duplicate(true) if ("equipped_backpack" in GlobalData.weapons) else {},
 		"frame_modules": GlobalData.weapons.frame_modules.duplicate(true) if ("frame_modules" in GlobalData.weapons) else {},
-		"attachments": SaveGameIO.serialize_attachments(),
+		"module_placements": SaveGameIO.serialize_module_placements(),
 		"weapon_loadout": GlobalData.weapons.weapon_loadout.duplicate(true),
 		"scrap_patches": GlobalData.weapons.scrap_patches.duplicate(true),
 		"archetype": int(_find(mech_id).get("archetype", ARCHETYPE_RANGED)),

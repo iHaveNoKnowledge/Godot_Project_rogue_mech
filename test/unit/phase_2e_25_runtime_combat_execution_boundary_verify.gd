@@ -204,14 +204,14 @@ func _run_test_7_armor_part_damage_hierarchy() -> void:
 	health.layout = EnemyHealth.Layout.FULL
 	dummy_mech.add_child(health)
 
-	# Full layout: initial body armor is 80, body frame is 60
-	_assert_true(health.parts["body"]["armor_hp"] == 80.0, "[T7-1] Initial body armor HP is 80.0")
-	_assert_true(health.parts["body"]["frame_hp"] == 60.0, "[T7-2] Initial body frame HP is 60.0")
+	# Full layout (ADR 0001, head merged into body): body armor 120 (80 + head 40), body frame 90 (60 + head 30)
+	_assert_true(health.parts["body"]["armor_hp"] == 120.0, "[T7-1] Initial body armor HP is 120.0")
+	_assert_true(health.parts["body"]["frame_hp"] == 90.0, "[T7-2] Initial body frame HP is 90.0")
 
 	# Apply 50 damage to body armor
 	health._apply_armor_damage("body", 50.0, "kinetic")
-	_assert_true(health.parts["body"]["armor_hp"] < 80.0 and health.parts["body"]["armor_hp"] > 0.0, "[T7-3] Armor HP reduced by calculated damage")
-	_assert_true(health.parts["body"]["frame_hp"] == 60.0, "[T7-4] Frame HP intact at 60.0")
+	_assert_true(health.parts["body"]["armor_hp"] < 120.0 and health.parts["body"]["armor_hp"] > 0.0, "[T7-3] Armor HP reduced by calculated damage")
+	_assert_true(health.parts["body"]["frame_hp"] == 90.0, "[T7-4] Frame HP intact at 90.0")
 
 	dummy_mech.queue_free()
 

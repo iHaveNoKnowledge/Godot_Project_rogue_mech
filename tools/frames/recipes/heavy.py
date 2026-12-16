@@ -45,9 +45,10 @@ Layout constraints this shape meets (container units unless stated; hips at +-0.
 """
 from frame_lib import SOLE_DROP_C, WRIST_DROP_C
 
+from .pelvis import pelvis_unit
+
 THICKNESS = 1.45
 SHOULDER_X = 1.55  # metres, as BODY_SOCKETS_HEAVY
-HIP_X = 0.95  # metres, as LEG_UNIT_SOCKETS_HEAVY
 HATCH_TRAVEL = 0.58  # container units, straight back (Godot +Z)
 SEAT_TRAVEL = 0.79  # container units, straight back, after the hatch
 OCTAGON = 0.586  # box chamfer that makes a regular octagon (joint housings)
@@ -365,22 +366,9 @@ LEG_FEATURES += [
     yz_plate("leg_foot", "ankle_gusset_inner", 0.055, [(-0.10, SOLE + 2 * _FOOT_HD), (0.10, SOLE + 2 * _FOOT_HD), (0.04, -0.06), (-0.04, -0.06)], 0.014),
 ]
 
-# --- Leg unit (metres from the ground) ---------------------------------------------------------------------
-# A box-section pelvis beam between the hip bearings, hip axles out into the thighs' housings, a turntable the
-# body's slewing ring sits on (top at 3.875, the body ring's underside), gusset plates and waist dampers.
-UNIT_MEMBERS = [
-    beam("leg_pelvis", "pelvis_beam", (-0.46, 0.0, 3.75), (0.46, 0.0, 3.75), k(0.068), k(0.10), chamfer=0.4),
-    beam("leg_pelvis", "hip_bearing", (-0.45, 0.0, 3.751), (-0.60, 0.0, 3.751), k(0.088), k(0.11), chamfer=0.45,
-         mirror=True),
-    beam("leg_pelvis", "turntable", (0.0, 0.0, 3.83), (0.0, 0.0, 3.875), 0.26, 0.26, chamfer=OCTAGON),
-    beam("leg_pelvis", "waist_column", (0.0, 0.0, 3.75), (0.0, 0.0, 3.83), 0.17, 0.17, chamfer=OCTAGON),
-]
-UNIT_FEATURES = [
-    strut("leg_pelvis", "hip_axle", (-0.45, 0.0, 3.751), (-HIP_X, 0.0, 3.751), k(0.036), mirror=True),
-    xz_plate("leg_pelvis", "pelvis_gusset_front", 0.16, [(-0.42, 3.67), (0.42, 3.67), (0.24, 3.83), (-0.24, 3.83)], 0.022),
-    xz_plate("leg_pelvis", "pelvis_gusset_rear", -0.16, [(-0.42, 3.67), (0.42, 3.67), (0.24, 3.83), (-0.24, 3.83)], 0.022),
-    piston("leg_pelvis", "waist_damper", (-0.30, 0.20, 3.71), (-0.17, 0.20, 3.85), k(0.016), k(0.010), mirror=True),
-]
+# --- Leg unit (metres from the ground): the shared pelvis (recipes/pelvis.py) at this frame's thickness -------
+# Its top stays below the body's lowest point, the waist ring, 4.369 m.
+PELVIS_TOP = 4.36
 
 RECIPE = {
     "id": "heavy",
@@ -389,5 +377,5 @@ RECIPE = {
              "members": BODY_MEMBERS + HATCH_MEMBERS + SEAT_MEMBERS, "features": BODY_FEATURES + HATCH_FEATURES},
     "arm": {"members": ARM_MEMBERS, "features": ARM_FEATURES},
     "leg": {"members": LEG_MEMBERS, "features": LEG_FEATURES},
-    "leg_unit": {"hip_x": HIP_X, "members": UNIT_MEMBERS, "features": UNIT_FEATURES},
+    "leg_unit": pelvis_unit(THICKNESS, PELVIS_TOP),
 }

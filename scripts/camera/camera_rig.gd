@@ -23,9 +23,9 @@ var shake_decay: float = 4.5
 # Pulled in again (9.0 -> 7.0): the mech sat too far away. Positive offset_x puts the camera right of
 # the mech, so the mech sits on the left of the screen and the crosshair area stays clear.
 # Still farther than the close-combat preset (6.2) so that mode keeps its punch-in.
-const MECHA_SPRING_LENGTH: float = 8.75
+const MECHA_SPRING_LENGTH: float = 9.25
 const MECHA_OFFSET_X: float = 3.9
-const MECHA_OFFSET_Y: float = 5.75
+const MECHA_OFFSET_Y: float = 6.25
 const MECHA_FOV: float = 76.0
 
 const PILOT_SPRING_LENGTH: float = 2.4 # Close tactical over-the-shoulder
@@ -91,7 +91,7 @@ func _on_combat_mode_toggled(mode: String) -> void:
 	if mode == "close_combat":
 		_target_spring_length = 7.75
 		_target_offset_x = 3.5
-		_target_offset_y = 5.35
+		_target_offset_y = 5.85
 		_target_fov = 78.0
 		add_shake(0.25)
 	else:

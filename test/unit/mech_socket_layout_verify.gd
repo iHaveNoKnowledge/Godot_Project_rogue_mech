@@ -19,16 +19,16 @@ var _checks := 0
 ## Heavy: the shared joint layout (ADR 0007), shoulders x 1.30 and hips x 0.80.
 const LEGACY := {
 	"standard": {
-		"Head": Vector3(0, 5.127, -0.16), "Body": Vector3(0, 4.591, 0),
-		"ArmLeft": Vector3(-1.55, 5.011, 0), "ArmRight": Vector3(1.55, 5.011, 0),
+		"Head": Vector3(0, 5.627, -0.16), "Body": Vector3(0, 5.091, 0),
+		"ArmLeft": Vector3(-1.55, 5.511, 0), "ArmRight": Vector3(1.55, 5.511, 0),
 		"ArmLeft/ForearmLeft": Vector3(0, -0.798, 0), "ArmRight/ForearmRight": Vector3(0, -0.798, 0),
 		"LegLeft": Vector3(-0.95, 3.751, 0), "LegRight": Vector3(0.95, 3.751, 0),
 		"LegLeft/ShinLeft": Vector3(0, -1.675, 0), "LegRight/ShinRight": Vector3(0, -1.675, 0),
 		"LegLeft/ShinLeft/FootLeft": Vector3(0, -1.6135, 0), "LegRight/ShinRight/FootRight": Vector3(0, -1.6135, 0),
 	},
 	"heavy": {
-		"Head": Vector3(0, 5.127, -0.16), "Body": Vector3(0, 4.591, 0),
-		"ArmLeft": Vector3(-1.55, 5.011, 0), "ArmRight": Vector3(1.55, 5.011, 0),
+		"Head": Vector3(0, 5.627, -0.16), "Body": Vector3(0, 5.091, 0),
+		"ArmLeft": Vector3(-1.55, 5.511, 0), "ArmRight": Vector3(1.55, 5.511, 0),
 		"ArmLeft/ForearmLeft": Vector3(0, -0.798, 0), "ArmRight/ForearmRight": Vector3(0, -0.798, 0),
 		"LegLeft": Vector3(-0.95, 3.751, 0), "LegRight": Vector3(0.95, 3.751, 0),
 		"LegLeft/ShinLeft": Vector3(0, -1.675, 0), "LegRight/ShinRight": Vector3(0, -1.675, 0),
@@ -94,8 +94,8 @@ func _test_legs_set_height() -> void:
 		if not is_equal_approx((tall[path] as Vector3).y - (short[path] as Vector3).y, lift):
 			all_lift = false
 	_check(all_lift, "longer legs raise body, arms and head by the waist difference (%.3f)" % lift)
-	_check(is_equal_approx(MechSocketLayout.body_height(body, FrameVariantData.LEG_UNIT_SOCKETS_STANDARD), 4.591),
-		"body height = leg waist - body waist (4.591)")
+	_check(is_equal_approx(MechSocketLayout.body_height(body, FrameVariantData.LEG_UNIT_SOCKETS_STANDARD), 5.091),
+		"body height = leg waist - body waist (5.091)")
 
 	# Swapping the BODY never moves the legs.
 	var heavy_body := MechSocketLayout.compose_rest(FrameVariantData.BODY_SOCKETS_HEAVY, FrameVariantData.LEG_UNIT_SOCKETS_STANDARD, FrameVariantData.LIMB_JOINTS_STANDARD)

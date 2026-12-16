@@ -8,9 +8,9 @@ const HAND_RIGHT_POS := Vector3(0.85, 1.4, 0.4)
 const SHOULDER_ARM_POS := Vector3(0.0, 0.3125, 0.0)
 
 # Fallback root positions when ArmLeft / ArmRight are not present on the mecha node:
-# In MechaBase, ArmLeft is at (-1.55, 5.011, 0), so shoulder top is at (-1.55, 5.3235, 0).
-const SHOULDER_LEFT_POS := Vector3(-1.55, 5.3235, 0.0)
-const SHOULDER_RIGHT_POS := Vector3(1.55, 5.3235, 0.0)
+# In MechaBase, ArmLeft is at (-1.55, 5.511, 0), so shoulder top is at (-1.55, 5.8235, 0).
+const SHOULDER_LEFT_POS := Vector3(-1.55, 5.8235, 0.0)
+const SHOULDER_RIGHT_POS := Vector3(1.55, 5.8235, 0.0)
 # Back-carry mount sits BEHIND the torso: weapons are sheathed vertically/upright
 # over the shoulder (-105° on X points the blade/barrel upward along the back)
 # so they never pierce through the chest or torso.

@@ -4,13 +4,15 @@ extends Node3D
 ## the torso shell fixed while the rear hatch slides.
 
 const SECTIONS := ["body", "head", "arm_left", "arm_right", "leg_left", "leg_right"]
-const MAX_TRIS := {"body": 8000, "head": 1500, "arm_left": 4000, "arm_right": 4000, "leg_left": 5000, "leg_right": 5000}
+## The leg budget includes the pelvis armour, which both leg files carry (drawn once).
+const MAX_TRIS := {"body": 8000, "head": 1500, "arm_left": 4000, "arm_right": 4000, "leg_left": 5500, "leg_right": 5500}
 const EXPECTED := {
 	"Body/ArmorMesh": ["BodySideL", "BodySideR", "BodyTop", "BodyWaist", "HatchFront", "HatchRear"],
 	"ArmLeft/ArmorMesh": ["UpperArmShell", "pauldron_shell"],
 	"ArmLeft/ForearmLeft/ArmorMesh": ["ForearmShell"],
 	"ArmRight/ArmorMesh": ["UpperArmShell", "pauldron_shell"],
 	"ArmRight/ForearmRight/ArmorMesh": ["ForearmShell"],
+	"LegUnit/PelvisArmor": ["PelvisShell"],
 	"LegLeft/ArmorMesh": ["ThighShell"],
 	"LegLeft/ShinLeft/ArmorMesh": ["ShinShell"],
 	"LegLeft/ShinLeft/FootLeft/ArmorMesh": ["FootShell"],
@@ -101,7 +103,7 @@ func _check_on_mech(suffix: String) -> void:
 	_check((shin_mesh.global_transform.basis.get_scale() / mecha.scale).is_equal_approx(Vector3.ONE), "set '%s' limb armour is drawn at scale 1.0" % suffix)
 	_check(is_equal_approx(mecha.get_node("ArmLeft/ForearmLeft").position.y, -0.798), "set '%s' elbow spacing" % suffix)
 	_check(is_equal_approx(mecha.get_node("LegLeft/ShinLeft").position.y, -1.675), "set '%s' knee spacing" % suffix)
-	_check(is_equal_approx(mecha.get_node("LegUnit/Socket_Waist").position.y, 3.751), "set '%s' the legs carry the waist" % suffix)
+	_check(is_equal_approx(mecha.get_node("LegUnit/Socket_Waist").position.y, 4.251), "set '%s' the legs carry the waist" % suffix)
 	for limb in ["ArmLeft", "ArmRight/ForearmRight", "LegLeft", "LegRight/ShinRight", "LegLeft/ShinLeft/FootLeft"]:
 		for box in ["FrameMesh", "ArmorMesh"]:
 			var k: float = mecha.get_node("%s/%s" % [limb, box]).transform.basis.get_scale().y
@@ -128,6 +130,17 @@ func _check_on_mech(suffix: String) -> void:
 		_check(mesh != null and (carriage == null or not carriage.is_ancestor_of(mesh)), "set '%s' %s stays on the torso" % [suffix, shell])
 	var door := armor_root.find_child("HatchRear", true, false)
 	_check(carriage != null and door != null and carriage.is_ancestor_of(door), "set '%s' rear door rides the hatch" % suffix)
+	# The pelvis armour stands between torso and thighs and goes with the leg armour.
+	var shell := mecha.get_node("LegUnit/PelvisArmor").find_child("PelvisShell", true, false) as MeshInstance3D
+	var hips_y: float = (mecha.get_node("LegUnit/Socket_Hip_L") as Node3D).position.y
+	var waist_y: float = (mecha.get_node("LegUnit/Socket_Waist") as Node3D).position.y
+	_check(hips_y + shell.mesh.get_aabb().end.y < waist_y, "set '%s' pelvis armour stays below the waist" % suffix)
+	pmm.call("_show_inner_frame", "leg_left")
+	_check(not shell.is_visible_in_tree(), "set '%s' broken leg armour takes the pelvis armour with it" % suffix)
+	loadout["leg"]["armor"] = null
+	pmm.refresh_from_loadout(loadout)
+	await get_tree().process_frame
+	_check(mecha.get_node("LegUnit/PelvisArmor").get_child_count() == 0, "set '%s' no leg armour, no pelvis armour" % suffix)
 	mecha.queue_free()
 	await get_tree().process_frame
 

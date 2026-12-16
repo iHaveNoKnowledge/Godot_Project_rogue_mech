@@ -44,7 +44,7 @@ const BODY_SOCKETS_STANDARD := {
 const BODY_SOCKETS_HEAVY := BODY_SOCKETS_STANDARD
 
 const LEG_UNIT_SOCKETS_STANDARD := {
-	"Socket_Waist": Vector3(0, 3.751, 0),
+	"Socket_Waist": Vector3(0, 4.251, 0),
 	"Socket_Hip_L": Vector3(-0.95, 3.751, 0),
 	"Socket_Hip_R": Vector3(0.95, 3.751, 0),
 }
@@ -124,10 +124,16 @@ static func has_body_model(frame_type: String) -> bool:
 	return BODY_MODEL_BY_FRAME_TYPE.has(frame_type)
 
 
+## Pelvis of the leg frames that have no leg unit of their own yet.
+const DEFAULT_LEG_UNIT_MODEL := "res://assets/models/frames/standard_leg_unit.glb"
+
 ## Leg unit model per leg frame type: its pelvis, hip and waist sockets come from the model. The roller
 ## (High-Mobility) leg unit is built with the Medium frame (tools/frames/recipes/medium.py): hips x 0.74 on the shared
 ## layout, its pelvis top (3.066) below every model body's lowest point (controller ruling 8).
 const LEG_UNIT_MODEL_BY_FRAME_TYPE := {
+	"Standard Frame": DEFAULT_LEG_UNIT_MODEL,
+	"Valkyrion Frame": DEFAULT_LEG_UNIT_MODEL,
+	"Pre-Cog Frame": DEFAULT_LEG_UNIT_MODEL,
 	"Heavy Frame": "res://assets/models/frames/heavy_leg_unit.glb",
 	"High-Mobility": "res://assets/models/frames/roller_leg_unit.glb",
 }
@@ -274,14 +280,14 @@ static func _variant_base(vid: String) -> Dictionary:
 				{"hand": Vector3(0, -1.0, 0), "shoulder": Vector3(0, 0.375, 0)},
 				{"natural_speed": 8.75, "bob_scale": 1.15, "lift_scale": 1.2},
 				{"spacing": 0.5625, "ray_height": 3.25, "ray_length": 4.5},
-				{"capsule_h": 6.40, "capsule_r": 0.96, "head_collar": Vector3(0, 0.536, -0.16)})
+				{"capsule_h": 6.90, "capsule_r": 0.96, "head_collar": Vector3(0, 0.536, -0.16)})
 		VALKYRION_ID:
 			var vk := _variant(VALKYRION_ID, "Valkyrion Frame",
 				VALKYRION_REST,
 				{"hand": Vector3(0, -0.90, 0), "shoulder": Vector3(0, 0.3125, 0)},
 				{"natural_speed": 10.625, "bob_scale": 1.0, "lift_scale": 1.0},
 				{"spacing": 0.475, "ray_height": 3.0, "ray_length": 4.125},
-				{"capsule_h": 5.81, "capsule_r": 0.96, "head_collar": Vector3(0, 0.536, -0.16)})
+				{"capsule_h": 6.31, "capsule_r": 0.96, "head_collar": Vector3(0, 0.536, -0.16)})
 			vk["family"] = "valkren"
 			vk["type"] = "valkyrion"
 			vk["rest_status"] = "placeholder"
@@ -293,7 +299,7 @@ static func _variant_base(vid: String) -> Dictionary:
 				{"hand": Vector3(0, -0.90, 0), "shoulder": Vector3(0, 0.3125, 0)},
 				{"natural_speed": 10.625, "bob_scale": 1.0, "lift_scale": 1.0},
 				{"spacing": 0.475, "ray_height": 3.0, "ray_length": 4.125},
-				{"capsule_h": 5.81, "capsule_r": 0.96, "head_collar": Vector3(0, 0.536, -0.16)})
+				{"capsule_h": 6.31, "capsule_r": 0.96, "head_collar": Vector3(0, 0.536, -0.16)})
 
 
 ## SUPPLY multiplier for professional repair. Standard and unknown ids are 1.0.

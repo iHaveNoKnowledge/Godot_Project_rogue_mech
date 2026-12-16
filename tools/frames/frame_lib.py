@@ -29,7 +29,7 @@ SOCKET_PREFIX = "Socket_"  # Godot reads every node named Socket_* as a socket
 
 LAYOUT = {
     # Leg unit: mecha-local metres, origin on the ground under the leg unit.
-    "leg_waist": (0.0, 3.751, 0.0),  # Socket_Waist
+    "leg_waist": (0.0, 4.251, 0.0),  # Socket_Waist
     "hip_y": 3.751,
     "hip_z": 0.0,
     "hip_x": (0.95, 0.95),  # allowed |x| of Socket_Hip_L / Socket_Hip_R

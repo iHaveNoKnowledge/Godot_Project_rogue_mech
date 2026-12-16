@@ -14,7 +14,7 @@
 
 [sub_resource type="CapsuleShape3D" id="FullBodyShape"]
 radius = 0.96
-height = 5.81
+height = 6.31
 
 [sub_resource type="StandardMaterial3D" id="FlameMat"]
 albedo_color = Color(1, 0.5, 0.1, 1)
@@ -39,14 +39,14 @@ script = ExtResource("1")
 script = ExtResource("10_attachment")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=883517169]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.905, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.155, 0)
 shape = SubResource("FullBodyShape")
 
 [node name="Head" type="Node3D" parent="." unique_id=916399513]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.127, -0.16)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.627, -0.16)
 
 [node name="Body" type="Node3D" parent="." unique_id=2068096301]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.591, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.091, 0)
 
 [node name="Backpack" type="Node3D" parent="Body" unique_id=1953738518]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.252, 0.58799996)
@@ -77,13 +77,13 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.536, -0.16)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.84, 0)
 
 [node name="ArmLeft" type="Node3D" parent="." unique_id=163684479]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.55, 5.011, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.55, 5.511, 0)
 
 [node name="ForearmLeft" type="Node3D" parent="ArmLeft" unique_id=1606698012]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.798, 0)
 
 [node name="ArmRight" type="Node3D" parent="." unique_id=2079032481]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.55, 5.011, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.55, 5.511, 0)
 
 [node name="ForearmRight" type="Node3D" parent="ArmRight" unique_id=350185092]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.798, 0)
@@ -129,7 +129,7 @@ script = ExtResource("3")
 script = ExtResource("2")
 
 [node name="EjectPoint" type="Node3D" parent="." unique_id=1488271186]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.087, 1.68)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.587, 1.68)
 
 [node name="MechaEject" type="Node" parent="." unique_id=999703923]
 script = ExtResource("7")
@@ -153,7 +153,7 @@ script = ExtResource("11_footik")
 [node name="LegUnit" type="Node3D" parent="."]
 
 [node name="Socket_Waist" type="Marker3D" parent="LegUnit"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.751, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.251, 0)
 
 [node name="Socket_Hip_L" type="Marker3D" parent="LegUnit"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.95, 3.751, 0)

@@ -41,8 +41,8 @@ const MODELS := [
 const SUFFIXES := ["01", "02", "03", "04", "vagrant"]
 ## The shared joint layout (mecha-local metres): pivot heights, and limb joints below their parent.
 const LAYOUT_Y := {
-	"Body": 4.591,
-	"ArmLeft": 5.011, "ArmRight": 5.011,
+	"Body": 5.091,
+	"ArmLeft": 5.511, "ArmRight": 5.511,
 	"ArmLeft/ForearmLeft": -0.798, "ArmRight/ForearmRight": -0.798,
 	"LegLeft": 3.751, "LegRight": 3.751,
 	"LegLeft/ShinLeft": -1.675, "LegRight/ShinRight": -1.675,

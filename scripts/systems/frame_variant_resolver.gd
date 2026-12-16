@@ -65,7 +65,7 @@ static func apply_rest(mecha: Node3D, v: Dictionary) -> void:
 ## Meta key: how far the composed body rest lifts the mech above the Standard body height (metres).
 const LIFT_KEY := "rest_lift"
 const BASE_CAPSULE_KEY := "capsule_base_height"
-const STANDARD_BODY_Y := 4.591
+const STANDARD_BODY_Y := 5.091
 
 
 ## The mech stands `lift` metres above the Standard height (ADR 0006: the legs set the height). The
@@ -160,7 +160,7 @@ static func hangar_pose_for(vid: String) -> Dictionary:
 ## Muzzle-fallback geometry (weapon_manager INF paths: no visual mounted).
 ## The Standard design points are preserved exactly:
 ## - shoulder fallback == arm rest + shoulder mount local
-##   ((-1.55, 5.011, 0) + (0, 0.3125, 0) == SHOULDER_LEFT_POS).
+##   ((-1.55, 5.511, 0) + (0, 0.3125, 0) == SHOULDER_LEFT_POS).
 ## - hand fallback keeps the Standard ratios to the rest table
 ##   (x = 0.5690 * |armX| -> 0.88; y = 0.46651 * legY -> 1.75; z = -1.1).
 ## Values are mecha-local (pre-root-scale), matching the fallback usage

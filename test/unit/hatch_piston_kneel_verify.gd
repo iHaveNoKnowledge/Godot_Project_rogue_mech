@@ -144,10 +144,10 @@ func _ready() -> void:
 			_check(shin_l.rotation.x < -1.0, "kneel still folds front shin back")
 		var body = mecha.get_node_or_null("Body")
 		if body:
-			# Body rig origin sits at y=4.591; kneel drop -0.68 must pull it
+			# Body rig origin sits at y=5.091; kneel drop -0.68 must pull it
 			# down significantly (old <1.6 threshold predates the true-scale
 			# rig, so check the relative drop instead).
-			_check(body.position.y < 4.591 - 0.5,
+			_check(body.position.y < 5.091 - 0.5,
 				"kneel drops the torso toward the ground (y=%.2f)" % body.position.y)
 
 	print("HATCH_PISTON_KNEEL_VERIFY: checks=%d fails=%d" % [_checks, _fails])

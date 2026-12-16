@@ -34,7 +34,7 @@ HATCH_TRAVEL_BY_MODEL / SEAT_TRAVEL_BY_MODEL carry the same two values. build_fr
 
 Layout constraints this shape meets (container units unless stated; hips at +-0.4405, i.e. 0.74 m):
   - the roller pelvis (leg unit) stays below the drawn torso (controller ruling 8, leg_unit_models_verify): the
-    pelvis top is 3.816 m (PELVIS_TOP); the body's lowest point, the waist ring's underside at z -0.425 (3.877 m), and
+    pelvis top is 4.316 m (PELVIS_TOP); the body's lowest point, the waist ring's underside at z -0.425 (4.377 m), and
     the floor's front channel stay above it with the body's idle lean;
   - hip clearance: the cage's bottom side beams end at z -0.36 (above the hip top, z -0.381); everything lower stays
     within |x| LOW_X;
@@ -47,9 +47,10 @@ Layout constraints this shape meets (container units unless stated; hips at +-0.
 """
 from frame_lib import SOLE_DROP_C, WRIST_DROP_C
 
+from .pelvis import pelvis_unit
+
 THICKNESS = 1.20
 SHOULDER_X = 1.55  # metres, |x| of Socket_Shoulder_L/R
-HIP_X = 0.95  # metres, |x| of Socket_Hip_L/R (leg_unit_models_verify ROLLER_HIP_X)
 HATCH_TRAVEL = 0.58  # container units, straight back (Godot +Z)
 SEAT_TRAVEL = 0.78  # container units, straight back, after the hatch
 OCTAGON = 0.586  # box chamfer that makes a regular octagon (joint housings)
@@ -145,7 +146,7 @@ CHIN_Z = -0.10  # the front face stops here; a 45-degree chin runs back down to 
 CHIN_Y = 0.27
 FLOOR_FRONT = 0.32  # front end of the floor rails, the floor's front channel and the seat runners
 FLOOR_TOP = -0.353  # top of the floor rails and the bottom cross beams (the runners ride 3 mm above)
-RING_BOT = -0.425  # underside of the waist ring, the body's lowest point (3.877 m)
+RING_BOT = -0.425  # underside of the waist ring, the body's lowest point (4.377 m)
 # The wedge chest keel: the nose line KEEL_Y in front of the front face, from KEEL_LOW up to the top beams.
 KEEL_Y = FY + 0.19
 KEEL_LOW = 0.09  # the heel runs back down at 45 degrees from KEEL_LOW + B to the chin beam's top
@@ -395,23 +396,9 @@ LEG_FEATURES += [
     xz_plate("leg_foot", "ankle_gusset_rear", -0.024, [(FOOT_X - 0.07, SOLE + 0.07), (FOOT_X + 0.07, SOLE + 0.07), (FOOT_X + 0.03, -0.06), (FOOT_X - 0.03, -0.06)], 0.012),
 ]
 
-# --- Roller leg unit (metres from the ground) ------------------------------------------------------------------
-# A compact pelvis kept low (ruling 8): a box pelvis beam between the hip bearings, hip axles out into the thighs'
-# housings, a flush turntable plate under the body's slewing ring, gusset plates and waist dampers. Its top is
-# PELVIS_TOP; the body's lowest point (the waist ring, 3.877 m) stays above it.
-PELVIS_TOP = 3.816
-UNIT_MEMBERS = [
-    beam("leg_pelvis", "pelvis_beam", (-0.40, 0.0, 3.751), (0.40, 0.0, 3.751), PELVIS_TOP - 3.751, k(0.085), chamfer=0.4),
-    beam("leg_pelvis", "hip_bearing", (-0.40, 0.0, 3.751), (-0.56, 0.0, 3.751), PELVIS_TOP - 3.751, PELVIS_TOP - 3.751,
-         chamfer=OCTAGON, mirror=True),
-    beam("leg_pelvis", "turntable", (0.0, 0.0, PELVIS_TOP - 0.03), (0.0, 0.0, PELVIS_TOP), 0.20, 0.20, chamfer=OCTAGON),
-]
-UNIT_FEATURES = [
-    strut("leg_pelvis", "hip_axle", (-0.56, 0.0, 3.751), (-HIP_X, 0.0, 3.751), k(0.03), mirror=True),
-    xz_plate("leg_pelvis", "pelvis_gusset_front", 0.11, [(-0.38, 3.68), (0.38, 3.68), (0.22, 3.805), (-0.22, 3.805)], 0.018),
-    xz_plate("leg_pelvis", "pelvis_gusset_rear", -0.11, [(-0.38, 3.68), (0.38, 3.68), (0.22, 3.805), (-0.22, 3.805)], 0.018),
-    piston("leg_pelvis", "waist_damper", (-0.28, 0.17, 3.7), (-0.16, 0.17, 3.79), k(0.014), k(0.009), mirror=True),
-]
+# --- Leg unit (metres from the ground): the shared pelvis (recipes/pelvis.py) at this frame's thickness -------
+# Its top stays below the body's lowest point, the waist ring, 4.377 m.
+PELVIS_TOP = 4.316
 
 RECIPE = {
     "id": "medium",
@@ -420,7 +407,7 @@ RECIPE = {
              "members": BODY_MEMBERS + HATCH_MEMBERS + SEAT_MEMBERS, "features": BODY_FEATURES + HATCH_FEATURES},
     "arm": {"members": ARM_MEMBERS, "features": ARM_FEATURES},
     "leg": {"members": LEG_MEMBERS, "features": LEG_FEATURES},
-    "leg_unit": {"hip_x": HIP_X, "members": UNIT_MEMBERS, "features": UNIT_FEATURES},
+    "leg_unit": pelvis_unit(THICKNESS, PELVIS_TOP),
     # The legs and leg unit are the roller (High-Mobility) leg frame's: the catalog's leg type, not the body's.
     "files": {"leg_unit": "roller_leg_unit", "legs": "roller_legs"},
 }

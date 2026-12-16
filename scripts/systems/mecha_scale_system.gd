@@ -28,7 +28,7 @@ const LIMB_WORLD_SCALE: float = 2.1
 const INV_LIMB_WORLD_SCALE: float = 1.0 / 2.1
 ## Standard frame height at the game's own scale (1.0): the player Mecha in game_world.tscn is
 ## instanced at identity, which overrides the 1.382 root in mecha_base.tscn. Measured 2026-12-10.
-const TRUE_HEIGHT: float = 5.81
+const TRUE_HEIGHT: float = 6.31
 const LEGACY_CAPSULE_HEIGHT: float = 2.8125
 const LEGACY_CAPSULE_RADIUS: float = 0.625
 
@@ -63,13 +63,13 @@ const PIVOTS: Dictionary = {
 # rescale these values: that would move the shipped hangar mannequin, void
 # HANGAR_CAM framing, and break the resolver data contract. (Verified E2-F1.)
 const HANGAR_POSE: Dictionary = {
-	"body_pos": Vector3(0, 4.9034, 0),
-	"head_pos": Vector3(0, 5.908, -0.0966),
+	"body_pos": Vector3(0, 5.4034, 0),
+	"head_pos": Vector3(0, 6.408, -0.0966),
 	"leg_left_pos": Vector3(-1.2, 4.034, 0),
 	"leg_right_pos": Vector3(1.2, 4.034, 0),
 	"shin_pos": Vector3(0, -1.328, 0),
-	"arm_left_pos": Vector3(-1.7214, 5.3864, 0),
-	"arm_right_pos": Vector3(1.7214, 5.3864, 0),
+	"arm_left_pos": Vector3(-1.7214, 5.8864, 0),
+	"arm_right_pos": Vector3(1.7214, 5.8864, 0),
 	"forearm_pos": Vector3(0, -0.918, 0),
 }
 
@@ -78,28 +78,28 @@ const HANGAR_POSE: Dictionary = {
 # transform; the static mannequin multiplies by its root scale. Do NOT bake
 # ROOT_SCALE into these values (it would double-scale in realtime).
 const HANGAR_CAM: Dictionary = {
-	"initial_pos": Vector3(4.7, 2.95, -8.35),
-	"initial_look": Vector3(0, 5.2, 0),
-	"head": {"pos": Vector3(1.15, 6.68, -5.98), "look": Vector3(0, 6.0465, -0.0575)},
-	"body": {"pos": Vector3(1.38, 5.53, -6.44), "look": Vector3(0, 5.092, 0)},
-	"arm_left": {"pos": Vector3(-3.4, 5.6, -6.9), "look": Vector3(-1.72, 5.2, 0)},
-	"arm_right": {"pos": Vector3(3.4, 5.6, -6.9), "look": Vector3(1.72, 5.2, 0)},
-	"weapon_carry": {"pos": Vector3(2.07, 5.99, 6.67), "look": Vector3(0, 5.07, 0.345)},
+	"initial_pos": Vector3(4.95, 3.1, -8.8),
+	"initial_look": Vector3(0, 5.5, 0),
+	"head": {"pos": Vector3(1.15, 7.18, -5.98), "look": Vector3(0, 6.5465, -0.0575)},
+	"body": {"pos": Vector3(1.38, 6.03, -6.44), "look": Vector3(0, 5.592, 0)},
+	"arm_left": {"pos": Vector3(-3.4, 6.1, -6.9), "look": Vector3(-1.72, 5.7, 0)},
+	"arm_right": {"pos": Vector3(3.4, 6.1, -6.9), "look": Vector3(1.72, 5.7, 0)},
+	"weapon_carry": {"pos": Vector3(2.07, 6.49, 6.67), "look": Vector3(0, 5.57, 0.345)},
 	"leg": {"pos": Vector3(0.0, 3.9, -7.6), "look": Vector3(0.0, 3.4, 0)},   # both legs (ADR 0001)
 	"leg_left": {"pos": Vector3(-2.3, 3.9, -7.0), "look": Vector3(-0.95, 3.4, 0)},
 	"leg_right": {"pos": Vector3(2.3, 3.9, -7.0), "look": Vector3(0.95, 3.4, 0)},
-	"default": {"pos": Vector3(4.7, 2.95, -8.35), "look": Vector3(0, 5.2, 0)},
+	"default": {"pos": Vector3(4.95, 3.1, -8.8), "look": Vector3(0, 5.5, 0)},
 }
 
 # Combat camera (pulled back so back doesn't block center)
 const COMBAT_CAM: Dictionary = {
-	"spring": 8.75,
+	"spring": 9.25,
 	"offset_x": 3.9,
-	"offset_y": 5.75,
+	"offset_y": 6.25,
 	"fov": 76.0,
 	"close_spring": 7.75,
 	"close_x": -3.5,
-	"close_y": 5.35,
+	"close_y": 5.85,
 }
 
 # Helpers — use newest API: scale_vec / scale_val / true_height

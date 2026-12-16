@@ -96,12 +96,10 @@ def body(v):
         top_.prism(g, s * 0.40, s * 0.76, "x", "paint", 0.03)
         top_.bolts(frame((s * 0.58, 1.40, -0.3), (1, 0, 0), (0, 0, -1)), [(x, y) for x in (-0.1, 0.1) for y in (-0.2, 0.2)], 0.018)
 
-    # Waist: one narrow unit. Nothing hangs beside it, so the gap between the thighs reads to the hip.
-    waist.prism([(-0.44, -1.00), (0.44, -1.00), (0.56, -0.70), (-0.56, -0.70)], -0.62, 0.66, "z", "paint2", 0.03)
-    waist.strip([(-0.66, -1.34), (-0.78, -1.06), (-0.76, -0.74)], 0.08, -0.22, 0.22, "paint", 0.02)
-    waist.strip([(0.80, -0.74), (0.82, -1.08), (0.70, -1.32)], 0.08, -0.22, 0.22, "paint", 0.02)
-    for s in (1, -1):
-        waist.bolts(frame((s * 0.15, -0.90, -0.86), *FRONT), [(0, 0), (0, -0.14)], 0.02)
+    # Waist: a thin dark collar under the tub. The pelvis armour belongs to the legs (pelvis()).
+    waist.prism([(-0.40, -0.40), (0.40, -0.40), (0.46, -0.30), (0.46, 0.30), (0.40, 0.40), (-0.40, 0.40), (-0.46, 0.30), (-0.46, -0.30)],
+                -0.96, -0.70, "y", "dark", 0.03)
+    waist.prism([(-0.50, -0.46), (0.50, -0.46), (0.50, 0.46), (-0.50, 0.46)], -0.86, -0.76, "y", "paint2", 0.025)
 
     # Front cockpit door: its own object, so the hatch carriage can take it.
     door = Part("HatchFront")
@@ -298,4 +296,45 @@ def leg(v):
     ft.prism([(0.26, -0.04), (0.26, 0.07), (0.50, 0.05), (0.72, -0.08), (0.70, -0.14)], -0.145, 0.145, "x", "paint", 0.018)
     for s in (1, -1):
         ft.box(*sorted((s * 0.26, s * 0.33)), -0.18, 0.04, -0.22, 0.20, "paint2", 0.018)
-    return [th, sh, ft]
+    return [th, sh, ft, pelvis(v)]
+
+
+def pelvis(v):
+    """Pelvis armour, in true metres from the midpoint between the hips (the waist is 0.5 above, the hip
+    joints at x 0.95 with housings from about x 0.55). A keel block that narrows to the crotch, with hip
+    plates standing off it front and rear; nothing hangs over the thighs' swing."""
+    heavy = v == "bulwark"
+    p = Part("PelvisShell")
+    # Core block, stepped: wide belt on top, keel below.
+    p.prism([(-0.46, 0.30), (-0.52, 0.22), (-0.52, 0.02), (-0.36, -0.22), (0.36, -0.22), (0.52, 0.02), (0.52, 0.22), (0.46, 0.30)],
+            -0.46, 0.46, "z", "paint2", 0.035)
+    if heavy:
+        # Front keel: a wedge plate from the belt to the crotch, like the cockpit nose above it.
+        p.prism([(-0.46, 0.36), (-0.64, 0.24), (-0.70, 0.02), (-0.56, -0.40), (-0.40, -0.56), (-0.28, -0.40), (-0.34, 0.30)],
+                -0.25, 0.25, "x", "paint", 0.03)
+        p.slab(frame((0, 0.10, -0.685), (-1, 0, 0), (0, 0.22, 0.06)), 0.30, 0.22, 0.035, "paint2", cut=0.05)
+        p.prism([(0.34, 0.30), (0.46, 0.36), (0.60, 0.22), (0.60, -0.14), (0.46, -0.42), (0.32, -0.34)], -0.25, 0.25, "x", "paint", 0.03)
+        for s in (1, -1):
+            for z, d in ((-0.50, -1), (0.50, 1)):  # hip plates, front and rear
+                pts = [(s * 0.29, 0.34), (s * 0.80, 0.30), (s * 0.94, 0.14), (s * 0.90, -0.20), (s * 0.66, -0.30), (s * 0.36, -0.20), (s * 0.29, -0.04)]
+                p.prism(pts, z, z + d * 0.12, "z", "paint", 0.028)
+                f = frame((s * 0.62, 0.04, z + d * 0.12), (d, 0, 0), (0, 1, 0))
+                p.slab(f, 0.34, 0.24, 0.03, "paint2", cut=0.05)
+                p.bolts(f, [(x, y) for x in (-0.22, 0.22) for y in (-0.14, 0.17)], 0.02)
+            # Hip yoke: a short block reaching out to the joint housing.
+            p.box(*sorted((s * 0.46, s * 0.60)), -0.12, 0.26, -0.40, 0.40, "paint", 0.03)
+    else:
+        # Flat apron with a step, and a tool box at the rear.
+        p.prism([(-0.46, 0.34), (-0.62, 0.30), (-0.64, -0.10), (-0.54, -0.50), (-0.42, -0.50), (-0.34, 0.30)], -0.28, 0.28, "x", "paint", 0.03)
+        p.slab(frame((0, 0.06, -0.635), (-1, 0, 0), (0, 0.30, 0.01)), 0.28, 0.26, 0.03, "ochre", cut=0.05)
+        p.box(-0.30, 0.30, -0.30, 0.28, 0.44, 0.64, "paint", 0.035)
+        p.handle(frame((0, 0.06, 0.64), *REAR), 0.24, 0.05, 0.014)
+        for s in (1, -1):
+            pts = [(s * 0.32, 0.32), (s * 0.78, 0.32), (s * 0.90, 0.20), (s * 0.84, -0.26), (s * 0.40, -0.26), (s * 0.32, -0.10)]
+            p.prism(pts, -0.60, -0.49, "z", "paint", 0.025)
+            f = frame((s * 0.60, 0.04, -0.60), *FRONT)
+            p.slab(f, 0.30, 0.26, 0.025, "paint2", cut=0.04)
+            p.bolts(f, [(x, y) for x in (-0.20, 0.20) for y in (-0.19, 0.19)], 0.018)
+            p.prism(pts, 0.49, 0.58, "z", "paint", 0.025)
+            p.box(*sorted((s * 0.46, s * 0.58)), -0.12, 0.24, -0.36, 0.36, "paint", 0.03)
+    return p

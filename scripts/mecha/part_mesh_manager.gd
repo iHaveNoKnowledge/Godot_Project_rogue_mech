@@ -131,6 +131,7 @@ func hide_slot_completely(slot_name: String) -> void:
 	if entry["armor"]: entry["armor"].visible = false
 	if entry.get("armor_lower") and entry["armor_lower"]: entry["armor_lower"].visible = false
 	if entry.get("armor_foot") and entry["armor_foot"]: entry["armor_foot"].visible = false
+	if entry.get("pelvis") and entry["pelvis"]: entry["pelvis"].visible = false
 	if entry["frame"]: entry["frame"].visible = false
 	if entry.get("frame_lower") and entry["frame_lower"]: entry["frame_lower"].visible = false
 	if entry.get("frame_foot") and entry["frame_foot"]: entry["frame_foot"].visible = false
@@ -512,6 +513,8 @@ func initialize_slot(slot_name: String, part: ArmorPart, apply_player_damage: bo
 			_build_procedural_outer_armor(slot_name, armor_mesh, armor_mesh_lower, part, armor_mesh_foot)
 		if slot_name == "body" and FrameVariantData.has_body_model(frame_type_of(frame_data)):
 			_enclose_body_model(armor_mesh, frame_mesh)
+		if slot_name.begins_with("leg_"):
+			_dress_pelvis(slot_name, part, armor_mesh)
 		# Arms without a shoulder piece in their armour (e.g. the default blue arm) get a
 		# pauldron here; armour that already ships one (tankmech) is left alone.
 		if slot_name == "arm_left" or slot_name == "arm_right":
@@ -533,10 +536,13 @@ func initialize_slot(slot_name: String, part: ArmorPart, apply_player_damage: bo
 			armor_mesh.visible = true
 			if armor_mesh_lower: armor_mesh_lower.visible = true
 			if armor_mesh_foot: armor_mesh_foot.visible = true
+			if slot_meshes[slot_name].get("pelvis"): slot_meshes[slot_name]["pelvis"].visible = true
 	else:
 		armor_mesh.visible = false
 		if armor_mesh_lower: armor_mesh_lower.visible = false
 		if armor_mesh_foot: armor_mesh_foot.visible = false
+		if slot_name.begins_with("leg_"):
+			_dress_pelvis(slot_name, null, null)
 
 	# Register with ArmorDamageVisuals if health system exists on mecha.
 	# Runs for EVERY slot (armored or bare frame): armor plates bind to the
@@ -553,6 +559,8 @@ func initialize_slot(slot_name: String, part: ArmorPart, apply_player_damage: bo
 					dmg_vis.register_slot_container(slot_name, armor_mesh_lower, "armor")
 				if armor_mesh_foot:
 					dmg_vis.register_slot_container(slot_name, armor_mesh_foot, "armor")
+				if slot_meshes[slot_name].get("pelvis"):
+					dmg_vis.register_slot_container(slot_name, slot_meshes[slot_name]["pelvis"], "armor")
 				if frame_mesh:
 					dmg_vis.register_slot_container(slot_name, frame_mesh, "frame")
 				if frame_mesh_lower:
@@ -1380,11 +1388,74 @@ func _apply_composed_rest() -> void:
 		fk.recapture_rest()
 
 
-## Draws the leg unit model under LegUnit, or removes it when `path` is empty. Idempotent per path.
-func _mount_leg_unit(mecha: Node3D, path: String) -> void:
+## The LegUnit node (the pelvis and its sockets). Enemy and ally scenes without one get it here.
+func _leg_unit_node(mecha: Node3D) -> Node3D:
 	var unit := mecha.get_node_or_null("LegUnit") as Node3D
 	if unit == null:
+		unit = Node3D.new()
+		unit.name = "LegUnit"
+		mecha.add_child(unit)
+	return unit
+
+
+const PELVIS_ARMOR_NODE := "PelvisArmor"
+## Pelvis mesh in re-authored leg armour, in metres from the midpoint between the hips. Both legs carry it
+## (they share one model); the left one is drawn.
+const PELVIS_MESH_NODE := "PelvisShell"
+
+
+## Dresses the pelvis with the leg armour: it turns and drops with the hips, not with the torso.
+func _dress_pelvis(slot_name: String, part: ArmorPart, armor_mesh: Node3D) -> void:
+	var shell: Node3D = null
+	if armor_mesh != null:
+		shell = armor_mesh.find_child(PELVIS_MESH_NODE, true, false) as Node3D
+	if slot_name != "leg_left":
+		if shell != null:
+			shell.get_parent().remove_child(shell)
+			shell.queue_free()
 		return
+	var mecha := get_parent() as Node3D
+	if mecha == null:
+		return
+	var unit := _leg_unit_node(mecha)
+	var holder := unit.get_node_or_null(PELVIS_ARMOR_NODE) as Node3D
+	if holder == null:
+		holder = Node3D.new()
+		holder.name = PELVIS_ARMOR_NODE
+		holder.position = Vector3(0.0, (FrameVariantData.LEG_UNIT_SOCKETS_STANDARD[MechSocketLayout.HIP_L] as Vector3).y, 0.0)
+		unit.add_child(holder)
+	_clear_children(holder)
+	slot_meshes["leg_left"]["pelvis"] = holder
+	if part == null:
+		return
+	if shell != null:
+		shell.get_parent().remove_child(shell)
+		shell.transform = Transform3D.IDENTITY
+		holder.add_child(shell)
+		return
+	# Procedural stand-in: a pelvis block, a crotch plate and two hip plates.
+	var plate_mat := _get_shared_armor_mat(part.part_color if part.part_color.a > 0.1 else Color(0.28, 0.32, 0.38))
+	var trim_mat := _get_shared_dark_trim_mat()
+	for piece in [
+		["pelvis_block", Vector3(0.94, 0.46, 0.94), Vector3(0.0, 0.08, 0.0), trim_mat],
+		["pelvis_crotch", Vector3(0.44, 0.72, 0.20), Vector3(0.0, -0.10, -0.52), plate_mat],
+		["pelvis_tail", Vector3(0.44, 0.60, 0.18), Vector3(0.0, -0.06, 0.52), plate_mat],
+		["pelvis_hip_l", Vector3(0.52, 0.52, 0.14), Vector3(-0.56, 0.10, -0.56), plate_mat],
+		["pelvis_hip_r", Vector3(0.52, 0.52, 0.14), Vector3(0.56, 0.10, -0.56), plate_mat],
+	]:
+		var mi := MeshInstance3D.new()
+		mi.name = piece[0]
+		var box := BoxMesh.new()
+		box.size = piece[1]
+		mi.mesh = box
+		mi.position = piece[2]
+		mi.material_override = piece[3]
+		holder.add_child(mi)
+
+
+## Draws the leg unit model under LegUnit, or removes it when `path` is empty. Idempotent per path.
+func _mount_leg_unit(mecha: Node3D, path: String) -> void:
+	var unit := _leg_unit_node(mecha)
 	var current := unit.get_node_or_null("LegUnitModel")
 	if path == "" or not ResourceLoader.exists(path):
 		if current != null:
@@ -1704,6 +1775,7 @@ func _show_inner_frame(slot_name: String) -> void:
 	if entry["armor"]: entry["armor"].visible = false
 	if entry.get("armor_lower") and entry["armor_lower"]: entry["armor_lower"].visible = false
 	if entry.get("armor_foot") and entry["armor_foot"]: entry["armor_foot"].visible = false
+	if entry.get("pelvis") and entry["pelvis"]: entry["pelvis"].visible = false
 	if entry["frame"]: entry["frame"].visible = true
 	if entry.get("frame_lower") and entry["frame_lower"]: entry["frame_lower"].visible = true
 	if entry.get("frame_foot") and entry["frame_foot"]: entry["frame_foot"].visible = true
@@ -2607,50 +2679,6 @@ func _build_procedural_inner_frame(slot_name: String, upper_container: Node3D, l
 				ch_shb.material_override = ch_trim
 				upper_container.add_child(ch_shb)
 
-				# 2h. Hip suspension: spring housing + coaxial piston rod.
-				var ch_hspring = MeshInstance3D.new()
-				ch_hspring.name = "CH_HipSpring" + ch_tag
-				var ch_hspring_cyl = CylinderMesh.new()
-				ch_hspring_cyl.top_radius = 0.08
-				ch_hspring_cyl.bottom_radius = 0.08
-				ch_hspring_cyl.height = 0.10
-				ch_hspring.mesh = ch_hspring_cyl
-				ch_hspring.position = Vector3(ch_side * 0.529, -0.30, 0.0)
-				ch_hspring.material_override = ch_trim
-				upper_container.add_child(ch_hspring)
-
-				var ch_hpiston = MeshInstance3D.new()
-				ch_hpiston.name = "CH_HipPiston" + ch_tag
-				var ch_hpiston_cyl = CylinderMesh.new()
-				ch_hpiston_cyl.top_radius = 0.045
-				ch_hpiston_cyl.bottom_radius = 0.045
-				ch_hpiston_cyl.height = 0.16
-				ch_hpiston.mesh = ch_hpiston_cyl
-				ch_hpiston.position = Vector3(ch_side * 0.529, -0.30, 0.0)
-				ch_hpiston.material_override = chrome_mat
-				upper_container.add_child(ch_hpiston)
-
-				# 2i. Hip actuator cylinder + outer hip mounting plate.
-				var ch_hact = MeshInstance3D.new()
-				ch_hact.name = "CH_HipActuator" + ch_tag
-				var ch_hact_cyl = CylinderMesh.new()
-				ch_hact_cyl.top_radius = 0.035
-				ch_hact_cyl.bottom_radius = 0.035
-				ch_hact_cyl.height = 0.30
-				ch_hact.mesh = ch_hact_cyl
-				ch_hact.position = Vector3(ch_side * 0.40, -0.30, 0.10)
-				ch_hact.material_override = chrome_mat
-				upper_container.add_child(ch_hact)
-
-				var ch_hplate = MeshInstance3D.new()
-				ch_hplate.name = "CH_HipPlate" + ch_tag
-				var ch_hplate_box = BoxMesh.new()
-				ch_hplate_box.size = Vector3(0.05, 0.24, 0.30)
-				ch_hplate.mesh = ch_hplate_box
-				ch_hplate.position = Vector3(ch_side * 0.62, -0.45, 0.0)
-				ch_hplate.material_override = frame_mat
-				upper_container.add_child(ch_hplate)
-
 				# 2j. Cable conduit + service channel on the rib line.
 				var ch_conduit = MeshInstance3D.new()
 				ch_conduit.name = "CH_Conduit" + ch_tag
@@ -2757,64 +2785,7 @@ func _build_procedural_inner_frame(slot_name: String, upper_container: Node3D, l
 					piston.material_override = chrome_mat
 					upper_container.add_child(piston)
 
-			# --- PELVIS / HIP GIRDLE CHASSIS (connects waist directly to leg hip pivots X = ±0.529, Y = -0.518) ---
-			# 1. Central Pelvis / Sacrum Core
-			# Wanzer rebalance: widened/deepened (Y unchanged) so the pelvis
-			# properly connects the fixed torso to the thicker thighs.
-			var pelvis = MeshInstance3D.new()
-			var p_box = BoxMesh.new()
-			p_box.size = Vector3(0.60, 0.22, 0.40)
-			pelvis.mesh = p_box
-			pelvis.position = Vector3(0, -0.48, 0)
-			pelvis.material_override = frame_mat
-			upper_container.add_child(pelvis)
-
-			# 2. Transverse Hip Axle Beam bridging from waist to left & right hip joints
-			var hip_axle = MeshInstance3D.new()
-			var a_cyl = CylinderMesh.new()
-			a_cyl.top_radius = 0.13
-			a_cyl.bottom_radius = 0.13
-			a_cyl.height = 1.10
-			hip_axle.mesh = a_cyl
-			hip_axle.rotation_degrees.z = 90
-			hip_axle.position = Vector3(0, -0.518, 0)
-			hip_axle.material_override = chrome_mat
-			upper_container.add_child(hip_axle)
-
-			# 3. Left & Right Hip Ball Socket Cups (Enclosing the leg hip spheres!)
-			for hip_sign in [-1.0, 1.0]:
-				var hip_socket = MeshInstance3D.new()
-				var hs_cyl = CylinderMesh.new()
-				hs_cyl.top_radius = 0.24
-				hs_cyl.bottom_radius = 0.24
-				hs_cyl.height = 0.18
-				hip_socket.mesh = hs_cyl
-				hip_socket.rotation_degrees.z = 90
-				hip_socket.position = Vector3(hip_sign * 0.529, -0.518, 0)
-				hip_socket.material_override = frame_mat
-				upper_container.add_child(hip_socket)
-
-				# Diagonal Hip Hydraulic Brace from pelvis to hip socket
-				var brace = MeshInstance3D.new()
-				var b_cyl = CylinderMesh.new()
-				b_cyl.top_radius = 0.05
-				b_cyl.bottom_radius = 0.05
-				b_cyl.height = 0.24
-				brace.mesh = b_cyl
-				brace.rotation_degrees.z = hip_sign * 45.0
-				brace.position = Vector3(hip_sign * 0.32, -0.45, 0)
-				brace.material_override = chrome_mat
-				upper_container.add_child(brace)
-
-			# 4. Front Groin / Crotch Armor Deflector
-			var crotch = MeshInstance3D.new()
-			var c_box = BoxMesh.new()
-			c_box.size = Vector3(0.28, 0.24, 0.20)
-			crotch.mesh = c_box
-			crotch.position = Vector3(0, -0.52, -0.12)
-			crotch.rotation_degrees.x = -15.0
-			crotch.material_override = frame_mat
-			upper_container.add_child(crotch)
+			# The pelvis is not part of the torso: the leg unit draws it (_mount_leg_unit, ADR 0008).
 
 		"arm_left", "arm_right":
 			# --- UPPER ARM SEGMENT (Attaches to Shoulder Pivot ArmLeft/ArmRight) ---
@@ -3244,26 +3215,7 @@ func _build_procedural_outer_armor(slot_name: String, upper_container: Node3D, l
 				shoulder_cowl.material_override = dark_trim_mat
 				upper_container.add_child(shoulder_cowl)
 
-			# Pelvis chassis & hip girdle (bridges waist to leg hip joints)
-			# Wanzer rebalance: widened (Y unchanged) to meet the thicker thighs.
-			var pelvis_armor = MeshInstance3D.new()
-			var p_box = BoxMesh.new()
-			p_box.size = Vector3(0.76, 0.24, 0.40)
-			pelvis_armor.mesh = p_box
-			pelvis_armor.position = Vector3(0, -0.48, -0.04)
-			pelvis_armor.material_override = dark_trim_mat
-			upper_container.add_child(pelvis_armor)
-
-			# Left & right articulated hip skirts (cover hip sockets and connect waist to thighs)
-			for side_x in [-0.54, 0.54]:
-				var skirt = MeshInstance3D.new()
-				var sk_box = BoxMesh.new()
-				sk_box.size = Vector3(0.13, 0.34, 0.42)
-				skirt.mesh = sk_box
-				skirt.position = Vector3(side_x, -0.48, -0.02)
-				skirt.rotation_degrees.z = -12.0 if side_x < 0 else 12.0
-				skirt.material_override = armor_mat
-				upper_container.add_child(skirt)
+			# The pelvis and its skirts are leg armour (_dress_pelvis).
 
 		"arm_left", "arm_right":
 			var is_left = slot_name.to_lower() == "arm_left"

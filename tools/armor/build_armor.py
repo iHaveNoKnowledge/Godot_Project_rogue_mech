@@ -253,6 +253,8 @@ def build(v, do_bake, out_dir):
                 nt.links.new(b.outputs[0], o_.inputs[0])
         if slot.startswith(("arm", "leg")):
             for o in objs:
+                if o.name.startswith("Pelvis"):
+                    continue  # drawn at full size
                 for vert in o.data.vertices:
                     vert.co /= LIMB_DRAWN_AT
         slots = [slot] if slot != "leg_left" else ["leg_left", "leg_right"]

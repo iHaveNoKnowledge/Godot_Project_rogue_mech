@@ -2,7 +2,7 @@ extends Node
 ## MECH SOCKET SINGLE SOURCE VERIFY — the dummy socket tree is built only from
 ## FrameVariantData.STANDARD_REST plus MechBlueprint.DUMMY_SOCKET_OVERRIDES.
 ##  1. Every STANDARD_REST path exists under the root at its rest position.
-##  2. The override (Head 5.431) wins over the production pivot (5.127).
+##  2. The override (Head 5.931) wins over the production pivot (5.627).
 ##  3. Building twice creates no duplicate nodes.
 ##  4. Override keys are a subset of STANDARD_REST (no orphan overrides).
 
@@ -47,9 +47,9 @@ func _ready() -> void:
 	_check(all_positioned, "every socket sits at its rest position (override applied)")
 
 	var head := root.get_node("Head") as Node3D
-	_check(is_equal_approx(head.position.y, 5.431) and is_equal_approx(head.position.z, -0.0672),
-		"Head uses the dummy override (5.431), not the production pivot")
-	_check(is_equal_approx((root.get_node("Body") as Node3D).position.y, 4.591),
+	_check(is_equal_approx(head.position.y, 5.931) and is_equal_approx(head.position.z, -0.0672),
+		"Head uses the dummy override (5.931), not the production pivot")
+	_check(is_equal_approx((root.get_node("Body") as Node3D).position.y, 5.091),
 		"Body rest matches STANDARD_REST")
 	_check(is_equal_approx((root.get_node("LegLeft/ShinLeft/FootLeft") as Node3D).position.y, -1.6135),
 		"foot container offset matches STANDARD_REST")

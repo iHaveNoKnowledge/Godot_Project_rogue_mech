@@ -14,10 +14,11 @@ The shared joint layout, in mecha-local metres:
 
 | Joint | Value |
 |---|---|
-| Waist and hips | y 3.751, hips x 0.95 |
+| Hips | y 3.751, x 0.95 |
+| Waist | y 4.251, 0.5 above the hips: the room for the pelvis |
 | Knee | 1.675 below the hip |
 | Ankle | 1.6135 below the knee (0.4625 above the ground) |
-| Body pivot | y 4.591 (body waist -0.84, unchanged) |
+| Body pivot | y 5.091 (body waist -0.84, unchanged) |
 | Shoulders | y 0.42 on the body, x 1.55 |
 | Elbow | 0.798 below the shoulder |
 | Fist | 0.90 below the elbow (Heavy 1.00) |
@@ -40,3 +41,15 @@ The shared joint layout, in mecha-local metres:
   tests registering a model themselves, until the Standard frame model lands.
 - Gameplay numbers (move speed, weapon and melee range) did not change.
 - Pinned by `frame_shapes_verify`, `mech_socket_layout_verify` and `wanzer_armor_sets_verify`.
+
+## The pelvis (2026-12-16)
+
+With the waist at hip height there was no room for a pelvis, and the legs looked as if they grew out of the
+torso. The waist now stands 0.5 m above the hip axles and every frame draws a pelvis there.
+
+- The pelvis belongs to the legs: it is the leg unit model under `LegUnit`, so it turns with the legs and not
+  with the torso. All leg units share one shape (`tools/frames/recipes/pelvis.py`) at their frame's thickness;
+  Standard, Valkyrion and Pre-Cog legs use `standard_leg_unit.glb`.
+- The procedural torso no longer draws pelvis pieces.
+- Pelvis armour is leg armour: a `PelvisShell` mesh in the leg GLB (metres from the midpoint between the hips),
+  or a procedural stand-in, under `LegUnit/PelvisArmor`.

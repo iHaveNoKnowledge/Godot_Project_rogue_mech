@@ -19,6 +19,9 @@ var _last_selected_item_index: int = -1
 
 func populate(slot: String) -> void:
 	controller.action_panel.close()
+	# Runs after every equip/unequip and tab change, so the box always shows the held weapon.
+	if "weapon_module_panel" in controller and controller.weapon_module_panel:
+		controller.weapon_module_panel.refresh(slot)
 	controller.part_item_list.clear()
 	_last_selected_item_index = -1
 	controller.visible_salvage_indices.clear()

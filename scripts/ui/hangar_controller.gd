@@ -326,6 +326,8 @@ func set_editing_mech_id(id: String) -> void:
 # --- AMMO LOADOUT UI (how much ammo to carry into the next battle) ---
 # Lives in its own panel script; builds into the left panel during layout.
 var ammo_panel: HangarAmmoPanel = null
+# WEAPON MODULES box under the ammo rows (weapon hand tabs only).
+var weapon_module_panel: HangarWeaponModulePanel = null
 
 
 # --- 3D CAMERA & MOUSE DRAG PROCESS ---

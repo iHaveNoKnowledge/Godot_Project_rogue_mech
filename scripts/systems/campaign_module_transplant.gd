@@ -25,7 +25,7 @@ static func remove_module(slot: String, socket_index: int) -> Dictionary:
 	var module_id := FrameModuleSystem.get_installed_module_id(slot, socket_index)
 	if module_id == "":
 		return {"ok": false, "reason": "socket_empty", "slot": slot, "socket": socket_index}
-	var cost := _removal_cost()
+	var cost := removal_cost()
 	if cost > 0 and not GlobalData.currency.try_spend_credits(cost):
 		return {"ok": false, "reason": "insufficient_credits", "cost": cost}
 	var removed := FrameModuleSystem.uninstall_module(slot, socket_index)
@@ -61,7 +61,7 @@ static func transplant(from_slot: String, from_socket: int, to_slot: String, to_
 		return {"ok": false, "reason": "incompatible_slot"}
 	if FrameModuleSystem.get_installed_module_id(to_slot, to_socket) != "":
 		return {"ok": false, "reason": "socket_occupied"}
-	var cost := _removal_cost()
+	var cost := removal_cost()
 	if GlobalData.currency.credits < cost:
 		return {"ok": false, "reason": "insufficient_credits", "cost": cost}
 	var out := remove_module(from_slot, from_socket)
@@ -77,7 +77,7 @@ static func transplant(from_slot: String, from_socket: int, to_slot: String, to_
 
 
 ## The removal cost applies in a campaign; the free hangar outside one charges nothing.
-static func _removal_cost() -> int:
+static func removal_cost() -> int:
 	if str(GlobalData.current_campaign_scenario_id) == "":
 		return 0
 	return maxi(_balance().module_removal_cost, 0)

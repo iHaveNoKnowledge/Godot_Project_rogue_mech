@@ -57,6 +57,20 @@ func _ready() -> void:
 	_check(FrameModuleSystem.weapon_modules("t_a") == [EXT], "A keeps its module in storage")
 	_check(FrameModuleSystem.owned_count(EXT) == 1, "the fitted copy did not return to the player")
 
+	# Frame modules are a separate store and are not touched by any of this.
+	FrameModuleSystem.init_slots_if_needed()
+	var frame_before := {}
+	for slot in ["body", "arm_left", "arm_right", "leg"]:
+		frame_before[slot] = (w.frame_modules[slot] as Array).duplicate()
+	w.module_inventory.append("cryo_heatsink_loop")
+	_check(FrameModuleSystem.install_module("body", 0, "cryo_heatsink_loop"), "a frame module still fits the body")
+	w.weapon_loadout["left"] = ""
+	FrameModuleSystem.init_slots_if_needed()
+	_check(FrameModuleSystem.get_installed_module_id("body", 0) == "cryo_heatsink_loop", "changing weapons leaves the frame module in place")
+	_check(FrameModuleSystem.has_module("cryo_heatsink_loop"), "the frame module still counts for the mech")
+	for slot in ["arm_left", "arm_right", "leg"]:
+		_check(w.frame_modules[slot] == frame_before[slot], "%s frame sockets unchanged" % slot)
+
 	# At least one round for a 2-round gun.
 	FrameModuleSystem.equip_from_inventory(EXT, "weapon_right")
 	_check(FrameModuleSystem.magazine_size(LoadoutSystem.get_equipped_weapon("right")) == 3, "sawed-off: 2 rounds +30% = 3")

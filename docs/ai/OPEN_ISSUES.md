@@ -254,7 +254,7 @@ Source design: `docs/ai/C5_CAMPAIGN_TERRITORY_TURFWAR_PLAN.md` (Section 4.3 and 
 - **Open, not wired:**
   1. Blueprint UI: no button to research a blueprint or fabricate a genuine module. Fabrication has no cost yet (PROVISIONAL).
   2. Only Stride Servo has a generic grade; other modules have one grade.
-  3. Weapon modules: they sit on the physical weapon (`weapon_inventory` entry `modules`, owner decision 2026-12-16), not on a hand. Extended Magazine works (+30% magazine, at least 1 round). Open: the sight mount has no effect yet, the hangar has no way to fit a weapon module, and nothing grants one on purpose.
+  3. Weapon modules: they sit on the physical weapon (`weapon_inventory` entry `modules`, owner decision 2026-12-16), not on a hand. Extended Magazine works (+30% magazine, at least 1 round). Open: the sight mount has no effect yet, and nothing grants a weapon module on purpose. The hangar fits them in the WEAPON MODULES box on the L.HAND / R.HAND tabs.
   4. Backpack: the cargo rack's effect is on load only; no backpack UI for its sockets.
   5. Squad picker: logic and labels are tested; the popup itself is not covered by a UI test.
   6. Player mech: the body's model sets speed and load, but the hangar does not show the model name or line.

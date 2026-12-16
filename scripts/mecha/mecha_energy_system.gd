@@ -13,7 +13,6 @@ var max_energy: float = 200.0
 var energy: float = 200.0
 
 const ENERGY_REGEN_RATE := 10.0
-const PASSIVE_BATTLE_REGEN_RATE := 6.5
 const ROLLER_BASE_DRAIN := 1.8
 const ROLLER_RAMP_DRAIN := 1.8
 const ROLLER_MAX_DRAIN := 14.0
@@ -74,8 +73,10 @@ func process_energy(delta: float) -> void:
 	else:
 		roller_drain_ramp = 0.0
 		# Gentle passive generator recharge while in combat when not boosting
-		if energy < max_energy:
-			energy = minf(energy + PASSIVE_BATTLE_REGEN_RATE * delta, max_energy)
+		# Only some generators regenerate in the field (AUTO_REGEN). The others refill at the hangar.
+		var regen := PowerCoreSystem.in_battle_regen_rate()
+		if regen > 0.0 and energy < max_energy:
+			energy = minf(energy + regen * delta, max_energy)
 
 
 func process_drop_tanks(delta: float) -> void:

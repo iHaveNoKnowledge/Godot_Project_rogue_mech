@@ -84,6 +84,8 @@ const GENERATOR_REGISTRY: Dictionary = {
 		"frame_compatibility": ["all"],
 		"breach_delay": 2.0,          # PROVISIONAL: seconds from destruction to detonation
 		"refill_method": REFILL_HANGAR_CHARGE,
+		"in_battle_regen": 0.0,       # energy per second while fighting; recharged at the hangar
+
 		"desc": "Heavy diesel engine. Standard military power generation.",
 	},
 	"hybrid": {
@@ -97,6 +99,8 @@ const GENERATOR_REGISTRY: Dictionary = {
 		"frame_compatibility": ["all"],
 		"breach_delay": 1.6,          # PROVISIONAL
 		"refill_method": REFILL_RESERVE_TANK,
+		"in_battle_regen": 0.0,       # PROVISIONAL: refilled from a reserve tank, not in the field
+
 		"desc": "High-output turbine with aggressive acceleration.",
 	},
 	"ancient": {
@@ -110,6 +114,8 @@ const GENERATOR_REGISTRY: Dictionary = {
 		"frame_compatibility": ["all"],
 		"breach_delay": 1.2,          # PROVISIONAL
 		"refill_method": REFILL_AUTO_REGEN,
+		"in_battle_regen": 10.0,      # PROVISIONAL: regenerates itself while fighting
+
 		"desc": "GN-Drive relic offering sustained high-output generation.",
 	},
 }
@@ -230,6 +236,12 @@ static func get_generator_def(core_id: String = "") -> Dictionary:
 		"heat_generation": 1.0,
 		"frame_compatibility": ["all"],
 	}
+
+
+## Energy per second the mech regenerates while fighting, from the generator in use.
+static func in_battle_regen_rate(core_id: String = "") -> float:
+	var gen := get_generator_def(core_id)
+	return float(gen.get("in_battle_regen", 0.0))
 
 
 ## Seconds from a core breach to detonation, from the generator in use.

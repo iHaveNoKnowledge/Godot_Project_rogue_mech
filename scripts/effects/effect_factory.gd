@@ -265,8 +265,7 @@ static func spawn_electric_burst(scene: SceneTree, pos: Vector3,
 	spawn_flash(scene, pos + Vector3(0, 0.8, 0), color, 0.4, 0.12, 4.0, true, 2.5, parent)
 
 
-## Spawns a multi-layer rising fire burst with white-hot core, rolling flame puffs,
-## and a dynamic flickering point light casting light onto the scene.
+## Spawns a rolling fireball that cools into dark smoke, and a dynamic flickering point light casting light onto the scene.
 static func spawn_fire_burst(scene: SceneTree, pos: Vector3,
 		radius: float = 0.7, duration: float = 0.45, energy: float = 6.0,
 		parent: Node3D = null) -> void:
@@ -274,58 +273,10 @@ static func spawn_fire_burst(scene: SceneTree, pos: Vector3,
 		return
 	var container: Node = parent if parent else (scene.current_scene if scene.current_scene else scene.root)
 
-	# 1. White-hot core sphere
-	var core := MeshInstance3D.new()
-	var c_sphere := SphereMesh.new()
-	c_sphere.radius = radius * 0.45
-	c_sphere.height = c_sphere.radius * 2.0
-	core.mesh = c_sphere
-	var c_mat := StandardMaterial3D.new()
-	c_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	c_mat.albedo_color = Color(1.0, 0.95, 0.8, 0.95)
-	c_mat.emission_enabled = true
-	c_mat.emission = Color(1.0, 0.95, 0.7)
-	c_mat.emission_energy_multiplier = energy * 1.5
-	core.material_override = c_mat
-	container.add_child(core)
-	core.global_position = pos
+	# 1. Rolling fireball. It stays a little past `duration` while it cools to smoke.
+	SmokeFX.spawn_fire(container, pos, 6, radius * 0.6, radius * 1.15, duration * 2.2)
 
-	var ctween := scene.create_tween().set_parallel(true)
-	ctween.tween_property(core, "scale", Vector3(2.2, 2.8, 2.2), duration * 0.6)
-	ctween.tween_property(c_mat, "albedo_color:a", 0.0, duration * 0.6)
-	ctween.tween_property(c_mat, "emission_energy_multiplier", 0.0, duration * 0.6)
-	ctween.chain().tween_callback(core.queue_free)
-
-	# 2. Outer flame puffs rolling upward
-	for i in range(5):
-		var flame := MeshInstance3D.new()
-		var f_sphere := SphereMesh.new()
-		f_sphere.radius = randf_range(radius * 0.35, radius * 0.65)
-		f_sphere.height = f_sphere.radius * 2.2
-		flame.mesh = f_sphere
-
-		var f_mat := StandardMaterial3D.new()
-		f_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		f_mat.albedo_color = Color(1.0, randf_range(0.3, 0.6), 0.05, 0.9)
-		f_mat.emission_enabled = true
-		f_mat.emission = Color(1.0, randf_range(0.2, 0.5), 0.0)
-		f_mat.emission_energy_multiplier = energy
-		flame.material_override = f_mat
-
-		container.add_child(flame)
-		var offset := Vector3(randf_range(-0.25, 0.25), randf_range(-0.1, 0.2), randf_range(-0.25, 0.25)) * radius
-		flame.global_position = pos + offset
-
-		var ftween := scene.create_tween().set_parallel(true)
-		var rise_target := flame.global_position + Vector3(randf_range(-0.3, 0.3), randf_range(0.8, 1.6), randf_range(-0.3, 0.3))
-		ftween.tween_property(flame, "global_position", rise_target, duration) \
-			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		ftween.tween_property(flame, "scale", Vector3(1.8, 2.2, 1.8), duration)
-		ftween.tween_property(f_mat, "albedo_color:a", 0.0, duration)
-		ftween.tween_property(f_mat, "emission_energy_multiplier", 0.0, duration)
-		ftween.chain().tween_callback(flame.queue_free)
-
-	# 3. Dynamic flickering illumination light
+	# 2. Dynamic flickering illumination light
 	var light := OmniLight3D.new()
 	light.light_color = Color(1.0, 0.55, 0.15)
 	light.light_energy = 3.5
@@ -413,6 +364,31 @@ static func spawn_smoke_cloud(scene: SceneTree, pos: Vector3,
 		tw.tween_property(puff, "scale", Vector3.ONE * randf_range(2.4, 3.4), duration)
 		tw.tween_property(m, "albedo_color:a", 0.0, duration)
 		tw.chain().tween_callback(puff.queue_free)
+
+
+## Muzzle blast smoke: shoots forward along `direction`, then hangs and thins out.
+static func spawn_muzzle_smoke(scene: SceneTree, pos: Vector3, direction: Vector3,
+		size: float = 1.0, parent: Node3D = null) -> void:
+	if scene == null:
+		return
+	var container: Node = parent if parent else (scene.current_scene if scene.current_scene else scene.root)
+	SmokeFX.spawn_jet(container, pos, direction, 3 + int(size * 5.0), 0.22 * size, 0.75 * size,
+			2.6 * size, 0.6 + 0.7 * size, Color(0.56, 0.55, 0.54, 0.34), 14.0)
+
+
+## Dust kicked out of a bullet hole. `incoming` is the bullet's travel direction,
+## so the dust flies back out of the surface, never into it.
+## `on_armor` = hit on a mech: a smaller, greyer puff than dirt or concrete.
+static func spawn_impact_dust(scene: SceneTree, pos: Vector3, incoming: Vector3,
+		normal: Vector3, on_armor: bool = false, parent: Node3D = null) -> void:
+	if scene == null:
+		return
+	var container: Node = parent if parent else (scene.current_scene if scene.current_scene else scene.root)
+	var dir := SmokeFX.ejecta_direction(incoming, normal)
+	if on_armor:
+		SmokeFX.spawn_jet(container, pos + dir * 0.1, dir, 4, 0.14, 0.36, 1.8, 0.5, Color(0.62, 0.62, 0.63, 0.4), 14.0)
+	else:
+		SmokeFX.spawn_jet(container, pos + dir * 0.1, dir, 8, 0.16, 0.55, 3.2, 0.8, Color(0.72, 0.68, 0.61, 0.4), 11.0)
 
 
 ## Spawns a persistent charred scorch mark on the ground with rising flame flickers and smoke.

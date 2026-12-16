@@ -58,8 +58,29 @@ func _ready() -> void:
 	_check(not _has_sphere(limb), "Damaged emitter has no sphere mesh")
 	_check(emitter.get_child(0) is GPUParticles3D and not (emitter.get_child(0) as GPUParticles3D).one_shot, "Damaged emitter runs continuously")
 
+	# Fire
+	var fire := Node3D.new()
+	add_child(fire)
+	EffectFactory.spawn_fire_burst(get_tree(), Vector3.ZERO, 0.8, 0.2, 6.0, fire)
+	_check(not _has_sphere(fire), "Fire burst has no sphere mesh")
+
+	# Direction: ejecta always leaves the surface it came out of
+	var wall_normal := Vector3(0, 0, 1)
+	var head_on := SmokeFX.ejecta_direction(Vector3(0, 0, -1), wall_normal)
+	_check(head_on.is_equal_approx(wall_normal), "Head-on hit throws dust straight back")
+	var glancing := SmokeFX.ejecta_direction(Vector3(1, 0, -0.3), wall_normal)
+	_check(glancing.dot(wall_normal) > 0.3 and glancing.x > 0.1, "Glancing hit throws dust out and onward")
+	var jet := Node3D.new()
+	add_child(jet)
+	EffectFactory.spawn_impact_dust(get_tree(), Vector3.ZERO, Vector3(0, 0, -1), wall_normal, false, jet)
+	_check_burst(jet, "Impact dust")
+	_check(((jet.get_child(0) as GPUParticles3D).process_material as ParticleProcessMaterial).direction.z > 0.9, "Impact dust particles fly opposite the bullet")
+	for i in 60:
+		EffectFactory.spawn_impact_dust(get_tree(), Vector3.ZERO, Vector3(0, 0, -1), wall_normal, true, jet)
+	_check(jet.get_child_count() <= SmokeFX.MAX_JETS, "Rapid fire is capped")
+
 	await get_tree().create_timer(2.0).timeout
-	_check(plume.get_child_count() == 0 and dust.get_child_count() == 0, "Finished bursts free themselves")
+	_check(plume.get_child_count() == 0 and dust.get_child_count() == 0 and jet.get_child_count() == 0, "Finished bursts free themselves")
 	_check(emitter.get_child_count() == 1, "Damaged emitter is still there")
 
 	print("SMOKE_TEST RESULT: %d checks, %d failures" % [_checks, _fails])

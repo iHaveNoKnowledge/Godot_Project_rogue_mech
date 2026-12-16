@@ -224,12 +224,21 @@ func _check_obstacle_collision() -> void:
 			_spawn_missile_impact_fx(hit_pos)
 		else:
 			EffectManager.spawn_hit_spark(hit_pos, hit_normal, damage_type)
+			if _kicks_up_dust():
+				EffectFactory.spawn_impact_dust(get_tree(), hit_pos, direction, hit_normal)
 
 		# Ricochet check: some bullets bounce off
 		if randf() < ricochet_chance:
 			_ricochet(hit_pos, hit_normal)
 		else:
 			queue_free()
+
+
+# Only solid slugs punch dust out of what they hit. Heat and EMP rounds stay
+# spark-only, beams leave a scar, missiles have their own detonation.
+func _kicks_up_dust() -> bool:
+	return not is_beam and not explosive_visual \
+			and not damage_type.to_lower() in ["heat", "emp", "electric", "explosive", "melee"]
 
 
 func _ricochet(hit_pos: Vector3, normal: Vector3) -> void:
@@ -259,6 +268,8 @@ func _hit_target(target: Node3D) -> void:
 		_spawn_missile_impact_fx(position)
 
 	EffectManager.spawn_hit_spark(position, -direction if direction.length_squared() > 0.001 else Vector3.UP, damage_type)
+	if _kicks_up_dust():
+		EffectFactory.spawn_impact_dust(get_tree(), position, direction, -direction, true)
 	if is_beam:
 		var back := -direction if direction.length_squared() > 0.001 else Vector3.UP
 		EffectManager.spawn_heat_scar(position, back)

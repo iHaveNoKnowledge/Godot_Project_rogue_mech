@@ -61,13 +61,16 @@ func _ready() -> void:
 		elif child is MeshInstance3D:
 			if child.mesh is TorusMesh:
 				has_ring = true
-			elif child.mesh is SphereMesh:
-				has_core = true
 		elif child is GPUParticles3D:
 			has_sparks = true
 
 	_check(has_light, "Dynamic light flash spawned")
 	_check(has_ring, "Expanding shockwave ring spawned")
+	for child in EffectManager.instance.get_children():
+		if child is GPUParticles3D and child.draw_pass_1 != null:
+			var fire_mat := child.draw_pass_1.surface_get_material(0) as ShaderMaterial
+			if fire_mat != null and fire_mat.shader == SmokeFX.FIRE_SHADER:
+				has_core = true
 	_check(has_core, "Fiery fireball core spawned")
 	_check(has_sparks, "Particle bursts spawned")
 	_check(cam_rig.shake_amount >= 0.35, "Camera shake triggered on explosion (shake=%.2f)" % cam_rig.shake_amount)

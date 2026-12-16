@@ -830,5 +830,7 @@ func _spawn_projectile(from_pos: Vector3, aim_dir: Vector3, fired_by_enemy: bool
 	if projectile_style == Style.CANNON_SHELL:
 		var tree := owner.get_tree()
 		if tree:
-			EffectFactory.spawn_smoke_plume(tree, from_pos + aim_dir * 0.5, 7, 0.35, 0.7, 1.2)
+			EffectFactory.spawn_muzzle_smoke(tree, from_pos + aim_dir * 0.5, aim_dir, 1.6)
 			EffectFactory.spawn_fire_burst(tree, from_pos + aim_dir * 0.4, 0.65, 0.25, 4.0)
+	elif projectile_style in [Style.BULLET, Style.SHOTGUN, Style.SLUG]:
+		EffectFactory.spawn_muzzle_smoke(owner.get_tree(), from_pos + aim_dir * 0.3, aim_dir, 0.8 if projectile_style == Style.SHOTGUN else 0.45)

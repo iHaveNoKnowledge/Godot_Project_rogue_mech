@@ -1064,7 +1064,7 @@ func _execute_single_artillery_strike(fleet: Dictionary, strike_idx: int, total_
 	shoot_dir.y = 0.45
 	shoot_dir = shoot_dir.normalized()
 	EffectManager.spawn_muzzle_flash(shooter_pos, shoot_dir, Color(1.0, 0.65, 0.15))
-	EffectFactory.spawn_smoke_plume(get_tree(), shooter_pos, 5, 0.35, 0.6, 1.2)
+	EffectFactory.spawn_muzzle_smoke(get_tree(), shooter_pos, shoot_dir, 1.6)
 	if AudioManager:
 		AudioManager.play_sfx_by_name("missile", shooter_pos)
 

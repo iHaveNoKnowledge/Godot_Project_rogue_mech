@@ -12,7 +12,6 @@ func _ready() -> void:
 	# burst at once). Creating the templates now compiles the variant once, and
 	# later bursts just duplicate it.
 	_get_cached_explosion_ring_mat()
-	_get_cached_explosion_core_mat()
 	_get_cached_explosion_particle_mat()
 	SmokeFX.prewarm()
 	_get_cached_hit_material(Color(1.0, 0.95, 0.6))
@@ -202,7 +201,6 @@ static var _cached_spark_mats: Dictionary = {}
 # Cached explosion materials — shared templates duplicated per burst so the
 # emission shader variant is compiled once instead of N times concurrently.
 static var _cached_explosion_ring_mat: StandardMaterial3D = null
-static var _cached_explosion_core_mat: StandardMaterial3D = null
 static var _cached_explosion_particle_mat: StandardMaterial3D = null
 
 static func _get_cached_quad() -> QuadMesh:
@@ -335,20 +333,6 @@ static func _get_cached_explosion_ring_mat() -> StandardMaterial3D:
 	m.emission = Color(1.0, 0.5, 0.1)
 	m.emission_energy_multiplier = 4.0
 	_cached_explosion_ring_mat = m
-	return m
-
-
-static func _get_cached_explosion_core_mat() -> StandardMaterial3D:
-	if _cached_explosion_core_mat != null:
-		return _cached_explosion_core_mat
-	var m := StandardMaterial3D.new()
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.albedo_color = Color(1.0, 0.8, 0.3, 0.95)
-	m.emission_enabled = true
-	m.emission = Color(1.0, 0.7, 0.2)
-	m.emission_energy_multiplier = 4.5
-	_cached_explosion_core_mat = m
 	return m
 
 
@@ -596,23 +580,8 @@ static func spawn_explosion(position: Vector3, radius: float = 8.0) -> void:
 	ring_tween.tween_property(ring_mat, "albedo_color:a", 0.0, 0.25)
 	ring_tween.chain().tween_callback(ring.queue_free)
 
-	# 3. Fiery Core Fireball Mesh (cached template duplicated so each core can fade independently)
-	var core_mesh := MeshInstance3D.new()
-	var sphere := SphereMesh.new()
-	sphere.radius = 0.5
-	sphere.height = 1.0
-	core_mesh.mesh = sphere
-	var core_mat: StandardMaterial3D = _get_cached_explosion_core_mat().duplicate() as StandardMaterial3D
-	core_mesh.material_override = core_mat
-	instance.add_child(core_mesh)
-	core_mesh.global_position = position
-	core_mesh.scale = Vector3(0.2, 0.2, 0.2)
-
-	var core_tween := instance.create_tween().set_parallel(true)
-	core_tween.tween_property(core_mesh, "scale", Vector3(2.5, 2.5, 2.5), 0.1).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
-	core_tween.chain().tween_property(core_mesh, "scale", Vector3(0.1, 0.1, 0.1), 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	core_tween.parallel().tween_property(core_mat, "albedo_color:a", 0.0, 0.18)
-	core_tween.chain().tween_callback(core_mesh.queue_free)
+	# 3. Fireball
+	SmokeFX.spawn_fire(instance, position, 7, 0.9 * clampf(radius / 8.0, 0.4, 2.0), 1.9 * clampf(radius / 8.0, 0.4, 2.0), 0.9)
 
 	# 4. Explosion Screen Shake
 	var rigs = instance.get_tree().get_nodes_in_group("camera_rig")
@@ -642,13 +611,11 @@ static func spawn_explosion(position: Vector3, radius: float = 8.0) -> void:
 	explosion.explosiveness = 0.95
 	explosion.emitting = true
 
-	var spark_inst = MeshInstance3D.new()
-	var spark_sphere = SphereMesh.new()
-	spark_sphere.radius = 0.15
-	spark_inst.mesh = spark_sphere
-	var particle_mat: StandardMaterial3D = _get_cached_explosion_particle_mat().duplicate() as StandardMaterial3D
-	spark_inst.material_override = particle_mat
-	explosion.add_child(spark_inst)
+	mat.particle_flag_align_y = true # streaks point along their flight
+	var spark_mesh := BoxMesh.new()
+	spark_mesh.size = Vector3(0.08, 0.9, 0.08)
+	spark_mesh.material = _get_cached_explosion_particle_mat()
+	explosion.draw_pass_1 = spark_mesh
 
 	instance.add_child(explosion)
 	explosion.global_position = position

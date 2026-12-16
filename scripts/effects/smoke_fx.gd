@@ -2,36 +2,47 @@ class_name SmokeFX
 extends RefCounted
 
 ## ---------------------------------------------------------------------------
-## SMOKE FX — every smoke and dust puff in the game is built here.
+## SMOKE FX — every smoke, dust and fireball puff in the game is built here.
 ##
 ## Each burst is ONE GPUParticles3D drawing camera-facing sprites from a
-## flipbook baked out of a fluid simulation (shaders/smoke_puff.gdshader).
-## All bursts share one mesh and one material, so a burst costs one draw call
+## flipbook baked out of a fluid simulation (shaders/smoke_puff.gdshader,
+## shaders/fireball.gdshader).
+## All bursts of a kind share one mesh and one material, so a burst costs one draw call
 ## however many puffs it has. Presentation only: no gameplay state.
 ## ---------------------------------------------------------------------------
 
 const SHADER := preload("res://shaders/smoke_puff.gdshader")
 const FLIPBOOK := preload("res://resources/textures/vfx/smoke_puff_flipbook.png")
+const FIRE_SHADER := preload("res://shaders/fireball.gdshader")
+const FIRE_FLIPBOOK := preload("res://resources/textures/vfx/fireball_flipbook.png")
+
+## Machine guns can land dozens of hits a second. Past this many live jets the
+## new ones are skipped; sparks and decals still show every hit.
+const MAX_JETS := 24
 
 ## A puff fills about 40% of its sprite, so sprite size = visible radius / 0.4.
 const SPRITE_PER_RADIUS := 2.5
 
-static var _quad: QuadMesh = null
+static var _smoke_quad: QuadMesh = null
+static var _fire_quad: QuadMesh = null
+static var _live_jets: Array[int] = [] # expiry times, in msec
 
 
-static func _get_quad() -> QuadMesh:
-	if _quad == null:
-		var mat := ShaderMaterial.new()
-		mat.shader = SHADER
-		mat.set_shader_parameter("flipbook", FLIPBOOK)
-		_quad = QuadMesh.new()
-		_quad.material = mat
-	return _quad
+static func _make_quad(shader: Shader, flipbook: Texture2D) -> QuadMesh:
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	mat.set_shader_parameter("flipbook", flipbook)
+	var quad := QuadMesh.new()
+	quad.material = mat
+	return quad
 
 
-## Loads the shared mesh and shader early so the first shot does not hitch.
+## Loads the shared meshes and shaders early so the first shot does not hitch.
 static func prewarm() -> void:
-	_get_quad()
+	if _smoke_quad == null:
+		_smoke_quad = _make_quad(SHADER, FLIPBOOK)
+	if _fire_quad == null:
+		_fire_quad = _make_quad(FIRE_SHADER, FIRE_FLIPBOOK)
 
 
 ## Process material shared by every kind of puff. `radius` is the visible size
@@ -72,7 +83,8 @@ static func _make_particles(amount: int, lifetime: float, process: ParticleProce
 	node.amount = maxi(amount, 1)
 	node.lifetime = lifetime
 	node.process_material = process
-	node.draw_pass_1 = _get_quad()
+	prewarm()
+	node.draw_pass_1 = _smoke_quad
 	node.draw_order = GPUParticles3D.DRAW_ORDER_VIEW_DEPTH
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.visibility_aabb = AABB(Vector3(-8, -4, -8), Vector3(16, 16, 16))
@@ -102,6 +114,58 @@ static func spawn_plume(container: Node, pos: Vector3, count: int, min_radius: f
 	p.emission_sphere_radius = mean * 0.35
 	var node := _make_particles(count, lifetime, p)
 	node.explosiveness = 0.75
+	return _emit_once(container, pos, node)
+
+
+## Smoke or dust shot out along `direction`: bullet-impact ejecta, muzzle blast.
+## It leaves fast in a narrow cone, then drag stops it and it hangs and drifts up.
+## Returns null when too many jets are already alive.
+static func spawn_jet(container: Node, pos: Vector3, direction: Vector3, count: int,
+		min_radius: float, max_radius: float, reach: float, lifetime: float,
+		color: Color, spread: float = 16.0) -> GPUParticles3D:
+	var now := Time.get_ticks_msec()
+	_live_jets = _live_jets.filter(func(expiry: int) -> bool: return expiry > now)
+	if _live_jets.size() >= MAX_JETS:
+		return null
+	_live_jets.append(now + int(lifetime * 1000.0))
+
+	var p := _make_process(min_radius, max_radius, reach * 0.15, reach, lifetime, color)
+	p.direction = direction.normalized() if direction.length_squared() > 0.001 else Vector3.UP
+	p.spread = spread
+	# Drag bites early, so the jet reads as a spurt and not a steady drift.
+	p.initial_velocity_min *= 1.8
+	p.initial_velocity_max *= 1.8
+	p.damping_min = p.initial_velocity_min / (lifetime * 0.55)
+	p.damping_max = p.initial_velocity_max / (lifetime * 0.55)
+	p.gravity = Vector3(0.0, 0.35, 0.0)
+	var node := _make_particles(count, lifetime, p)
+	node.explosiveness = 0.92
+	return _emit_once(container, pos, node)
+
+
+## Direction in which a hit throws material back out. Head-on hits come straight
+## back at the shooter; glancing hits skip along the surface.
+static func ejecta_direction(incoming: Vector3, normal: Vector3) -> Vector3:
+	var n := normal.normalized() if normal.length_squared() > 0.001 else Vector3.UP
+	if incoming.length_squared() < 0.001:
+		return n
+	return (n * 0.65 + incoming.normalized().bounce(n) * 0.35).normalized()
+
+
+## Fireball puffs that roll outward and cool into dark smoke.
+static func spawn_fire(container: Node, pos: Vector3, count: int, min_radius: float,
+		max_radius: float, lifetime: float) -> GPUParticles3D:
+	var mean := (min_radius + max_radius) * 0.5
+	var p := _make_process(min_radius, max_radius, mean * 0.3, mean * 1.1, lifetime, Color.WHITE)
+	p.spread = 75.0
+	p.angle_min = -180.0
+	p.angle_max = 180.0
+	p.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = mean * 0.3
+	var node := _make_particles(count, lifetime, p)
+	node.draw_pass_1 = _fire_quad
+	node.sorting_offset = 2.0 # burn in front of smoke spawned at the same spot
+	node.explosiveness = 0.9
 	return _emit_once(container, pos, node)
 
 

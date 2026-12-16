@@ -123,7 +123,48 @@ func _with_armor_spans(sockets: Dictionary) -> Dictionary:
 	var leg_part := _authored_parts.get("leg_left") as ArmorPart
 	if leg_part != null and leg_part.hip_half_span > 0.0:
 		out["legs"] = _widened(sockets["legs"], MechSocketLayout.HIP_L, MechSocketLayout.HIP_R, leg_part.hip_half_span)
+	# Limb size (ADR 0008): joint spacing grows with the limb, and the leg unit stands as high as its legs.
+	var leg_k := limb_scale_of("leg_left")
+	if leg_k != 1.0:
+		var legs: Dictionary = (out["legs"] as Dictionary).duplicate()
+		for key in legs:
+			var p: Vector3 = legs[key]
+			legs[key] = Vector3(p.x, p.y * leg_k, p.z)
+		out["legs"] = legs
+	var limb: Dictionary = (sockets["limb"] as Dictionary).duplicate()
+	for path in limb:
+		limb[path] = (limb[path] as Vector3) * limb_scale_of(_section_of_joint(String(path)))
+	out["limb"] = limb
 	return out
+
+
+## The limb size the armour on `section` asks for (1 for the body, the head and any other armour).
+func limb_scale_of(section: String) -> float:
+	var part := _authored_parts.get(section) as ArmorPart
+	if part == null or section == "body" or section == "head" or part.limb_scale <= 0.0:
+		return 1.0
+	return part.limb_scale
+
+
+static func _section_of_joint(path: String) -> String:
+	for section in GlobalData.SECTION_TO_NODE:
+		if path.begins_with(String(GlobalData.SECTION_TO_NODE[section]) + "/"):
+			return section
+	return ""
+
+
+## Sizes a limb's frame and armour containers; _apply_composed_rest spaces its joints to match.
+func _size_limb(slot_name: String) -> void:
+	var k := limb_scale_of(slot_name)
+	var entry: Dictionary = slot_meshes.get(slot_name, {})
+	for key in entry:
+		var box := entry[key] as Node3D
+		if box != null:
+			box.scale = Vector3.ONE * WORLD_SCALE * k
+			# A mech leaving the skinned frame gets its containers back from this stored transform
+			# (AttackRigDisplay.release_armor), so the new size has to be in it.
+			if box.has_meta("_skin_authored"):
+				box.set_meta("_skin_authored", Transform3D(Basis.from_scale(box.scale), (box.get_meta("_skin_authored") as Transform3D).origin))
 
 
 static func _widened(sockets: Dictionary, left: String, right: String, half_span: float) -> Dictionary:
@@ -548,6 +589,8 @@ func initialize_slot(slot_name: String, part: ArmorPart, apply_player_damage: bo
 		# pauldron here; armour that already ships one (tankmech) is left alone.
 		if slot_name == "arm_left" or slot_name == "arm_right":
 			_ensure_arm_pauldron(slot_name, armor_mesh)
+		if limb_scale_of(slot_name) != 1.0:
+			_size_limb(slot_name)
 
 		# Player-only: reflect the current combat damage cache in the visuals.
 		# Enemies (refresh_from_loadout) skip this — their damage lives in their
@@ -1281,6 +1324,7 @@ func build_part_for_slot(equipped: Variant) -> ArmorPart:
 			part_obj.use_authored_mesh = authored.use_authored_mesh
 			part_obj.shoulder_half_span = authored.shoulder_half_span
 			part_obj.hip_half_span = authored.hip_half_span
+			part_obj.limb_scale = authored.limb_scale
 			part_obj.inner_frame_scene = authored.inner_frame_scene
 			part_obj.inner_frame_scene_lower = authored.inner_frame_scene_lower
 			part_obj.slot_id = authored.slot_id
@@ -1400,11 +1444,18 @@ func _apply_composed_rest() -> void:
 	var before := _rest_snapshot(mecha, rest)
 	FrameVariantResolver.apply_rest(mecha, {"rest": rest, "sockets": {"body": sockets["body"], "legs": sockets["legs"]}})
 	var body := mecha.get_node_or_null("Body") as Node3D
+	for side in ["left", "right"]:
+		FrameVariantResolver.set_arm_scale(mecha, side, limb_scale_of("arm_" + side))
 	if body != null:
 		FrameVariantResolver.apply_height_lift(mecha, body.position.y - FrameVariantResolver.STANDARD_BODY_Y)
 	# The leg unit model (pelvis and hip plates) is drawn under the LegUnit node while the legs are Heavy.
 	var unit_path := FrameVariantData.leg_unit_model_for([slot_frame_types.get("leg_left", ""), slot_frame_types.get("leg_right", "")])
 	_mount_leg_unit(mecha, unit_path)
+	# The pelvis model is built at the layout's hip height: lift it to the hips of longer legs.
+	var pelvis := mecha.get_node_or_null("LegUnit/LegUnitModel") as Node3D
+	if pelvis != null:
+		var hip_y: float = (sockets["legs"][MechSocketLayout.HIP_L] as Vector3).y
+		pelvis.position.y = hip_y - (FrameVariantData.LEG_UNIT_SOCKETS_STANDARD[MechSocketLayout.HIP_L] as Vector3).y
 	if _rest_snapshot(mecha, rest) == before:
 		return
 	var anim = mecha.get_node_or_null("MechaAnimation")

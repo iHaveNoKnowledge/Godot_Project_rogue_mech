@@ -18,6 +18,9 @@ const EXPECTED := {
 	"LegRight/ShinRight/ArmorMesh": ["ShinShell"],
 	"LegRight/ShinRight/FootRight/ArmorMesh": ["FootShell"],
 }
+const SHOULDER_SPAN := 1.55
+const HIP_SPAN := 0.95
+const LIMB_SCALE := 1.25
 const FIXED_SHELL := ["BodySideL", "BodySideR", "BodyTop", "BodyWaist", "HatchFront"]
 
 var _checks := 0
@@ -64,6 +67,10 @@ func _check_on_mech(suffix: String) -> void:
 	add_child(mecha)
 	await get_tree().process_frame
 	var pmm: Node = mecha.get_node("PartMeshManager")
+	# A weapon already in hand while the mech still wears its default parts.
+	var gun := WeaponVisualFactory.mount_hand(mecha, "right", load("res://resources/mech/stock/weapon_machine_gun.tres"), "WeaponMesh_right")
+	for i in 3:
+		await get_tree().physics_frame
 	var loadout := {}
 	for slot in GlobalData.MECHA_SLOTS:
 		var section := "leg_left" if slot == "leg" else String(slot)
@@ -73,8 +80,9 @@ func _check_on_mech(suffix: String) -> void:
 		armor["equipped"] = true
 		loadout[slot] = {"frame": frame, "armor": armor}
 	pmm.refresh_from_loadout(loadout)
-	for i in 3:
-		await get_tree().process_frame
+	# Several physics frames: leaving the skinned frame puts stored transforms back (AttackRigDisplay).
+	for i in 6:
+		await get_tree().physics_frame
 	for path in EXPECTED:
 		var names: Array = []
 		for mi in mecha.get_node(path).find_children("*", "MeshInstance3D", true, false):
@@ -82,13 +90,27 @@ func _check_on_mech(suffix: String) -> void:
 		names.sort()
 		_check(names == EXPECTED[path], "set '%s' %s draws %s" % [suffix, path, names])
 	# Silhouette: the joints stand wide and daylight stays between torso, arms and legs.
-	_check(is_equal_approx(absf(mecha.get_node("Body/Socket_Shoulder_L").position.x), 1.4), "set '%s' shoulders at 1.40" % suffix)
-	_check(is_equal_approx(absf(mecha.get_node("LegRight").position.x), 0.8), "set '%s' hips at 0.80" % suffix)
+	_check(is_equal_approx(absf(mecha.get_node("Body/Socket_Shoulder_L").position.x), SHOULDER_SPAN), "set '%s' shoulders at 1.55" % suffix)
+	_check(is_equal_approx(absf(mecha.get_node("LegRight").position.x), HIP_SPAN), "set '%s' hips at 0.95" % suffix)
 	_check(pmm.skinned_sections().is_empty(), "set '%s' draws on the pivot frames" % suffix)
 	for leg in ["LegLeft/ArmorMesh", "LegLeft/ShinLeft/ArmorMesh"]:
-		_check(_half_width(mecha.get_node(leg)) <= 0.5, "set '%s' %s leaves a gap between the legs" % [suffix, leg])
+		_check(_half_width(mecha.get_node(leg)) * LIMB_SCALE <= HIP_SPAN - 0.3, "set '%s' %s leaves a gap between the legs" % [suffix, leg])
 	var torso_half := maxf(_half_width(mecha.get_node("Body/ArmorMesh/").find_child("BodySideL", true, false)), 0.0)
-	_check(1.4 - 0.31 - torso_half >= 0.1, "set '%s' upper arm clears the torso (%.2f)" % [suffix, 1.4 - 0.31 - torso_half])
+	_check(SHOULDER_SPAN - 0.31 * LIMB_SCALE - torso_half >= 0.1, "set '%s' upper arm clears the torso" % suffix)
+	# ADR 0008: the limbs are sized up round a torso that keeps its size.
+	_check(is_equal_approx(mecha.get_node("ArmLeft/ForearmLeft").position.y, -0.6384 * LIMB_SCALE), "set '%s' elbow spacing" % suffix)
+	_check(is_equal_approx(mecha.get_node("LegLeft/ShinLeft").position.y, -1.34 * LIMB_SCALE), "set '%s' knee spacing" % suffix)
+	_check(is_equal_approx(mecha.get_node("LegUnit/Socket_Waist").position.y, 3.001 * LIMB_SCALE), "set '%s' the legs carry the waist" % suffix)
+	var full := MechaScaleSystem.WORLD_SCALE
+	for limb in ["ArmLeft", "ArmRight/ForearmRight", "LegLeft", "LegRight/ShinRight", "LegLeft/ShinLeft/FootLeft"]:
+		for box in ["FrameMesh", "ArmorMesh"]:
+			var k: float = mecha.get_node("%s/%s" % [limb, box]).transform.basis.get_scale().y
+			_check(absf(k - full * LIMB_SCALE) < 0.001, "set '%s' %s/%s is limb-sized" % [suffix, limb, box])
+	for box in ["FrameMesh", "ArmorMesh"]:
+		_check(absf(mecha.get_node("Body/" + box).transform.basis.get_scale().y - full) < 0.001, "set '%s' Body/%s keeps its size" % [suffix, box])
+	var fist := FrameVariantResolver.hand_mount_local_for(mecha) * LIMB_SCALE
+	_check(gun.position.distance_to(fist) < 0.01 and absf(gun.scale.y - LIMB_SCALE) < 0.001, "set '%s' the held gun moves to the bigger fist" % suffix)
+
 	# The shoulder pod stays near level while the arm aims straight ahead.
 	mecha.process_mode = Node.PROCESS_MODE_DISABLED
 	var arm: Node3D = mecha.get_node("ArmLeft")

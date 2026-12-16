@@ -130,6 +130,51 @@ static func shoulder_mount_local_for(mecha: Node) -> Vector3:
 	return get_variant_for(mecha).get("mounts", {}).get("shoulder", WeaponVisualFactory.SHOULDER_ARM_POS)
 
 
+## Arm size (ArmorPart.limb_scale, ADR 0008) as a meta on the mech, so weapon mounts built at any time
+## sit in the fist of the arm as it is drawn.
+const ARM_SCALE_KEY := "arm_scale_"
+const MOUNT_SCALE_KEY := "limb_scale_applied"
+
+
+static func arm_scale_for(mecha: Node, side: String) -> float:
+	if mecha == null:
+		return 1.0
+	return float(mecha.get_meta(ARM_SCALE_KEY + side, 1.0))
+
+
+## Records the arm's size and re-seats the mounts already on that arm.
+static func set_arm_scale(mecha: Node3D, side: String, k: float) -> void:
+	if k == arm_scale_for(mecha, side):
+		return
+	mecha.set_meta(ARM_SCALE_KEY + side, k)
+	var cap := side.capitalize()
+	for path in ["Arm" + cap, "Arm%s/Forearm%s" % [cap, cap]]:
+		var joint := mecha.get_node_or_null(path)
+		if joint == null:
+			continue
+		for child in joint.get_children():
+			if child is Node3D and child.has_meta(MOUNT_SCALE_KEY):
+				var mount := child as Node3D
+				var ratio := k / float(mount.get_meta(MOUNT_SCALE_KEY))
+				if mount.has_meta("_skin_authored"):
+					# Riding the skinned model: its pivot seat is the stored one (AttackRigDisplay.release_mounts).
+					var seat: Transform3D = mount.get_meta("_skin_authored")
+					mount.set_meta("_skin_authored", Transform3D(seat.basis * ratio, seat.origin * ratio))
+				else:
+					mount.position *= ratio
+					mount.scale *= ratio
+				mount.set_meta(MOUNT_SCALE_KEY, k)
+
+
+## Seats a freshly placed arm mount (authored for arm size 1) on this mech's arm. The weapon grows with
+## the hand, so grips keep their fit.
+static func seat_arm_mount(mecha: Node3D, side: String, mount: Node3D) -> void:
+	var k := arm_scale_for(mecha, side)
+	mount.position *= k
+	mount.scale = Vector3.ONE * k
+	mount.set_meta(MOUNT_SCALE_KEY, k)
+
+
 static func natural_speed_for(mecha: Node) -> float:
 	return float(get_variant_for(mecha).get("locomotion", {}).get("natural_speed", MechaClipRetarget.NATURAL_SPEED))
 

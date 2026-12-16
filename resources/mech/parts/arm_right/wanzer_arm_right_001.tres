@@ -7,6 +7,7 @@ part_name = "WA-45 Bulwark Arm R"
 slot_id = "arm_right"
 mesh_scene = ExtResource("2")
 use_authored_mesh = true
+limb_scale = 1.25
 max_hp = 60.0
 max_frame_hp = 60.0
 weight = 12.0

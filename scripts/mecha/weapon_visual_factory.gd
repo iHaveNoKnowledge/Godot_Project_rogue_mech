@@ -96,6 +96,7 @@ static func mount_hand(mecha: Node3D, hand: String, weapon: WeaponPart, node_nam
 			_: # RANGED_RIFLE
 				mount.position = FrameVariantResolver.hand_mount_local_for(mecha)
 				mount.rotation_degrees = Vector3(-80.0, 0.0, 0.0)
+		FrameVariantResolver.seat_arm_mount(mecha, hand, mount)
 	else:
 		mount = mecha.get_node_or_null(node_name)
 		if mount == null or not mount.is_inside_tree() or mount.is_queued_for_deletion():
@@ -144,6 +145,7 @@ static func mount_shoulder(mecha: Node3D, side: String, weapon: WeaponPart, node
 		mount.position = FrameVariantResolver.shoulder_mount_local_for(mecha)
 		# Shoulder weapons point forward along -Z
 		mount.rotation_degrees = Vector3(0.0, 0.0, 0.0)
+		FrameVariantResolver.seat_arm_mount(mecha, side, mount)
 	else:
 		mount = mecha.get_node_or_null(node_name)
 		if mount == null or not mount.is_inside_tree() or mount.is_queued_for_deletion():

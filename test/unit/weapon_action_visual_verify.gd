@@ -80,8 +80,29 @@ func _verify_model(label: String, path: String, mover_name: String, static_names
 	visual.play_reload(weapon.reload_time)
 	player.seek(0.4, true)
 	_check(magazine.position.distance_to(mag_rest) > 0.05, "%s: magazine leaves the gun on reload" % label)
+	visual._process(0.0)
+	var dropped := _live_dropped()
+	_check(dropped.size() == 1 and not magazine.visible, "%s: old magazine becomes one physics body" % label)
+	if dropped.size() == 1:
+		var body := dropped[0] as RigidBody3D
+		_check(body.collision_layer == 0 and body.collision_mask == 2, "%s: dropped magazine only touches the environment" % label)
+		_check(body.global_basis.get_scale().is_equal_approx(Vector3.ONE), "%s: dropped body is unscaled" % label)
+	player.seek(0.8, true)
+	visual._process(0.0)
+	_check(magazine.visible and _live_dropped().size() == 1, "%s: fresh magazine shows and nothing drops twice" % label)
 	visual.play_fire(weapon.fire_rate)
 	player.seek(player.current_animation_length, true)
 	_check(magazine.position.distance_to(mag_rest) < 0.001, "%s: a shot right after reload finds the magazine seated" % label)
 	_check(mover.position.distance_to(mover_rest) < 0.001, "%s: %s returns home" % [label, mover_name])
+
+	for i in range(DroppedMagazine.MAX_ON_GROUND + 3):
+		DroppedMagazine.spawn_from(magazine, self, null)
+	_check(_live_dropped().size() == DroppedMagazine.MAX_ON_GROUND, "%s: magazines on the ground are capped" % label)
+	for body in _live_dropped():
+		body.queue_free()
 	mount.queue_free()
+
+
+func _live_dropped() -> Array:
+	return get_tree().get_nodes_in_group(DroppedMagazine.GROUP).filter(
+		func(node: Node) -> bool: return not node.is_queued_for_deletion())

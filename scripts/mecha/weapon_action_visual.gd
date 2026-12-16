@@ -8,11 +8,24 @@ extends Node3D
 const CLIP_FIRE := &"fire"
 const CLIP_RELOAD := &"reload"
 
+## Seconds into the authored "reload" clip. The old magazine is clear of the gun
+## at MAG_OUT and handed to physics; the fresh one enters the clip at MAG_IN.
+const MAG_OUT := 0.2667
+const MAG_IN := 0.6667
+
 var _player: AnimationPlayer = null
+var _magazine: Node3D = null
+var _mag_dropped: bool = false
 
 
 func _ready() -> void:
 	_player = _find_player()
+	_magazine = find_child("Magazine", true, false) as Node3D
+	set_process(false)
+
+
+func _process(_delta: float) -> void:
+	_update_magazine()
 
 
 ## One slide/bolt cycle. Sped up when the gun fires faster than the clip is long
@@ -30,6 +43,9 @@ func play_reload(duration: float) -> void:
 	if not _has_clip(CLIP_RELOAD):
 		return
 	_player.stop(true)
+	_mag_dropped = false
+	_set_magazine_visible(true)
+	set_process(true)
 	_player.play(CLIP_RELOAD, -1.0, reload_speed(_player.get_animation(CLIP_RELOAD).length, duration))
 
 
@@ -63,6 +79,36 @@ static func find_in(root: Node) -> WeaponActionVisual:
 func _finish_reload() -> void:
 	if _player.is_playing() and _player.current_animation == CLIP_RELOAD:
 		_player.seek(_player.current_animation_length, true)
+	_set_magazine_visible(true)
+	set_process(false)
+
+
+func _update_magazine() -> void:
+	if _player == null or not _player.is_playing() or _player.current_animation != CLIP_RELOAD:
+		_set_magazine_visible(true)
+		set_process(false)
+		return
+	var time := _player.current_animation_position
+	if not _mag_dropped and time >= MAG_OUT:
+		_mag_dropped = true
+		if time < MAG_IN and _magazine != null:
+			DroppedMagazine.spawn_from(_magazine, get_tree().current_scene, _find_holder())
+	_set_magazine_visible(time < MAG_OUT or time >= MAG_IN)
+
+
+func _set_magazine_visible(shown: bool) -> void:
+	if _magazine != null:
+		_magazine.visible = shown
+
+
+## The mech (character body) carrying this gun, or null in previews and tests.
+func _find_holder() -> Node3D:
+	var node := get_parent()
+	while node != null:
+		if node is CharacterBody3D:
+			return node
+		node = node.get_parent()
+	return null
 
 
 func _has_clip(clip: StringName) -> bool:

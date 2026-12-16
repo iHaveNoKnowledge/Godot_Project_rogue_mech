@@ -36,7 +36,8 @@ const COCKPIT_BLENDER_GLB := "res://assets/models/mech_cockpit_tub.glb"
 ## procedural builders. false = force procedural for every slot (debug/art check).
 ## Off for now: the Blender armor GLBs (blue set) were generated as full-body meshes and then
 ## cut by AI, so plates float and the chest armor covers the inner frame. Procedural frames and
-## armor render cleanly until the armor meshes are re-authored.
+## armor render cleanly until the armor meshes are re-authored. A re-authored part opts back in
+## on its own with ArmorPart.use_authored_mesh.
 @export var use_blender_models: bool = false
 var is_cockpit_open: bool = false
 var is_cockpit_pilot_seated: bool = false
@@ -401,7 +402,7 @@ func initialize_slot(slot_name: String, part: ArmorPart, apply_player_damage: bo
 	var armor_from_custom_scene := false
 	if part != null:
 		var armor_ok := false
-		if use_blender_models and (part.mesh_scene != null or part.mesh_scene_lower != null):
+		if (use_blender_models or part.use_authored_mesh) and (part.mesh_scene != null or part.mesh_scene_lower != null):
 			armor_ok = _attach_custom_mesh_scene(armor_mesh, armor_mesh_lower, part.mesh_scene, part.mesh_scene_lower, armor_mesh_foot)
 			armor_from_custom_scene = armor_ok
 		if not armor_ok:
@@ -478,7 +479,8 @@ func initialize_slot(slot_name: String, part: ArmorPart, apply_player_damage: bo
 		if armor_from_custom_scene:
 			_bind_body_hatch_armor(
 				slot_meshes["body"]["frame"] as Node3D,
-				slot_meshes["body"]["armor"] as Node3D)
+				slot_meshes["body"]["armor"] as Node3D,
+				part.use_authored_mesh)
 		_sync_cockpit_state()
 
 
@@ -497,6 +499,8 @@ func initialize_slot(slot_name: String, part: ArmorPart, apply_player_damage: bo
 ## so the closed pose is unchanged. Replacement rebuilds the slot from scratch,
 ## so no drift can accumulate across swaps.
 const HATCH_ZONE_MARGIN := 0.10
+## Door mesh name in re-authored body armor (ArmorPart.use_authored_mesh).
+const HATCH_DOOR_NODE := "HatchFront"
 
 
 ## World-space AABB of one mesh: 8 local corners through the global transform.
@@ -585,7 +589,9 @@ func _aabb_to_local(aabb: AABB, target: Node3D) -> AABB:
 ## Guarantees the armor-side hatch motion owner exists and sorts the equipped
 ## Blender armor meshes under it by spatial ownership. Safe to call on every
 ## body rebuild: the slot is cleared first, so classification is deterministic.
-func _bind_body_hatch_armor(frame_mesh: Node3D, armor_mesh: Node3D) -> void:
+## Re-authored armor (`by_name`) names its door HATCH_DOOR_NODE, so only that mesh moves: its big
+## torso plates overlap the hatch zone and would otherwise be taken by position.
+func _bind_body_hatch_armor(frame_mesh: Node3D, armor_mesh: Node3D, by_name: bool = false) -> void:
 	if frame_mesh == null or armor_mesh == null:
 		return
 	if not frame_mesh.is_inside_tree() or not armor_mesh.is_inside_tree():
@@ -598,6 +604,13 @@ func _bind_body_hatch_armor(frame_mesh: Node3D, armor_mesh: Node3D) -> void:
 		armor_carriage = Node3D.new()
 		armor_carriage.name = "SlidingCarriage"
 		armor_mesh.add_child(armor_carriage)
+	if by_name:
+		var door := armor_mesh.find_child(HATCH_DOOR_NODE, true, false) as Node3D
+		if door != null:
+			door.reparent(armor_carriage, false)
+			# The GLB root carries the container counter-scale; the carriage does not.
+			door.scale = Vector3.ONE * INV_WORLD_SCALE
+		return
 	# Hatch zone = frame carriage's own mesh bounds, placed at the carriage
 	# REST pose (closed) and expressed in armor-local space. Carriage-local
 	# bounds are rigid, so this zone is identical whether the hatch is open
@@ -789,6 +802,7 @@ func build_part_for_slot(equipped: Variant) -> ArmorPart:
 		if authored != null:
 			part_obj.mesh_scene = authored.mesh_scene
 			part_obj.mesh_scene_lower = authored.mesh_scene_lower
+			part_obj.use_authored_mesh = authored.use_authored_mesh
 			part_obj.inner_frame_scene = authored.inner_frame_scene
 			part_obj.inner_frame_scene_lower = authored.inner_frame_scene_lower
 			part_obj.slot_id = authored.slot_id

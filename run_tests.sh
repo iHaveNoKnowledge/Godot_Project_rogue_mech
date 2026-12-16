@@ -104,3 +104,4 @@ fi
 "$GODOT_EXE" --headless "res://test/unit/mech_facing_single_writer_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/legs_decoupled_gate_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/valkyrion_frame_type_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/wanzer_armor_sets_verify.tscn"

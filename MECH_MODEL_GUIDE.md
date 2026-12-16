@@ -119,6 +119,18 @@ resources/mech/parts/{slot}/{id}.tres   ← ArmorPart ผูก mesh (แก้�
    pivot ที่ข้อต่อตามข้อ 4.1 (ไหล่/ศอก/สะโพก/เข่า/คอ)
 4. ค่อย export `.glb` (`Forward: -Z, Up: +Y`, Apply Transforms) แล้วทำข้อ 4.2 ต่อ
 
+### 4.1d เกราะที่ปั้นใหม่ด้วย script (ตัวอย่างอ้างอิง: WA-45 Bulwark / WA-38 Drover)
+
+- `use_blender_models` ปิดอยู่ เกราะทุกชุดจึงวาดแบบ procedural ยกเว้นพาร์ตที่ตั้ง
+  `use_authored_mesh = true` ใน `.tres` ซึ่งจะใช้ model จริง
+- สร้างไฟล์: `pip install bpy==5.3.1` แล้ว `python tools/armor/build_armor.py [bulwark|drover] [slot]`
+  (รูปทรงอยู่ใน `tools/armor/recipes.py`)
+- GLB เดียวต่อพาร์ต ลูกชั้นแรกชื่อมี `Forearm` / `Shin` / `Foot` จะถูกย้ายไปข้อต่อของมันเอง
+  ต้องปั้นเทียบ pivot ของข้อต่อนั้นและไม่มี transform ค้าง
+- ขาทั้งสองข้างใช้ model เดียวกัน (slot `leg`) จึงต้องสมมาตรซ้าย-ขวา
+- ประตูห้องนักบินต้องชื่อ `HatchFront` ชิ้นอื่นของลำตัวจะอยู่กับที่
+- แขนต้องมี mesh ชื่อมีคำว่า `pauldron` ไม่อย่างนั้นเกมจะเติมกล่องไหล่ให้
+
 ### 4.2 วางไฟล์ + import
 
 1. นำ `.glb` ไปวางในโฟลเดอร์ตาม slot (ข้อ 3)

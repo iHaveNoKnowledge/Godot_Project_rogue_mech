@@ -2,16 +2,16 @@ extends Node
 ## LEG UNIT MODELS VERIFY — each leg frame type brings its own leg unit (pelvis and hip sockets), on the shared
 ## joint layout (ADR 0007).
 ##  1. The leg unit model follows the leg frame type (Heavy and High-Mobility have one, Standard none).
-##  2. The roller (High-Mobility) leg unit is built on the layout: its own waist and hip sockets sit at 3.001, its
+##  2. The roller (High-Mobility) leg unit is built on the layout: its own waist and hip sockets sit at 3.751, its
 ##     hips at x +-ROLLER_HIP_X (tools/frames/recipes/medium.py HIP_X), and sockets_for_frames reads them.
 ##  3. A real mech with roller legs mounts the roller leg unit and stands at the shared height.
 ##  4. Torso clearance (controller ruling 8): the roller pelvis's top sits below the lowest point of the drawn torso
 ##     (every visible mesh under Body, mech space) on each body drawn by its frame model: the Medium body
 ##     (frame_body_03, the roller legs' own set) and the Heavy body (frame_body_04). Not the skinned rig. The Standard
 ##     body is drawn by the skinned rig until Task 5 gives it a body model (its hidden pivot cockpit reaches 2.33 m,
-##     below the 3.001 hip axle, so no pelvis can clear it); it joins this check with its model.
+##     below the 3.751 hip axle, so no pelvis can clear it); it joins this check with its model.
 
-const ROLLER_HIP_X := 0.74
+const ROLLER_HIP_X := 0.95
 
 var _fails := 0
 var _checks := 0
@@ -42,13 +42,13 @@ func _ready() -> void:
 		var waist: Vector3 = own["Socket_Waist"]
 		var hip_l: Vector3 = own["Socket_Hip_L"]
 		var hip_r: Vector3 = own["Socket_Hip_R"]
-		_check(waist.distance_to(Vector3(0, 3.001, 0)) < 0.002, "the roller model's waist socket is on the layout (%s)" % str(waist))
-		_check(hip_l.distance_to(Vector3(-ROLLER_HIP_X, 3.001, 0)) < 0.002 and hip_r.distance_to(Vector3(ROLLER_HIP_X, 3.001, 0)) < 0.002,
-			"the roller model's hips sit at 3.001, x +-%.2f (%s, %s)" % [ROLLER_HIP_X, str(hip_l), str(hip_r)])
+		_check(waist.distance_to(Vector3(0, 3.751, 0)) < 0.002, "the roller model's waist socket is on the layout (%s)" % str(waist))
+		_check(hip_l.distance_to(Vector3(-ROLLER_HIP_X, 3.751, 0)) < 0.002 and hip_r.distance_to(Vector3(ROLLER_HIP_X, 3.751, 0)) < 0.002,
+			"the roller model's hips sit at 3.751, x +-%.2f (%s, %s)" % [ROLLER_HIP_X, str(hip_l), str(hip_r)])
 	var s := FrameVariantData.sockets_for_frames("Standard Frame", ["High-Mobility", "High-Mobility"], "Standard Frame", "Standard Frame")
 	var legs: Dictionary = s["legs"]
-	_check(absf((legs["Socket_Waist"] as Vector3).y - 3.001) < 0.005, "roller waist socket on the shared layout (%.3f)" % (legs["Socket_Waist"] as Vector3).y)
-	_check(absf((legs["Socket_Hip_L"] as Vector3).x + ROLLER_HIP_X) < 0.005 and absf((legs["Socket_Hip_L"] as Vector3).y - 3.001) < 0.005,
+	_check(absf((legs["Socket_Waist"] as Vector3).y - 3.751) < 0.005, "roller waist socket on the shared layout (%.3f)" % (legs["Socket_Waist"] as Vector3).y)
+	_check(absf((legs["Socket_Hip_L"] as Vector3).x + ROLLER_HIP_X) < 0.005 and absf((legs["Socket_Hip_L"] as Vector3).y - 3.751) < 0.005,
 		"sockets_for_frames takes the roller stance from its model (hip L %s)" % str(legs["Socket_Hip_L"]))
 
 	# A floor, so the mech stands (falling, it takes an airborne pose with the body lowered and pitched).
@@ -64,7 +64,7 @@ func _ready() -> void:
 	await _dress(mecha, "frame_body_01")
 	_check(mecha.get_node_or_null("LegUnit/LegUnitModel") != null, "the roller leg unit is mounted on the mech")
 	var body_rest := (mecha.get_node("MechaAnimation").get("_original_body_pos") as Vector3).y
-	_check(absf(body_rest - 3.841) < 0.005, "the mech on roller legs stands at the shared height (body rest %.3f)" % body_rest)
+	_check(absf(body_rest - 4.591) < 0.005, "the mech on roller legs stands at the shared height (body rest %.3f)" % body_rest)
 	_check(absf(float(mecha.get_meta("rest_lift", 0.0))) < 0.005, "roller legs add no rest lift (%.3f)" % float(mecha.get_meta("rest_lift", 0.0)))
 
 	# 4. Ruling 8: the roller pelvis stays below the drawn torso of each model body.
@@ -104,7 +104,7 @@ func _dress(mecha: CharacterBody3D, body_id: String) -> void:
 func _check_torso_clearance(mecha: Node3D, label: String) -> void:
 	var inv := mecha.global_transform.affine_inverse()
 	var body := mecha.get_node("Body") as Node3D
-	_check(absf(body.position.y - 3.841) < 0.1 and absf(body.rotation.x) < deg_to_rad(5.0),
+	_check(absf(body.position.y - 4.591) < 0.1 and absf(body.rotation.x) < deg_to_rad(5.0),
 		"%s: the mech stands (body y %.3f, pitch %.1f deg)" % [label, body.position.y, rad_to_deg(body.rotation.x)])
 	var unit := mecha.get_node_or_null("LegUnit/LegUnitModel")
 	var pelvis_top := -INF

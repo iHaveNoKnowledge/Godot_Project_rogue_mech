@@ -73,13 +73,13 @@ func _test_muzzle_fallback() -> void:
 	var hvy_m := _variant_mech("heavy")
 	await get_tree().process_frame
 	# Standard reproduces the legacy design points exactly.
-	_check(FrameVariantResolver.hand_fallback_for(std_m, "left").distance_to(Vector3(-0.65, 1.4, -1.1)) < 0.001, "standard hand fallback == legacy (-0.65,1.4,-1.1)")
-	_check(FrameVariantResolver.hand_fallback_for(std_m, "right").distance_to(Vector3(0.65, 1.4, -1.1)) < 0.001, "standard hand fallback mirrored")
-	_check(FrameVariantResolver.shoulder_fallback_for(std_m, "left").distance_to(Vector3(-1.1424, 4.511, 0)) < 0.0001, "standard shoulder fallback == SHOULDER_LEFT_POS")
+	_check(FrameVariantResolver.hand_fallback_for(std_m, "left").distance_to(Vector3(-0.8819, 1.7499, -1.1)) < 0.001, "standard hand fallback keeps its ratios to the rest (-0.88,1.75,-1.1)")
+	_check(FrameVariantResolver.hand_fallback_for(std_m, "right").distance_to(Vector3(0.8819, 1.7499, -1.1)) < 0.001, "standard hand fallback mirrored")
+	_check(FrameVariantResolver.shoulder_fallback_for(std_m, "left").distance_to(Vector3(-1.55, 5.3235, 0)) < 0.0001, "standard shoulder fallback == SHOULDER_LEFT_POS")
 	# Heavy derives from variant rest (independently computed values).
 	# Heavy stands on the shared joint layout (ADR 0007): its hips and shoulders are at the Standard heights.
-	_check(FrameVariantResolver.hand_fallback_for(hvy_m, "left").distance_to(Vector3(-0.7397, 1.4, -1.1)) < 0.002, "heavy hand fallback derived (%.4f)" % FrameVariantResolver.hand_fallback_for(hvy_m, "left").x)
-	_check(FrameVariantResolver.shoulder_fallback_for(hvy_m, "left").distance_to(Vector3(-1.30, 4.561, 0)) < 0.0001, "heavy shoulder fallback == arm rest + mount")
+	_check(FrameVariantResolver.hand_fallback_for(hvy_m, "left").distance_to(Vector3(-0.8819, 1.7499, -1.1)) < 0.002, "heavy hand fallback derived (%.4f)" % FrameVariantResolver.hand_fallback_for(hvy_m, "left").x)
+	_check(FrameVariantResolver.shoulder_fallback_for(hvy_m, "left").distance_to(Vector3(-1.55, 5.386, 0)) < 0.0001, "heavy shoulder fallback == arm rest + mount")
 	# Mounted visual muzzle stays authoritative (model marker, not fallback).
 	var rifle: WeaponPart = load(STOCK["rifle"])
 	var mount = WeaponVisualFactory.mount_hand(std_m, "right", rifle, "GeoRifle")
@@ -192,7 +192,7 @@ func _dummy_variant_probe(scene_path: String, kind: String) -> void:
 	for i in 3:
 		await get_tree().process_frame
 	var arm_s := (std_d.get_node_or_null("ArmLeft") as Node3D).position if std_d.get_node_or_null("ArmLeft") else Vector3(999, 999, 999)
-	_check((arm_s as Vector3).is_equal_approx(Vector3(-1.1424, 4.261, 0)), kind + " standard ArmLeft untouched (-1.1424,4.261,0)")
+	_check((arm_s as Vector3).is_equal_approx(Vector3(-1.55, 5.011, 0)), kind + " standard ArmLeft untouched (-1.55,5.011,0)")
 	std_d.queue_free()
 	await get_tree().process_frame
 	for vid in ["heavy"]:

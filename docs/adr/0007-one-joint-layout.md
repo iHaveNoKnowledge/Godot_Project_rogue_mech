@@ -1,6 +1,6 @@
 # ADR 0007: One joint layout for every frame
 
-Status: Accepted (2026-12-11). Refines ADR 0006.
+Status: Accepted (2026-12-11). Refines ADR 0006. The numbers below are replaced by ADR 0008 (2026-12-16).
 
 ## Context
 ADR 0006 let each leg unit set the mech's height, and each frame carry its own limb lengths. The Heavy

@@ -93,86 +93,8 @@ func skinned_sections() -> Array:
 	var out: Array = []
 	for section in GlobalData.VISUAL_SECTIONS:
 		var m := FrameVariantData.skinned_model_for_frame_type(String(slot_frame_types.get(section, "")))
-		if m != "" and not _authored_armor:
+		if m != "":
 			out.append(section)
-	return out
-
-
-## True while any section wears re-authored armour (ArmorPart.use_authored_mesh). That armour is shaped
-## on the pivot joints and may widen them, which the skinned Standard model cannot follow, so the whole
-## mech is drawn on its pivot frames.
-var _authored_armor: bool = false
-## Section -> ArmorPart drawn there (only re-authored parts).
-var _authored_parts: Dictionary = {}
-
-
-func _note_authored_part(section: String, part: ArmorPart) -> void:
-	if part != null and part.use_authored_mesh:
-		_authored_parts[section] = part
-	else:
-		_authored_parts.erase(section)
-	_authored_armor = not _authored_parts.is_empty()
-
-
-## The frame's sockets with the spans the worn armour asks for (shoulder and hip x only).
-func _with_armor_spans(sockets: Dictionary) -> Dictionary:
-	var out := sockets.duplicate()
-	var body_part := _authored_parts.get("body") as ArmorPart
-	if body_part != null and body_part.shoulder_half_span > 0.0:
-		out["body"] = _widened(sockets["body"], MechSocketLayout.SHOULDER_L, MechSocketLayout.SHOULDER_R, body_part.shoulder_half_span)
-	var leg_part := _authored_parts.get("leg_left") as ArmorPart
-	if leg_part != null and leg_part.hip_half_span > 0.0:
-		out["legs"] = _widened(sockets["legs"], MechSocketLayout.HIP_L, MechSocketLayout.HIP_R, leg_part.hip_half_span)
-	# Limb size (ADR 0008): joint spacing grows with the limb, and the leg unit stands as high as its legs.
-	var leg_k := limb_scale_of("leg_left")
-	if leg_k != 1.0:
-		var legs: Dictionary = (out["legs"] as Dictionary).duplicate()
-		for key in legs:
-			var p: Vector3 = legs[key]
-			legs[key] = Vector3(p.x, p.y * leg_k, p.z)
-		out["legs"] = legs
-	var limb: Dictionary = (sockets["limb"] as Dictionary).duplicate()
-	for path in limb:
-		limb[path] = (limb[path] as Vector3) * limb_scale_of(_section_of_joint(String(path)))
-	out["limb"] = limb
-	return out
-
-
-## The limb size the armour on `section` asks for (1 for the body, the head and any other armour).
-func limb_scale_of(section: String) -> float:
-	var part := _authored_parts.get(section) as ArmorPart
-	if part == null or section == "body" or section == "head" or part.limb_scale <= 0.0:
-		return 1.0
-	return part.limb_scale
-
-
-static func _section_of_joint(path: String) -> String:
-	for section in GlobalData.SECTION_TO_NODE:
-		if path.begins_with(String(GlobalData.SECTION_TO_NODE[section]) + "/"):
-			return section
-	return ""
-
-
-## Sizes a limb's frame and armour containers; _apply_composed_rest spaces its joints to match.
-func _size_limb(slot_name: String) -> void:
-	var k := limb_scale_of(slot_name)
-	var entry: Dictionary = slot_meshes.get(slot_name, {})
-	for key in entry:
-		var box := entry[key] as Node3D
-		if box != null:
-			box.scale = Vector3.ONE * WORLD_SCALE * k
-			# A mech leaving the skinned frame gets its containers back from this stored transform
-			# (AttackRigDisplay.release_armor), so the new size has to be in it.
-			if box.has_meta("_skin_authored"):
-				box.set_meta("_skin_authored", Transform3D(Basis.from_scale(box.scale), (box.get_meta("_skin_authored") as Transform3D).origin))
-
-
-static func _widened(sockets: Dictionary, left: String, right: String, half_span: float) -> Dictionary:
-	var out := sockets.duplicate()
-	for pair in [[left, -1.0], [right, 1.0]]:
-		var p: Vector3 = sockets[pair[0]]
-		# Never narrower than the frame itself.
-		out[pair[0]] = Vector3(float(pair[1]) * maxf(absf(p.x), half_span), p.y, p.z)
 	return out
 
 
@@ -429,6 +351,11 @@ func _sync_cockpit_state() -> void:
 	set_cockpit_pilot_seated(is_cockpit_pilot_seated)
 
 
+## Metres per container unit for a section (MechaScaleSystem): the limbs have their own unit.
+static func container_unit(section: String) -> float:
+	return MechaScaleSystem.LIMB_WORLD_SCALE if section.begins_with("arm_") or section.begins_with("leg_") else WORLD_SCALE
+
+
 func initialize_slot(slot_name: String, part: ArmorPart, apply_player_damage: bool = true, frame_data: Variant = null) -> void:
 	var parent_node = _get_slot_parent_node(slot_name)
 	if parent_node == null:
@@ -445,25 +372,26 @@ func initialize_slot(slot_name: String, part: ArmorPart, apply_player_damage: bo
 	if foot_parent_node:
 		_hide_legacy_slot_meshes(foot_parent_node)
 
+	var unit := container_unit(slot_name)
 	# 1. Setup Frame & Armor containers for Upper Joint (Shoulder / Hip)
 	# Scale 1.0 world: containers scaled to WORLD_SCALE so procedural meshes (authored at 1.6) render at true 4.73m
 	var frame_mesh = parent_node.get_node_or_null("FrameMesh")
 	if frame_mesh == null:
 		frame_mesh = Node3D.new()
 		frame_mesh.name = "FrameMesh"
-		frame_mesh.scale = Vector3.ONE * WORLD_SCALE
+		frame_mesh.scale = Vector3.ONE * unit
 		parent_node.add_child(frame_mesh)
 	else:
-		frame_mesh.scale = Vector3.ONE * WORLD_SCALE
+		frame_mesh.scale = Vector3.ONE * unit
 
 	var armor_mesh = parent_node.get_node_or_null("ArmorMesh")
 	if armor_mesh == null:
 		armor_mesh = Node3D.new()
 		armor_mesh.name = "ArmorMesh"
-		armor_mesh.scale = Vector3.ONE * WORLD_SCALE
+		armor_mesh.scale = Vector3.ONE * unit
 		parent_node.add_child(armor_mesh)
 	else:
-		armor_mesh.scale = Vector3.ONE * WORLD_SCALE
+		armor_mesh.scale = Vector3.ONE * unit
 
 	# 2. Setup Frame & Armor containers for Lower Joint (Elbow / Knee)
 	var frame_mesh_lower: Node3D = null
@@ -473,19 +401,19 @@ func initialize_slot(slot_name: String, part: ArmorPart, apply_player_damage: bo
 		if frame_mesh_lower == null:
 			frame_mesh_lower = Node3D.new()
 			frame_mesh_lower.name = "FrameMesh"
-			frame_mesh_lower.scale = Vector3.ONE * WORLD_SCALE
+			frame_mesh_lower.scale = Vector3.ONE * unit
 			lower_parent_node.add_child(frame_mesh_lower)
 		else:
-			frame_mesh_lower.scale = Vector3.ONE * WORLD_SCALE
+			frame_mesh_lower.scale = Vector3.ONE * unit
 
 		armor_mesh_lower = lower_parent_node.get_node_or_null("ArmorMesh")
 		if armor_mesh_lower == null:
 			armor_mesh_lower = Node3D.new()
 			armor_mesh_lower.name = "ArmorMesh"
-			armor_mesh_lower.scale = Vector3.ONE * WORLD_SCALE
+			armor_mesh_lower.scale = Vector3.ONE * unit
 			lower_parent_node.add_child(armor_mesh_lower)
 		else:
-			armor_mesh_lower.scale = Vector3.ONE * WORLD_SCALE
+			armor_mesh_lower.scale = Vector3.ONE * unit
 
 	# 2b. Setup Frame & Armor containers for the Ankle/Foot Joint.
 	# The foot is a separate movable part from the lower leg so FootIK can
@@ -497,19 +425,19 @@ func initialize_slot(slot_name: String, part: ArmorPart, apply_player_damage: bo
 		if frame_mesh_foot == null:
 			frame_mesh_foot = Node3D.new()
 			frame_mesh_foot.name = "FrameMesh"
-			frame_mesh_foot.scale = Vector3.ONE * WORLD_SCALE
+			frame_mesh_foot.scale = Vector3.ONE * unit
 			foot_parent_node.add_child(frame_mesh_foot)
 		else:
-			frame_mesh_foot.scale = Vector3.ONE * WORLD_SCALE
+			frame_mesh_foot.scale = Vector3.ONE * unit
 
 		armor_mesh_foot = foot_parent_node.get_node_or_null("ArmorMesh")
 		if armor_mesh_foot == null:
 			armor_mesh_foot = Node3D.new()
 			armor_mesh_foot.name = "ArmorMesh"
-			armor_mesh_foot.scale = Vector3.ONE * WORLD_SCALE
+			armor_mesh_foot.scale = Vector3.ONE * unit
 			foot_parent_node.add_child(armor_mesh_foot)
 		else:
-			armor_mesh_foot.scale = Vector3.ONE * WORLD_SCALE
+			armor_mesh_foot.scale = Vector3.ONE * unit
 
 	slot_meshes[slot_name] = {
 		"armor": armor_mesh,
@@ -565,11 +493,10 @@ func initialize_slot(slot_name: String, part: ArmorPart, apply_player_damage: bo
 	if armor_mesh_lower: _clear_children(armor_mesh_lower)
 	if armor_mesh_foot: _clear_children(armor_mesh_foot)
 
-	_note_authored_part(slot_name, part)
 	if part != null:
 		var armor_ok := false
 		if (use_blender_models or part.use_authored_mesh) and (part.mesh_scene != null or part.mesh_scene_lower != null):
-			armor_ok = _attach_custom_mesh_scene(armor_mesh, armor_mesh_lower, part.mesh_scene, part.mesh_scene_lower, armor_mesh_foot)
+			armor_ok = _attach_custom_mesh_scene(armor_mesh, armor_mesh_lower, part.mesh_scene, part.mesh_scene_lower, armor_mesh_foot, 1.0 / unit if part.use_authored_mesh else INV_WORLD_SCALE)
 			if armor_ok:
 				# Opt-in: armour that ships a FitCavity marker is sized to the frame it
 				# covers. Runs before hatch binding, which reads the fitted transforms.
@@ -589,8 +516,6 @@ func initialize_slot(slot_name: String, part: ArmorPart, apply_player_damage: bo
 		# pauldron here; armour that already ships one (tankmech) is left alone.
 		if slot_name == "arm_left" or slot_name == "arm_right":
 			_ensure_arm_pauldron(slot_name, armor_mesh)
-		if limb_scale_of(slot_name) != 1.0:
-			_size_limb(slot_name)
 
 		# Player-only: reflect the current combat damage cache in the visuals.
 		# Enemies (refresh_from_loadout) skip this — their damage lives in their
@@ -771,7 +696,7 @@ func _float_pauldron(armor_mesh: Node3D) -> void:
 	armor_mesh.add_child(pivot)
 	pod.reparent(pivot, false)
 	# The GLB root carries the container counter-scale; the pivot does not.
-	pod.scale = Vector3.ONE * INV_WORLD_SCALE
+	pod.scale = Vector3.ONE * MechaScaleSystem.INV_LIMB_WORLD_SCALE
 	pivot.setup(mecha)
 
 
@@ -945,7 +870,7 @@ func _normalize_mesh_orientation(node: Node3D) -> void:
 # Any failure (null scene, broken instance, no meshes) returns false so the
 # caller can fall back to the procedural builders — the mech never renders
 # an empty slot just because a .glb/.tscn is missing.
-func _attach_custom_mesh_scene(upper_container: Node3D, lower_container: Node3D, upper_scene: PackedScene, lower_scene: PackedScene, foot_container: Node3D = null) -> bool:
+func _attach_custom_mesh_scene(upper_container: Node3D, lower_container: Node3D, upper_scene: PackedScene, lower_scene: PackedScene, foot_container: Node3D = null, to_unit: float = INV_WORLD_SCALE) -> bool:
 	if upper_container == null:
 		return false
 	if upper_scene == null and lower_scene == null:
@@ -957,14 +882,14 @@ func _attach_custom_mesh_scene(upper_container: Node3D, lower_container: Node3D,
 		if upper_scene != null:
 			var up_inst := _try_safe_instantiate(upper_scene)
 			if up_inst != null:
-				up_inst.scale *= INV_WORLD_SCALE
+				up_inst.scale *= to_unit
 				_normalize_mesh_orientation(up_inst)
 				upper_container.add_child(up_inst)
 				_apply_realistic_fix_recursive(up_inst)
 				attached_any = true
 		var low_inst := _try_safe_instantiate(lower_scene)
 		if low_inst != null:
-			low_inst.scale *= INV_WORLD_SCALE
+			low_inst.scale *= to_unit
 			_normalize_mesh_orientation(low_inst)
 			lower_container.add_child(low_inst)
 			_apply_realistic_fix_recursive(low_inst)
@@ -978,7 +903,7 @@ func _attach_custom_mesh_scene(upper_container: Node3D, lower_container: Node3D,
 		var instance := _try_safe_instantiate(upper_scene)
 		if instance == null:
 			return false
-		instance.scale *= INV_WORLD_SCALE
+		instance.scale *= to_unit
 		_normalize_mesh_orientation(instance)
 		if lower_container != null:
 			var lower_nodes: Array[Node] = []
@@ -1002,7 +927,7 @@ func _attach_custom_mesh_scene(upper_container: Node3D, lower_container: Node3D,
 					if lnode is Node3D:
 						var ln3d := lnode as Node3D
 						# Compensate: instance root INV no longer affects it, so apply INV directly
-						ln3d.scale *= INV_WORLD_SCALE
+						ln3d.scale *= to_unit
 						_normalize_mesh_orientation(ln3d)
 					lower_container.add_child(lnode)
 					_apply_realistic_fix_recursive(lnode)
@@ -1011,7 +936,7 @@ func _attach_custom_mesh_scene(upper_container: Node3D, lower_container: Node3D,
 					instance.remove_child(fnode)
 					if fnode is Node3D:
 						var fn3d := fnode as Node3D
-						fn3d.scale *= INV_WORLD_SCALE
+						fn3d.scale *= to_unit
 						_normalize_mesh_orientation(fn3d)
 					foot_container.add_child(fnode)
 					_apply_realistic_fix_recursive(fnode)
@@ -1322,9 +1247,6 @@ func build_part_for_slot(equipped: Variant) -> ArmorPart:
 			part_obj.mesh_scene = authored.mesh_scene
 			part_obj.mesh_scene_lower = authored.mesh_scene_lower
 			part_obj.use_authored_mesh = authored.use_authored_mesh
-			part_obj.shoulder_half_span = authored.shoulder_half_span
-			part_obj.hip_half_span = authored.hip_half_span
-			part_obj.limb_scale = authored.limb_scale
 			part_obj.inner_frame_scene = authored.inner_frame_scene
 			part_obj.inner_frame_scene_lower = authored.inner_frame_scene_lower
 			part_obj.slot_id = authored.slot_id
@@ -1437,25 +1359,17 @@ func _apply_composed_rest() -> void:
 		[String(slot_frame_types.get("leg_left", "")), String(slot_frame_types.get("leg_right", ""))],
 		String(slot_frame_types.get("arm_left", "")),
 		String(slot_frame_types.get("arm_right", "")))
-	sockets = _with_armor_spans(sockets)
 	var rest := MechSocketLayout.compose_rest(sockets["body"], sockets["legs"], sockets["limb"])
 	if rest.is_empty():
 		return
 	var before := _rest_snapshot(mecha, rest)
 	FrameVariantResolver.apply_rest(mecha, {"rest": rest, "sockets": {"body": sockets["body"], "legs": sockets["legs"]}})
 	var body := mecha.get_node_or_null("Body") as Node3D
-	for side in ["left", "right"]:
-		FrameVariantResolver.set_arm_scale(mecha, side, limb_scale_of("arm_" + side))
 	if body != null:
 		FrameVariantResolver.apply_height_lift(mecha, body.position.y - FrameVariantResolver.STANDARD_BODY_Y)
 	# The leg unit model (pelvis and hip plates) is drawn under the LegUnit node while the legs are Heavy.
 	var unit_path := FrameVariantData.leg_unit_model_for([slot_frame_types.get("leg_left", ""), slot_frame_types.get("leg_right", "")])
 	_mount_leg_unit(mecha, unit_path)
-	# The pelvis model is built at the layout's hip height: lift it to the hips of longer legs.
-	var pelvis := mecha.get_node_or_null("LegUnit/LegUnitModel") as Node3D
-	if pelvis != null:
-		var hip_y: float = (sockets["legs"][MechSocketLayout.HIP_L] as Vector3).y
-		pelvis.position.y = hip_y - (FrameVariantData.LEG_UNIT_SOCKETS_STANDARD[MechSocketLayout.HIP_L] as Vector3).y
 	if _rest_snapshot(mecha, rest) == before:
 		return
 	var anim = mecha.get_node_or_null("MechaAnimation")
@@ -1609,7 +1523,7 @@ func _render_scrap_patch(slot: String) -> void:
 		if container == null:
 			container = Node3D.new()
 			container.name = "ScrapPatch"
-			container.scale = Vector3.ONE * WORLD_SCALE
+			container.scale = Vector3.ONE * (WORLD_SCALE if parent.name in ["Body", "Head"] else MechaScaleSystem.LIMB_WORLD_SCALE)
 			parent.add_child(container)
 		if not containers_used.has(container):
 			_free_patch_children(container)
@@ -1748,10 +1662,10 @@ func _get_slot_foot_parent_node(slot_name: String) -> Node3D:
 			return null
 		foot = Node3D.new()
 		foot.name = "FootLeft" if slot_name.to_lower() == "leg_left" else "FootRight"
-		# Ankle height in Shin-local space: the old ankle actuator sat at
+		# Ankle height in Shin-local space (the layout's 1.6135): the old ankle actuator sat at
 		# container-local -0.53 inside the WORLD_SCALE (1.68) container, so the
 		# pivot sits at -0.53 * WORLD_SCALE to keep world placement identical.
-		foot.position = Vector3(0, -0.77 * WORLD_SCALE, 0)
+		foot.position = Vector3(0, -0.7685 * MechaScaleSystem.LIMB_WORLD_SCALE, 0)
 		shin.add_child(foot)
 	return foot
 
@@ -3833,14 +3747,19 @@ func _ensure_arm_pauldron(slot_name: String, armor_mesh: Node3D) -> void:
 		return
 	var sign_x := -1.0 if slot_name == "arm_left" else 1.0
 	var side := "L" if sign_x < 0.0 else "R"
+	var pivot := FloatingPauldron.new()
+	pivot.name = "PauldronPivot"
+	armor_mesh.add_child(pivot)
 	var holder := Node3D.new()
 	holder.name = "Pauldron%s" % side
-	holder.scale = Vector3.ONE * INV_WORLD_SCALE
-	armor_mesh.add_child(holder)
+	holder.scale = Vector3.ONE * MechaScaleSystem.INV_LIMB_WORLD_SCALE
+	pivot.add_child(holder)
+	if get_parent() is Node3D:
+		pivot.setup(get_parent() as Node3D)
 	var mat := _get_shared_armor_mat(Color(0.28, 0.32, 0.38))
 	var parts := [
-		["pauldron_%s" % side, PAULDRON_SIZE, Vector3(sign_x * 0.85, 0.08, -0.05)],
-		["pauldron_skirt_%s" % side, PAULDRON_SKIRT_SIZE, Vector3(sign_x * 1.02, -0.30, 0.0)],
+		["pauldron_%s" % side, PAULDRON_SIZE, Vector3(sign_x * 0.50, 0.16, -0.05)],
+		["pauldron_skirt_%s" % side, PAULDRON_SKIRT_SIZE, Vector3(sign_x * 0.78, -0.26, 0.0)],
 	]
 	for entry in parts:
 		var mi := MeshInstance3D.new()

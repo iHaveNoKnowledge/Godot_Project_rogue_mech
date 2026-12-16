@@ -1,23 +1,42 @@
-# ADR 0008: The cockpit sets the torso's size; limbs are sized to it
+# ADR 0008: The cockpit sets the torso's size; the standard limbs are sized to it
 
-Status: Accepted (owner, 2026-12-16). Amends ADR 0007 for mechs wearing re-authored armour.
+Status: Accepted (owner, 2026-12-16). Replaces the numbers in ADR 0007. Its rule stays: one joint layout
+for every frame.
 
 ## Context
 A pilot has to fit in the cockpit, so its tub has one fixed size (about 1.35 m wide and 2.6 m deep in
 mecha-local metres). On ADR 0007's limb lengths the torso around it looked too big for the arms and legs.
-The owner decided that the cockpit is the base measure: it is never resized to fix proportions, the limbs are.
+The owner decided that the cockpit is the base measure and the limbs are sized to it, and that the new
+proportions are the standard for every mech, at scale 1.0: nobody multiplies a size factor.
 
 ## Decision
-- The cockpit tub, the body frame and the body armour keep their size.
-- `ArmorPart.limb_scale` (arm and leg armour) sizes a limb: frame, armour, joint spacing and the held
-  weapon together. Longer legs raise the hips, and the body stands on them.
-- `shoulder_half_span` and `hip_half_span` may go past ADR 0007's ranges to keep gaps around bigger limbs.
-- First users: WA-45 Bulwark and WA-38 Drover, limbs 1.25, shoulders 1.55, hips 0.95.
+The shared joint layout, in mecha-local metres:
+
+| Joint | Value |
+|---|---|
+| Waist and hips | y 3.751, hips x 0.95 |
+| Knee | 1.675 below the hip |
+| Ankle | 1.6135 below the knee (0.4625 above the ground) |
+| Body pivot | y 4.591 (body waist -0.84, unchanged) |
+| Shoulders | y 0.42 on the body, x 1.55 |
+| Elbow | 0.798 below the shoulder |
+| Fist | 0.90 below the elbow (Heavy 1.00) |
+
+- The cockpit tub, body frames and body armour keep their size.
+- Every frame uses these spans. A frame may only be wider, never narrower.
+- A model authored in metres on this layout is drawn 1:1.
+- Arm and leg containers have their own unit, `MechaScaleSystem.LIMB_WORLD_SCALE` (2.1 m per unit; the torso
+  keeps 1.68). It converts content authored in container units: procedural limbs and the frame GLBs.
+- All frames are drawn on their pivots. No frame type has a skinned model
+  (`FrameVariantData.skinned_model_by_frame_type` is empty). The innerframe model stays the hidden pose
+  source of the swings.
 
 ## Consequences
-- These mechs stand higher than the others (hips at 3.75 instead of 3.00). `rest_lift` and the collision
-  capsule follow; the same clip turns the joints by the same angles but takes longer strides.
-- Other armour and bare frames stay on ADR 0007's layout. Making 1.25 the layout for every frame is open:
-  it needs the Standard frame off its skinned model first (frame shapes spec 4.4 step 4).
-- Gameplay numbers (melee reach, move speed) are not changed by `limb_scale`.
-- Pinned by `test/unit/wanzer_armor_sets_verify`.
+- Every mech is 0.75 m taller at the hips. `TRUE_HEIGHT`, the scene capsule, the combat and hangar cameras
+  and the hangar stance moved with it. `rest_lift` is 0 for every frame again.
+- Run cadence: `natural_speed` grew with the legs (Standard 10.625), so the feet do not slide.
+- Until the Standard frame has its own model (frame shapes spec, step 5) it shows the procedural frame.
+- The skinned drawing paths in `AttackRigDisplay` have no user in the game now. They are kept, with their
+  tests registering a model themselves, until the Standard frame model lands.
+- Gameplay numbers (move speed, weapon and melee range) did not change.
+- Pinned by `frame_shapes_verify`, `mech_socket_layout_verify` and `wanzer_armor_sets_verify`.

@@ -123,7 +123,7 @@ func build_garage() -> void:
 	var key_spot := SpotLight3D.new()
 	key_spot.position = Vector3(4.5, 7.5, 6.0) * rs
 	hangar_env_node.add_child(key_spot)
-	key_spot.look_at(Vector3(0, 4.2, 0) * rs, Vector3.UP)
+	key_spot.look_at(Vector3(0, 4.9, 0) * rs, Vector3.UP)
 	key_spot.light_energy = 6.2
 	key_spot.spot_range = 25.0 * rs
 	key_spot.spot_angle = 50.0
@@ -135,7 +135,7 @@ func build_garage() -> void:
 	var fill_spot := SpotLight3D.new()
 	fill_spot.position = Vector3(-5.0, 6.0, 5.0) * rs
 	hangar_env_node.add_child(fill_spot)
-	fill_spot.look_at(Vector3(0, 3.696, 0) * rs, Vector3.UP)
+	fill_spot.look_at(Vector3(0, 4.4, 0) * rs, Vector3.UP)
 	fill_spot.light_energy = 3.8
 	fill_spot.spot_range = 22.0 * rs
 	fill_spot.spot_angle = 55.0
@@ -162,7 +162,7 @@ func build_garage() -> void:
 	var rim_spot := SpotLight3D.new()
 	rim_spot.position = Vector3(0.0, 4.8, -4.5) * rs
 	hangar_env_node.add_child(rim_spot)
-	rim_spot.look_at(Vector3(0, 3.696, 0) * rs, Vector3.UP)
+	rim_spot.look_at(Vector3(0, 4.4, 0) * rs, Vector3.UP)
 	rim_spot.light_energy = 4.2
 	rim_spot.spot_range = 18.0 * rs
 	rim_spot.spot_angle = 60.0

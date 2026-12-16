@@ -46,8 +46,8 @@ Layout constraints this shape meets (container units unless stated; hips at +-0.
 from frame_lib import SOLE_DROP_C, WRIST_DROP_C
 
 THICKNESS = 1.45
-SHOULDER_X = 1.30  # metres, as BODY_SOCKETS_HEAVY
-HIP_X = 0.80  # metres, as LEG_UNIT_SOCKETS_HEAVY: the widest stance
+SHOULDER_X = 1.55  # metres, as BODY_SOCKETS_HEAVY
+HIP_X = 0.95  # metres, as LEG_UNIT_SOCKETS_HEAVY
 HATCH_TRAVEL = 0.58  # container units, straight back (Godot +Z)
 SEAT_TRAVEL = 0.79  # container units, straight back, after the hatch
 OCTAGON = 0.586  # box chamfer that makes a regular octagon (joint housings)
@@ -249,7 +249,7 @@ SEAT_MEMBERS = [
 # --- Arm (left; the right is its mirror) ----------------------------------------------------------------------
 ARM_MEMBERS = [
     # Shoulder joint housing: an octagonal drum turning in the body's shoulder ring, a face plate outboard.
-    drum("arm_upper", "shoulder_drum", SHOULDER_X / 1.68 - MOUNT_END, -0.12, 0.0, 0.0, k(0.061)),
+    drum("arm_upper", "shoulder_drum", (SHOULDER_X - MOUNT_END * 1.68) / 2.1, -0.12, 0.0, 0.0, k(0.061)),
     drum("arm_upper", "shoulder_face", -0.12, -0.135, 0.0, 0.0, k(0.045)),
     # Two side rails (box sections) from under the drum to the elbow lugs, tapering 45 degrees at the foot.
     beam("arm_upper", "rail_outer", (-0.125, 0.0, -0.05), (-0.09, 0.0, -0.30), 0.022, k(0.041),
@@ -367,19 +367,19 @@ LEG_FEATURES += [
 
 # --- Leg unit (metres from the ground) ---------------------------------------------------------------------
 # A box-section pelvis beam between the hip bearings, hip axles out into the thighs' housings, a turntable the
-# body's slewing ring sits on (top at 3.125, the body ring's underside), gusset plates and waist dampers.
+# body's slewing ring sits on (top at 3.875, the body ring's underside), gusset plates and waist dampers.
 UNIT_MEMBERS = [
-    beam("leg_pelvis", "pelvis_beam", (-0.46, 0.0, 3.0), (0.46, 0.0, 3.0), k(0.068), k(0.10), chamfer=0.4),
-    beam("leg_pelvis", "hip_bearing", (-0.45, 0.0, 3.001), (-0.60, 0.0, 3.001), k(0.088), k(0.11), chamfer=0.45,
+    beam("leg_pelvis", "pelvis_beam", (-0.46, 0.0, 3.75), (0.46, 0.0, 3.75), k(0.068), k(0.10), chamfer=0.4),
+    beam("leg_pelvis", "hip_bearing", (-0.45, 0.0, 3.751), (-0.60, 0.0, 3.751), k(0.088), k(0.11), chamfer=0.45,
          mirror=True),
-    beam("leg_pelvis", "turntable", (0.0, 0.0, 3.08), (0.0, 0.0, 3.125), 0.26, 0.26, chamfer=OCTAGON),
-    beam("leg_pelvis", "waist_column", (0.0, 0.0, 3.0), (0.0, 0.0, 3.08), 0.17, 0.17, chamfer=OCTAGON),
+    beam("leg_pelvis", "turntable", (0.0, 0.0, 3.83), (0.0, 0.0, 3.875), 0.26, 0.26, chamfer=OCTAGON),
+    beam("leg_pelvis", "waist_column", (0.0, 0.0, 3.75), (0.0, 0.0, 3.83), 0.17, 0.17, chamfer=OCTAGON),
 ]
 UNIT_FEATURES = [
-    strut("leg_pelvis", "hip_axle", (-0.45, 0.0, 3.001), (-HIP_X, 0.0, 3.001), k(0.036), mirror=True),
-    xz_plate("leg_pelvis", "pelvis_gusset_front", 0.16, [(-0.42, 2.92), (0.42, 2.92), (0.24, 3.08), (-0.24, 3.08)], 0.022),
-    xz_plate("leg_pelvis", "pelvis_gusset_rear", -0.16, [(-0.42, 2.92), (0.42, 2.92), (0.24, 3.08), (-0.24, 3.08)], 0.022),
-    piston("leg_pelvis", "waist_damper", (-0.30, 0.20, 2.96), (-0.17, 0.20, 3.10), k(0.016), k(0.010), mirror=True),
+    strut("leg_pelvis", "hip_axle", (-0.45, 0.0, 3.751), (-HIP_X, 0.0, 3.751), k(0.036), mirror=True),
+    xz_plate("leg_pelvis", "pelvis_gusset_front", 0.16, [(-0.42, 3.67), (0.42, 3.67), (0.24, 3.83), (-0.24, 3.83)], 0.022),
+    xz_plate("leg_pelvis", "pelvis_gusset_rear", -0.16, [(-0.42, 3.67), (0.42, 3.67), (0.24, 3.83), (-0.24, 3.83)], 0.022),
+    piston("leg_pelvis", "waist_damper", (-0.30, 0.20, 3.71), (-0.17, 0.20, 3.85), k(0.016), k(0.010), mirror=True),
 ]
 
 RECIPE = {

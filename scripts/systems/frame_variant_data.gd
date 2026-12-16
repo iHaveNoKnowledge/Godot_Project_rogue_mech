@@ -32,58 +32,47 @@ const VALKYRION_ID := "valkyrion"
 ##   LEG_UNIT_SOCKETS_*: mecha-local (origin = ground under the leg unit)
 ## ---------------------------------------------------------------------------
 
-## Standard body. Heavy keeps it but with a wider shoulder span.
+## The torso is sized by the cockpit, the limbs are sized to the torso (ADR 0008).
 const BODY_SOCKETS_STANDARD := {
-	"Socket_Shoulder_L": Vector3(-1.1424, 0.42, 0),
-	"Socket_Shoulder_R": Vector3(1.1424, 0.42, 0),
+	"Socket_Shoulder_L": Vector3(-1.55, 0.42, 0),
+	"Socket_Shoulder_R": Vector3(1.55, 0.42, 0),
 	"Socket_Neck": Vector3(0, 0.536, -0.16),
 	"Socket_Waist": Vector3(0, -0.84, 0),
 }
 
-const BODY_SOCKETS_HEAVY := {
-	"Socket_Shoulder_L": Vector3(-1.30, 0.42, 0),
-	"Socket_Shoulder_R": Vector3(1.30, 0.42, 0),
-	"Socket_Neck": Vector3(0, 0.536, -0.16),
-	"Socket_Waist": Vector3(0, -0.84, 0),
-}
+## Every body shares the shoulder span (ADR 0008).
+const BODY_SOCKETS_HEAVY := BODY_SOCKETS_STANDARD
 
 const LEG_UNIT_SOCKETS_STANDARD := {
-	"Socket_Waist": Vector3(0, 3.001, 0),
-	"Socket_Hip_L": Vector3(-0.6384, 3.001, 0),
-	"Socket_Hip_R": Vector3(0.6384, 3.001, 0),
+	"Socket_Waist": Vector3(0, 3.751, 0),
+	"Socket_Hip_L": Vector3(-0.95, 3.751, 0),
+	"Socket_Hip_R": Vector3(0.95, 3.751, 0),
 }
 
-## Heavy legs: the widest stance (hips x 0.80, the top of the layout range) on the shared joint layout (ADR 0007):
-## hips and waist at the Standard height. The body clears the hip joints and the thighs by its own shape
-## (heavy_leg_unit.glb, heavy_body_frame.glb).
-const LEG_UNIT_SOCKETS_HEAVY := {
-	"Socket_Waist": Vector3(0, 3.001, 0),
-	"Socket_Hip_L": Vector3(-0.80, 3.001, 0),
-	"Socket_Hip_R": Vector3(0.80, 3.001, 0),
-}
+## Every leg unit shares the stance (ADR 0008); Heavy differs by thickness and shape.
+const LEG_UNIT_SOCKETS_HEAVY := LEG_UNIT_SOCKETS_STANDARD
 
 ## Joints inside the limb parts (elbow, knee, ankle). Every frame shares them (ADR 0007): frames differ in
 ## thickness and shape, never in limb length, so the same clips give the same pose on every frame.
 const LIMB_JOINTS_STANDARD := {
-	"ArmLeft/ForearmLeft": Vector3(0, -0.6384, 0),
-	"ArmRight/ForearmRight": Vector3(0, -0.6384, 0),
-	"LegLeft/ShinLeft": Vector3(0, -1.34, 0),
-	"LegRight/ShinRight": Vector3(0, -1.34, 0),
-	"LegLeft/ShinLeft/FootLeft": Vector3(0, -1.291, 0),
-	"LegRight/ShinRight/FootRight": Vector3(0, -1.291, 0),
+	"ArmLeft/ForearmLeft": Vector3(0, -0.798, 0),
+	"ArmRight/ForearmRight": Vector3(0, -0.798, 0),
+	"LegLeft/ShinLeft": Vector3(0, -1.675, 0),
+	"LegRight/ShinRight": Vector3(0, -1.675, 0),
+	"LegLeft/ShinLeft/FootLeft": Vector3(0, -1.6135, 0),
+	"LegRight/ShinRight/FootRight": Vector3(0, -1.6135, 0),
 }
 
 ## Skinned full-body model per catalog frame type (frame_catalog entries' "type" field). A mech whose
 ## every section uses a frame type listed here is drawn with that one skinned model instead of the
 ## per-slot pivot meshes (see MechaAnimation._sync_attack_visuals). Frame types without an entry keep
-## the pivot meshes until their own model is made.
-const SKINNED_MODEL_BY_FRAME_TYPE := {
-	"Standard Frame": "res://scenes/mecha/animations/innerframe_attack_clips.glb",
-}
+## the pivot meshes until their own model is made. Empty since ADR 0008: the Standard model's limbs do not
+## follow the joint layout. It stays the hidden pose source of the swings (AttackRigDisplay.show_clip).
+static var skinned_model_by_frame_type: Dictionary = {}
 
 
 static func skinned_model_for_frame_type(frame_type: String) -> String:
-	return String(SKINNED_MODEL_BY_FRAME_TYPE.get(frame_type, ""))
+	return String(skinned_model_by_frame_type.get(frame_type, ""))
 
 
 ## Thickness ladder (frame shapes design 4.2): how much thicker than Standard a frame type's members are,
@@ -236,8 +225,8 @@ static func sockets_for_frames(body_type: String, leg_types: Array, _arm_left_ty
 	}
 
 
-## The sockets on the shared joint layout (ADR 0007): each socket keeps its own x (the frame's width) and takes
-## y and z from `layout` (BODY_SOCKETS_STANDARD or LEG_UNIT_SOCKETS_STANDARD). Sockets the layout does not
+## The sockets on the shared joint layout (ADR 0007, 0008): each socket takes y and z from `layout`, and x too
+## unless the frame itself is wider. `layout` is (BODY_SOCKETS_STANDARD or LEG_UNIT_SOCKETS_STANDARD). Sockets the layout does not
 ## name are kept as they are.
 static func conform_to_layout(sockets: Dictionary, layout: Dictionary) -> Dictionary:
 	var out := {}
@@ -245,7 +234,7 @@ static func conform_to_layout(sockets: Dictionary, layout: Dictionary) -> Dictio
 		var p: Vector3 = sockets[k]
 		if layout.has(k):
 			var l: Vector3 = layout[k]
-			out[k] = Vector3(p.x, l.y, l.z)
+			out[k] = Vector3(signf(l.x) * maxf(absf(p.x), absf(l.x)), l.y, l.z)
 		else:
 			out[k] = p
 	return out
@@ -282,17 +271,17 @@ static func _variant_base(vid: String) -> Dictionary:
 		HEAVY_ID:
 			return _variant(HEAVY_ID, "Heavy Frame",
 				HEAVY_REST,
-				{"hand": Vector3(0, -0.80, 0), "shoulder": Vector3(0, 0.30, 0)},
-				{"natural_speed": 7.0, "bob_scale": 1.15, "lift_scale": 1.2},
-				{"spacing": 0.45, "ray_height": 2.6, "ray_length": 3.6},
-				{"capsule_h": 5.65, "capsule_r": 0.96, "head_collar": Vector3(0, 0.536, -0.16)})
+				{"hand": Vector3(0, -1.0, 0), "shoulder": Vector3(0, 0.375, 0)},
+				{"natural_speed": 8.75, "bob_scale": 1.15, "lift_scale": 1.2},
+				{"spacing": 0.5625, "ray_height": 3.25, "ray_length": 4.5},
+				{"capsule_h": 6.40, "capsule_r": 0.96, "head_collar": Vector3(0, 0.536, -0.16)})
 		VALKYRION_ID:
 			var vk := _variant(VALKYRION_ID, "Valkyrion Frame",
 				VALKYRION_REST,
-				{"hand": Vector3(0, -0.72, 0), "shoulder": Vector3(0, 0.25, 0)},
-				{"natural_speed": 8.5, "bob_scale": 1.0, "lift_scale": 1.0},
-				{"spacing": 0.38, "ray_height": 2.4, "ray_length": 3.3},
-				{"capsule_h": 5.06, "capsule_r": 0.96, "head_collar": Vector3(0, 0.536, -0.16)})
+				{"hand": Vector3(0, -0.90, 0), "shoulder": Vector3(0, 0.3125, 0)},
+				{"natural_speed": 10.625, "bob_scale": 1.0, "lift_scale": 1.0},
+				{"spacing": 0.475, "ray_height": 3.0, "ray_length": 4.125},
+				{"capsule_h": 5.81, "capsule_r": 0.96, "head_collar": Vector3(0, 0.536, -0.16)})
 			vk["family"] = "valkren"
 			vk["type"] = "valkyrion"
 			vk["rest_status"] = "placeholder"
@@ -301,10 +290,10 @@ static func _variant_base(vid: String) -> Dictionary:
 		_:
 			return _variant(STANDARD_ID, "Standard Frame",
 				STANDARD_REST,
-				{"hand": Vector3(0, -0.72, 0), "shoulder": Vector3(0, 0.25, 0)},
-				{"natural_speed": 8.5, "bob_scale": 1.0, "lift_scale": 1.0},
-				{"spacing": 0.38, "ray_height": 2.4, "ray_length": 3.3},
-				{"capsule_h": 5.06, "capsule_r": 0.96, "head_collar": Vector3(0, 0.536, -0.16)})
+				{"hand": Vector3(0, -0.90, 0), "shoulder": Vector3(0, 0.3125, 0)},
+				{"natural_speed": 10.625, "bob_scale": 1.0, "lift_scale": 1.0},
+				{"spacing": 0.475, "ray_height": 3.0, "ray_length": 4.125},
+				{"capsule_h": 5.81, "capsule_r": 0.96, "head_collar": Vector3(0, 0.536, -0.16)})
 
 
 ## SUPPLY multiplier for professional repair. Standard and unknown ids are 1.0.

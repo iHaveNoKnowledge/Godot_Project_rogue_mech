@@ -8,15 +8,6 @@ class_name ArmorPart
 ## This armour's mesh is authored on the game's joints and fitted to the frame, so it draws even
 ## while PartMeshManager.use_blender_models is off (that switch hides the old AI-cut sets).
 @export var use_authored_mesh: bool = false
-## Joint span this armour is shaped for, metres from the centre line (0 = keep the frame's own).
-## Body armour sets the shoulders, leg armour the hips, so bulky plates do not close the gaps
-## between arms, torso and legs.
-@export var shoulder_half_span: float = 0.0
-@export var hip_half_span: float = 0.0
-## Size of the limb this armour is made for, against the shared joint layout (arm and leg armour only).
-## The cockpit fixes the torso's size, so limbs are sized to it, never the other way round (ADR 0008).
-## Scales the limb's frame, armour, joint spacing and held weapon together; legs also raise the hips.
-@export_range(0.8, 1.5) var limb_scale: float = 1.0
 @export var inner_frame_scene: PackedScene
 @export var inner_frame_scene_lower: PackedScene
 @export var max_hp: float = 100.0

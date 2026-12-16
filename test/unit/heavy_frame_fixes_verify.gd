@@ -5,7 +5,7 @@ extends Node
 ##     and the Standard procedural arm still builds the same hand.
 ##  3. A swing never hides a pivot-drawn mech: sockets and frame meshes stay, the skinned rig stays
 ##     hidden and the arm pivot carries the clip pose.
-##  4. Pelvis (Leg Unit): waist and hip sockets on the shared joint layout (3.001, ADR 0007), the hips on its
+##  4. Pelvis (Leg Unit): waist and hip sockets on the shared joint layout (3.751, ADR 0007), the hips on its
 ##     flanks (x 0.80); the torso clears the hip joints by its own shape. When the legs turn away from the
 ##     body, the pelvis turns with them and the hips stay on its sockets.
 
@@ -53,11 +53,11 @@ func _ready() -> void:
 	# 4. Pelvis sockets.
 	var waist := mecha.get_node("LegUnit/Socket_Waist") as Node3D
 	var hip_l := mecha.get_node("LegUnit/Socket_Hip_L") as Node3D
-	_check(absf(waist.position.y - 3.001) < 0.005 and absf(hip_l.position.y - 3.001) < 0.005 and absf(hip_l.position.x + 0.80) < 0.005,
+	_check(absf(waist.position.y - 3.751) < 0.005 and absf(hip_l.position.y - 3.751) < 0.005 and absf(hip_l.position.x + 0.95) < 0.005,
 		"pelvis: waist socket (%.3f) and hips on its flanks (%.3f, x %.2f) at the shared height" % [waist.position.y, hip_l.position.y, hip_l.position.x])
 	# The rest height comes from the waist socket; standing, the grounding lowers the whole pelvis from it.
-	_check(absf((mecha.get_node("MechaAnimation").get("_original_body_pos") as Vector3).y - 3.841) < 0.005,
-		"the body's rest rides the waist socket (3.841)")
+	_check(absf((mecha.get_node("MechaAnimation").get("_original_body_pos") as Vector3).y - 4.591) < 0.005,
+		"the body's rest rides the waist socket (4.591)")
 	# The torso's lowest geometry over the hip joints (mech-local) clears the hip joints' tops (hip height +
 	# 0.2 ball radius). On the shared layout the body sits just above the hips, so this is measured on the
 	# torso's vertices within HIP_REACH of a hip joint (not its bounding box, and not the hatch hanging open in

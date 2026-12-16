@@ -117,8 +117,8 @@ func _test_standard_parity(scene: PackedScene) -> void:
 	_check(FrameVariantResolver.shoulder_mount_local_for(mech).is_equal_approx(WeaponVisualFactory.SHOULDER_ARM_POS), "standard shoulder mount == SHOULDER_ARM_POS")
 	# FootIK / locomotion / collar defaults reproduce production constants.
 	var fk = mech.get_node_or_null("FootIKSystem")
-	_check(fk != null and absf(float(fk.get("foot_spacing_x")) - 0.38) < 0.0001 and absf(float(fk.get("ray_height")) - 2.4) < 0.0001 and absf(float(fk.get("ray_length")) - 3.3) < 0.0001, "standard footik == 0.38/2.4/3.3")
-	_check(absf(FrameVariantResolver.natural_speed_for(mech) - MechaClipRetarget.NATURAL_SPEED) < 0.0001, "standard natural_speed == 8.5")
+	_check(fk != null and absf(float(fk.get("foot_spacing_x")) - 0.475) < 0.0001 and absf(float(fk.get("ray_height")) - 3.0) < 0.0001 and absf(float(fk.get("ray_length")) - 4.125) < 0.0001, "standard footik == 0.475/3.0/4.125")
+	_check(absf(FrameVariantResolver.natural_speed_for(mech) - MechaClipRetarget.NATURAL_SPEED) < 0.0001, "standard natural_speed == 10.625")
 	_check(FrameVariantResolver.head_collar_for(mech).is_equal_approx(MechaRig.HEAD_COLLAR_LOCAL), "standard collar == HEAD_COLLAR_LOCAL")
 	_check(absf(FrameVariantResolver.lift_scale_for(mech) - 1.0) < 0.0001, "standard lift_scale == 1.0")
 	# Hangar derivation reproduces the hardcoded table exactly.
@@ -155,16 +155,16 @@ func _test_heavy(scene: PackedScene) -> void:
 	var js := _joints(std_m)
 	var jh := _joints(hvy_m)
 	# Rest differs per data.
-	_check(absf((jh["arm_left"] as Node3D).position.x + 1.30) < 0.0001, "heavy shoulders wider (-1.30)")
-	_check(absf((jh["leg_left"] as Node3D).position.y - 3.001) < 0.0001 and absf((jh["leg_left"] as Node3D).position.x + 0.80) < 0.0001,
-		"heavy hips at the shared height on the widest stance (-0.80, 3.001)")
+	_check(absf((jh["arm_left"] as Node3D).position.x + 1.55) < 0.0001, "heavy shoulders on the shared span (-1.55)")
+	_check(absf((jh["leg_left"] as Node3D).position.y - 3.751) < 0.0001 and absf((jh["leg_left"] as Node3D).position.x + 0.95) < 0.0001,
+		"heavy hips at the shared height on the shared stance (-0.95, 3.751)")
 	# Same JSON clip -> identical rotations on every joint, own bases.
 	var clip: MechaJsonClip = MechaJsonClip.load_file(JSON_CLIP)
 	_check(clip.is_loaded(), "sprint JSON clip loads")
 	var w := WeaponPart.new()
 	var ms = WeaponVisualFactory.mount_hand(std_m, "left", w, "HeavyStd")
 	var mh = WeaponVisualFactory.mount_hand(hvy_m, "left", w, "HeavyHvy")
-	_check((mh as Node3D).position.is_equal_approx(Vector3(0, -0.80, 0)), "heavy hand mount local == variant offset")
+	_check((mh as Node3D).position.is_equal_approx(Vector3(0, -1.0, 0)), "heavy hand mount local == variant offset")
 	for f in [0, 15, 30, 43]:
 		clip.cursor = float(f)
 		clip.apply_to_joints(js, _bases(js))
@@ -178,7 +178,7 @@ func _test_heavy(scene: PackedScene) -> void:
 	_check(not (ms as Node3D).global_position.is_equal_approx((mh as Node3D).global_position), "heavy mount world follows variant pivot")
 	# FootIK + collision resolved per variant; shape edit does not leak.
 	var fk = hvy_m.get_node_or_null("FootIKSystem")
-	_check(fk != null and absf(float(fk.get("foot_spacing_x")) - 0.45) < 0.0001, "heavy footik spacing 0.45")
+	_check(fk != null and absf(float(fk.get("foot_spacing_x")) - 0.5625) < 0.0001, "heavy footik spacing 0.5625")
 	var col_s := std_m.get_node_or_null("CollisionShape3D") as CollisionShape3D
 	var col_h := hvy_m.get_node_or_null("CollisionShape3D") as CollisionShape3D
 	# apply_variant on an in-tree mech does not refit the capsule (production applies the variant before
@@ -190,7 +190,7 @@ func _test_heavy(scene: PackedScene) -> void:
 	_check(absf((col_h.shape as CapsuleShape3D).height - float(hm["height"])) < 0.05 and absf((col_h.shape as CapsuleShape3D).radius - float(hm["radius"])) < 0.05, "heavy capsule matches its fitted mesh")
 	_check(absf((col_s.shape as CapsuleShape3D).height - float(sm["height"])) < 0.05, "standard capsule matches its fitted mesh")
 	_check(absf((col_h.shape as CapsuleShape3D).height - (col_s.shape as CapsuleShape3D).height) < 0.1, "heavy capsule stands as tall as standard (shared height)")
-	_check(absf(FrameVariantResolver.natural_speed_for(hvy_m) - 7.0) < 0.0001, "heavy natural_speed 7.0")
+	_check(absf(FrameVariantResolver.natural_speed_for(hvy_m) - 8.75) < 0.0001, "heavy natural_speed 8.75")
 	std_m.queue_free()
 	hvy_m.queue_free()
 	await get_tree().process_frame
@@ -213,10 +213,10 @@ func _test_lifecycle(scene: PackedScene) -> void:
 	var s_hip_x: float = (std_m.get_node_or_null("LegLeft") as Node3D).position.x
 	var h_hip_x: float = (hvy_m.get_node_or_null("LegLeft") as Node3D).position.x
 	print("VARIANT lifecycle std arm=%.4f leg=%.4f | hvy arm=%.4f leg=%.4f" % [s_arm, s_leg, h_arm, h_leg])
-	_check(absf(h_arm + 1.30) < 0.001, "heavy shoulder rest intact after 90 live frames")
-	_check(absf(h_leg - s_leg) < 0.06 and absf((h_hip_x - s_hip_x) + 0.0816) < 0.02,
-		"heavy hip keeps its wider stance at the shared height (no pullback to standard)")
-	_check(absf(h_arm - (s_arm - 0.1576)) < 0.02, "heavy arm keeps width differential under live drivers")
+	_check(absf(h_arm + 1.55) < 0.001, "heavy shoulder rest intact after 90 live frames")
+	_check(absf(h_leg - s_leg) < 0.06 and absf(h_hip_x - s_hip_x) < 0.02,
+		"heavy hip keeps the shared stance and height")
+	_check(absf(h_arm - s_arm) < 0.02, "heavy and standard shoulders stay on the shared span under live drivers")
 	# Drivers actually ran (not a frozen null test): idle posture rotates limbs.
 	var moved := ((hvy_m.get_node_or_null("ArmLeft") as Node3D).rotation as Vector3).length() > 0.01
 	_check(moved, "live drivers posed the variant (rotations active, positions stable)")

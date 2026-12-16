@@ -101,12 +101,12 @@ func _ready() -> void:
 	_check(mecha.get_node_or_null("Body/FrameMesh/CockpitTub/tub_shell") != null, "the cockpit tub holds the Heavy shell")
 	var unit := mecha.get_node_or_null("LegUnit/LegUnitModel")
 	_check(unit != null and unit.find_child("leg_pelvis", true, false) != null, "Heavy legs draw the leg unit (pelvis)")
-	_check(absf((mecha.get_node("Body") as Node3D).position.y - 3.841) < 0.005, "Heavy body and legs stand at the shared 3.841")
+	_check(absf((mecha.get_node("Body") as Node3D).position.y - 4.591) < 0.005, "Heavy body and legs stand at the shared 4.591")
 
 	_dress(pmm, "frame_body_01", "frame_leg_left_01", "frame_arm_left_01", "frame_arm_right_01")
 	await get_tree().process_frame
 	_check(mecha.get_node_or_null("LegUnit/LegUnitModel") == null, "Standard legs remove the leg unit model")
-	_check(absf((mecha.get_node("Body") as Node3D).position.y - 3.841) < 0.005, "back to Standard height")
+	_check(absf((mecha.get_node("Body") as Node3D).position.y - 4.591) < 0.005, "back to Standard height")
 
 	print("IN_GAME SUMMARY: %d checks, %d failures" % [_checks, _fails])
 	get_tree().quit(0 if _fails == 0 else 1)

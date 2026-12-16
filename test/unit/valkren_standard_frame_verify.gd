@@ -4,10 +4,10 @@ extends Node
 ## Pins the audited (2026-10-03, headless world measurements, mech at origin)
 ## standard-frame contract so future armor/frame work cannot silently regress it:
 ##
-##  1. 5M SCALE: overall procedural frame height in [6.3, 7.0] m, i.e. inside
-##     the ~6.6 m Blender silhouette target band [6.2, 7.0] (measured rest 6.64 m:
+##  1. 5M SCALE: overall procedural frame height in [7.3, 8.1] m (ADR 0008), i.e. inside
+##     the target band [7.2, 8.1] around TRUE_HEIGHT at ROOT_SCALE (before ADR 0008 6.64 m:
 ##     foot roller 0.16 m -> CH_RollBar 6.64 m, matching the 6.643 m reference).
-##     Tank mech proportions: shoulder span 2.8..3.5 m, pauldrons burrow at
+##     Tank mech proportions: shoulder span 4.0..4.6 m, pauldrons burrow at
 ##     most 0.30 m and stay L/R mirrored and level.
 ##  3. PILOT FIT: the seated CockpitPilot mannequin renders at true human scale
 ##     (height 1.0..1.5 m, NOT the 2.09 m double-scaled bug), fits inside the
@@ -138,8 +138,8 @@ func _test_5m_scale(mecha: Node3D, pmm: Node) -> void:
 	var box := _global_aabb(all)
 	var h: float = box.size.y
 	print("STD-FRAME height minY=%.3f maxY=%.3f h=%.3f" % [box.position.y, box.position.y + box.size.y, h])
-	_check(h >= 6.3 and h <= 7.0, "frame height in procedural band [6.3, 7.0] (got %.3f)" % h)
-	_check(h >= 6.2 and h <= 7.0, "frame height inside 6.6m target band [6.2, 7.0] (got %.3f)" % h)
+	_check(h >= 7.3 and h <= 8.1, "frame height in procedural band [7.3, 8.1] (got %.3f)" % h)
+	_check(h >= 7.2 and h <= 8.1, "frame height inside target band [7.2, 8.1] (got %.3f)" % h)
 	# This test builds mecha_base at ROOT_SCALE; TRUE_HEIGHT is the game-scale (1.0) height.
 	_check(absf(h - MechaScaleSystem.TRUE_HEIGHT * MechaScaleSystem.ROOT_SCALE) < 0.45, "frame height matches TRUE_HEIGHT at ROOT_SCALE (const %.2f x %.3f)" % [MechaScaleSystem.TRUE_HEIGHT, MechaScaleSystem.ROOT_SCALE])
 	# Feet near ground, head on top.
@@ -156,7 +156,7 @@ func _test_shoulder_fit(mecha: Node3D, pmm: Node) -> void:
 		return
 	var span: float = aL.global_position.distance_to(aR.global_position)
 	print("STD-FRAME shoulder span=%.3f L=%s R=%s" % [span, str(aL.global_position), str(aR.global_position)])
-	_check(span > 2.8 and span < 3.5, "shoulder span in [2.8, 3.5] (got %.3f)" % span)
+	_check(span > 4.0 and span < 4.6, "shoulder span in [4.0, 4.6] (got %.3f)" % span)
 	_check(absf(aL.global_position.y - aR.global_position.y) < 0.15, "shoulders level L/R")
 	# Outer ARMOR shell (not the frame joint hardware: clavicle axle, shoulder
 	# socket and trapezius beams legitimately reach the pivots to drive them)
@@ -256,12 +256,12 @@ func _test_hip_leg(mecha: Node3D) -> void:
 		return
 	var hip_w: float = hL.global_position.distance_to(hR.global_position)
 	print("STD-FRAME hip span=%.3f" % hip_w)
-	_check(hip_w > 1.44 and hip_w < 2.16, "hip span in [1.44, 2.16] (got %.3f)" % hip_w)
+	_check(hip_w > 2.3 and hip_w < 2.9, "hip span in [2.3, 2.9] (got %.3f)" % hip_w)
 	_check(absf(absf(hL.global_position.x) - absf(hR.global_position.x)) < 0.05, "hips mirrored L/R")
 	if kL != null:
 		_check(kL.global_position.y < hL.global_position.y, "knee below hip")
 		var thigh: float = hL.global_position.distance_to(kL.global_position)
-		_check(thigh > 1.44 and thigh < 2.16, "thigh length in [1.44, 2.16] (got %.3f)" % thigh)
+		_check(thigh > 2.0 and thigh < 2.6, "thigh length in [2.0, 2.6] (got %.3f)" % thigh)
 
 
 # --- 5. animation systems intact ---------------------------------------------

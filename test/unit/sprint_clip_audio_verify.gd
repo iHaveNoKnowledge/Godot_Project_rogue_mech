@@ -90,7 +90,7 @@ func _ready() -> void:
 	var joints := _mock_joints()
 	var before: float = (joints["leg_left"] as Node3D).rotation.x
 	for i in range(30):
-		retarget.advance_and_apply(1.0 / 30.0, joints, 3.841)
+		retarget.advance_and_apply(1.0 / 30.0, joints, 4.591)
 	_check(absf((joints["leg_left"] as Node3D).rotation.x - before) > deg_to_rad(3.0), "JSON clip drives leg pivots")
 	var ev: Array = retarget.poll_step_events()
 	_check(ev.all(func(v): return v is bool), "retarget step events are side bools")
@@ -119,8 +119,8 @@ func _mock_joints() -> Dictionary:
 		var n := Node3D.new()
 		add_child(n)
 		joints[key] = n
-	joints["original_body_pos"] = Vector3(0, 3.841, 0)
-	joints["original_head_pos"] = Vector3(0, 4.377, -0.16)
-	joints["original_leg_left_pos"] = Vector3(-0.6384, 3.001, 0)
-	joints["original_leg_right_pos"] = Vector3(0.6384, 3.001, 0)
+	joints["original_body_pos"] = Vector3(0, 4.591, 0)
+	joints["original_head_pos"] = Vector3(0, 5.127, -0.16)
+	joints["original_leg_left_pos"] = Vector3(-0.95, 3.751, 0)
+	joints["original_leg_right_pos"] = Vector3(0.95, 3.751, 0)
 	return joints

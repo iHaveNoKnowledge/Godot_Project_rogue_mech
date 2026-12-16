@@ -17,6 +17,8 @@ import recipes  # noqa: E402
 from armor_kit import MATS  # noqa: E402
 
 PARTS_DIR = os.path.join(HERE, "..", "..", "scenes", "mecha", "parts")
+# recipes.py draws the limbs at 0.8 of their size; files are written in true metres (ADR 0008).
+LIMB_DRAWN_AT = 0.8
 SUFFIX = {"bulwark": "_001", "drover": ""}
 PALETTE = {  # linear-ish sRGB triples: main camo x3, secondary paint, ochre
     "bulwark": [(0.235, 0.265, 0.165), (0.40, 0.425, 0.345), (0.62, 0.60, 0.50), (0.17, 0.19, 0.135), (0.50, 0.35, 0.13)],
@@ -249,6 +251,10 @@ def build(v, do_bake, out_dir):
                 c = {"paint": PALETTE[v][0], "paint2": PALETTE[v][3], "ochre": PALETTE[v][4]}.get(name) or FIXED[name][0]
                 b.inputs["Base Color"].default_value = lin(c)
                 nt.links.new(b.outputs[0], o_.inputs[0])
+        if slot.startswith(("arm", "leg")):
+            for o in objs:
+                for vert in o.data.vertices:
+                    vert.co /= LIMB_DRAWN_AT
         slots = [slot] if slot != "leg_left" else ["leg_left", "leg_right"]
         for s in slots:
             d = os.path.join(out_dir, s)

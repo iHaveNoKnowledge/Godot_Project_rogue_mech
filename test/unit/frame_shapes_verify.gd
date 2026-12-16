@@ -41,16 +41,16 @@ const MODELS := [
 const SUFFIXES := ["01", "02", "03", "04", "vagrant"]
 ## The shared joint layout (mecha-local metres): pivot heights, and limb joints below their parent.
 const LAYOUT_Y := {
-	"Body": 3.841,
-	"ArmLeft": 4.261, "ArmRight": 4.261,
-	"ArmLeft/ForearmLeft": -0.6384, "ArmRight/ForearmRight": -0.6384,
-	"LegLeft": 3.001, "LegRight": 3.001,
-	"LegLeft/ShinLeft": -1.34, "LegRight/ShinRight": -1.34,
-	"LegLeft/ShinLeft/FootLeft": -1.291, "LegRight/ShinRight/FootRight": -1.291,
+	"Body": 4.591,
+	"ArmLeft": 5.011, "ArmRight": 5.011,
+	"ArmLeft/ForearmLeft": -0.798, "ArmRight/ForearmRight": -0.798,
+	"LegLeft": 3.751, "LegRight": 3.751,
+	"LegLeft/ShinLeft": -1.675, "LegRight/ShinRight": -1.675,
+	"LegLeft/ShinLeft/FootLeft": -1.6135, "LegRight/ShinRight/FootRight": -1.6135,
 }
 const BUDGET := {"body": 4000, "arm": 2000, "leg": 2500, "leg_unit": 1500}
-const ELBOW_DROP_C := 0.6384 / MechaScaleSystem.WORLD_SCALE
-const KNEE_DROP_C := 1.34 / MechaScaleSystem.WORLD_SCALE
+const ELBOW_DROP_C := 0.798 / MechaScaleSystem.LIMB_WORLD_SCALE
+const KNEE_DROP_C := 1.675 / MechaScaleSystem.LIMB_WORLD_SCALE
 const BAND_C := 0.05  # half-height of the mid-segment slice, container units
 const SHOULDER_BAND := 0.10  # half-height of the shoulder slice, metres
 ## The body model's parts in Body/FrameMesh: FrontCowl is the closed chest plate of a front-opening model, CockpitSeat

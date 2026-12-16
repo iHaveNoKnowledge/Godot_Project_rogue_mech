@@ -18,10 +18,10 @@ model id M it writes:
                       hatch_door mesh and any other hatch meshes), optional CockpitSeat (an empty
                       holding the seat_frame mesh; Godot seats the pilot at its origin), optional
                       WaistCore, Socket_Shoulder_L/R, Socket_Neck, Socket_Waist
-    M_arm_left.glb    container units (metres / 1.68): arm_upper_L with its origin at the
+    M_arm_left.glb    container units (metres / 2.1): arm_upper_L with its origin at the
     M_arm_right.glb   shoulder, arm_forearm_L with its origin at the elbow; _R mirrors _L
     M_leg_unit.glb    metres, origin on the ground: the pelvis pieces, Socket_Waist, Socket_Hip_L/R
-    M_legs.glb        container units, both legs: leg_thigh_L/R at the hip, leg_shin_L/R at the
+    M_legs.glb        limb container units, both legs: leg_thigh_L/R at the hip, leg_shin_L/R at the
                       knee, leg_foot_L/R at the ankle
 
 Recipe: tools/frames/recipes/<id>.py defines RECIPE, data the library interprets:
@@ -263,12 +263,12 @@ def _assemble(model_id: str) -> dict:
     left = {}  # (kind, piece) -> the left piece the right one mirrors
     for side in ("L", "R"):
         shoulder = body_s["Socket_Shoulder_" + side]
-        rig_sh = lib.add_empty("RIG_shoulder_" + side, lib.gd(*shoulder), lib.WORLD_SCALE, rig_body)
+        rig_sh = lib.add_empty("RIG_shoulder_" + side, lib.gd(*shoulder), lib.LIMB_WORLD_SCALE, rig_body)
         rig_el = lib.add_empty("RIG_elbow_" + side, lib.gd(0.0, -lib.ELBOW_DROP_C, 0.0), parent=rig_sh)
         sh_world = body_pivot + shoulder
         arm_rigs = {"shoulder": (rig_sh, sh_world), "elbow": (rig_el, sh_world + down(lay["elbow_drop"]))}
         hip = unit_s["Socket_Hip_" + side]
-        rig_hip = lib.add_empty("RIG_hip_" + side, lib.gd(*hip), lib.WORLD_SCALE, rig_unit)
+        rig_hip = lib.add_empty("RIG_hip_" + side, lib.gd(*hip), lib.LIMB_WORLD_SCALE, rig_unit)
         rig_knee = lib.add_empty("RIG_knee_" + side, lib.gd(0.0, -lib.KNEE_DROP_C, 0.0), parent=rig_hip)
         rig_ankle = lib.add_empty("RIG_ankle_" + side, lib.gd(0.0, -lib.ANKLE_DROP_C, 0.0), parent=rig_knee)
         knee_world = hip + down(lay["knee_drop"])

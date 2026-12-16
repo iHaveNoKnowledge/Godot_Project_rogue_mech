@@ -65,7 +65,7 @@ static func apply_rest(mecha: Node3D, v: Dictionary) -> void:
 ## Meta key: how far the composed body rest lifts the mech above the Standard body height (metres).
 const LIFT_KEY := "rest_lift"
 const BASE_CAPSULE_KEY := "capsule_base_height"
-const STANDARD_BODY_Y := 3.841
+const STANDARD_BODY_Y := 4.591
 
 
 ## The mech stands `lift` metres above the Standard height (ADR 0006: the legs set the height). The
@@ -130,51 +130,6 @@ static func shoulder_mount_local_for(mecha: Node) -> Vector3:
 	return get_variant_for(mecha).get("mounts", {}).get("shoulder", WeaponVisualFactory.SHOULDER_ARM_POS)
 
 
-## Arm size (ArmorPart.limb_scale, ADR 0008) as a meta on the mech, so weapon mounts built at any time
-## sit in the fist of the arm as it is drawn.
-const ARM_SCALE_KEY := "arm_scale_"
-const MOUNT_SCALE_KEY := "limb_scale_applied"
-
-
-static func arm_scale_for(mecha: Node, side: String) -> float:
-	if mecha == null:
-		return 1.0
-	return float(mecha.get_meta(ARM_SCALE_KEY + side, 1.0))
-
-
-## Records the arm's size and re-seats the mounts already on that arm.
-static func set_arm_scale(mecha: Node3D, side: String, k: float) -> void:
-	if k == arm_scale_for(mecha, side):
-		return
-	mecha.set_meta(ARM_SCALE_KEY + side, k)
-	var cap := side.capitalize()
-	for path in ["Arm" + cap, "Arm%s/Forearm%s" % [cap, cap]]:
-		var joint := mecha.get_node_or_null(path)
-		if joint == null:
-			continue
-		for child in joint.get_children():
-			if child is Node3D and child.has_meta(MOUNT_SCALE_KEY):
-				var mount := child as Node3D
-				var ratio := k / float(mount.get_meta(MOUNT_SCALE_KEY))
-				if mount.has_meta("_skin_authored"):
-					# Riding the skinned model: its pivot seat is the stored one (AttackRigDisplay.release_mounts).
-					var seat: Transform3D = mount.get_meta("_skin_authored")
-					mount.set_meta("_skin_authored", Transform3D(seat.basis * ratio, seat.origin * ratio))
-				else:
-					mount.position *= ratio
-					mount.scale *= ratio
-				mount.set_meta(MOUNT_SCALE_KEY, k)
-
-
-## Seats a freshly placed arm mount (authored for arm size 1) on this mech's arm. The weapon grows with
-## the hand, so grips keep their fit.
-static func seat_arm_mount(mecha: Node3D, side: String, mount: Node3D) -> void:
-	var k := arm_scale_for(mecha, side)
-	mount.position *= k
-	mount.scale = Vector3.ONE * k
-	mount.set_meta(MOUNT_SCALE_KEY, k)
-
-
 static func natural_speed_for(mecha: Node) -> float:
 	return float(get_variant_for(mecha).get("locomotion", {}).get("natural_speed", MechaClipRetarget.NATURAL_SPEED))
 
@@ -205,13 +160,13 @@ static func hangar_pose_for(vid: String) -> Dictionary:
 ## Muzzle-fallback geometry (weapon_manager INF paths: no visual mounted).
 ## The Standard design points are preserved exactly:
 ## - shoulder fallback == arm rest + shoulder mount local
-##   ((-1.1424, 4.261, 0) + (0, 0.25, 0) == SHOULDER_LEFT_POS).
+##   ((-1.55, 5.011, 0) + (0, 0.3125, 0) == SHOULDER_LEFT_POS).
 ## - hand fallback keeps the Standard ratios to the rest table
-##   (x = 0.5690 * |armX| -> 0.65; y = 0.46651 * legY -> 1.4; z = -1.1).
+##   (x = 0.5690 * |armX| -> 0.88; y = 0.46651 * legY -> 1.75; z = -1.1).
 ## Values are mecha-local (pre-root-scale), matching the fallback usage
 ## (mecha.global_position + global_basis * offset).
-const HAND_FB_XRATIO := 0.65 / 1.1424
-const HAND_FB_YRATIO := 1.4 / 3.001
+const HAND_FB_XRATIO := 0.65 / 1.1424  # unchanged ratio to the shoulder span
+const HAND_FB_YRATIO := 1.4 / 3.001  # unchanged ratio to the hip height
 const HAND_FB_Z := -1.1
 
 
@@ -233,13 +188,13 @@ static func shoulder_fallback_for(mecha: Node, side: String) -> Vector3:
 
 ## Melee effective reach (arm + weapon extension at thrust peak).
 ## MELEE_BASE_REACH (1.6) already abstracts the Standard arm (shoulder to
-## grip: |forearm.y| + |hand mount.y| = 0.6384 + 0.72 = MELEE_STD_ARM);
+## grip: |forearm.y| + |hand mount.y| = 0.798 + 0.90 = MELEE_STD_ARM);
 ## only the ARM delta varies per frame (blades/weapons are shared), scaled
 ## by live root scale. Standard delta is exactly 0. NOT a blind multiplier:
 ## reach grows only by measured extra arm length, and the lunge shrinks by
 ## the same amount so range_distance == lunge + reach is preserved.
 const MELEE_BASE_REACH := 1.6
-const MELEE_STD_ARM := 1.3584
+const MELEE_STD_ARM := 1.698
 
 
 static func melee_hit_reach_for(mecha: Node) -> float:

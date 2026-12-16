@@ -20,7 +20,6 @@ const EXPECTED := {
 }
 const SHOULDER_SPAN := 1.55
 const HIP_SPAN := 0.95
-const LIMB_SCALE := 1.25
 const FIXED_SHELL := ["BodySideL", "BodySideR", "BodyTop", "BodyWaist", "HatchFront"]
 
 var _checks := 0
@@ -94,22 +93,23 @@ func _check_on_mech(suffix: String) -> void:
 	_check(is_equal_approx(absf(mecha.get_node("LegRight").position.x), HIP_SPAN), "set '%s' hips at 0.95" % suffix)
 	_check(pmm.skinned_sections().is_empty(), "set '%s' draws on the pivot frames" % suffix)
 	for leg in ["LegLeft/ArmorMesh", "LegLeft/ShinLeft/ArmorMesh"]:
-		_check(_half_width(mecha.get_node(leg)) * LIMB_SCALE <= HIP_SPAN - 0.3, "set '%s' %s leaves a gap between the legs" % [suffix, leg])
+		_check(_half_width(mecha.get_node(leg)) <= HIP_SPAN - 0.3, "set '%s' %s leaves a gap between the legs" % [suffix, leg])
 	var torso_half := maxf(_half_width(mecha.get_node("Body/ArmorMesh/").find_child("BodySideL", true, false)), 0.0)
-	_check(SHOULDER_SPAN - 0.31 * LIMB_SCALE - torso_half >= 0.1, "set '%s' upper arm clears the torso" % suffix)
-	# ADR 0008: the limbs are sized up round a torso that keeps its size.
-	_check(is_equal_approx(mecha.get_node("ArmLeft/ForearmLeft").position.y, -0.6384 * LIMB_SCALE), "set '%s' elbow spacing" % suffix)
-	_check(is_equal_approx(mecha.get_node("LegLeft/ShinLeft").position.y, -1.34 * LIMB_SCALE), "set '%s' knee spacing" % suffix)
-	_check(is_equal_approx(mecha.get_node("LegUnit/Socket_Waist").position.y, 3.001 * LIMB_SCALE), "set '%s' the legs carry the waist" % suffix)
-	var full := MechaScaleSystem.WORLD_SCALE
+	_check(SHOULDER_SPAN - 0.39 - torso_half >= 0.1, "set '%s' upper arm clears the torso" % suffix)
+	# ADR 0008: models are authored in metres on the shared layout and drawn 1:1.
+	var shin_mesh := mecha.get_node("LegLeft/ShinLeft/ArmorMesh").find_child("ShinShell", true, false) as Node3D
+	_check((shin_mesh.global_transform.basis.get_scale() / mecha.scale).is_equal_approx(Vector3.ONE), "set '%s' limb armour is drawn at scale 1.0" % suffix)
+	_check(is_equal_approx(mecha.get_node("ArmLeft/ForearmLeft").position.y, -0.798), "set '%s' elbow spacing" % suffix)
+	_check(is_equal_approx(mecha.get_node("LegLeft/ShinLeft").position.y, -1.675), "set '%s' knee spacing" % suffix)
+	_check(is_equal_approx(mecha.get_node("LegUnit/Socket_Waist").position.y, 3.751), "set '%s' the legs carry the waist" % suffix)
 	for limb in ["ArmLeft", "ArmRight/ForearmRight", "LegLeft", "LegRight/ShinRight", "LegLeft/ShinLeft/FootLeft"]:
 		for box in ["FrameMesh", "ArmorMesh"]:
 			var k: float = mecha.get_node("%s/%s" % [limb, box]).transform.basis.get_scale().y
-			_check(absf(k - full * LIMB_SCALE) < 0.001, "set '%s' %s/%s is limb-sized" % [suffix, limb, box])
+			_check(absf(k - MechaScaleSystem.LIMB_WORLD_SCALE) < 0.001, "set '%s' %s/%s uses the limb unit" % [suffix, limb, box])
 	for box in ["FrameMesh", "ArmorMesh"]:
-		_check(absf(mecha.get_node("Body/" + box).transform.basis.get_scale().y - full) < 0.001, "set '%s' Body/%s keeps its size" % [suffix, box])
-	var fist := FrameVariantResolver.hand_mount_local_for(mecha) * LIMB_SCALE
-	_check(gun.position.distance_to(fist) < 0.01 and absf(gun.scale.y - LIMB_SCALE) < 0.001, "set '%s' the held gun moves to the bigger fist" % suffix)
+		_check(absf(mecha.get_node("Body/" + box).transform.basis.get_scale().y - MechaScaleSystem.WORLD_SCALE) < 0.001, "set '%s' Body/%s keeps its size" % [suffix, box])
+	var fist := FrameVariantResolver.hand_mount_local_for(mecha)
+	_check(gun.position.distance_to(fist) < 0.01 and absf(gun.scale.y - WeaponVisualFactory.ARM_MOUNT_SCALE) < 0.001, "set '%s' the held gun sits in the fist" % suffix)
 
 	# The shoulder pod stays near level while the arm aims straight ahead.
 	mecha.process_mode = Node.PROCESS_MODE_DISABLED

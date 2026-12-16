@@ -46,7 +46,7 @@ const ATTACK_CLIPS: Array = [
 # cadence/rate ~1.75): rate = h_speed / 8.5 holds sync ~= 1.0 through cruise.
 # MAX_RATE 1.0 caps cadence deliberately (a heavy frame paddling faster reads
 # worse than mild slide at absolute max); sub-cap travel stays synchronized.
-const NATURAL_SPEED := 8.5
+const NATURAL_SPEED := 10.625
 const MIN_RATE := 0.2
 const MAX_RATE := 1.0
 

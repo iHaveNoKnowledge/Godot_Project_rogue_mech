@@ -29,6 +29,8 @@ func _loadout(type_index: int) -> Dictionary:
 
 
 func _ready() -> void:
+	# No frame type ships a skinned model since ADR 0008; the display still supports one, so register it here.
+	FrameVariantData.skinned_model_by_frame_type["Standard Frame"] = "res://scenes/mecha/animations/innerframe_attack_clips.glb"
 	await get_tree().process_frame
 	# Same build as HangarGaragePanel.build_garage: systems removed, processing off, hangar stance.
 	var mecha: Node3D = (load("res://scenes/mecha/mecha_base.tscn") as PackedScene).instantiate()

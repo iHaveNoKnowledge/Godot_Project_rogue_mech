@@ -28,6 +28,7 @@ func _ready() -> void:
 
 	await _verify_model("MK1", SMG, "Slide", ["Frame"])
 	await _verify_model("MK2", SMG_MK2, "Bolt", ["Body"])
+	await _verify_break_action()
 
 	var mg: WeaponPart = load("res://resources/mech/stock/weapon_machine_gun.tres")
 	var plain := WeaponVisualFactory.build(mg)
@@ -98,6 +99,45 @@ func _verify_model(label: String, path: String, mover_name: String, static_names
 	for i in range(DroppedMagazine.MAX_ON_GROUND + 3):
 		DroppedMagazine.spawn_from(magazine, self, null)
 	_check(_live_dropped().size() == DroppedMagazine.MAX_ON_GROUND, "%s: magazines on the ground are capped" % label)
+	for body in _live_dropped():
+		body.queue_free()
+	mount.queue_free()
+
+
+## Sawed-off: hammers move on fire; a reload breaks the barrels open, throws both
+## shells, and ends closed and loaded.
+func _verify_break_action() -> void:
+	var weapon: WeaponPart = load("res://resources/mech/stock/weapon_sawed_off.tres")
+	var mount := WeaponVisualFactory.build(weapon)
+	add_child(mount)
+	await get_tree().process_frame
+	var visual := WeaponActionVisual.find_in(mount)
+	var players := mount.find_children("*", "AnimationPlayer", true, false)
+	var barrels := mount.find_child("Barrels", true, false) as Node3D
+	var hammers := mount.find_child("Hammers", true, false) as Node3D
+	var shell := mount.find_child("ShellL", true, false) as Node3D
+	var complete := visual != null and players.size() == 1 and barrels != null and hammers != null and shell != null
+	_check(complete, "SAWED: authored model has Barrels, Hammers and shells")
+	if not complete:
+		mount.queue_free()
+		return
+
+	var player := players[0] as AnimationPlayer
+	var barrels_rest := barrels.quaternion
+	var hammers_rest := hammers.quaternion
+	visual.play_fire(weapon.fire_rate)
+	player.seek(1.0 / 30.0, true)
+	_check(hammers.quaternion.angle_to(hammers_rest) > 0.1, "SAWED: hammers fall on fire")
+	_check(barrels.quaternion.angle_to(barrels_rest) < 0.01, "SAWED: barrels stay closed on fire")
+
+	visual.play_reload(weapon.reload_time)
+	player.seek(0.5, true)
+	visual._process(0.0)
+	_check(barrels.quaternion.angle_to(barrels_rest) > 0.4, "SAWED: barrels break open on reload")
+	_check(_live_dropped().size() == 2 and not shell.visible, "SAWED: both spent shells drop")
+	player.seek(1.4, true)
+	visual._process(0.0)
+	_check(shell.visible and barrels.quaternion.angle_to(barrels_rest) < 0.01, "SAWED: closed and loaded at the end")
 	for body in _live_dropped():
 		body.queue_free()
 	mount.queue_free()

@@ -8,24 +8,29 @@ extends Node3D
 const CLIP_FIRE := &"fire"
 const CLIP_RELOAD := &"reload"
 
-## Seconds into the authored "reload" clip. The old magazine is clear of the gun
-## at MAG_OUT and handed to physics; the fresh one enters the clip at MAG_IN.
-const MAG_OUT := 0.2667
-const MAG_IN := 0.6667
+## Parts thrown away by a reload: the box magazine, or the shells of a break action.
+@export var ejected_parts: PackedStringArray = ["Magazine"]
+## Seconds into the authored "reload" clip. The old parts are clear of the gun at
+## eject_time and handed to physics; fresh ones enter the clip at return_time.
+@export var eject_time: float = 0.2667
+@export var return_time: float = 0.6667
 
 var _player: AnimationPlayer = null
-var _magazine: Node3D = null
-var _mag_dropped: bool = false
+var _ejected: Array[Node3D] = []
+var _dropped: bool = false
 
 
 func _ready() -> void:
 	_player = _find_player()
-	_magazine = find_child("Magazine", true, false) as Node3D
+	for part_name in ejected_parts:
+		var part := find_child(part_name, true, false) as Node3D
+		if part != null:
+			_ejected.append(part)
 	set_process(false)
 
 
 func _process(_delta: float) -> void:
-	_update_magazine()
+	_update_ejected()
 
 
 ## One slide/bolt cycle. Sped up when the gun fires faster than the clip is long
@@ -43,8 +48,8 @@ func play_reload(duration: float) -> void:
 	if not _has_clip(CLIP_RELOAD):
 		return
 	_player.stop(true)
-	_mag_dropped = false
-	_set_magazine_visible(true)
+	_dropped = false
+	_set_ejected_visible(true)
 	set_process(true)
 	_player.play(CLIP_RELOAD, -1.0, reload_speed(_player.get_animation(CLIP_RELOAD).length, duration))
 
@@ -79,26 +84,27 @@ static func find_in(root: Node) -> WeaponActionVisual:
 func _finish_reload() -> void:
 	if _player.is_playing() and _player.current_animation == CLIP_RELOAD:
 		_player.seek(_player.current_animation_length, true)
-	_set_magazine_visible(true)
+	_set_ejected_visible(true)
 	set_process(false)
 
 
-func _update_magazine() -> void:
+func _update_ejected() -> void:
 	if _player == null or not _player.is_playing() or _player.current_animation != CLIP_RELOAD:
-		_set_magazine_visible(true)
+		_set_ejected_visible(true)
 		set_process(false)
 		return
 	var time := _player.current_animation_position
-	if not _mag_dropped and time >= MAG_OUT:
-		_mag_dropped = true
-		if time < MAG_IN and _magazine != null:
-			DroppedMagazine.spawn_from(_magazine, get_tree().current_scene, _find_holder())
-	_set_magazine_visible(time < MAG_OUT or time >= MAG_IN)
+	if not _dropped and time >= eject_time:
+		_dropped = true
+		if time < return_time:
+			for part in _ejected:
+				DroppedMagazine.spawn_from(part, get_tree().current_scene, _find_holder())
+	_set_ejected_visible(time < eject_time or time >= return_time)
 
 
-func _set_magazine_visible(shown: bool) -> void:
-	if _magazine != null:
-		_magazine.visible = shown
+func _set_ejected_visible(shown: bool) -> void:
+	for part in _ejected:
+		part.visible = shown
 
 
 ## The mech (character body) carrying this gun, or null in previews and tests.

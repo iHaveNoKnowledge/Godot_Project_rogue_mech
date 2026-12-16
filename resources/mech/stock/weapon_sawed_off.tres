@@ -1,6 +1,7 @@
-[gd_resource type="Resource" load_steps=2 format=3]
+[gd_resource type="Resource" load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://resources/mech/weapon_part.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/weapons/sawed_off.tscn" id="2"]
 
 [resource]
 script = ExtResource("1")
@@ -23,3 +24,4 @@ heat_per_shot = 18.0
 heat_cool_rate = 14.0
 heat_release_ratio = 0.5
 trigger_mode = 1
+mesh_scene = ExtResource("2")

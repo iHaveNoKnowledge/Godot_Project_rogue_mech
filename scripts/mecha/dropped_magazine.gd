@@ -1,7 +1,7 @@
 class_name DroppedMagazine
 extends RigidBody3D
 
-## Spent magazine left on the ground by a reload. Cosmetic only: it touches the
+## Spent magazine (or shotgun shell) left on the ground by a reload. Cosmetic only: it touches the
 ## environment, never mechs or projectiles, and fades out after LIFETIME.
 
 const LIFETIME := 8.0

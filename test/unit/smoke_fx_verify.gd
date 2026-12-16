@@ -79,6 +79,31 @@ func _ready() -> void:
 		EffectFactory.spawn_impact_dust(get_tree(), Vector3.ZERO, Vector3(0, 0, -1), wall_normal, true, jet)
 	_check(jet.get_child_count() <= SmokeFX.MAX_JETS, "Rapid fire is capped")
 
+	# Exit plume: leaves the far side of the body, still travelling with the bullet
+	var body := Node3D.new()
+	add_child(body)
+	body.position = Vector3(10, 0, 0)
+	var col := CollisionShape3D.new()
+	col.name = "CollisionShape3D"
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 1.0
+	capsule.height = 4.0
+	col.shape = capsule
+	col.position = Vector3(0, 2, 0)
+	body.add_child(col)
+	var exit := SmokeFX.exit_point(body, Vector3(7, 2.2, 0), Vector3.RIGHT)
+	_check(exit.is_equal_approx(Vector3(11, 2.2, 0)), "Exit point is on the far side of the capsule")
+	exit = SmokeFX.exit_point(body, Vector3(7, 2.2, 2.0), Vector3.RIGHT)
+	_check(exit.x > 10.5 and Vector2(exit.x - 10.0, exit.z).length() <= 1.01, "Off-centre hit still exits from the body")
+	exit = SmokeFX.exit_point(body, Vector3(10, 6, 0), Vector3.DOWN)
+	_check(exit.is_finite(), "Shot from straight above is handled")
+	SmokeFX._live_jets.clear()
+	var out := Node3D.new()
+	add_child(out)
+	EffectFactory.spawn_exit_dust(get_tree(), exit, Vector3.RIGHT, 1.0, out)
+	_check_burst(out, "Exit dust")
+	_check(((out.get_child(0) as GPUParticles3D).process_material as ParticleProcessMaterial).direction.x > 0.9, "Exit dust flies with the bullet")
+
 	await get_tree().create_timer(2.0).timeout
 	_check(plume.get_child_count() == 0 and dust.get_child_count() == 0 and jet.get_child_count() == 0, "Finished bursts free themselves")
 	_check(emitter.get_child_count() == 1, "Damaged emitter is still there")

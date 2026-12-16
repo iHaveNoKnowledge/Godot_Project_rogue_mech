@@ -391,6 +391,17 @@ static func spawn_impact_dust(scene: SceneTree, pos: Vector3, incoming: Vector3,
 		SmokeFX.spawn_jet(container, pos + dir * 0.1, dir, 8, 0.16, 0.55, 3.2, 0.8, Color(0.72, 0.68, 0.61, 0.4), 11.0)
 
 
+## White dust blown out of the far side of whatever was shot, along the bullet's
+## path. `power` 1.0 is a rifle round: wider and longer for bigger guns.
+static func spawn_exit_dust(scene: SceneTree, pos: Vector3, direction: Vector3,
+		power: float = 1.0, parent: Node3D = null) -> void:
+	if scene == null:
+		return
+	var container: Node = parent if parent else (scene.current_scene if scene.current_scene else scene.root)
+	SmokeFX.spawn_jet(container, pos, direction, 6 + int(power * 5.0), 0.18 * power, 0.78 * power,
+			4.6 * power, 0.75 + 0.2 * power, Color(0.72, 0.71, 0.69, 0.36), 13.0)
+
+
 ## Spawns a persistent charred scorch mark on the ground with rising flame flickers and smoke.
 static func spawn_burning_ground(scene: SceneTree, pos: Vector3,
 		radius: float = 1.2, duration: float = 2.5, parent: Node3D = null, pulses: int = 4) -> void:

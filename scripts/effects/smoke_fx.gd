@@ -18,7 +18,7 @@ const FIRE_FLIPBOOK := preload("res://resources/textures/vfx/fireball_flipbook.p
 
 ## Machine guns can land dozens of hits a second. Past this many live jets the
 ## new ones are skipped; sparks and decals still show every hit.
-const MAX_JETS := 24
+const MAX_JETS := 36
 
 ## A puff fills about 40% of its sprite, so sprite size = visible radius / 0.4.
 const SPRITE_PER_RADIUS := 2.5
@@ -150,6 +150,36 @@ static func ejecta_direction(incoming: Vector3, normal: Vector3) -> Vector3:
 	if incoming.length_squared() < 0.001:
 		return n
 	return (n * 0.65 + incoming.normalized().bounce(n) * 0.35).normalized()
+
+
+## Where a bullet travelling along `direction` through `from` would leave `body`.
+## Uses the body's own collision shape, so it costs no physics query. Hits are
+## forgiving (they count metres off-centre), so a line that misses the body is
+## pulled in to its side.
+static func exit_point(body: Node3D, from: Vector3, direction: Vector3) -> Vector3:
+	var dir := direction.normalized()
+	var flat := Vector3(dir.x, 0.0, dir.z)
+	var half := 1.0
+	var centre := body.global_position + Vector3(0.0, 1.5, 0.0)
+	var col := body.get_node_or_null("CollisionShape3D") as CollisionShape3D
+	if col != null and col.shape != null:
+		centre = col.global_position
+		var size_scale := col.global_basis.get_scale().x
+		if col.shape is CapsuleShape3D:
+			half = (col.shape as CapsuleShape3D).radius * size_scale
+		elif col.shape is BoxShape3D and flat.length_squared() > 0.001:
+			var extents := (col.shape as BoxShape3D).size * 0.5 * size_scale
+			var local := (col.global_basis.orthonormalized().inverse() * flat).abs().normalized()
+			half = minf(extents.x / maxf(local.x, 0.001), extents.z / maxf(local.z, 0.001))
+	if flat.length_squared() < 0.01:
+		return Vector3(centre.x, from.y, centre.z) + dir * half # shot from straight above or below
+
+	# Point on the bullet's line closest to the body's vertical axis.
+	var along := (centre - from).dot(flat) / flat.length_squared()
+	var mid := from + dir * along
+	var off := Vector3(mid.x - centre.x, 0.0, mid.z - centre.z).limit_length(half * 0.6)
+	var depth := sqrt(half * half - off.length_squared())
+	return Vector3(centre.x + off.x, mid.y, centre.z + off.z) + dir * depth
 
 
 ## Fireball puffs that roll outward and cool into dark smoke.

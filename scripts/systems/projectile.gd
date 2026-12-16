@@ -231,6 +231,8 @@ func _check_obstacle_collision() -> void:
 		if randf() < ricochet_chance:
 			_ricochet(hit_pos, hit_normal)
 		else:
+			if _kicks_up_dust():
+				_spawn_wall_exit_dust(space_state, hit_pos)
 			queue_free()
 
 
@@ -239,6 +241,20 @@ func _check_obstacle_collision() -> void:
 func _kicks_up_dust() -> bool:
 	return not is_beam and not explosive_visual \
 			and not damage_type.to_lower() in ["heat", "emp", "electric", "explosive", "melee"]
+
+
+# Dust blast size behind the target: machine gun 0.5, rifle 1, cannon and railgun 1.6.
+func _exit_power() -> float:
+	return clampf(sqrt(damage / 25.0), 0.5, 1.6)
+
+
+# Thin cover also blows out at the back. Looks for the far face within 1.5 m,
+# so hills and thick walls stay quiet. Presentation only: the round still stops.
+func _spawn_wall_exit_dust(space_state: PhysicsDirectSpaceState3D, hit_pos: Vector3) -> void:
+	var query := PhysicsRayQueryParameters3D.create(hit_pos + direction * 1.5, hit_pos, 2)
+	var back := space_state.intersect_ray(query)
+	if not back.is_empty() and back["normal"].dot(direction) > 0.1:
+		EffectFactory.spawn_exit_dust(get_tree(), back["position"], direction, _exit_power())
 
 
 func _ricochet(hit_pos: Vector3, normal: Vector3) -> void:
@@ -270,6 +286,9 @@ func _hit_target(target: Node3D) -> void:
 	EffectManager.spawn_hit_spark(position, -direction if direction.length_squared() > 0.001 else Vector3.UP, damage_type)
 	if _kicks_up_dust():
 		EffectFactory.spawn_impact_dust(get_tree(), position, direction, -direction, true)
+		# The player's camera sits behind their mech, so keep that plume small.
+		var power := minf(_exit_power(), 0.6) if target.is_in_group("mecha") else _exit_power()
+		EffectFactory.spawn_exit_dust(get_tree(), SmokeFX.exit_point(target, position, direction), direction, power)
 	if is_beam:
 		var back := -direction if direction.length_squared() > 0.001 else Vector3.UP
 		EffectManager.spawn_heat_scar(position, back)

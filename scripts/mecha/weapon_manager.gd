@@ -850,6 +850,9 @@ func reload_weapon(slot: String) -> void:
 	var step_delay = reload_time / float(maxi(steps, 1))
 
 	AudioManager.play_reload_start()
+	var action_visual := _get_action_visual(slot)
+	if action_visual != null:
+		action_visual.play_reload(reload_time)
 
 	for i in range(steps):
 		await get_tree().create_timer(step_delay).timeout
@@ -929,6 +932,26 @@ func get_muzzle_world_pos(slot: String) -> Vector3:
 		var side := "left" if (slot == "shoulder_left" or slot == "left_shoulder") else "right"
 		return _get_shoulder_muzzle_world_pos(side)
 	return Vector3.INF
+
+
+# Slide/magazine animation driver of the model mounted in a slot. Null for
+# models without authored clips (all procedural weapons).
+func _get_action_visual(slot: String) -> WeaponActionVisual:
+	var mecha := get_parent() as Node3D
+	if mecha == null or not mecha.is_inside_tree():
+		return null
+	var side := "left" if slot.contains("left") else "right"
+	var side_cap := side.capitalize()
+	var paths: Array[String] = []
+	if _is_shoulder_slot(slot):
+		paths = ["Arm%s/ShoulderMesh_%s" % [side_cap, side], "ShoulderMesh_" + side]
+	else:
+		paths = ["Arm%s/Forearm%s/WeaponMesh_%s" % [side_cap, side_cap, side], "WeaponMesh_" + side]
+	for path in paths:
+		var found := WeaponActionVisual.find_in(mecha.get_node_or_null(path))
+		if found != null:
+			return found
+	return null
 
 
 # World-space position of the weapon model's barrel-tip Muzzle marker for a
@@ -1475,6 +1498,9 @@ func _try_fire(slot: String, weapon: WeaponPart) -> void:
 	# core applies this slot's upgrade multiplier to the projectile damage.
 	core.damage_multiplier = _slot_damage_mult(slot)
 	if core.try_fire(spawn_pos, aim_dir, false, mecha):
+		var action_visual := _get_action_visual(slot)
+		if action_visual != null:
+			action_visual.play_fire(core.cooldown)
 		_apply_recoil(weapon)
 		AudioManager.play_weapon_sfx_with_override(weapon, spawn_pos)
 		# Brass only for kinetic firearms — energy bolts and missiles eject nothing.

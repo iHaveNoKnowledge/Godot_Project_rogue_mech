@@ -25,8 +25,9 @@ const BARE_ARM_HALF := 0.36
 const BAND_LOW := -1.1
 const BAND_HIGH := 0.5
 const AXLE_NODE := "ShoulderAxles"
-## Where each body model's own shoulder mount ends (|x|, metres); the procedural body's cup is the default.
-const MOUNT_END := {"Heavy Frame": 1.21, "High-Mobility": 1.126}
+## Where each body model's own shoulder mount ends (|x|, metres), by the body's catalog frame type (the Medium
+## body, frame_body_03, is a "Medium Frame"; High-Mobility is only its legs); the procedural body's cup is the default.
+const MOUNT_END := {"Heavy Frame": 1.21, "Medium Frame": 1.126}
 const MOUNT_END_DEFAULT := 1.39
 
 

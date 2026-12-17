@@ -1,13 +1,12 @@
-[gd_resource type="Resource" load_steps=4 format=3]
+[gd_resource type="Resource" load_steps=3 format=3]
 [ext_resource type="Script" path="res://resources/mech/armor_part.gd" id="1"]
-[ext_resource type="PackedScene" path="res://scenes/mecha/parts/leg_right/wanzer_leg_right_001_upper.tscn" id="2"]
-[ext_resource type="PackedScene" path="res://scenes/mecha/parts/leg_right/wanzer_leg_right_001_lower.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://scenes/mecha/parts/leg_right/wanzer_leg_right_001.glb" id="2"]
 [resource]
 script = ExtResource("1")
-part_name = "Wanzer Leg Right 001 (Trellis, clean)"
+part_name = "WA-45 Bulwark Leg R"
 slot_id = "leg_right"
 mesh_scene = ExtResource("2")
-mesh_scene_lower = ExtResource("3")
+use_authored_mesh = true
 max_hp = 60.0
 max_frame_hp = 60.0
 weight = 12.0

@@ -581,7 +581,7 @@ func _ground_pelvis() -> float:
 # the legs keep their pose, and the grounding's leg solve blends in over the last PLANT_BLEND (stretching
 # the legs to the floor from far above gave a different answer every frame). While it is below, the leg
 # solve lifts the feet out of the floor.
-const PELVIS_SPEED := 6.0   # world metres per second
+const PELVIS_SPEED := 7.5   # world metres per second
 const PLANT_BLEND := 0.5   # world metres
 var _pelvis_drop: float = 0.0
 var _pre_ground: Array = []   # per leg [thigh, shin, ankle] offsets before this frame's grounding
@@ -1779,7 +1779,7 @@ func refresh_frozen_frame() -> void:
 	_sync_attack_visuals()
 
 
-## Skinned frame (FrameVariantData.SKINNED_MODEL_BY_FRAME_TYPE): the skinned model is this mech's
+## Skinned frame (FrameVariantData.skinned_model_by_frame_type): the skinned model is this mech's
 ## frame for good, not only during a swing. Outside a clip it mirrors the pivot pose; the pivot
 ## frame meshes stay hidden, the pivot armour and weapons ride the model's bones, lost sections are
 ## hidden on it. Returns false (and undoes the mount/armour follow once) when this mech is not on a

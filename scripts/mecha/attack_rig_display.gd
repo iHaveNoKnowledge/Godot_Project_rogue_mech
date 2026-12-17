@@ -7,7 +7,7 @@ extends Node3D
 ##  - Attack swing (any frame type): a Mech_Attack* clip plays on the skinned model bone-for-bone,
 ##    because the pivot armor cannot follow a swing (its plates are not skinned and drift off the
 ##    joints when the body bends). show_clip().
-##  - Skinned frame (frame types listed in FrameVariantData.SKINNED_MODEL_BY_FRAME_TYPE, today the
+##  - Skinned frame (frame types listed in FrameVariantData.skinned_model_by_frame_type, today the
 ##    Standard Frame): this model IS the frame, all the time. Outside a clip the pose is copied from
 ##    the gameplay pivots (show_pivot_pose), weapons follow its hands (follow_mounts), the pivot
 ##    armour rides its bones (follow_armor, FitCavity armour sized to the skinned segment), and

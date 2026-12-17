@@ -2,8 +2,8 @@ extends Node
 ## FRAME MODELS VERIFY — the Heavy frame models (assets/models/frames) carry the sockets the leg frames and body
 ## use, and the body is built to seat the pilot.
 ##  1. The body model carries every body socket; the leg unit carries every leg-unit socket.
-##  2. Socket positions read from the models equal the Heavy tables (the shared joint layout of ADR 0007 with
-##     the Heavy shoulder and hip spans).
+##  2. Socket positions read from the models equal the Heavy tables (the shared joint layout, ADR 0008: the Heavy
+##     spans are the shared ones).
 ##  3. sockets_for_frames("Heavy Frame", heavy legs) reads from the models.
 ##  4. Seat: the body is at least 2.4 m wide (across its shoulder sockets) and the cockpit tub's eight corners
 ##     lie in the cockpit cavity, not in the body's members (ray parity on the body shell, tub_shell).

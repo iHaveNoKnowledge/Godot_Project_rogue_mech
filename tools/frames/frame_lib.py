@@ -5,7 +5,7 @@ The glTF export (export_yup) maps Blender (x, y, z) to Godot (x, z, -y), so +Y
 becomes Godot forward (-Z). `gd()` and `to_godot()` convert between the two.
 
 LAYOUT holds the shared joint layout in Godot mecha-local metres, as the Global
-Constraints write it. Limb GLBs use container units (metres / WORLD_SCALE); the
+Constraints write it. Limb GLBs use container units (metres / LIMB_WORLD_SCALE); the
 *_C constants are the limb joint drops in those units.
 
 Every object the builders make is linked into the build scene (FRAME_BUILD) only.
@@ -23,31 +23,32 @@ import bmesh
 import bpy
 from mathutils import Matrix, Quaternion, Vector
 
-WORLD_SCALE = 1.68
+WORLD_SCALE = 1.68  # body containers
+LIMB_WORLD_SCALE = 2.1  # arm and leg containers (MechaScaleSystem.LIMB_WORLD_SCALE, ADR 0008)
 SOCKET_PREFIX = "Socket_"  # Godot reads every node named Socket_* as a socket
 
 LAYOUT = {
     # Leg unit: mecha-local metres, origin on the ground under the leg unit.
-    "leg_waist": (0.0, 3.001, 0.0),  # Socket_Waist
-    "hip_y": 3.001,
+    "leg_waist": (0.0, 4.251, 0.0),  # Socket_Waist
+    "hip_y": 3.751,
     "hip_z": 0.0,
-    "hip_x": (0.60, 0.80),  # allowed |x| of Socket_Hip_L / Socket_Hip_R
-    "knee_drop": 1.34,  # knee below the hip
-    "ankle_drop": 1.291,  # ankle below the knee
-    "ankle_height": 0.37,  # ankle above the ground (sole of the foot)
+    "hip_x": (0.95, 0.95),  # allowed |x| of Socket_Hip_L / Socket_Hip_R
+    "knee_drop": 1.675,  # knee below the hip
+    "ankle_drop": 1.6135,  # ankle below the knee
+    "ankle_height": 0.4625,  # ankle above the ground (sole of the foot)
     # Body: body-local metres, origin at the Body pivot.
     "body_waist": (0.0, -0.84, 0.0),  # Socket_Waist
     "shoulder_y": 0.42,
     "shoulder_z": 0.0,
-    "shoulder_x": (1.10, 1.40),  # allowed |x| of Socket_Shoulder_L / Socket_Shoulder_R
-    "elbow_drop": 0.6384,  # elbow below the shoulder
+    "shoulder_x": (1.55, 1.55),  # allowed |x| of Socket_Shoulder_L / Socket_Shoulder_R
+    "elbow_drop": 0.798,  # elbow below the shoulder
     "neck": (0.0, 0.536, -0.16),  # Socket_Neck, an invisible marker
 }
 
 
 def to_container(v: float) -> float:
     """Mech metres to limb container units."""
-    return v / WORLD_SCALE
+    return v / LIMB_WORLD_SCALE
 
 
 # Limb joints in container units, each below its parent joint.

@@ -12,9 +12,9 @@ extends Node3D
 ## ---------------------------------------------------------------------------
 
 @export var enabled: bool = true
-@export var ray_height: float = 2.4
-@export var ray_length: float = 3.3
-@export var foot_spacing_x: float = 0.38
+@export var ray_height: float = 3.0
+@export var ray_length: float = 4.125
+@export var foot_spacing_x: float = 0.475
 @export var max_step_height: float = 0.85
 @export var ik_blend_speed: float = 12.0
 @export var ankle_rotation_speed: float = 14.0

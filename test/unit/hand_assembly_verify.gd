@@ -168,6 +168,9 @@ func _test_grip(pmm: Node, mech: Node3D) -> void:
 	var hp := _hand_parts(entry.get("frame_lower"))
 	var palm_box := _local_aabb(hp["palm"])
 	var mount: Vector3 = FrameVariantResolver.hand_mount_local_for(mech)
+	# The hand is built in legacy metres and drawn in the limb unit.
+	var hand_unit := WeaponVisualFactory.ARM_MOUNT_SCALE
+	palm_box = AABB(palm_box.position * hand_unit, palm_box.size * hand_unit)
 	_check(mount.y >= palm_box.position.y and mount.y <= palm_box.end.y, "variant hand mount y=%.3f inside palm span [%.3f, %.3f]" % [mount.y, palm_box.position.y, palm_box.end.y])
 	_check(absf(mount.x) <= palm_box.size.x, "mount centered over palm width")
 

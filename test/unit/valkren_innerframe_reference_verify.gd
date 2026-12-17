@@ -147,9 +147,9 @@ func _test_production_untouched() -> void:
 	# Negative constraint: the reference must never redefine production joints.
 	var tscn: PackedScene = load("res://scenes/mecha/mecha_base.tscn")
 	var probe: Node3D = tscn.instantiate()
-	_check(absf((probe.get_node_or_null("ArmLeft") as Node3D).position.x + 1.1424) < 0.0001, "production ArmLeft pivot untouched")
-	_check(absf((probe.get_node_or_null("LegLeft") as Node3D).position.x + 0.6384) < 0.0001, "production LegLeft pivot untouched")
-	_check(absf((probe.get_node_or_null("Body") as Node3D).position.y - 3.841) < 0.0001, "production Body pivot untouched")
+	_check(absf((probe.get_node_or_null("ArmLeft") as Node3D).position.x + 1.55) < 0.0001, "production ArmLeft pivot untouched")
+	_check(absf((probe.get_node_or_null("LegLeft") as Node3D).position.x + 0.95) < 0.0001, "production LegLeft pivot untouched")
+	_check(absf((probe.get_node_or_null("Body") as Node3D).position.y - 5.091) < 0.0001, "production Body pivot untouched")
 	probe.queue_free()
 
 

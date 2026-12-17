@@ -20,9 +20,15 @@ extends RefCounted
 const ROOT_SCALE: float = 1.382
 const WORLD_SCALE: float = 1.68
 const INV_WORLD_SCALE: float = 1.0 / 1.68
+## Unit of the arm and leg containers (FrameMesh / ArmorMesh under an arm or leg joint): metres per
+## container unit. The torso containers use WORLD_SCALE. Limb content authored in container units
+## (procedural limbs, frame models) fills the shared joint layout (ADR 0008) through this unit, and a
+## model authored in metres is drawn 1:1. Not a size knob: limb lengths live in FrameVariantData.
+const LIMB_WORLD_SCALE: float = 2.1
+const INV_LIMB_WORLD_SCALE: float = 1.0 / 2.1
 ## Standard frame height at the game's own scale (1.0): the player Mecha in game_world.tscn is
 ## instanced at identity, which overrides the 1.382 root in mecha_base.tscn. Measured 2026-12-10.
-const TRUE_HEIGHT: float = 5.06
+const TRUE_HEIGHT: float = 6.31
 const LEGACY_CAPSULE_HEIGHT: float = 2.8125
 const LEGACY_CAPSULE_RADIUS: float = 0.625
 
@@ -57,14 +63,14 @@ const PIVOTS: Dictionary = {
 # rescale these values: that would move the shipped hangar mannequin, void
 # HANGAR_CAM framing, and break the resolver data contract. (Verified E2-F1.)
 const HANGAR_POSE: Dictionary = {
-	"body_pos": Vector3(0, 4.2244, 0),
-	"head_pos": Vector3(0, 5.22904, -0.0966),
-	"leg_left_pos": Vector3(-0.88872, 3.355, 0),
-	"leg_right_pos": Vector3(0.88872, 3.355, 0),
-	"shin_pos": Vector3(0, -1.0626, 0),
-	"arm_left_pos": Vector3(-1.31376, 4.7074, 0),
-	"arm_right_pos": Vector3(1.31376, 4.7074, 0),
-	"forearm_pos": Vector3(0, -0.73416, 0),
+	"body_pos": Vector3(0, 5.4034, 0),
+	"head_pos": Vector3(0, 6.408, -0.0966),
+	"leg_left_pos": Vector3(-1.2, 4.034, 0),
+	"leg_right_pos": Vector3(1.2, 4.034, 0),
+	"shin_pos": Vector3(0, -1.328, 0),
+	"arm_left_pos": Vector3(-1.7214, 5.8864, 0),
+	"arm_right_pos": Vector3(1.7214, 5.8864, 0),
+	"forearm_pos": Vector3(0, -0.918, 0),
 }
 
 # Hangar camera (low worm-eye + tight part framing) in MECHA-LOCAL space.
@@ -72,28 +78,28 @@ const HANGAR_POSE: Dictionary = {
 # transform; the static mannequin multiplies by its root scale. Do NOT bake
 # ROOT_SCALE into these values (it would double-scale in realtime).
 const HANGAR_CAM: Dictionary = {
-	"initial_pos": Vector3(4.14, 2.55, -7.36),
-	"initial_look": Vector3(0, 4.62, 0),
-	"head": {"pos": Vector3(1.15, 6.0, -5.98), "look": Vector3(0, 5.3675, -0.0575)},
-	"body": {"pos": Vector3(1.38, 4.85, -6.44), "look": Vector3(0, 4.413, 0)},
-	"arm_left": {"pos": Vector3(-2.99, 5.08, -6.21), "look": Vector3(-1.311, 4.7925, 0)},
-	"arm_right": {"pos": Vector3(2.99, 5.08, -6.21), "look": Vector3(1.311, 4.7925, 0)},
-	"weapon_carry": {"pos": Vector3(2.07, 5.31, 6.67), "look": Vector3(0, 4.39, 0.345)},
-	"leg": {"pos": Vector3(0.0, 3.47, -6.2), "look": Vector3(0.0, 3.0675, 0)},   # both legs (ADR 0001)
-	"leg_left": {"pos": Vector3(-1.84, 3.47, -5.75), "look": Vector3(-0.736, 3.0675, 0)},
-	"leg_right": {"pos": Vector3(1.84, 3.47, -5.75), "look": Vector3(0.736, 3.0675, 0)},
-	"default": {"pos": Vector3(4.14, 2.55, -7.36), "look": Vector3(0, 4.62, 0)},
+	"initial_pos": Vector3(4.95, 3.1, -8.8),
+	"initial_look": Vector3(0, 5.5, 0),
+	"head": {"pos": Vector3(1.15, 7.18, -5.98), "look": Vector3(0, 6.5465, -0.0575)},
+	"body": {"pos": Vector3(1.38, 6.03, -6.44), "look": Vector3(0, 5.592, 0)},
+	"arm_left": {"pos": Vector3(-3.4, 6.1, -6.9), "look": Vector3(-1.72, 5.7, 0)},
+	"arm_right": {"pos": Vector3(3.4, 6.1, -6.9), "look": Vector3(1.72, 5.7, 0)},
+	"weapon_carry": {"pos": Vector3(2.07, 6.49, 6.67), "look": Vector3(0, 5.57, 0.345)},
+	"leg": {"pos": Vector3(0.0, 3.9, -7.6), "look": Vector3(0.0, 3.4, 0)},   # both legs (ADR 0001)
+	"leg_left": {"pos": Vector3(-2.3, 3.9, -7.0), "look": Vector3(-0.95, 3.4, 0)},
+	"leg_right": {"pos": Vector3(2.3, 3.9, -7.0), "look": Vector3(0.95, 3.4, 0)},
+	"default": {"pos": Vector3(4.95, 3.1, -8.8), "look": Vector3(0, 5.5, 0)},
 }
 
 # Combat camera (pulled back so back doesn't block center)
 const COMBAT_CAM: Dictionary = {
-	"spring": 7.0,
-	"offset_x": 3.0,
-	"offset_y": 5.0,
+	"spring": 9.25,
+	"offset_x": 3.9,
+	"offset_y": 6.25,
 	"fov": 76.0,
-	"close_spring": 6.2,
-	"close_x": -2.7,
-	"close_y": 4.6,
+	"close_spring": 7.75,
+	"close_x": -3.5,
+	"close_y": 5.85,
 }
 
 # Helpers — use newest API: scale_vec / scale_val / true_height

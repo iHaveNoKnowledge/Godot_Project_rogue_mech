@@ -134,8 +134,17 @@ armor_catalog = {
 "color": Color(0.35, 0.42, 0.28, 1),
 "hp": 60.0,
 "id": "wanzer_arm_left_001",
-"name": "Wanzer Arm Left 001 (Trellis, clean)",
+"name": "WA-45 Bulwark Arm L",
 "path": "res://resources/mech/parts/arm_left/wanzer_arm_left_001.tres",
+"type": "Wanzer Armor",
+"weight": 12.0
+}, {
+"armor": 45.0,
+"color": Color(0.43, 0.39, 0.29, 1),
+"hp": 60.0,
+"id": "wanzer_arm_left",
+"name": "WA-38 Drover Arm L",
+"path": "res://resources/mech/parts/arm_left/wanzer_arm_left.tres",
 "type": "Wanzer Armor",
 "weight": 12.0
 }, {
@@ -286,8 +295,17 @@ armor_catalog = {
 "color": Color(0.35, 0.42, 0.28, 1),
 "hp": 60.0,
 "id": "wanzer_arm_right_001",
-"name": "Wanzer Arm Right 001 (Trellis, clean)",
+"name": "WA-45 Bulwark Arm R",
 "path": "res://resources/mech/parts/arm_right/wanzer_arm_right_001.tres",
+"type": "Wanzer Armor",
+"weight": 12.0
+}, {
+"armor": 45.0,
+"color": Color(0.43, 0.39, 0.29, 1),
+"hp": 60.0,
+"id": "wanzer_arm_right",
+"name": "WA-38 Drover Arm R",
+"path": "res://resources/mech/parts/arm_right/wanzer_arm_right.tres",
 "type": "Wanzer Armor",
 "weight": 12.0
 }, {
@@ -448,8 +466,17 @@ armor_catalog = {
 "color": Color(0.35, 0.42, 0.28, 1),
 "hp": 60.0,
 "id": "wanzer_body_001",
-"name": "Wanzer Body 001 (Trellis, clean)",
+"name": "WA-45 Bulwark Body",
 "path": "res://resources/mech/parts/body/wanzer_body_001.tres",
+"type": "Wanzer Armor",
+"weight": 12.0
+}, {
+"armor": 45.0,
+"color": Color(0.43, 0.39, 0.29, 1),
+"hp": 60.0,
+"id": "wanzer_body",
+"name": "WA-38 Drover Body",
+"path": "res://resources/mech/parts/body/wanzer_body.tres",
 "type": "Wanzer Armor",
 "weight": 12.0
 }, {
@@ -610,8 +637,17 @@ armor_catalog = {
 "color": Color(0.35, 0.42, 0.28, 1),
 "hp": 60.0,
 "id": "wanzer_head_001",
-"name": "Wanzer Head 001 (Trellis, clean)",
+"name": "WA-45 Bulwark Head",
 "path": "res://resources/mech/parts/head/wanzer_head_001.tres",
+"type": "Wanzer Armor",
+"weight": 12.0
+}, {
+"armor": 45.0,
+"color": Color(0.43, 0.39, 0.29, 1),
+"hp": 60.0,
+"id": "wanzer_head",
+"name": "WA-38 Drover Head",
+"path": "res://resources/mech/parts/head/wanzer_head.tres",
 "type": "Wanzer Armor",
 "weight": 12.0
 }, {
@@ -762,8 +798,17 @@ armor_catalog = {
 "color": Color(0.35, 0.42, 0.28, 1),
 "hp": 60.0,
 "id": "wanzer_leg_left_001",
-"name": "Wanzer Leg Left 001 (Trellis, clean)",
+"name": "WA-45 Bulwark Leg L",
 "path": "res://resources/mech/parts/leg_left/wanzer_leg_left_001.tres",
+"type": "Wanzer Armor",
+"weight": 12.0
+}, {
+"armor": 45.0,
+"color": Color(0.43, 0.39, 0.29, 1),
+"hp": 60.0,
+"id": "wanzer_leg_left",
+"name": "WA-38 Drover Leg L",
+"path": "res://resources/mech/parts/leg_left/wanzer_leg_left.tres",
 "type": "Wanzer Armor",
 "weight": 12.0
 }, {
@@ -914,8 +959,17 @@ armor_catalog = {
 "color": Color(0.35, 0.42, 0.28, 1),
 "hp": 60.0,
 "id": "wanzer_leg_right_001",
-"name": "Wanzer Leg Right 001 (Trellis, clean)",
+"name": "WA-45 Bulwark Leg R",
 "path": "res://resources/mech/parts/leg_right/wanzer_leg_right_001.tres",
+"type": "Wanzer Armor",
+"weight": 12.0
+}, {
+"armor": 45.0,
+"color": Color(0.43, 0.39, 0.29, 1),
+"hp": 60.0,
+"id": "wanzer_leg_right",
+"name": "WA-38 Drover Leg R",
+"path": "res://resources/mech/parts/leg_right/wanzer_leg_right.tres",
 "type": "Wanzer Armor",
 "weight": 12.0
 }, {

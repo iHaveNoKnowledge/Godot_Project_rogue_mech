@@ -2,9 +2,9 @@ extends Node
 ## FRAME MODELS IN GAME VERIFY — the Heavy frame models are drawn on the mech, not only read for sockets.
 ##  1. A Heavy body frame draws its shell as the cockpit (Body/FrameMesh/CockpitTub), with a dark frame material.
 ##  2. Heavy legs draw the leg unit (pelvis and hip plates) under LegUnit.
-##  3. Standard legs remove the leg unit model again.
+##  3. Standard legs swap it for the standard pelvis.
 ##  4. The Heavy body is wide (2.4 m across its shoulder sockets, 2.8 m with the shoulder drums its arms carry)
-##     and the mech stands at the shared height (ADR 0007).
+##     and the mech stands at the shared height (ADR 0008: body pivot 5.091).
 ##  5. The Heavy cockpit opens at the rear (spec 4.7): its hatch carries a door (SlidingCarriage/hatch_door, with
 ##     geometry: a hatch without one fails), slides straight back by the model's travel, its door clear of its
 ##     opening (open, the door no longer overlaps where it was closed; the guide rails it carries stay on the
@@ -101,12 +101,13 @@ func _ready() -> void:
 	_check(mecha.get_node_or_null("Body/FrameMesh/CockpitTub/tub_shell") != null, "the cockpit tub holds the Heavy shell")
 	var unit := mecha.get_node_or_null("LegUnit/LegUnitModel")
 	_check(unit != null and unit.find_child("leg_pelvis", true, false) != null, "Heavy legs draw the leg unit (pelvis)")
-	_check(absf((mecha.get_node("Body") as Node3D).position.y - 3.841) < 0.005, "Heavy body and legs stand at the shared 3.841")
+	_check(absf((mecha.get_node("Body") as Node3D).position.y - 5.091) < 0.005, "Heavy body and legs stand at the shared 5.091")
 
 	_dress(pmm, "frame_body_01", "frame_leg_left_01", "frame_arm_left_01", "frame_arm_right_01")
 	await get_tree().process_frame
-	_check(mecha.get_node_or_null("LegUnit/LegUnitModel") == null, "Standard legs remove the leg unit model")
-	_check(absf((mecha.get_node("Body") as Node3D).position.y - 3.841) < 0.005, "back to Standard height")
+	var std_unit := mecha.get_node_or_null("LegUnit/LegUnitModel")
+	_check(std_unit != null and std_unit != unit and std_unit.find_child("leg_pelvis", true, false) != null, "Standard legs swap it for the standard pelvis")
+	_check(absf((mecha.get_node("Body") as Node3D).position.y - 5.091) < 0.005, "back to Standard height")
 
 	print("IN_GAME SUMMARY: %d checks, %d failures" % [_checks, _fails])
 	get_tree().quit(0 if _fails == 0 else 1)

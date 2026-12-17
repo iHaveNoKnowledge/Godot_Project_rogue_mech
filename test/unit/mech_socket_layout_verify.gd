@@ -2,7 +2,7 @@ extends Node
 ## MECH SOCKET LAYOUT VERIFY — Gunpla-style sockets (MechSocketLayout).
 ##  1. Socket-derived rest tables reproduce the expected numbers EXACTLY for every
 ##     frame variant (Standard: the old hand-typed table; Heavy: the shared joint
-##     layout of ADR 0007 with its wider shoulders and stance).
+##     layout, ADR 0008, with the same spans).
 ##  2. The legs set the height: swapping leg units moves body, arms and head
 ##     together; swapping the body never moves the hips.
 ##  3. Body sockets place the arms and head relative to the body.
@@ -16,31 +16,31 @@ var _fails := 0
 var _checks := 0
 
 ## Expected rest tables. Standard: the hand-typed table that existed before sockets (verbatim copy).
-## Heavy: the shared joint layout (ADR 0007), shoulders x 1.30 and hips x 0.80.
+## Heavy: the shared joint layout (ADR 0008), shoulders x 1.55 and hips x 0.95, as Standard.
 const LEGACY := {
 	"standard": {
-		"Head": Vector3(0, 4.377, -0.16), "Body": Vector3(0, 3.841, 0),
-		"ArmLeft": Vector3(-1.1424, 4.261, 0), "ArmRight": Vector3(1.1424, 4.261, 0),
-		"ArmLeft/ForearmLeft": Vector3(0, -0.6384, 0), "ArmRight/ForearmRight": Vector3(0, -0.6384, 0),
-		"LegLeft": Vector3(-0.6384, 3.001, 0), "LegRight": Vector3(0.6384, 3.001, 0),
-		"LegLeft/ShinLeft": Vector3(0, -1.34, 0), "LegRight/ShinRight": Vector3(0, -1.34, 0),
-		"LegLeft/ShinLeft/FootLeft": Vector3(0, -1.291, 0), "LegRight/ShinRight/FootRight": Vector3(0, -1.291, 0),
+		"Head": Vector3(0, 5.627, -0.16), "Body": Vector3(0, 5.091, 0),
+		"ArmLeft": Vector3(-1.55, 5.511, 0), "ArmRight": Vector3(1.55, 5.511, 0),
+		"ArmLeft/ForearmLeft": Vector3(0, -0.798, 0), "ArmRight/ForearmRight": Vector3(0, -0.798, 0),
+		"LegLeft": Vector3(-0.95, 3.751, 0), "LegRight": Vector3(0.95, 3.751, 0),
+		"LegLeft/ShinLeft": Vector3(0, -1.675, 0), "LegRight/ShinRight": Vector3(0, -1.675, 0),
+		"LegLeft/ShinLeft/FootLeft": Vector3(0, -1.6135, 0), "LegRight/ShinRight/FootRight": Vector3(0, -1.6135, 0),
 	},
 	"heavy": {
-		"Head": Vector3(0, 4.377, -0.16), "Body": Vector3(0, 3.841, 0),
-		"ArmLeft": Vector3(-1.30, 4.261, 0), "ArmRight": Vector3(1.30, 4.261, 0),
-		"ArmLeft/ForearmLeft": Vector3(0, -0.6384, 0), "ArmRight/ForearmRight": Vector3(0, -0.6384, 0),
-		"LegLeft": Vector3(-0.80, 3.001, 0), "LegRight": Vector3(0.80, 3.001, 0),
-		"LegLeft/ShinLeft": Vector3(0, -1.34, 0), "LegRight/ShinRight": Vector3(0, -1.34, 0),
-		"LegLeft/ShinLeft/FootLeft": Vector3(0, -1.291, 0), "LegRight/ShinRight/FootRight": Vector3(0, -1.291, 0),
+		"Head": Vector3(0, 5.627, -0.16), "Body": Vector3(0, 5.091, 0),
+		"ArmLeft": Vector3(-1.55, 5.511, 0), "ArmRight": Vector3(1.55, 5.511, 0),
+		"ArmLeft/ForearmLeft": Vector3(0, -0.798, 0), "ArmRight/ForearmRight": Vector3(0, -0.798, 0),
+		"LegLeft": Vector3(-0.95, 3.751, 0), "LegRight": Vector3(0.95, 3.751, 0),
+		"LegLeft/ShinLeft": Vector3(0, -1.675, 0), "LegRight/ShinRight": Vector3(0, -1.675, 0),
+		"LegLeft/ShinLeft/FootLeft": Vector3(0, -1.6135, 0), "LegRight/ShinRight/FootRight": Vector3(0, -1.6135, 0),
 	},
 }
 
 ## A synthetic taller leg unit (no frame uses one since ADR 0007): it still shows that the legs set the height.
 const TALL_LEG_UNIT := {
-	"Socket_Waist": Vector3(0, 3.527, 0),
-	"Socket_Hip_L": Vector3(-0.6384, 3.527, 0),
-	"Socket_Hip_R": Vector3(0.6384, 3.527, 0),
+	"Socket_Waist": Vector3(0, 4.527, 0),
+	"Socket_Hip_L": Vector3(-0.95, 4.527, 0),
+	"Socket_Hip_R": Vector3(0.95, 4.527, 0),
 }
 
 
@@ -94,8 +94,8 @@ func _test_legs_set_height() -> void:
 		if not is_equal_approx((tall[path] as Vector3).y - (short[path] as Vector3).y, lift):
 			all_lift = false
 	_check(all_lift, "longer legs raise body, arms and head by the waist difference (%.3f)" % lift)
-	_check(is_equal_approx(MechSocketLayout.body_height(body, FrameVariantData.LEG_UNIT_SOCKETS_STANDARD), 3.841),
-		"body height = leg waist - body waist (3.841)")
+	_check(is_equal_approx(MechSocketLayout.body_height(body, FrameVariantData.LEG_UNIT_SOCKETS_STANDARD), 5.091),
+		"body height = leg waist - body waist (5.091)")
 
 	# Swapping the BODY never moves the legs.
 	var heavy_body := MechSocketLayout.compose_rest(FrameVariantData.BODY_SOCKETS_HEAVY, FrameVariantData.LEG_UNIT_SOCKETS_STANDARD, FrameVariantData.LIMB_JOINTS_STANDARD)
@@ -104,8 +104,11 @@ func _test_legs_set_height() -> void:
 
 
 func _test_body_places_limbs() -> void:
-	var wide := MechSocketLayout.compose_rest(FrameVariantData.BODY_SOCKETS_HEAVY, FrameVariantData.LEG_UNIT_SOCKETS_STANDARD, FrameVariantData.LIMB_JOINTS_STANDARD)
-	_check(is_equal_approx((wide["ArmLeft"] as Vector3).x, -1.30) and is_equal_approx((wide["ArmRight"] as Vector3).x, 1.30),
+	var wide_body := FrameVariantData.BODY_SOCKETS_STANDARD.duplicate()
+	wide_body["Socket_Shoulder_L"] = Vector3(-1.80, 0.42, 0)
+	wide_body["Socket_Shoulder_R"] = Vector3(1.80, 0.42, 0)
+	var wide := MechSocketLayout.compose_rest(wide_body, FrameVariantData.LEG_UNIT_SOCKETS_STANDARD, FrameVariantData.LIMB_JOINTS_STANDARD)
+	_check(is_equal_approx((wide["ArmLeft"] as Vector3).x, -1.80) and is_equal_approx((wide["ArmRight"] as Vector3).x, 1.80),
 		"wider body shoulder sockets move the arms outward")
 	var std: Dictionary = FrameVariantData.STANDARD_REST
 	_check(((std["Head"] as Vector3) - (std["Body"] as Vector3)).is_equal_approx(FrameVariantData.BODY_SOCKETS_STANDARD["Socket_Neck"]),

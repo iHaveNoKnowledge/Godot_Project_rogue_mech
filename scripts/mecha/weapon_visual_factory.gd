@@ -5,12 +5,12 @@ extends RefCounted
 const HAND_LEFT_POS := Vector3(-0.85, 1.4, 0.4)
 const HAND_RIGHT_POS := Vector3(0.85, 1.4, 0.4)
 # Shoulder mount position in the Arm* node's local space (top pauldron hardpoint).
-const SHOULDER_ARM_POS := Vector3(0.0, 0.25, 0.0)
+const SHOULDER_ARM_POS := Vector3(0.0, 0.3125, 0.0)
 
 # Fallback root positions when ArmLeft / ArmRight are not present on the mecha node:
-# In MechaBase, ArmLeft is at (-1.1424, 4.261, 0), so shoulder top is at (-1.1424, 4.511, 0).
-const SHOULDER_LEFT_POS := Vector3(-1.1424, 4.511, 0.0)
-const SHOULDER_RIGHT_POS := Vector3(1.1424, 4.511, 0.0)
+# In MechaBase, ArmLeft is at (-1.55, 5.511, 0), so shoulder top is at (-1.55, 5.8235, 0).
+const SHOULDER_LEFT_POS := Vector3(-1.55, 5.8235, 0.0)
+const SHOULDER_RIGHT_POS := Vector3(1.55, 5.8235, 0.0)
 # Back-carry mount sits BEHIND the torso: weapons are sheathed vertically/upright
 # over the shoulder (-105° on X points the blade/barrel upward along the back)
 # so they never pierce through the chest or torso.
@@ -22,7 +22,10 @@ const CARRY_OFFSET_STEP := 0.2222
 
 
 # Hand position in the forearm node's local space (bottom of the forearm mesh).
-const HAND_FOREARM_POS := Vector3(0.0, -0.72, 0.0)
+const HAND_FOREARM_POS := Vector3(0.0, -0.90, 0.0)
+## Arm weapons are authored against the hand in limb container units, like the hand itself, so a mount
+## on an arm uses the same unit and the grip fits the fist.
+const ARM_MOUNT_SCALE: float = MechaScaleSystem.LIMB_WORLD_SCALE / MechaScaleSystem.WORLD_SCALE
 
 
 # Returns the mount position for a hand ("left"/"right").
@@ -88,14 +91,15 @@ static func mount_hand(mecha: Node3D, hand: String, weapon: WeaponPart, node_nam
 				mount.position = FrameVariantResolver.hand_mount_local_for(mecha)
 				mount.rotation_degrees = Vector3(-80.0, 0.0, 0.0) # Horizontal underarm thrust
 			WeaponPart.HoldStance.FOREARM_MOUNTED:
-				mount.position = Vector3(0.0, -0.45, -0.06) # Direct chassis hardpoint on forearm
+				mount.position = Vector3(0.0, -0.5625, -0.075) # Direct chassis hardpoint on forearm
 				mount.rotation_degrees = Vector3(-80.0, 0.0, 0.0)
 			WeaponPart.HoldStance.SHIELD_SIDE:
-				mount.position = Vector3(-0.20 if hand == "left" else 0.20, -0.45, 0.0)
+				mount.position = Vector3(-0.25 if hand == "left" else 0.25, -0.5625, 0.0)
 				mount.rotation_degrees = Vector3(0.0, 0.0, 0.0)
 			_: # RANGED_RIFLE
 				mount.position = FrameVariantResolver.hand_mount_local_for(mecha)
 				mount.rotation_degrees = Vector3(-80.0, 0.0, 0.0)
+		mount.scale = Vector3.ONE * ARM_MOUNT_SCALE
 	else:
 		mount = mecha.get_node_or_null(node_name)
 		if mount == null or not mount.is_inside_tree() or mount.is_queued_for_deletion():
@@ -144,6 +148,7 @@ static func mount_shoulder(mecha: Node3D, side: String, weapon: WeaponPart, node
 		mount.position = FrameVariantResolver.shoulder_mount_local_for(mecha)
 		# Shoulder weapons point forward along -Z
 		mount.rotation_degrees = Vector3(0.0, 0.0, 0.0)
+		mount.scale = Vector3.ONE * ARM_MOUNT_SCALE
 	else:
 		mount = mecha.get_node_or_null(node_name)
 		if mount == null or not mount.is_inside_tree() or mount.is_queued_for_deletion():

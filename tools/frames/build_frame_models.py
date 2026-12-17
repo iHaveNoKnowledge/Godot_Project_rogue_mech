@@ -18,10 +18,10 @@ model id M it writes:
                       hatch_door mesh and any other hatch meshes), optional CockpitSeat (an empty
                       holding the seat_frame mesh; Godot seats the pilot at its origin), optional
                       WaistCore, Socket_Shoulder_L/R, Socket_Neck, Socket_Waist
-    M_arm_left.glb    container units (metres / 1.68): arm_upper_L with its origin at the
+    M_arm_left.glb    container units (metres / 2.1): arm_upper_L with its origin at the
     M_arm_right.glb   shoulder, arm_forearm_L with its origin at the elbow; _R mirrors _L
     M_leg_unit.glb    metres, origin on the ground: the pelvis pieces, Socket_Waist, Socket_Hip_L/R
-    M_legs.glb        container units, both legs: leg_thigh_L/R at the hip, leg_shin_L/R at the
+    M_legs.glb        limb container units, both legs: leg_thigh_L/R at the hip, leg_shin_L/R at the
                       knee, leg_foot_L/R at the ankle
 
 Recipe: tools/frames/recipes/<id>.py defines RECIPE, data the library interprets:
@@ -121,7 +121,8 @@ FACE_TOL = 0.005  # wrist face and sole height, container units
 def _recipe(model_id: str) -> dict:
     if not re.fullmatch(r"[a-z0-9_]+", model_id):
         raise ValueError("model id %r: use lower-case letters, digits and _" % model_id)
-    sys.modules.pop("recipes." + model_id, None)
+    for name in ("pelvis", model_id):
+        sys.modules.pop("recipes." + name, None)
     recipe = importlib.import_module("recipes." + model_id).RECIPE
     if recipe.get("id") != model_id:
         raise ValueError("recipes/%s.py: RECIPE id is %r" % (model_id, recipe.get("id")))
@@ -263,12 +264,12 @@ def _assemble(model_id: str) -> dict:
     left = {}  # (kind, piece) -> the left piece the right one mirrors
     for side in ("L", "R"):
         shoulder = body_s["Socket_Shoulder_" + side]
-        rig_sh = lib.add_empty("RIG_shoulder_" + side, lib.gd(*shoulder), lib.WORLD_SCALE, rig_body)
+        rig_sh = lib.add_empty("RIG_shoulder_" + side, lib.gd(*shoulder), lib.LIMB_WORLD_SCALE, rig_body)
         rig_el = lib.add_empty("RIG_elbow_" + side, lib.gd(0.0, -lib.ELBOW_DROP_C, 0.0), parent=rig_sh)
         sh_world = body_pivot + shoulder
         arm_rigs = {"shoulder": (rig_sh, sh_world), "elbow": (rig_el, sh_world + down(lay["elbow_drop"]))}
         hip = unit_s["Socket_Hip_" + side]
-        rig_hip = lib.add_empty("RIG_hip_" + side, lib.gd(*hip), lib.WORLD_SCALE, rig_unit)
+        rig_hip = lib.add_empty("RIG_hip_" + side, lib.gd(*hip), lib.LIMB_WORLD_SCALE, rig_unit)
         rig_knee = lib.add_empty("RIG_knee_" + side, lib.gd(0.0, -lib.KNEE_DROP_C, 0.0), parent=rig_hip)
         rig_ankle = lib.add_empty("RIG_ankle_" + side, lib.gd(0.0, -lib.ANKLE_DROP_C, 0.0), parent=rig_knee)
         knee_world = hip + down(lay["knee_drop"])
@@ -598,8 +599,9 @@ def glb_problems(section: str, path: str, recipe: dict) -> list:
     """What a written GLB breaks of the contract, read from the file itself (Godot axes):
     each Socket_* where LAYOUT and the recipe's x spans put it (to 0.001), every other node
     with no translation, rotation or scale, and the wrist face and sole heights."""
-    spans = {"Socket_Hip_L": -recipe["leg_unit"]["hip_x"], "Socket_Hip_R": recipe["leg_unit"]["hip_x"],
-             "Socket_Shoulder_L": -recipe["body"]["shoulder_x"], "Socket_Shoulder_R": recipe["body"]["shoulder_x"]}
+    spans = {"Socket_Hip_L": -recipe["leg_unit"]["hip_x"], "Socket_Hip_R": recipe["leg_unit"]["hip_x"]}
+    if "body" in recipe:
+        spans.update({"Socket_Shoulder_L": -recipe["body"]["shoulder_x"], "Socket_Shoulder_R": recipe["body"]["shoulder_x"]})
     rules = _socket_rules().get(section, {})
     nodes = lib.read_glb_nodes(path)
     out = []
@@ -652,3 +654,27 @@ def build(model_id: str, out_dir: str) -> dict:
         assert_glb(section, path, built["recipe"])
         paths[section] = path
     return paths
+
+
+def build_leg_unit(model_id: str, out_dir: str) -> str:
+    """Builds only the leg unit (the pelvis) of a recipe, for a model whose other sections do not exist yet."""
+    recipe = _recipe(model_id)
+    lib.new_build_scene()
+    lay, hx = lib.LAYOUT, float(recipe["leg_unit"]["hip_x"])
+    objs = [lib.add_socket(name, lib.gd(*pos)) for name, pos in (
+        ("Socket_Waist", lay["leg_waist"]), ("Socket_Hip_L", (-hx, lay["hip_y"], lay["hip_z"])),
+        ("Socket_Hip_R", (hx, lay["hip_y"], lay["hip_z"])))]
+    mat = lib.frame_material()
+    tris = 0
+    for name, parts in _build_parts(recipe["leg_unit"]).items():
+        obj = lib.join(parts, name)
+        obj.data.materials.clear()
+        obj.data.materials.append(mat)
+        tris += lib.tri_count(obj)
+        objs.append(obj)
+    if tris > BUDGETS["leg_unit"]:
+        raise ValueError("%s leg unit: %d triangles, the budget is %d" % (model_id, tris, BUDGETS["leg_unit"]))
+    path = os.path.join(out_dir, "%s_leg_unit.glb" % model_id)
+    lib.export_glb(objs, path)
+    assert_glb("leg_unit", path, recipe)
+    return path

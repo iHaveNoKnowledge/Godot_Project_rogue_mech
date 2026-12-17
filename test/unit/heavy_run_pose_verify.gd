@@ -109,6 +109,8 @@ func _swing(mecha: CharacterBody3D) -> Array:
 
 
 func _ready() -> void:
+	# No frame type ships a skinned model since ADR 0008; the display still supports one, so register it here.
+	FrameVariantData.skinned_model_by_frame_type["Standard Frame"] = "res://scenes/mecha/animations/innerframe_attack_clips.glb"
 	await get_tree().process_frame
 	var ground := StaticBody3D.new()
 	ground.collision_layer = 2

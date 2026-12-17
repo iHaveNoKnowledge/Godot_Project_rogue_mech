@@ -127,6 +127,7 @@ fi
 "$GODOT_EXE" --headless "res://test/unit/cockpit_rear_access_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/heavy_frame_fixes_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/standard_leg_pelvis_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/shoulder_span_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/leg_unit_models_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/leg_two_bone_ik_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/pelvis_bob_planted_verify.tscn"
@@ -163,3 +164,4 @@ fi
 "$GODOT_EXE" --headless "res://test/unit/squad_close_no_orbit_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/ps2_look_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/rocket_single_blast_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/wanzer_armor_sets_verify.tscn"

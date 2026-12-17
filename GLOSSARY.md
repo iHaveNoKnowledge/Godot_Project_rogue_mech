@@ -189,6 +189,7 @@ _Avoid_: Garage (the UI screen name), storage
 **Test hangar**:
 The Hangar seeded from `resources/hangars/test_hangar.tres` (a list of mass-production model ids). `Hangars.test()` builds it once and caches it, and it is never saved. The Training Room takes copies with `copy_valkren`. War Mode is specified to take copies too but is not wired in phase 1.
 _Avoid_: Sandbox hangar (for the stored copy), training hangar
+
 ## Research & Models
 
 **Research Line**:

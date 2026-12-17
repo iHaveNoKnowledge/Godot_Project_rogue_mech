@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://test/unit/shoulder_span_verify.gd" id="1"]
+
+[node name="ShoulderSpanVerify" type="Node"]
+script = ExtResource("1")

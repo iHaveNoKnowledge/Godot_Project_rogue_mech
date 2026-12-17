@@ -918,7 +918,7 @@ func _show_retreat_label() -> void:
 	_retreat_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_retreat_label.no_depth_test = true
 	_retreat_label.modulate = Color(1.0, 0.8, 0.25, 1.0)
-	_retreat_label.position = Vector3(0, 4.8, 0)
+	_retreat_label.position = Vector3(0, 6.05, 0)
 	add_child(_retreat_label)
 
 	# Pulse the plate so it draws the eye without hiding the enemy behind it.

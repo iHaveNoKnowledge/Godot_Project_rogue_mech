@@ -36,6 +36,8 @@ func _make_joints() -> Dictionary:
 
 
 func _ready() -> void:
+	# No frame type ships a skinned model since ADR 0008; the display still supports one, so register it here.
+	FrameVariantData.skinned_model_by_frame_type["Standard Frame"] = "res://scenes/mecha/animations/innerframe_attack_clips.glb"
 	_check(ResourceLoader.exists(MechaClipRetargetScript.ATTACK_SOURCE), "attack GLB is present in the project")
 
 	var rt = MechaClipRetargetScript.new()

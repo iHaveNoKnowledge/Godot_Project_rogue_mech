@@ -8,8 +8,8 @@ extends Node
 
 var _fails := 0
 var _checks := 0
-const L1 := 1.34
-const L2 := 1.291
+const L1 := 1.675
+const L2 := 1.6135
 
 
 func _check(cond: bool, name: String) -> void:

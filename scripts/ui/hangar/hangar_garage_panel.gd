@@ -123,7 +123,7 @@ func build_garage() -> void:
 	var key_spot := SpotLight3D.new()
 	key_spot.position = Vector3(4.5, 7.5, 6.0) * rs
 	hangar_env_node.add_child(key_spot)
-	key_spot.look_at(Vector3(0, 4.2, 0) * rs, Vector3.UP)
+	key_spot.look_at(Vector3(0, 5.3, 0) * rs, Vector3.UP)
 	key_spot.light_energy = 6.2
 	key_spot.spot_range = 25.0 * rs
 	key_spot.spot_angle = 50.0
@@ -135,7 +135,7 @@ func build_garage() -> void:
 	var fill_spot := SpotLight3D.new()
 	fill_spot.position = Vector3(-5.0, 6.0, 5.0) * rs
 	hangar_env_node.add_child(fill_spot)
-	fill_spot.look_at(Vector3(0, 3.696, 0) * rs, Vector3.UP)
+	fill_spot.look_at(Vector3(0, 4.7, 0) * rs, Vector3.UP)
 	fill_spot.light_energy = 3.8
 	fill_spot.spot_range = 22.0 * rs
 	fill_spot.spot_angle = 55.0
@@ -162,7 +162,7 @@ func build_garage() -> void:
 	var rim_spot := SpotLight3D.new()
 	rim_spot.position = Vector3(0.0, 4.8, -4.5) * rs
 	hangar_env_node.add_child(rim_spot)
-	rim_spot.look_at(Vector3(0, 3.696, 0) * rs, Vector3.UP)
+	rim_spot.look_at(Vector3(0, 4.7, 0) * rs, Vector3.UP)
 	rim_spot.light_energy = 4.2
 	rim_spot.spot_range = 18.0 * rs
 	rim_spot.spot_angle = 60.0
@@ -472,13 +472,13 @@ func apply_tactical_idle_pose(mecha_node: Node3D) -> void:
 		shin_right.position = pose["shin_pos"]
 		shin_right.rotation = Vector3(-deg_to_rad(18.0), 0.0, -deg_to_rad(8.0))
 	if arm_left:
-		arm_left.position = pose["arm_left_pos"]
+		arm_left.position = pose["arm_left_pos"] - Vector3(ShoulderSpan.of(mecha_node), 0, 0)
 		arm_left.rotation = Vector3(deg_to_rad(12.0), deg_to_rad(6.0), -deg_to_rad(28.0))
 	if forearm_left:
 		forearm_left.position = pose["forearm_pos"]
 		forearm_left.rotation = Vector3(deg_to_rad(28.0), 0.0, deg_to_rad(14.0))
 	if arm_right:
-		arm_right.position = pose["arm_right_pos"]
+		arm_right.position = pose["arm_right_pos"] + Vector3(ShoulderSpan.of(mecha_node), 0, 0)
 		arm_right.rotation = Vector3(deg_to_rad(14.0), -deg_to_rad(6.0), deg_to_rad(28.0))
 	if forearm_right:
 		forearm_right.position = pose["forearm_pos"]
@@ -736,6 +736,7 @@ func apply_armor_preview(slot: String, info: Dictionary) -> void:
 	if pmm:
 		var part: ArmorPart = pmm.build_part_for_slot(info)
 		pmm.initialize_slot(slot, part)
+		pmm.fit_shoulders_to_preview(slot, part)
 		if mecha:
 			update_weapon_preview(mecha)
 

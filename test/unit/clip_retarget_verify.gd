@@ -82,11 +82,11 @@ func _ready() -> void:
 	_check(rad_to_deg(_range_of(body_yaw)) > 10.0, "torso twists with stride (yaw range=%.1f deg)" % rad_to_deg(_range_of(body_yaw)))
 	_check(rad_to_deg(_range_of(body_roll)) > 3.0, "torso banks with stride (roll range=%.1f deg)" % rad_to_deg(_range_of(body_roll)))
 
-	# Playback rate follows the validated retarget map (NATURAL_SPEED 8.5,
+	# Playback rate follows the validated retarget map (NATURAL_SPEED 10.625,
 	# MAX_RATE 1.0): sync holds through cruise instead of capping early.
 	_check(absf(MechaClipRetarget.rate_for_speed(0.0) - 0.2) < 0.001, "rate floors at standstill")
-	_check(absf(MechaClipRetarget.rate_for_speed(5.0) - 5.0 / 8.5) < 0.001, "rate tracks below natural speed")
-	_check(absf(MechaClipRetarget.rate_for_speed(7.0) - 7.0 / 8.5) < 0.001, "rate holds through cruise")
+	_check(absf(MechaClipRetarget.rate_for_speed(5.0) - 5.0 / 10.625) < 0.001, "rate tracks below natural speed")
+	_check(absf(MechaClipRetarget.rate_for_speed(7.0) - 7.0 / 10.625) < 0.001, "rate holds through cruise")
 	_check(absf(MechaClipRetarget.rate_for_speed(100.0) - 1.0) < 0.001, "rate never exceeds cap at overspeed")
 
 	# Destroyed limb (pivot gone) must not crash the transfer.

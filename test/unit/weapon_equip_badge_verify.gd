@@ -91,6 +91,11 @@ func _verify_weapon_badge_is_per_instance() -> void:
 				inst_a = entry
 			else:
 				inst_b = entry
+	# Pin the body frame so the pack has room for a 15 kg pile bunker. The starter
+	# (index 0 of the body slot) carries less, so the equip would be rejected for weight.
+	for e in GlobalData.frame_catalog.get("body", []):
+		if str(e.get("id", "")) == "frame_body_02":
+			GlobalData.weapons.equipped_frames["body"] = GlobalData.ensure_frame_data_schema(e, "body")
 	ctrl.equip_panel.equip_part("weapon_left", inst_a)
 	await get_tree().process_frame
 	ctrl.part_list_panel.populate("weapon_left")

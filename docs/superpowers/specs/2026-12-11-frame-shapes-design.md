@@ -324,7 +324,8 @@ front of the mech (`mecha_eject.gd`). The design owner wants the cockpit to open
 - The thickness factors in 4.2, and the rule that Standard and Valkyrion share a factor.
 - The identity briefs in 4.3. They are starting points, and the concept picks overrule them.
 - The triangle budgets in 4.5.
-- The allowed horizontal ranges for shoulder x (±1.10 to ±1.40) and hip x (±0.60 to ±0.80).
+- The allowed horizontal ranges for shoulder x (±1.10 to ±1.40) and hip x (±0.60 to ±0.80). Replaced by
+  ADR 0008: shoulders x 1.55 and hips x 0.95 for every frame, wider only.
 - All frames keep the shared dark frame material. Identity comes from shape, not colour.
 - Legs get a catalog `model_path` and a name-based split, like arms.
 - Heavy is the pilot model, because it also carries the height change.

@@ -1,4 +1,4 @@
-[gd_scene load_steps=2 format=3 uid="uid://c53y2r89v4p1m"]
+[gd_scene format=3 uid="uid://c53y2saav4p1m"]
 
 [ext_resource type="Script" path="res://test/unit/board_inventory_refuel_verify.gd" id="1_test"]
 

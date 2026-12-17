@@ -41,7 +41,18 @@ var _attack_target_option: OptionButton
 var _attack_button: Button
 var _station_button: Button
 var _unstation_button: Button
+const CampaignResearch = preload("res://scripts/systems/campaign_research.gd")
+const CampaignTemplates = preload("res://scripts/systems/campaign_templates.gd")
+const CampaignC5Balance = preload("res://scripts/data/campaign_c5_balance.gd")
+const CampaignBase = preload("res://scripts/systems/campaign_base.gd")
+const FactionSystem = preload("res://scripts/systems/faction_system.gd")
 var _lock_button: Button
+var _model_button: Button
+var _source_menu: PopupMenu
+var _source_options: Array = []
+var _add_pilot_button: Button
+var _remove_pilot_button: Button
+var _leader_button: Button
 var _relief_button: Button
 var _result_label: Label
 
@@ -117,6 +128,31 @@ func _ready() -> void:
 	_relief_button.name = "ReliefButton"
 	root.add_child(_relief_button)
 	_relief_button.pressed.connect(_on_relief_pressed)
+
+	# ADR 0006: the squad's source, a model or a saved template. Changed only at a held base; the button
+	# opens a list of the unlocked models and the saved templates.
+	_model_button = Button.new()
+	_model_button.name = "ModelButton"
+	root.add_child(_model_button)
+	_model_button.pressed.connect(_on_source_pressed)
+	_source_menu = PopupMenu.new()
+	_source_menu.name = "SourceMenu"
+	root.add_child(_source_menu)
+	_source_menu.id_pressed.connect(_on_source_selected)
+
+	# ADR 0005: who is in the squad and who leads it. Changed only at a held base.
+	_add_pilot_button = Button.new()
+	_add_pilot_button.name = "AddPilotButton"
+	root.add_child(_add_pilot_button)
+	_add_pilot_button.pressed.connect(_on_add_pilot_pressed)
+	_remove_pilot_button = Button.new()
+	_remove_pilot_button.name = "RemovePilotButton"
+	root.add_child(_remove_pilot_button)
+	_remove_pilot_button.pressed.connect(_on_remove_pilot_pressed)
+	_leader_button = Button.new()
+	_leader_button.name = "LeaderButton"
+	root.add_child(_leader_button)
+	_leader_button.pressed.connect(_on_leader_pressed)
 
 	_result_label = Label.new()
 	_result_label.name = "ResultLabel"
@@ -299,6 +335,11 @@ func _refresh_widgets() -> void:
 	var selected := CampaignPlayerForce.get_detachment(_selected_force_id)
 	_lock_button.disabled = selected.is_empty()
 	_relief_button.disabled = selected.is_empty()
+	_model_button.disabled = selected.is_empty()
+	if not selected.is_empty():
+		_model_button.text = model_label_for(_selected_force_id)
+		_model_button.disabled = not _squad_at_held_base(_selected_force_id)
+		_refresh_pilot_buttons(_selected_force_id)
 	if not selected.is_empty():
 		var sq := CampaignSquadPhase.get_parts(_selected_force_id)
 		_lock_button.text = "UNLOCK SQUAD" if bool(sq["locked"]) else "LOCK SQUAD"
@@ -411,6 +452,118 @@ func _on_lock_pressed() -> void:
 
 
 ## Cycles the relief threshold 0 -> 10 -> ... -> 100 -> 0.
+## Opens the source list: every unlocked model, then every saved template. The check marks the current source.
+func _on_source_pressed() -> void:
+	if _selected_force_id == "":
+		return
+	_source_options = CampaignSquadPhase.source_options(_selected_force_id)
+	_source_menu.clear()
+	for i in _source_options.size():
+		var o: Dictionary = _source_options[i]
+		_source_menu.add_check_item(str(o["label"]), i)
+		_source_menu.set_item_checked(i, bool(o["selected"]))
+	_source_menu.position = Vector2i(_model_button.get_screen_position() + Vector2(0, _model_button.size.y))
+	_source_menu.popup()
+
+
+## Changes the squad to the picked source (base only). The result is shown by the panel's status line.
+func _on_source_selected(index: int) -> void:
+	if _selected_force_id == "" or index < 0 or index >= _source_options.size():
+		return
+	var o: Dictionary = _source_options[index]
+	var r := CampaignSquadPhase.set_source(_selected_force_id, str(o["kind"]), str(o["id"]))
+	_last_result = r
+	if bool(r.get("ok", false)):
+		GlobalData.save_run()
+	refresh()
+
+
+## The MODEL button text. While a template is in use the model is shown as NONE, so the
+## button never suggests a model the squad is not fielding (ADR 0006).
+static func model_label_for(force_id: String) -> String:
+	var cost := int(CampaignC5Balance.load_default().model_switch_cost_per_pilot)
+	var tid := CampaignSquadPhase.template_of(force_id)
+	if tid != "" and not CampaignTemplates.get_template(tid).is_empty():
+		return "MODEL: NONE, TEMPLATE IN USE  (%d cr per pilot)" % cost
+	var current := CampaignSquadPhase.model_of(force_id)
+	return "MODEL: %s  (%d cr per pilot)" % [str(CampaignResearch.MODELS[current]["name"]), cost]
+
+
+func _squad_at_held_base(force_id: String) -> bool:
+	var d := CampaignPlayerForce.get_detachment(force_id)
+	var node := str(d.get("node_id", ""))
+	for b in CampaignBase.get_bases():
+		var bd: Dictionary = b
+		if str(bd.get("node_id", "")) == node and str(bd.get("controller", "")) == FactionSystem.get_player_faction() 				and int(bd.get("state", CampaignBase.BaseState.DESTROYED)) != CampaignBase.BaseState.DESTROYED:
+			return true
+	return false
+
+
+## The pilot buttons: ADD takes the first waiting pilot, REMOVE sends the last pilot who is not the
+## leader back to the pool, LEADER cycles the squad's pilots.
+func _refresh_pilot_buttons(force_id: String) -> void:
+	var at_base := _squad_at_held_base(force_id) and CampaignSquadPhase.get_parts(force_id).has("leader")
+	var crew_size := CampaignSquadPhase.pilots_of(force_id).size()
+	var leader_name := "NONE"
+	for p in CampaignSquadPhase.pilots_of(force_id):
+		if bool((p as Dictionary).get("leader", false)):
+			leader_name = str((p as Dictionary).get("name", ""))
+	_add_pilot_button.text = "ADD PILOT (%d waiting)" % CampaignPilotPool.get_pool().size()
+	_add_pilot_button.disabled = not at_base or CampaignPilotPool.get_pool().is_empty() or crew_size >= CampaignC5Balance.load_default().squad_max_grunts
+	_remove_pilot_button.text = "REMOVE PILOT"
+	_remove_pilot_button.disabled = not at_base or crew_size <= 1
+	_leader_button.text = "LEADER: %s" % leader_name
+	_leader_button.disabled = not at_base or crew_size <= 1
+
+
+func _on_add_pilot_pressed() -> void:
+	if _selected_force_id == "":
+		return
+	var waiting := CampaignPilotPool.get_pool()
+	if waiting.is_empty():
+		_last_result = {"ok": false, "reason": "no_pilot_waiting"}
+	else:
+		_last_result = CampaignSquadPhase.add_pilot(_selected_force_id, str((waiting[0] as Dictionary).get("id", "")))
+	if bool(_last_result.get("ok", false)):
+		GlobalData.save_run()
+	refresh()
+
+
+func _on_remove_pilot_pressed() -> void:
+	if _selected_force_id == "":
+		return
+	var people := CampaignSquadPhase.pilots_of(_selected_force_id)
+	var pick := ""
+	for i in range(people.size() - 1, -1, -1):
+		if not bool((people[i] as Dictionary).get("leader", false)):
+			pick = str((people[i] as Dictionary).get("id", ""))
+			break
+	if pick == "":
+		_last_result = {"ok": false, "reason": "last_pilot"}
+	else:
+		_last_result = CampaignSquadPhase.remove_pilot(_selected_force_id, pick)
+	if bool(_last_result.get("ok", false)):
+		GlobalData.save_run()
+	refresh()
+
+
+func _on_leader_pressed() -> void:
+	if _selected_force_id == "":
+		return
+	var people := CampaignSquadPhase.pilots_of(_selected_force_id)
+	if people.size() < 2:
+		return
+	var at := 0
+	for i in range(people.size()):
+		if bool((people[i] as Dictionary).get("leader", false)):
+			at = i
+	var next := str((people[(at + 1) % people.size()] as Dictionary).get("id", ""))
+	_last_result = CampaignSquadPhase.set_leader(_selected_force_id, next)
+	if bool(_last_result.get("ok", false)):
+		GlobalData.save_run()
+	refresh()
+
+
 func _on_relief_pressed() -> void:
 	if _selected_force_id == "":
 		return

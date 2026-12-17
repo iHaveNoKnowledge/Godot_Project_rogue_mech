@@ -1,5 +1,6 @@
 class_name HangarExitPanel
 extends RefCounted
+const TemplateDesign = preload("res://scripts/systems/template_design.gd")
 # Owns the hangar's exit flow:
 #   * close() — persist any edits, pass through the combat-readiness check,
 #               then hide the hangar, unpause, save the run and return to the
@@ -15,6 +16,9 @@ var controller  # hangar_controller.gd
 # then restore the ACTIVE mech (the one the player actually pilots) back into
 # the working set so combat loads the right machine.
 func close() -> void:
+	# ADR 0006: leaving the hangar must first return the live working set to the fielded mech.
+	if TemplateDesign.is_open():
+		TemplateDesign.close_design()
 	if controller.get("is_realtime_war_mode"):
 		controller.persist_panel.persist_edits()
 		controller.readiness_panel.check(func():

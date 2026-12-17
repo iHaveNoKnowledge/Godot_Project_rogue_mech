@@ -92,11 +92,6 @@ var back_to_menu_button: Button = null
 var left_panel: PanelContainer = null
 var right_panel: PanelContainer = null
 
-# Attachment Catalog — lives in GlobalData (loaded from resources/data/mech_catalogs.tres).
-var attachment_catalog: Array:
-	get:
-		return GlobalData.attachment_catalog
-
 # UI Nodes
 var tab_container: HBoxContainer
 var sub_toggle_container: HBoxContainer
@@ -331,6 +326,8 @@ func set_editing_mech_id(id: String) -> void:
 # --- AMMO LOADOUT UI (how much ammo to carry into the next battle) ---
 # Lives in its own panel script; builds into the left panel during layout.
 var ammo_panel: HangarAmmoPanel = null
+# WEAPON MODULES box under the ammo rows (weapon hand tabs only).
+var weapon_module_panel: HangarWeaponModulePanel = null
 
 
 # --- 3D CAMERA & MOUSE DRAG PROCESS ---

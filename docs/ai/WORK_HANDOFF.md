@@ -12,7 +12,7 @@
     - `scripts/ui/hangar/hangar_garage_panel.gd` (hangar light rig ×ROOT_SCALE; scale-aware mannequin/static camera focus).
     - `scripts/ui/hangar_controller.gd` + `scripts/ui/hangar/hangar_refresh_panel.gd` (`after_mech_change(false)` now honours `repopulate_parts`).
   - Test suites updated:
-    - `test/unit/valkren_standard_frame_verify.gd`, `test/unit/hangar_posture_parity_verify.gd`, `test/unit/frame_variant_resolver_verify.gd`, `tests/hangar_panels_verify.gd`, `tests/durability_rebalance_verify.gd`, `tests/hangar_ui_overhaul_verify.gd`.
+    - `test/unit/valkren_standard_frame_verify.gd`, `test/unit/hangar_posture_parity_verify.gd`, `test/unit/frame_variant_resolver_verify.gd`, `test/unit/hangar_panels_verify.gd`, `test/unit/durability_rebalance_verify.gd`, `test/unit/hangar_ui_overhaul_verify.gd`.
   - New tooling: `tools/measure_mecha_scale.gd` + `.tscn` (headless rest-pose audit harness).
   - Modified documentation: `MECH_MODEL_GUIDE.md`, `docs/ai/WORK_HANDOFF.md`.
 - **Latest Completed Audits / Phases:**
@@ -43,26 +43,26 @@
 |---|---|:---:|:---:|:---:|
 | **Primary Runner (10 Unit Suites)** | `./run_tests.sh` | 10 suites sequential + GUT | 0 | PASSED |
 | **Melee Combat Pacing & Telegraph** | `res://test/unit/melee_combat_pacing_and_telegraph_verify.tscn` | 37 passed / 0 failed | 0 | PASSED |
-| **Enemy Melee Animation Verify** | `res://tests/enemy_melee_anim_verify.tscn` | 6 passed / 0 failed | 0 | PASSED |
-| **Enemy Ammo & Tactical Melee** | `res://tests/enemy_ammo_and_tactical_melee_verify.tscn` | 23 passed / 0 failed | 0 | PASSED |
+| **Enemy Melee Animation Verify** | `res://test/unit/enemy_melee_anim_verify.tscn` | 6 passed / 0 failed | 0 | PASSED |
+| **Enemy Ammo & Tactical Melee** | `res://test/unit/enemy_ammo_and_tactical_melee_verify.tscn` | 23 passed / 0 failed | 0 | PASSED |
 | **Corrected In-Game Locomotion** | `res://test/unit/clip_ingame_verify.tscn` | 14 passed / 0 failed | 0 | PASSED |
 | **Innerframe Rig & Loop Seam** | `res://test/unit/innerframe_rig_verify.tscn` | 10 passed / 0 failed | 0 | PASSED |
 | **Exploratory Locomotion Fixture** | `res://test/unit/clip_ingame_drive_verify.tscn` | 14 passed / 2 failed | 1 | DIAGNOSTIC ARTIFACT |
 | **Isolated Clip Retarget Verify** | `res://test/unit/clip_retarget_verify.tscn` | 16 passed / 0 failed | 0 | PASSED |
-| **Aim Pose & Muzzle Verify** | `res://tests/aim_pose_muzzle_verify.tscn` | Explicit marker | 0 | PASSED |
-| **Armor Damage Visuals Live** | `res://tests/damage_visuals_live_verify.tscn` | 11 passed / 0 failed | 0 | PASSED |
-| **Directional Damage & Durability** | `res://tests/directional_damage_and_durability_verify.tscn` | 13 passed / 0 failed | 0 | PASSED |
-| **Dual Segment Mesh Hierarchy** | `res://tests/dual_segment_mesh_verify.tscn` | 5 passed / 0 failed | 0 | PASSED |
-| **Durability Degradation / Permadeath** | `res://tests/durability_degradation_verify.tscn` | 9 passed / 0 failed | 0 | PASSED |
-| **Hangar Weapon Persistence** | `res://tests/hangar_weapon_persistence_verify.tscn` | 7 passed / 0 failed | 0 | PASSED |
-| **Weapon Hold Stance** | `res://tests/hold_stance_verify.tscn` | 8 passed / 0 failed | 0 | PASSED |
-| **Mecha Combat Refinements** | `res://tests/mecha_combat_refinements_verify.tscn` | 5 passed / 0 failed | 0 | PASSED |
-| **Mecha Foot IK Slope** | `res://tests/mecha_foot_ik_verify.tscn` | 7 passed / 0 failed | 0 | PASSED |
-| **Melee SFX & Jitter Routing** | `res://tests/melee_sfx_verify.tscn` | 35 passed / 0 failed | 0 | PASSED |
-| **Missile Projectile & Arc Detonation** | `res://tests/missile_projectile_verify.tscn` | 16 passed / 0 failed | 0 | PASSED |
-| **Procedural Damage Shader Overlay** | `res://tests/procedural_damage_shader_verify.tscn` | 10 passed / 0 failed | 0 | PASSED |
-| **Sacrifice Bond Mission Wiring** | `res://tests/sacrifice_bond_verify.tscn` | 19 passed / 0 failed | 0 | PASSED |
-| **User Feedback Fixes** | `res://tests/user_feedback_fixes_verify.tscn` | 5 passed / 0 failed | 0 | PASSED |
+| **Aim Pose & Muzzle Verify** | `res://test/unit/aim_pose_muzzle_verify.tscn` | Explicit marker | 0 | PASSED |
+| **Armor Damage Visuals Live** | `res://test/unit/damage_visuals_live_verify.tscn` | 11 passed / 0 failed | 0 | PASSED |
+| **Directional Damage & Durability** | `res://test/unit/directional_damage_and_durability_verify.tscn` | 13 passed / 0 failed | 0 | PASSED |
+| **Dual Segment Mesh Hierarchy** | `res://test/unit/dual_segment_mesh_verify.tscn` | 5 passed / 0 failed | 0 | PASSED |
+| **Durability Degradation / Permadeath** | `res://test/unit/durability_degradation_verify.tscn` | 9 passed / 0 failed | 0 | PASSED |
+| **Hangar Weapon Persistence** | `res://test/unit/hangar_weapon_persistence_verify.tscn` | 7 passed / 0 failed | 0 | PASSED |
+| **Weapon Hold Stance** | `res://test/unit/hold_stance_verify.tscn` | 8 passed / 0 failed | 0 | PASSED |
+| **Mecha Combat Refinements** | `res://test/unit/mecha_combat_refinements_verify.tscn` | 5 passed / 0 failed | 0 | PASSED |
+| **Mecha Foot IK Slope** | `res://test/unit/mecha_foot_ik_verify.tscn` | 7 passed / 0 failed | 0 | PASSED |
+| **Melee SFX & Jitter Routing** | `res://test/unit/melee_sfx_verify.tscn` | 35 passed / 0 failed | 0 | PASSED |
+| **Missile Projectile & Arc Detonation** | `res://test/unit/missile_projectile_verify.tscn` | 16 passed / 0 failed | 0 | PASSED |
+| **Procedural Damage Shader Overlay** | `res://test/unit/procedural_damage_shader_verify.tscn` | 10 passed / 0 failed | 0 | PASSED |
+| **Sacrifice Bond Mission Wiring** | `res://test/unit/sacrifice_bond_verify.tscn` | 19 passed / 0 failed | 0 | PASSED |
+| **User Feedback Fixes** | `res://test/unit/user_feedback_fixes_verify.tscn` | 5 passed / 0 failed | 0 | PASSED |
 
 *Scope & Verification Note:* In `run_tests.sh`, GUT reported `Nothing was run` because unit suites under `res://test/unit/` are standalone scene runners rather than GUT scripts; all 10 standalone scenes executed and passed with exit code 0.
 *Known Headless Limitations:* Tests executed in `--headless` mode using `AudioServerDummy` and `RendererDummy`. Perceptual acoustic quality, actual framebuffer rendered fragments, OS-level window mouse-capture events, and full multi-mission campaign playthroughs remain to be verified in interactive gameplay sessions.
@@ -407,7 +407,7 @@
   - `HANGAR_CAM` values remain **mecha-local**; never bake root scale into the table (double-scale).
 - **Measured Verification (headless, `tools/measure_mecha_scale.gd`):** `CH_RollBar` top **6.6433 m**; frame mesh global scale **2.32176** (1.382 × 1.68); pivots Head 6.049, Body 5.308, ArmLeft 5.8887, ForearmLeft 5.0064, LegLeft 4.1474, ShinLeft 2.2955, FootLeft 0.5113. Reported `visible_height` 7.6072 / blue_body 7.77 are broken legacy armor AABBs, not the frame silhouette.
 - **Test Suites Updated & Green:** `valkren_standard_frame_verify` 44/0; `hangar_posture_parity_verify` 26/0; `foot_ground_contact_verify` 17/0; `frame_variant_resolver_verify` 41/0; `hangar_panels_verify` **547 checks/0 fails**; `mecha_joint_alignment_verify` 101 checks; `war_combat_and_hangar_cam_verify` 28/0; `mecha_combat_refinements_verify` 5/5; `durability_rebalance_verify` and `hangar_ui_overhaul_verify` pass.
-- **Test-Harness Repair (important):** Hangar tests still referenced the removed `ctrl.total_stats_label`; replaced with `ctrl.header_mech_summary_label` and `contains("FRAME HP:")`. Those runtime errors had been aborting two verification functions early (537 checks), which hid a real bug: `HangarRefreshPanel.after_mech_change(false)` ignored `repopulate_parts`. Fixed production API: `HangarController.refresh_after_part_mutation(slot := "", repopulate_parts := true)` with a part-list guard; refresh panel forwards the flag. Mock signatures in `tests/durability_rebalance_verify.gd` and `tests/hangar_ui_overhaul_verify.gd` updated.
+- **Test-Harness Repair (important):** Hangar tests still referenced the removed `ctrl.total_stats_label`; replaced with `ctrl.header_mech_summary_label` and `contains("FRAME HP:")`. Those runtime errors had been aborting two verification functions early (537 checks), which hid a real bug: `HangarRefreshPanel.after_mech_change(false)` ignored `repopulate_parts`. Fixed production API: `HangarController.refresh_after_part_mutation(slot := "", repopulate_parts := true)` with a part-list guard; refresh panel forwards the flag. Mock signatures in `test/unit/durability_rebalance_verify.gd` and `test/unit/hangar_ui_overhaul_verify.gd` updated.
 - **Housekeeping:** Deleted temporary `tools/debug_variant_delta.gd/.tscn`; kept `tools/measure_mecha_scale.gd/.tscn` as the reusable scale audit.
 - **Step 2 Pending Data (Blender true scale, root 1.0):** body 5.114, head 5.809, shoulder ±2.014 / 5.474, elbow 4.124, hip ±1.05 / 3.361, knee 2.323, ankle 0.655. FrameMesh container **2.322** (armor stays 1.68); `HEAD_COLLAR_LOCAL` ≈ (0, 0.6947, 0.002); bone rename map in `tools/export_innerframe_glb.py` (~line 22). Current GLBs are from 2026-10-07 and predate the .blend saved 2026-11-01.
 - **Deferred:** Enemy and ally mech scaling (enemy visuals code-authoritative; `enemy_boss.tscn` root 1.5 override risk); gameplay fixed world offsets (`mecha_controller.gd`, `mecha_combat.gd`, `mecha_hitbox.gd`).

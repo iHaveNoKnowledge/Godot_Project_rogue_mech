@@ -988,35 +988,6 @@ armor_catalog = {
 "weight": 8.0
 }]
 }
-attachment_catalog = [{
-"color": Color(0.9, 0.8, 0.2, 1),
-"id": "booster_mk1",
-"name": "Thrust Booster MK-I",
-"power_cost": 12.0,
-"size": Vector3(0.28, 0.5, 0.28),
-"weight": 6.0
-}, {
-"color": Color(0.1, 0.75, 1, 1),
-"id": "sensor_mk1",
-"name": "Sensor Module MK-I",
-"power_cost": 5.0,
-"size": Vector3(0.3, 0.2, 0.25),
-"weight": 2.0
-}, {
-"color": Color(0.35, 0.45, 0.55, 1),
-"id": "ammo_pod",
-"name": "Universal Ammo Pod",
-"power_cost": 0.0,
-"size": Vector3(0.4, 0.35, 0.3),
-"weight": 5.0
-}, {
-"color": Color(0.9, 0.4, 0.15, 1),
-"id": "armor_module",
-"name": "Reactive Armor Module",
-"power_cost": 0.0,
-"size": Vector3(0.45, 0.3, 0.2),
-"weight": 4.0
-}]
 chassis_catalog = {
 "aegis": {
 "color": Color(0.2, 0.4, 0.5, 1),
@@ -1077,14 +1048,16 @@ frame_catalog = {
 "name": "Standard Articulated Arm Frame",
 "type": "Standard Frame",
 "weight": 3.0
-}, {
+}, 
+{
 "carry_bonus": 5.0,
 "hp": 20.0,
 "id": "frame_arm_left_02",
 "name": "Alaya-Vijnana Arm Joint (L)",
 "type": "Valkyrion Frame",
 "weight": 3.0
-}, {
+}, 
+{
 "carry_bonus": 7.0,
 "hp": 32.0,
 "id": "frame_arm_left_03",
@@ -1092,7 +1065,8 @@ frame_catalog = {
 "name": "High-Torque Hydraulic Arm Frame (L)",
 "type": "Medium Frame",
 "weight": 5.0
-}, {
+}, 
+{
 "carry_bonus": 9.0,
 "hp": 48.0,
 "id": "frame_arm_left_04",
@@ -1100,13 +1074,22 @@ frame_catalog = {
 "name": "Heavy Reinforced Siege Arm Frame (L)",
 "type": "Heavy Frame",
 "weight": 8.0
-}, {
+}, 
+{
 "carry_bonus": 6.0,
 "hp": 28.0,
 "id": "frame_arm_left_vagrant",
 "name": "Scrap Pilgrim Fluid Joint Arm Frame (L)",
 "type": "Pre-Cog Frame",
 "weight": 2.5
+}, 
+{
+"carry_bonus": 4.0,
+"hp": 25.0,
+"id": "frame_arm_left_thanatos",
+"name": "Thanatos Light Arm Frame (L)",
+"type": "Thanatos Frame",
+"weight": 3.0
 }],
 "arm_right": [
 {
@@ -1116,14 +1099,16 @@ frame_catalog = {
 "name": "Standard Articulated Arm Frame",
 "type": "Standard Frame",
 "weight": 3.0
-}, {
+}, 
+{
 "carry_bonus": 5.0,
 "hp": 20.0,
 "id": "frame_arm_right_02",
 "name": "Alaya-Vijnana Arm Joint (R)",
 "type": "Valkyrion Frame",
 "weight": 3.0
-}, {
+}, 
+{
 "carry_bonus": 7.0,
 "hp": 32.0,
 "id": "frame_arm_right_03",
@@ -1131,7 +1116,8 @@ frame_catalog = {
 "name": "High-Torque Hydraulic Arm Frame (R)",
 "type": "Medium Frame",
 "weight": 5.0
-}, {
+}, 
+{
 "carry_bonus": 9.0,
 "hp": 48.0,
 "id": "frame_arm_right_04",
@@ -1139,13 +1125,22 @@ frame_catalog = {
 "name": "Heavy Reinforced Siege Arm Frame (R)",
 "type": "Heavy Frame",
 "weight": 8.0
-}, {
+}, 
+{
 "carry_bonus": 6.0,
 "hp": 28.0,
 "id": "frame_arm_right_vagrant",
 "name": "Scrap Pilgrim Fluid Joint Arm Frame (R)",
 "type": "Pre-Cog Frame",
 "weight": 2.5
+}, 
+{
+"carry_bonus": 4.0,
+"hp": 25.0,
+"id": "frame_arm_right_thanatos",
+"name": "Thanatos Light Arm Frame (R)",
+"type": "Thanatos Frame",
+"weight": 3.0
 }],
 "body": [
 {
@@ -1156,14 +1151,16 @@ frame_catalog = {
 "name": "Standard Core Structure",
 "type": "Standard Frame",
 "weight": 6.0
-}, {
+}, 
+{
 "carry_bonus": 12.0,
 "hp": 50.0,
 "id": "frame_body_02",
 "name": "Alaya-Vijnana Core Spine",
 "type": "Valkyrion Frame",
 "weight": 6.0
-}, {
+}, 
+{
 "carry_bonus": 16.0,
 "hp": 75.0,
 "id": "frame_body_03",
@@ -1171,7 +1168,8 @@ frame_catalog = {
 "name": "Reinforced Composite Torso Frame",
 "type": "Medium Frame",
 "weight": 10.0
-}, {
+}, 
+{
 "carry_bonus": 20.0,
 "hp": 110.0,
 "id": "frame_body_04",
@@ -1179,13 +1177,22 @@ frame_catalog = {
 "name": "Fortress Heavy Structural Spine",
 "type": "Heavy Frame",
 "weight": 16.0
-}, {
+}, 
+{
 "carry_bonus": 14.0,
 "hp": 65.0,
 "id": "frame_body_vagrant",
 "name": "Scrap Pilgrim Resonant Torso Spine",
 "type": "Pre-Cog Frame",
 "weight": 5.0
+}, 
+{
+"carry_bonus": 12.0,
+"hp": 60.0,
+"id": "frame_body_thanatos",
+"name": "Thanatos Light Core Spine",
+"type": "Thanatos Frame",
+"weight": 7.0
 }],
 "head": [
 {
@@ -1195,28 +1202,32 @@ frame_catalog = {
 "name": "Standard Light Alloy Frame",
 "type": "Standard Frame",
 "weight": 2.0
-}, {
+}, 
+{
 "carry_bonus": 4.0,
 "hp": 25.0,
 "id": "frame_head_02",
 "name": "Alaya-Vijnana Head Skeleton",
 "type": "Valkyrion Frame",
 "weight": 2.0
-}, {
+}, 
+{
 "carry_bonus": 6.0,
 "hp": 35.0,
 "id": "frame_head_03",
 "name": "Reinforced Sensor Joint Frame",
 "type": "Medium Frame",
 "weight": 3.5
-}, {
+}, 
+{
 "carry_bonus": 8.0,
 "hp": 50.0,
 "id": "frame_head_04",
 "name": "Titan Heavy Structure Head Frame",
 "type": "Heavy Frame",
 "weight": 5.5
-}, {
+}, 
+{
 "carry_bonus": 5.0,
 "hp": 30.0,
 "id": "frame_head_vagrant",
@@ -1232,14 +1243,16 @@ frame_catalog = {
 "name": "Standard Actuator Leg Frame",
 "type": "Standard Frame",
 "weight": 4.0
-}, {
+}, 
+{
 "carry_bonus": 6.0,
 "hp": 25.0,
 "id": "frame_leg_left_02",
 "name": "Alaya-Vijnana Leg Actuator (L)",
 "type": "Valkyrion Frame",
 "weight": 4.0
-}, {
+}, 
+{
 "carry_bonus": 8.0,
 "hp": 40.0,
 "id": "frame_leg_left_03",
@@ -1247,7 +1260,8 @@ frame_catalog = {
 "name": "Roller Suspension Leg Frame (L)",
 "type": "High-Mobility",
 "weight": 6.5
-}, {
+}, 
+{
 "carry_bonus": 10.0,
 "hp": 60.0,
 "id": "frame_leg_left_04",
@@ -1255,13 +1269,22 @@ frame_catalog = {
 "name": "Heavy Hydraulic Titan Leg Frame (L)",
 "type": "Heavy Frame",
 "weight": 10.0
-}, {
+}, 
+{
 "carry_bonus": 7.0,
 "hp": 32.0,
 "id": "frame_leg_left_vagrant",
 "name": "Scrap Pilgrim Zero-Waste Leg Actuator (L)",
 "type": "Pre-Cog Frame",
 "weight": 3.5
+}, 
+{
+"carry_bonus": 6.0,
+"hp": 40.0,
+"id": "frame_leg_left_thanatos",
+"name": "Thanatos Light Leg Frame (L)",
+"type": "Thanatos Frame",
+"weight": 4.0
 }],
 "leg_right": [
 {
@@ -1271,14 +1294,16 @@ frame_catalog = {
 "name": "Standard Actuator Leg Frame",
 "type": "Standard Frame",
 "weight": 4.0
-}, {
+}, 
+{
 "carry_bonus": 6.0,
 "hp": 25.0,
 "id": "frame_leg_right_02",
 "name": "Alaya-Vijnana Leg Actuator (R)",
 "type": "Valkyrion Frame",
 "weight": 4.0
-}, {
+}, 
+{
 "carry_bonus": 8.0,
 "hp": 40.0,
 "id": "frame_leg_right_03",
@@ -1286,7 +1311,8 @@ frame_catalog = {
 "name": "Roller Suspension Leg Frame (R)",
 "type": "High-Mobility",
 "weight": 6.5
-}, {
+}, 
+{
 "carry_bonus": 10.0,
 "hp": 60.0,
 "id": "frame_leg_right_04",
@@ -1294,12 +1320,21 @@ frame_catalog = {
 "name": "Heavy Hydraulic Titan Leg Frame (R)",
 "type": "Heavy Frame",
 "weight": 10.0
-}, {
+}, 
+{
 "carry_bonus": 7.0,
 "hp": 32.0,
 "id": "frame_leg_right_vagrant",
 "name": "Scrap Pilgrim Zero-Waste Leg Actuator (R)",
 "type": "Pre-Cog Frame",
 "weight": 3.5
+}, 
+{
+"carry_bonus": 6.0,
+"hp": 40.0,
+"id": "frame_leg_right_thanatos",
+"name": "Thanatos Light Leg Frame (R)",
+"type": "Thanatos Frame",
+"weight": 4.0
 }]
 }

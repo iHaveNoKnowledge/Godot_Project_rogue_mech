@@ -188,7 +188,7 @@ func refresh_badge() -> void:
 	var driver_note := ""
 	if editing_id == GlobalData.hangar.active_hangar_mech_id:
 		driver_note = " · PILOTING"
-	mech_slot_label.text = "MECH SLOT %d/%d · %s · PILOT: %s%s" % [slot, capacity, name_str, pilot_str, driver_note]
+	mech_slot_label.text = "MECH SLOT %d/%d · %s · MODEL: %s · PILOT: %s%s" % [slot, capacity, name_str, HangarManager.body_model_name(), pilot_str, driver_note]
 
 
 # Pages between parked mechs (wrap-around). This only changes which mech is

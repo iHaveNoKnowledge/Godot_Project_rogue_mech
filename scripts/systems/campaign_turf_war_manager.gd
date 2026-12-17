@@ -289,6 +289,43 @@ static func _apply_attacker_losses(w: Dictionary, before: int, after: int) -> vo
 			ledger[fid] = left
 
 
+## Settles a round from counts that were worked out elsewhere (pilot rounds,
+## ADR 0005 step 4). Same outcome rules as resolve_round. Also tidies the squad
+## ledger: squads that died or left are dropped; the rest carry their unit count.
+static func settle_counts(war_id: String, attackers: int, defenders: int) -> Dictionary:
+	if not _wars.has(war_id):
+		return {"ok": false, "reason": "unknown_war"}
+	var w: Dictionary = _wars[war_id]
+	if str(w.get("state", "")) != STATE_ACTIVE:
+		return {"ok": false, "reason": "war_not_active"}
+	var a := maxi(attackers, 0)
+	var d := maxi(defenders, 0)
+	w["attacker_units"] = a
+	w["defender_units"] = d
+	w["rounds"] = int(w.get("rounds", 0)) + 1
+	var ledger := _squad_ledger(w)
+	for fid in ledger.keys():
+		if not CampaignPlayerForce.has_detachment(fid) or int(CampaignPlayerForce.get_detachment(fid).get("unit_count", 0)) <= 0 				or int(CampaignPlayerForce.get_detachment(fid).get("state", 0)) == CampaignPlayerForce.ForceState.DISABLED:
+			ledger.erase(fid)
+		else:
+			ledger[fid] = int(CampaignPlayerForce.get_detachment(fid).get("unit_count", 0))
+	var tid := str(w.get("territory_id", ""))
+	var outcome := "ongoing"
+	if d <= 0 and a > 0:
+		outcome = "victory"
+		CampaignTerritory.set_controlled(tid, str(w.get("attacker_faction", "")))
+		_finish(w, STATE_RESOLVED_WON, a)
+	elif d <= 0 and a <= 0:
+		outcome = "mutual"
+		CampaignTerritory.set_uncontrolled(tid)
+		_finish(w, STATE_RESOLVED_MUTUAL, 0)
+	elif a <= 0:
+		outcome = "defeat"
+		CampaignTerritory.set_controlled(tid, str(w.get("defender_faction", "")))
+		_finish(w, STATE_RESOLVED_LOST, 0)
+	return {"ok": true, "reason": "", "outcome": outcome, "attacker_units": a, "defender_units": d}
+
+
 ## Queues an NPC reinforcement. It joins the defender at a Battle Segment
 ## boundary after travel_days. Zero travel joins immediately.
 static func queue_npc_reinforcement(war_id: String, count: int, travel_days: int = 0) -> Dictionary:

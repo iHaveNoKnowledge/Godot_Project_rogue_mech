@@ -286,6 +286,11 @@ func _get_weapon_path(w: WeaponPart) -> String:
 		return str(w.source_path)
 	return ""
 
+
+func _uid_of(w: WeaponPart) -> String:
+	return w.instance_uid if w != null else ""
+
+
 # Writes the current hands + shoulders + back-carry back into GlobalData.weapons.weapon_loadout so
 # in-battle pickups and swaps survive into the next battle. Runs at combat end
 # (and after each commit/drop) since return_to_board() -> save_run() only saves
@@ -296,15 +301,17 @@ func sync_loadout_to_global() -> void:
 	var _pre_l := str(GlobalData.weapons.weapon_loadout.get("left", ""))
 	var _pre_r := str(GlobalData.weapons.weapon_loadout.get("right", ""))
 	var _pre_c: Array = GlobalData.weapons.weapon_loadout.get("carry", [])
-	LoadoutSystem.set_hand_weapon("left", LoadoutSystem.resolve_hand_uid_for_sync("left", _get_weapon_path(left_hand)))
-	LoadoutSystem.set_hand_weapon("right", LoadoutSystem.resolve_hand_uid_for_sync("right", _get_weapon_path(right_hand)))
-	LoadoutSystem.set_shoulder_weapon("left", LoadoutSystem.resolve_shoulder_uid_for_sync("left", _get_weapon_path(shoulder_left)))
-	LoadoutSystem.set_shoulder_weapon("right", LoadoutSystem.resolve_shoulder_uid_for_sync("right", _get_weapon_path(shoulder_right)))
+	LoadoutSystem.set_hand_weapon("left", LoadoutSystem.resolve_hand_uid_for_sync("left", _get_weapon_path(left_hand), _uid_of(left_hand)))
+	LoadoutSystem.set_hand_weapon("right", LoadoutSystem.resolve_hand_uid_for_sync("right", _get_weapon_path(right_hand), _uid_of(right_hand)))
+	LoadoutSystem.set_shoulder_weapon("left", LoadoutSystem.resolve_shoulder_uid_for_sync("left", _get_weapon_path(shoulder_left), _uid_of(shoulder_left)))
+	LoadoutSystem.set_shoulder_weapon("right", LoadoutSystem.resolve_shoulder_uid_for_sync("right", _get_weapon_path(shoulder_right), _uid_of(shoulder_right)))
 	var carry_paths: Array = []
+	var carry_uids: Array = []
 	for weapon in carry:
 		if weapon:
 			carry_paths.append(_get_weapon_path(weapon))
-	GlobalData.weapons.weapon_loadout["carry"] = LoadoutSystem.resolve_carry_uids_for_sync(carry_paths)
+			carry_uids.append(_uid_of(weapon))
+	GlobalData.weapons.weapon_loadout["carry"] = LoadoutSystem.resolve_carry_uids_for_sync(carry_paths, carry_uids)
 
 	# [LOADOUT] wipe tracer: pinpoints the exact sync that empties a slot that
 	# was filled before (live hands null with no drop, unexpected clear, ...).
@@ -416,16 +423,16 @@ func _emit_initial_state() -> void:
 		return
 	if left_hand:
 		weapon_switched.emit("left", left_hand.weapon_name)
-		ammo_changed.emit("left", _get_ammo(left_hand), left_hand.max_ammo)
+		ammo_changed.emit("left", _get_ammo(left_hand), get_magazine_size(left_hand))
 	if right_hand:
 		weapon_switched.emit("right", right_hand.weapon_name)
-		ammo_changed.emit("right", _get_ammo(right_hand), right_hand.max_ammo)
+		ammo_changed.emit("right", _get_ammo(right_hand), get_magazine_size(right_hand))
 	if shoulder_left:
 		shoulder_switched.emit("left", shoulder_left.weapon_name)
-		shoulder_ammo_changed.emit("left", _get_ammo(shoulder_left), shoulder_left.max_ammo)
+		shoulder_ammo_changed.emit("left", _get_ammo(shoulder_left), get_magazine_size(shoulder_left))
 	if shoulder_right:
 		shoulder_switched.emit("right", shoulder_right.weapon_name)
-		shoulder_ammo_changed.emit("right", _get_ammo(shoulder_right), shoulder_right.max_ammo)
+		shoulder_ammo_changed.emit("right", _get_ammo(shoulder_right), get_magazine_size(shoulder_right))
 	call_deferred("_update_weapon_visuals")
 	carry_updated.emit(carry)
 
@@ -452,8 +459,16 @@ func _core_for_weapon(weapon: WeaponPart) -> WeaponCore:
 		core.manual_reload = true
 		core.ammo_changed.connect(_forward_ammo_changed.bind(key))
 		core.heat_changed.connect(_forward_heat_changed.bind(key))
+		core.ammo = get_magazine_size(weapon)
 		_cores[key] = core
+	_cores[key].max_ammo = get_magazine_size(weapon)
 	return _cores[key]
+
+
+## Magazine size of a weapon with the modules fitted on that weapon.
+## Reloads, the HUD and the firing core all read this one number.
+func get_magazine_size(weapon: WeaponPart) -> int:
+	return FrameModuleSystem.magazine_size(weapon)
 
 
 func _forward_ammo_changed(current: int, max_ammo: int, key: String) -> void:
@@ -830,7 +845,7 @@ func reload_weapon(slot: String) -> void:
 		return
 
 	var current_mag = _get_ammo(weapon)
-	var needed = weapon.max_ammo - current_mag
+	var needed = get_magazine_size(weapon) - current_mag
 	if needed <= 0:
 		_emit_reload_failed(slot, "FULL")
 		_spawn_jam_effect(slot)
@@ -850,6 +865,9 @@ func reload_weapon(slot: String) -> void:
 	var step_delay = reload_time / float(maxi(steps, 1))
 
 	AudioManager.play_reload_start()
+	var action_visual := _get_action_visual(slot)
+	if action_visual != null:
+		action_visual.play_reload(reload_time)
 
 	for i in range(steps):
 		await get_tree().create_timer(step_delay).timeout
@@ -874,7 +892,7 @@ func reload_weapon(slot: String) -> void:
 	else:
 		AudioManager.play_reload_complete()
 
-	_emit_ammo_changed(slot, _get_ammo(weapon), weapon.max_ammo)
+	_emit_ammo_changed(slot, _get_ammo(weapon), get_magazine_size(weapon))
 	EffectManager.spawn_damage_number(global_position + Vector3(0, 2.5, 0), refilled, Color(0.2, 1.0, 0.4))
 
 
@@ -929,6 +947,26 @@ func get_muzzle_world_pos(slot: String) -> Vector3:
 		var side := "left" if (slot == "shoulder_left" or slot == "left_shoulder") else "right"
 		return _get_shoulder_muzzle_world_pos(side)
 	return Vector3.INF
+
+
+# Slide/magazine animation driver of the model mounted in a slot. Null for
+# models without authored clips (all procedural weapons).
+func _get_action_visual(slot: String) -> WeaponActionVisual:
+	var mecha := get_parent() as Node3D
+	if mecha == null or not mecha.is_inside_tree():
+		return null
+	var side := "left" if slot.contains("left") else "right"
+	var side_cap := side.capitalize()
+	var paths: Array[String] = []
+	if _is_shoulder_slot(slot):
+		paths = ["Arm%s/ShoulderMesh_%s" % [side_cap, side], "ShoulderMesh_" + side]
+	else:
+		paths = ["Arm%s/Forearm%s/WeaponMesh_%s" % [side_cap, side_cap, side], "WeaponMesh_" + side]
+	for path in paths:
+		var found := WeaponActionVisual.find_in(mecha.get_node_or_null(path))
+		if found != null:
+			return found
+	return null
 
 
 # World-space position of the weapon model's barrel-tip Muzzle marker for a
@@ -1060,7 +1098,7 @@ func _scroll(hand: String, direction: int) -> void:
 		else:
 			right_hand = preview
 		weapon_switched.emit(hand, preview.weapon_name)
-		ammo_changed.emit(hand, _get_ammo(preview), preview.max_ammo)
+		ammo_changed.emit(hand, _get_ammo(preview), get_magazine_size(preview))
 	else:
 		if is_left:
 			left_hand = null
@@ -1134,7 +1172,7 @@ func _commit_selection(hand: String) -> void:
 		var w2 = left_hand if is_left else right_hand
 		weapon_switched.emit(hand, w2.weapon_name if w2 else "BARE FIST — punch")
 		if w2:
-			ammo_changed.emit(hand, _get_ammo(w2), w2.max_ammo)
+			ammo_changed.emit(hand, _get_ammo(w2), get_magazine_size(w2))
 		carry_updated.emit(carry)
 		_update_weapon_visuals()
 		sync_loadout_to_global()
@@ -1163,7 +1201,7 @@ func _commit_selection(hand: String) -> void:
 	var w = left_hand if is_left else right_hand
 	weapon_switched.emit(hand, w.weapon_name if w else "BARE FIST — punch")
 	if w:
-		ammo_changed.emit(hand, _get_ammo(w), w.max_ammo)
+		ammo_changed.emit(hand, _get_ammo(w), get_magazine_size(w))
 	carry_updated.emit(carry)
 	_update_weapon_visuals()
 	sync_loadout_to_global()
@@ -1267,16 +1305,22 @@ func add_weapon(weapon: WeaponPart) -> bool:
 	# you already carry adds another copy (hands + back + pack can hold several).
 	if weapon == null:
 		return false
-	var path := weapon.resource_path
+	var path := _get_weapon_path(weapon)
 	# Registers the weapon in the central stash. Each pickup is its own instance
 	# (same-model copies are separate entries), so owning the same weapon twice
 	# enables equipping both hands with it.
-	LoadoutSystem.register_weapon(path, weapon.weapon_name)
+	# A weapon that was dropped and picked up again is still the same item: it
+	# keeps its entry, and with it its durability, upgrades and modules.
+	if LoadoutSystem.get_weapon_instance(weapon.instance_uid).is_empty():
+		var new_uid := LoadoutSystem.register_weapon(path, weapon.weapon_name)
+		# A shared catalog resource is not one physical weapon, so it gets no identity.
+		if weapon.resource_path.is_empty():
+			weapon.instance_uid = new_uid
 	# The ammo the weapon carries is usable immediately in this battle.
 	add_battle_reserve(weapon.get_ammo_type(), weapon.max_ammo)
 
 	carry.append(weapon)
-	_core_for_weapon(weapon).ammo = weapon.max_ammo
+	_core_for_weapon(weapon).ammo = get_magazine_size(weapon)
 	carry_updated.emit(carry)
 	_update_weapon_visuals()
 	sync_loadout_to_global()
@@ -1320,13 +1364,13 @@ func add_ammo(amount: int, hand: String = "", ammo_type: String = "") -> void:
 	# If the weapon currently in hand uses this ammo type and magazine has space, top it off directly
 	if target_weapon and target_weapon.get_ammo_type() == target_type:
 		var cur_mag := _get_ammo(target_weapon)
-		var max_mag := target_weapon.max_ammo
+		var max_mag := get_magazine_size(target_weapon)
 		if cur_mag < max_mag:
 			var needed := max_mag - cur_mag
 			var take := mini(needed, amount)
 			consume_battle_reserve(target_type, take)
 			_set_ammo(target_weapon, cur_mag + take)
-		ammo_changed.emit(hand if not hand.is_empty() else "left", _get_ammo(target_weapon), target_weapon.max_ammo)
+		ammo_changed.emit(hand if not hand.is_empty() else "left", _get_ammo(target_weapon), get_magazine_size(target_weapon))
 
 
 # ====================================================================
@@ -1475,6 +1519,9 @@ func _try_fire(slot: String, weapon: WeaponPart) -> void:
 	# core applies this slot's upgrade multiplier to the projectile damage.
 	core.damage_multiplier = _slot_damage_mult(slot)
 	if core.try_fire(spawn_pos, aim_dir, false, mecha):
+		var action_visual := _get_action_visual(slot)
+		if action_visual != null:
+			action_visual.play_fire(core.cooldown)
 		_apply_recoil(weapon)
 		AudioManager.play_weapon_sfx_with_override(weapon, spawn_pos)
 		# Brass only for kinetic firearms — energy bolts and missiles eject nothing.
@@ -1499,7 +1546,7 @@ func _try_fire(slot: String, weapon: WeaponPart) -> void:
 		if core.heat > (core.max_heat * 0.75):
 			wear += 0.00015 * rate_scale
 		GlobalData.degrade_weapon_durability(slot, wear)
-		_emit_ammo_changed(slot, core.ammo, weapon.max_ammo)
+		_emit_ammo_changed(slot, core.ammo, get_magazine_size(weapon))
 
 
 func _try_fire_shoulder(side: String) -> void:
@@ -1529,7 +1576,7 @@ func _handle_missile_press(slot: String, weapon: WeaponPart) -> void:
 		return
 
 	var core = _core_for_weapon(weapon)
-	var ammo_cnt: int = core.ammo if core else (weapon.max_ammo if weapon else 0)
+	var ammo_cnt: int = core.ammo if core else (get_magazine_size(weapon) if weapon else 0)
 	missile_lock_system.start_locking(slot, weapon, ammo_cnt)
 
 
@@ -1657,9 +1704,9 @@ func _fire_missile_salvo(slot: String, weapon: WeaponPart, targets_dict: Diction
 					anim.action_animator.play_shoot(side, false)
 			GlobalData.degrade_weapon_durability("shoulder_" + side if is_shoulder else side, 0.002)
 			if is_shoulder:
-				shoulder_ammo_changed.emit(side, core.ammo, weapon.max_ammo)
+				shoulder_ammo_changed.emit(side, core.ammo, get_magazine_size(weapon))
 			else:
-				ammo_changed.emit(side, core.ammo, weapon.max_ammo)
+				ammo_changed.emit(side, core.ammo, get_magazine_size(weapon))
 	core.ammo_per_shot = saved_aps
 
 
@@ -2261,7 +2308,7 @@ func get_handling(slot: String) -> Dictionary:
 
 ## Capability query for the weapon in a slot (or a shoulder slot): "is this
 ## action permitted?" Read-only. Consulted by the request gate below and by
-## tests/HUD/telemetry — never executes anything itself.
+## test/unit/HUD/telemetry — never executes anything itself.
 func get_capability(slot: String, action: String) -> Dictionary:
 	var weapon: WeaponPart = null
 	var mount := "hand"

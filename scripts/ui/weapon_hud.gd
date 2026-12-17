@@ -713,10 +713,10 @@ func _update_carry_display(hand: String) -> void:
 
 		var ammo_label = Label.new()
 		var current_ammo = weapon_manager._get_ammo(weapon)
-		if weapon.max_ammo >= 999:
+		if _mag_size(weapon) >= 999:
 			ammo_label.text = "inf"
 		else:
-			ammo_label.text = "%d/%d" % [current_ammo, weapon.max_ammo]
+			ammo_label.text = "%d/%d" % [current_ammo, _mag_size(weapon)]
 		ammo_label.add_theme_font_size_override("font_size", 10)
 		ammo_label.custom_minimum_size = Vector2(45, 0)
 		ammo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -786,7 +786,7 @@ func _on_reload_progress(hand: String, partial_text: String, reserve_ammo: int, 
 	if weapon_manager:
 		var w = weapon_manager.left_hand if hand == "left" else weapon_manager.right_hand
 		if w:
-			max_ammo = w.max_ammo
+			max_ammo = _mag_size(w)
 	if hand == "left":
 		left_ammo_label.modulate = Color(1.0, 0.3, 0.3)
 		left_ammo_label.text = "%s / %d" % [partial_text, max_ammo]
@@ -846,6 +846,13 @@ func _on_heat_changed(hand: String, current: float, _max_heat: float, overheated
 	bar.modulate = Color(1.0, 0.4, 0.4) if overheated else Color.WHITE
 
 
+## Magazine size with weapon modules; falls back to the weapon's own size.
+func _mag_size(weapon: WeaponPart) -> int:
+	if weapon_manager and weapon_manager.has_method("get_magazine_size"):
+		return int(weapon_manager.get_magazine_size(weapon))
+	return weapon.max_ammo
+
+
 func _apply_reserve_tint(label: Label, reserve: int, max_ammo: int) -> void:
 	if max_ammo <= 0 or max_ammo >= 999:
 		label.add_theme_color_override("font_color", NORMAL_RESERVE_COLOR)
@@ -876,14 +883,14 @@ func _update_display() -> void:
 		var ammo = weapon_manager._get_ammo(w)
 		if not weapon_manager.get("reloading_left"):
 			left_ammo_label.modulate = Color.WHITE
-			if w.max_ammo >= 999:
+			if _mag_size(w) >= 999:
 				left_ammo_label.text = "inf"
 				left_reserve_label.text = ""
 			else:
 				var res = weapon_manager.get_battle_reserve(w.get_ammo_type())
-				left_ammo_label.text = "%d / %d" % [ammo, w.max_ammo]
+				left_ammo_label.text = "%d / %d" % [ammo, _mag_size(w)]
 				left_reserve_label.text = "Reserve: %d" % res
-				_apply_reserve_tint(left_reserve_label, res, w.max_ammo)
+				_apply_reserve_tint(left_reserve_label, res, _mag_size(w))
 	else:
 		left_name_label.text = "BARE FIST — punch"
 		left_type_label.text = ""
@@ -909,14 +916,14 @@ func _update_display() -> void:
 		var ammo = weapon_manager._get_ammo(w)
 		if not weapon_manager.get("reloading_right"):
 			right_ammo_label.modulate = Color.WHITE
-			if w.max_ammo >= 999:
+			if _mag_size(w) >= 999:
 				right_ammo_label.text = "inf"
 				right_reserve_label.text = ""
 			else:
 				var res = weapon_manager.get_battle_reserve(w.get_ammo_type())
-				right_ammo_label.text = "%d / %d" % [ammo, w.max_ammo]
+				right_ammo_label.text = "%d / %d" % [ammo, _mag_size(w)]
 				right_reserve_label.text = "Reserve: %d" % res
-				_apply_reserve_tint(right_reserve_label, res, w.max_ammo)
+				_apply_reserve_tint(right_reserve_label, res, _mag_size(w))
 	else:
 		right_name_label.text = "BARE FIST — punch"
 		right_type_label.text = ""
@@ -932,11 +939,11 @@ func _update_display() -> void:
 			left_shoulder_panel.visible = true
 			left_shoulder_name_label.text = w.weapon_name
 			var ammo = weapon_manager._get_ammo(w)
-			if w.max_ammo >= 999:
+			if _mag_size(w) >= 999:
 				left_shoulder_ammo_label.text = "inf"
 			else:
 				var res = weapon_manager.get_battle_reserve(w.get_ammo_type())
-				left_shoulder_ammo_label.text = "%d/%d (res:%d)" % [ammo, w.max_ammo, res]
+				left_shoulder_ammo_label.text = "%d/%d (res:%d)" % [ammo, _mag_size(w), res]
 			if w.uses_heat():
 				left_shoulder_heat_bar.visible = true
 				left_shoulder_heat_bar.max_value = maxf(w.heat_capacity, 1.0)
@@ -954,11 +961,11 @@ func _update_display() -> void:
 			right_shoulder_panel.visible = true
 			right_shoulder_name_label.text = w.weapon_name
 			var ammo = weapon_manager._get_ammo(w)
-			if w.max_ammo >= 999:
+			if _mag_size(w) >= 999:
 				right_shoulder_ammo_label.text = "inf"
 			else:
 				var res = weapon_manager.get_battle_reserve(w.get_ammo_type())
-				right_shoulder_ammo_label.text = "%d/%d (res:%d)" % [ammo, w.max_ammo, res]
+				right_shoulder_ammo_label.text = "%d/%d (res:%d)" % [ammo, _mag_size(w), res]
 			if w.uses_heat():
 				right_shoulder_heat_bar.visible = true
 				right_shoulder_heat_bar.max_value = maxf(w.heat_capacity, 1.0)

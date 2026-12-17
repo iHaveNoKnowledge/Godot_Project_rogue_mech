@@ -1,5 +1,6 @@
 class_name HangarEquipPanel
 extends RefCounted
+const TemplateDesign = preload("res://scripts/systems/template_design.gd")
 
 ## Equip / unequip flow for a selected part: the EQUIP SELECTION button handler
 ## plus the shared equip/unequip paths used by the ACTION MENU popup. Extracted
@@ -114,6 +115,11 @@ func _close_swap_confirm() -> void:
 
 
 func equip_part(slot: String, info: Dictionary) -> void:
+	# ADR 0006: a fielded mech changes only at a held base during a campaign.
+	var base_rule := CampaignFieldMechRule.check()
+	if not bool(base_rule.get("ok", false)):
+		controller.status_message_label.text = str(base_rule.get("reason", ""))
+		return
 	# Delegate equip authorization and physical compatibility validation to LoadoutSystem authority
 	var validation := LoadoutSystem.validate_equip_request(slot, info)
 	if not bool(validation.get("can_equip", false)):
@@ -207,32 +213,44 @@ func equip_part(slot: String, info: Dictionary) -> void:
 
 
 func _perform_attachment_mod_toggle(slot: String, info: Dictionary) -> void:
+	# ADR 0006: a module is fitted from the owner's inventory into a frame socket, or taken out of its socket
+	# back into the inventory. The one module store is FrameModuleSystem.
 	var mod_id := str(info.get("id", ""))
 	if mod_id == "":
 		return
-	var equipped_mods := GlobalData.get_equipped_frame_mods_for_slot(slot)
-	var found_idx := -1
-	for i in range(GlobalData.weapons.attachments.size()):
-		var att = GlobalData.weapons.attachments[i]
-		if str(att.get("slot", "")) == slot and str(att.get("id", "")) == mod_id:
-			found_idx = i
-			break
-
-	if found_idx >= 0:
-		# Unequip
-		GlobalData.weapons.attachments.remove_at(found_idx)
-		controller.status_message_label.text = "Unequipped %s from %s frame." % [info.get("name", "Mod"), slot.to_upper()]
+	var mod_name := str(info.get("name", "Mod"))
+	var fitted := FrameModuleSystem.find_fitted(mod_id, slot)
+	if fitted >= 0:
+		# ADR 0006: taking a module out costs credits in a campaign, and only at a held base (the rule
+		# is checked here by CampaignModuleTransplant too).
+		var out := CampaignModuleTransplant.remove_module(slot, fitted)
+		match str(out.get("reason", "")):
+			"":
+				controller.status_message_label.text = "Removed %s from %s frame (%d cr)." % [mod_name, slot.to_upper(), int(out.get("cost", 0))]
+			"insufficient_credits":
+				controller.status_message_label.text = "Removing %s costs %d cr." % [mod_name, int(out.get("cost", 0))]
+				return
+			_:
+				controller.status_message_label.text = "Could not remove %s: %s" % [mod_name, str(out.get("reason", ""))]
+				return
+	elif FrameModuleSystem.owned_count(mod_id) <= 0:
+		controller.status_message_label.text = "You do not own %s. Find or buy it first." % mod_name
+		return
 	else:
-		# Equip
-		var max_sockets := GlobalData.get_slot_frame_sockets(slot)
-		if equipped_mods.size() >= max_sockets:
-			controller.status_message_label.text = "Cannot equip: all %d sockets are full on %s frame!" % [max_sockets, slot.to_upper()]
+		var weight := float(info.get("weight", 0.0))
+		if FrameModuleSystem.slot_weight(slot) + weight > controller.garage_panel.get_attachment_capacity(slot):
+			controller.status_message_label.text = "Module rejected: section capacity exceeded."
 			return
-		var new_att := info.duplicate(true)
-		new_att["slot"] = slot
-		GlobalData.weapons.attachments.append(new_att)
-		controller.status_message_label.text = "Equipped %s on %s frame! (Sockets: %d/%d)" % [info.get("name", "Mod"), slot.to_upper(), equipped_mods.size() + 1, max_sockets]
-
+		var r := FrameModuleSystem.equip_from_inventory(mod_id, slot)
+		match str(r.get("reason", "")):
+			"":
+				controller.status_message_label.text = "Equipped %s on %s frame! (Sockets: %d/%d)" % [mod_name, slot.to_upper(), FrameModuleSystem.installed_entries_for_slot(slot).size(), FrameModuleSystem.get_socket_count(slot)]
+			"sockets_full":
+				controller.status_message_label.text = "Cannot equip: all %d sockets are full on %s frame!" % [FrameModuleSystem.get_socket_count(slot), slot.to_upper()]
+				return
+			_:
+				controller.status_message_label.text = "Cannot equip %s here (%s)." % [mod_name, str(r.get("reason", ""))]
+				return
 	if controller.garage_panel:
 		controller.garage_panel.update_all_slots_preview()
 	controller.part_list_panel.populate(slot)
@@ -241,9 +259,6 @@ func _perform_attachment_mod_toggle(slot: String, info: Dictionary) -> void:
 		controller.persist_panel.commit_and_save()
 
 
-# Rejection message when the portable pack is over capacity. Shows live numbers
-# and tells the driver how to free room (trim carried ammo, drop a hand/carry
-# weapon, or upgrade frames). Shoulder hardpoints never consume pack capacity.
 func _pack_full_message() -> String:
 	return "FIELD PACK full: %.1f/%.1f kg — trim carried ammo/weapons or upgrade frames!" % [
 		LoadoutSystem.get_field_pack_weight(), LoadoutSystem.get_field_pack_capacity()]
@@ -465,6 +480,7 @@ func _perform_frame_equip(slot: String, info: Dictionary) -> void:
 	# damage that belonged to the PREVIOUS frame in this slot.
 	GlobalData.weapons.part_damage.erase(slot + "_frame")
 	GlobalData.weapons.part_hit_meta.erase(slot)
+	TemplateDesign.fit_factory_module(TemplateDesign.factory_for_frame_type(str(fdata.get("type", ""))))
 	controller.persist_panel.commit_and_save()
 	controller.stats_panel.update()
 	controller.part_list_panel.populate(slot)
@@ -481,6 +497,7 @@ func _perform_selected_frame_equip() -> void:
 	GlobalData.weapons.equipped_frames[controller.selected_slot] = fdata
 	GlobalData.weapons.part_damage.erase(controller.selected_slot + "_frame")
 	GlobalData.weapons.part_hit_meta.erase(controller.selected_slot)
+	TemplateDesign.fit_factory_module(TemplateDesign.factory_for_frame_type(str(fdata.get("type", ""))))
 	var fname = controller.selected_frame_info.get("name", "Frame")
 	controller.status_message_label.text = "Equipped Inner Frame: %s!" % fname
 	GlobalData.save_run()
@@ -756,6 +773,11 @@ func _transfer_frame_from_other_mechs(slot: String, info: Dictionary) -> void:
 
 
 func unequip_part(slot: String) -> void:
+	# ADR 0006: a fielded mech changes only at a held base during a campaign.
+	var base_rule := CampaignFieldMechRule.check()
+	if not bool(base_rule.get("ok", false)):
+		controller.status_message_label.text = str(base_rule.get("reason", ""))
+		return
 	# Same mode-independence rule as equip_part(): weapon slots must be handled
 	# before the frame-mode branch, or UNEQUIP on a weapon while in frame mode
 	# would erase a frames-dict key and leave the weapon in the loadout.
@@ -821,6 +843,11 @@ func update_currently_equipped() -> void:
 
 
 func on_equip_pressed() -> void:
+	# ADR 0006: a fielded mech changes only at a held base during a campaign.
+	var base_rule := CampaignFieldMechRule.check()
+	if not bool(base_rule.get("ok", false)):
+		controller.status_message_label.text = str(base_rule.get("reason", ""))
+		return
 	if controller.current_mode == "upgrade":
 		var cost = controller._get_upgrade_cost()
 		if GlobalData.currency.try_spend_credits(cost):
@@ -833,30 +860,7 @@ func on_equip_pressed() -> void:
 		return
 
 	if controller.current_mode == "attachment" and not controller.selected_attachment_info.is_empty():
-		var attachment = controller.selected_attachment_info.duplicate(true)
-		attachment["slot"] = controller.selected_slot
-		attachment["position"] = controller.garage_panel.get_default_attachment_position(controller.selected_slot)
-		attachment["rotation"] = Vector3.ZERO
-		attachment["scale"] = Vector3.ONE
-		if controller.garage_panel.get_attachment_weight(controller.selected_slot, attachment["id"]) + float(attachment["weight"]) > controller.garage_panel.get_attachment_capacity(controller.selected_slot):
-			controller.status_message_label.text = "Attachment rejected: section capacity exceeded."
-			return
-		var total_capacity = float(LoadoutSystem.get_chassis_stats().get("max_weight", 75.0)) + LoadoutSystem.get_frame_upgrade_weight_bonus()
-		if controller.garage_panel.get_total_load(attachment["id"], controller.selected_slot) + float(attachment["weight"]) > total_capacity:
-			controller.status_message_label.text = "Attachment rejected: total Frame capacity exceeded."
-			return
-		var replaced := false
-		for i in range(GlobalData.weapons.attachments.size()):
-			if GlobalData.weapons.attachments[i].get("id", "") == attachment["id"] and GlobalData.weapons.attachments[i].get("slot", "") == controller.selected_slot:
-				GlobalData.weapons.attachments[i] = attachment
-				replaced = true
-				break
-		if not replaced:
-			GlobalData.weapons.attachments.append(attachment)
-		controller.status_message_label.text = "Mounted %s on %s. Drag it in 3D to reposition." % [attachment["name"], controller.selected_slot.to_upper()]
-		GlobalData.save_run()
-		controller.garage_panel.update_all_slots_preview()
-		controller.stats_panel.update()
+		_perform_attachment_mod_toggle(controller.selected_slot, controller.selected_attachment_info)
 		return
 
 	if not controller.selected_salvage_info.is_empty():

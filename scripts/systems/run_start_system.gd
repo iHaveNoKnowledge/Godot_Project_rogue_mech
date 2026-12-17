@@ -163,6 +163,10 @@ static func roll_random_start() -> void:
 	CampaignPilotPoints.clear()
 	CampaignSquadPhase.reset()
 	CampaignPilotPool.reset()
+	CampaignResearch.reset()
+	CampaignTemplates.reset()
+	CampaignDataCorePoints.clear()
+	CampaignDealer.clear()
 	CampaignArrivals.clear()
 	CampaignNodeRegistry.clear()
 	CampaignTerritory.clear()
@@ -276,6 +280,7 @@ static func start_campaign_scenario(
 
 	# Prepare clean state before applying scenario to ensure atomicity
 	_clear_campaign_runtime_state()
+	CampaignDataCorePoints.reset_for_scenario(clean_id)
 
 	# Apply initial faction relationships from authored scenario
 	var rels: Dictionary = {}
@@ -339,6 +344,7 @@ static func start_campaign_scenario(
 		# Phase C8-A: the run starts with a small home garrison so strategic
 		# defence can resolve without tactical play (spec §9 starting force).
 		seed_player_garrison(starting_player_node)
+		CampaignSquadPhase.ensure_all_crews()
 
 	return {
 		"ok": true,
@@ -407,6 +413,10 @@ static func _clear_campaign_runtime_state() -> void:
 	CampaignPilotPoints.clear()
 	CampaignSquadPhase.reset()
 	CampaignPilotPool.reset()
+	CampaignResearch.reset()
+	CampaignTemplates.reset()
+	CampaignDataCorePoints.clear()
+	CampaignDealer.clear()
 	CampaignArrivals.clear()
 	FactionSystem.reset_relations()
 	FactionEconomySystem.reset()

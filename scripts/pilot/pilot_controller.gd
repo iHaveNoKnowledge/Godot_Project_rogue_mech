@@ -8,7 +8,7 @@ const MechaEject = preload("res://scripts/mecha/mecha_eject.gd")
 var gravity := 20.0
 
 # Realistic human height range 1.55m - 1.80m (GDD: varied pilots, mech 4.5-5.0m)
-@export var pilot_height: float = 1.80
+@export var pilot_height: float = 1.75
 @export var height_randomize: bool = true
 
 # Sprint + stamina system
@@ -57,7 +57,7 @@ func _ready() -> void:
 	floor_max_angle = deg_to_rad(48.0)
 	# Randomize height 1.55-1.80m per pilot instance (deterministic per pilot name so same pilot keeps same height)
 	if has_meta("test_mode"):
-		pilot_height = 1.80
+		pilot_height = 1.75
 	elif height_randomize:
 		var seed_name: String = str(get_meta("pilot_name", ""))
 		if seed_name != "":
@@ -66,7 +66,7 @@ func _ready() -> void:
 			pilot_height = 1.55 + float(h % 251) / 1000.0 * 1.0  # 1.55-1.80
 			pilot_height = clampf(pilot_height, 1.55, 1.80)
 		elif not has_meta("is_player"):
-			pilot_height = 1.80
+			pilot_height = 1.75
 	_apply_height_to_collision()
 	_build_tactical_human_mesh()
 	_weapons = PilotSystem.get_weapons()
@@ -80,7 +80,7 @@ func _apply_height_to_collision() -> void:
 	if col and col.shape is CapsuleShape3D:
 		var cap := col.shape as CapsuleShape3D
 		cap.height = pilot_height
-		cap.radius = 0.30 * (pilot_height / 1.80) # proportional width (0.30m radius / 60cm shoulders at 1.80m)
+		cap.radius = 0.30 * (pilot_height / 1.75) # proportional width (0.30m radius / 60cm shoulders at 1.75m)
 		col.position = Vector3(0, pilot_height * 0.5, 0)
 	var body_mesh := get_node_or_null("BodyMesh") as MeshInstance3D
 	if body_mesh and body_mesh.mesh is CapsuleMesh:
@@ -252,6 +252,7 @@ func _build_tactical_human_mesh() -> void:
 			kit.rotation.y = PI
 			kit.scale = Vector3.ONE * (pilot_height / KIT_MODEL_HEIGHT)
 			_kit_root = kit
+			_make_kit_surfaces_opaque(kit)
 			_kit_player = _find_kit_player(kit)
 			_kit_prop = kit.find_child("PistolProp", true, false) as Node3D
 			if _kit_prop == null:
@@ -265,6 +266,22 @@ func _build_tactical_human_mesh() -> void:
 			_update_kit_prop()
 			return
 	_build_legacy_tactical_mesh()
+
+
+## The kit's body materials are MASK with base alpha 0 and no texture, so Godot discards every
+## fragment and only the pistol and visor show. Give those surfaces alpha 1 on per-instance copies,
+## so the packed scene resource stays as authored.
+func _make_kit_surfaces_opaque(kit: Node) -> void:
+	for n in kit.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		for s in mi.get_surface_override_material_count():
+			var src := mi.get_active_material(s) as BaseMaterial3D
+			if src == null or src.albedo_texture != null or src.albedo_color.a > 0.0:
+				continue
+			var mt := src.duplicate() as BaseMaterial3D
+			mt.albedo_color.a = 1.0
+			mt.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+			mi.set_surface_override_material(s, mt)
 
 
 ## The kit GLB carries the pistol as a real child of the hand_r joint

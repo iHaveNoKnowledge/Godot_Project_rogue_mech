@@ -47,7 +47,6 @@ var current_campaign_player_node_id: String = ""
 var armor_catalog: Dictionary = {}
 var chassis_catalog: Dictionary = {}
 var frame_catalog: Dictionary = {}
-var attachment_catalog: Array = []
 var research_blueprints: Array = []
 var ally_unit_templates: Dictionary = {}
 var run_themes: Array = []
@@ -301,7 +300,6 @@ func _ready() -> void:
 	_load_catalogs()
 	weapons._ensure_default_frames()
 	ArmorSystem.ensure_default_equipped_parts()
-	migrate_legacy_attachments()
 	EventBus.tile_entered.connect(_on_tile_entered)
 	EventBus.board_day_ended.connect(_on_board_day_ended)
 	EventBus.combat_ended.connect(_on_combat_ended)
@@ -340,7 +338,6 @@ func _load_catalogs() -> void:
 	armor_catalog = merge_legacy_catalog_slots(db.armor_catalog)
 	chassis_catalog = db.chassis_catalog
 	frame_catalog = merge_legacy_catalog_slots(db.frame_catalog)
-	attachment_catalog = db.attachment_catalog
 
 	var research_db = load("res://resources/data/research_catalogs.tres") as ResearchCatalogData
 	if research_db == null:
@@ -477,148 +474,6 @@ func is_catalog_frame_id(frame_id: String) -> bool:
 	return not get_frame_catalog_entry(frame_id).is_empty()
 
 
-# --- FRAME PROPERTIES & RPG SOCKETED MODS CATALOG ---
-var frame_property_catalog: Array = [
-	# Body Core & Propulsion Modules
-	{
-		"id": "mod_reactor_fission",
-		"name": "Fission Power Core",
-		"slot": "body",
-		"type": "reactor",
-		"desc": "Primary power reactor. +1000 Energy, +80/s Recharge rate.",
-		"energy_bonus": 1000.0,
-		"recharge_bonus": 80.0,
-		"weight": 18.0,
-		"color": Color(0.2, 0.7, 1.0)
-	},
-	{
-		"id": "mod_flight_booster",
-		"name": "High-Output Vector Thruster",
-		"slot": "body",
-		"type": "propulsion",
-		"desc": "Aerial thruster glide system. +25% Dash Speed.",
-		"dash_speed_bonus": 0.25,
-		"flight_glide": true,
-		"weight": 14.0,
-		"color": Color(1.0, 0.5, 0.1)
-	},
-	{
-		"id": "mod_cryo_heatsink",
-		"name": "Cryogenic Heat Dissipator",
-		"slot": "body",
-		"type": "thermal",
-		"desc": "Liquid coolant circulation. -30% Heat accumulation.",
-		"heat_reduction": 0.30,
-		"weight": 8.0,
-		"color": Color(0.3, 0.85, 1.0)
-	},
-	# Head Sensor & FCS Modules
-	{
-		"id": "mod_targeting_fcs",
-		"name": "Tactical FCS Sensor",
-		"slot": "body",
-		"type": "sensor",
-		"desc": "+40% Lock-On tracking speed, -15% weapon spread.",
-		"lock_on_bonus": 0.40,
-		"spread_reduction": 0.15,
-		"weight": 4.0,
-		"color": Color(0.2, 1.0, 0.4)
-	},
-	{
-		"id": "mod_threat_analyzer",
-		"name": "Weakpoint Scanner",
-		"slot": "body",
-		"type": "sensor",
-		"desc": "Analyzes armor fault lines. +15% Critical hit chance.",
-		"crit_bonus": 0.15,
-		"weight": 5.0,
-		"color": Color(1.0, 0.3, 0.3)
-	},
-	# Arm Weapon Stabilizers
-	{
-		"id": "mod_recoil_gyro_l",
-		"name": "Gyro Recoil Compensator",
-		"slot": "arm_left",
-		"type": "actuator",
-		"desc": "Torque dampeners. -35% weapon recoil kick.",
-		"recoil_reduction": 0.35,
-		"weight": 6.0,
-		"color": Color(0.8, 0.8, 0.3)
-	},
-	{
-		"id": "mod_recoil_gyro_r",
-		"name": "Gyro Recoil Compensator",
-		"slot": "arm_right",
-		"type": "actuator",
-		"desc": "Torque dampeners. -35% weapon recoil kick.",
-		"recoil_reduction": 0.35,
-		"weight": 6.0,
-		"color": Color(0.8, 0.8, 0.3)
-	},
-	{
-		"id": "mod_melee_hydraulic_l",
-		"name": "High-Torque Melee Actuator",
-		"slot": "arm_left",
-		"type": "actuator",
-		"desc": "Reinforced arm servos. +30% Melee attack speed & damage.",
-		"melee_speed_bonus": 0.30,
-		"weight": 10.0,
-		"color": Color(1.0, 0.4, 0.1)
-	},
-	{
-		"id": "mod_melee_hydraulic_r",
-		"name": "High-Torque Melee Actuator",
-		"slot": "arm_right",
-		"type": "actuator",
-		"desc": "Reinforced arm servos. +30% Melee attack speed & damage.",
-		"melee_speed_bonus": 0.30,
-		"weight": 10.0,
-		"color": Color(1.0, 0.4, 0.1)
-	},
-	# Leg Mobility Mods
-	{
-		"id": "mod_roller_overdrive_l",
-		"name": "Roller Overdrive Bearings",
-		"slot": "leg",
-		"type": "mobility",
-		"desc": "+30% Roller Dash speed, -20% roller energy cost.",
-		"roller_speed_bonus": 0.30,
-		"weight": 8.0,
-		"color": Color(0.4, 0.9, 1.0)
-	},
-	{
-		"id": "mod_roller_overdrive_r",
-		"name": "Roller Overdrive Bearings",
-		"slot": "leg",
-		"type": "mobility",
-		"desc": "+30% Roller Dash speed, -20% roller energy cost.",
-		"roller_speed_bonus": 0.30,
-		"weight": 8.0,
-		"color": Color(0.4, 0.9, 1.0)
-	},
-	{
-		"id": "mod_shock_absorbers_l",
-		"name": "Hydraulic Impact Dampeners",
-		"slot": "leg",
-		"type": "mobility",
-		"desc": "Zero landing stun, +20% jump height.",
-		"jump_bonus": 0.20,
-		"weight": 7.0,
-		"color": Color(0.9, 0.7, 0.2)
-	},
-	{
-		"id": "mod_shock_absorbers_r",
-		"name": "Hydraulic Impact Dampeners",
-		"slot": "leg",
-		"type": "mobility",
-		"desc": "Zero landing stun, +20% jump height.",
-		"jump_bonus": 0.20,
-		"weight": 7.0,
-		"color": Color(0.9, 0.7, 0.2)
-	}
-]
-
-
 func get_slot_frame_sockets(slot: String) -> int:
 	var fdict = weapons.equipped_frames.get(slot)
 	if fdict is Dictionary and fdict.has("sockets"):
@@ -626,73 +481,12 @@ func get_slot_frame_sockets(slot: String) -> int:
 	return 2
 
 
-func get_frame_property_entry(mod_id: String) -> Dictionary:
-	for e in frame_property_catalog:
-		if e.get("id", "") == mod_id:
-			return e
-	var entry := FrameModuleSys.get_module(mod_id)
-	if not entry.is_empty():
-		return entry
-	return {}
-
-
+## The fitted modules of a slot, in the one module shape (FrameModuleSystem.view).
 func get_equipped_frame_mods_for_slot(slot: String) -> Array:
-	var result: Array = []
-	var norm := FrameModuleSys.normalize_slot_name(slot)
-	var seen_ids: Dictionary = {}
-	# 1. Check authoritative FrameModuleSystem installed modules
-	if weapons and "frame_modules" in weapons and weapons.frame_modules.has(norm):
-		for mod_id in weapons.frame_modules[norm]:
-			if mod_id != "":
-				var mod_data = FrameModuleSys.get_module(mod_id)
-				if not mod_data.is_empty():
-					result.append(mod_data)
-					seen_ids[mod_id] = true
-	# 2. Check legacy attachments for backward compatibility
-	if weapons and "attachments" in weapons:
-		for att in weapons.attachments:
-			if att is Dictionary and att.get("slot", "") == slot:
-				var aid: String = str(att.get("id", ""))
-				if not seen_ids.has(aid):
-					result.append(att)
-	return result
-
-
-## Migrates legacy backpacks and frame properties out of attachments into their dedicated fields
-func migrate_legacy_attachments() -> void:
-	if weapons == null or not ("attachments" in weapons) or not (weapons.attachments is Array):
-		return
-	var remaining_attachments: Array = []
-	for att in weapons.attachments:
-		if not (att is Dictionary):
-			remaining_attachments.append(att)
-			continue
-		var aid := str(att.get("id", ""))
-		var aslot := str(att.get("slot", ""))
-		# Migrate backpack if equipped_backpack is currently empty
-		if aid in BackpackSystem.BACKPACKS or aslot == "backpack":
-			if "equipped_backpack" in weapons and weapons.equipped_backpack.is_empty():
-				weapons.equipped_backpack = att.duplicate(true)
-			# Do not keep backpack inside attachments
-			continue
-		# Migrate module into frame_modules if not already installed
-		if FrameModuleSystem.MODULE_CATALOG.has(aid):
-			var norm := FrameModuleSystem.normalize_slot_name(aslot)
-			var installed := false
-			if norm in weapons.frame_modules and weapons.frame_modules[norm] is Array:
-				for installed_id in weapons.frame_modules[norm]:
-					if installed_id == aid:
-						installed = true
-						break
-			if not installed:
-				var sc := FrameModuleSystem.get_socket_count(norm)
-				for s_idx in range(sc):
-					if FrameModuleSystem.get_installed_module_id(norm, s_idx) == "":
-						FrameModuleSystem.install_module(norm, s_idx, aid)
-						break
-			# Kept in attachments only if cosmetic/positional test requires it, otherwise migrated
-		remaining_attachments.append(att)
-	weapons.attachments = remaining_attachments
+	var out: Array = []
+	for e in FrameModuleSys.installed_entries_for_slot(slot):
+		out.append(e)
+	return out
 
 
 # ===========================================================================

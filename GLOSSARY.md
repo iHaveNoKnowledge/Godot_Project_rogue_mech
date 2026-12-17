@@ -189,3 +189,24 @@ _Avoid_: Garage (the UI screen name), storage
 **Test hangar**:
 The Hangar seeded from `resources/hangars/test_hangar.tres` (a list of mass-production model ids). `Hangars.test()` builds it once and caches it, and it is never saved. The Training Room takes copies with `copy_valkren`. War Mode is specified to take copies too but is not wired in phase 1.
 _Avoid_: Sandbox hangar (for the stored copy), training hangar
+## Research & Models
+
+**Research Line**:
+A chain of research steps that grows from Standard. A line continues as revisions (MKII, MKIII) and may branch into a new model name.
+_Avoid_: Tree branch, track
+
+**Model**:
+A mass-production mech that a squad can use, unlocked by research or available from the start.
+_Avoid_: Version, mark (in game text)
+
+**Template**:
+A saved complete mech (model and weapons) built in the custom hangar, shared by all of the player's squads.
+_Avoid_: Preset, build (for the saved item)
+
+**Data Core**:
+The currency that pays for research steps. Found at data core points on blocks.
+_Avoid_: Core, research point
+
+**Data Core Point**:
+A marker on a block that says a data core can be taken there. Entering may be random, and it may be guarded.
+_Avoid_: Cache, bubble (in documents)

@@ -1,0 +1,16 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/mecha/weapon_action_visual.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/weapons/sawed_off.glb" id="2"]
+
+[node name="SawedOff" type="Node3D"]
+script = ExtResource("1")
+ejected_parts = PackedStringArray("ShellL", "ShellR")
+eject_time = 0.4333
+return_time = 0.7333
+
+[node name="Model" parent="." instance=ExtResource("2")]
+transform = Transform3D(3.4, 0, 0, 0, 3.4, 0, 0, 0, 3.4, 0, 0.102, -0.564)
+
+[node name="Muzzle" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.228, -1.251)

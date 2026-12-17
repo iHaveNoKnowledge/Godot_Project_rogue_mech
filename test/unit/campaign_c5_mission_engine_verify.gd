@@ -10,6 +10,9 @@ extends Node
 const CampaignNodeRegistry = preload("res://scripts/systems/campaign_node_registry.gd")
 const CampaignMissionRegistry = preload("res://scripts/systems/campaign_mission_registry.gd")
 const CampaignPlayerManpowerPool = preload("res://scripts/systems/campaign_player_manpower_pool.gd")
+const CampaignPilotPool = preload("res://scripts/systems/campaign_pilot_pool.gd")
+const CampaignBase = preload("res://scripts/systems/campaign_base.gd")
+const FactionSystem = preload("res://scripts/systems/faction_system.gd")
 const CampaignTurnExecutive = preload("res://scripts/systems/campaign_turn_executive.gd")
 const CampaignTerritory = preload("res://scripts/systems/campaign_territory.gd")
 
@@ -51,6 +54,7 @@ func _reset() -> void:
 	CampaignTurnExecutive.reset()
 	CampaignMissionRegistry.reset()
 	CampaignPlayerManpowerPool.reset()
+	CampaignPilotPool.reset()
 	GlobalData.reset_run_data()
 
 
@@ -77,15 +81,17 @@ func _test_rotation_and_single_claim() -> void:
 
 func _test_reward_paid_once() -> void:
 	_seed_nodes()
-	CampaignMissionRegistry.set_daily_templates([{"id": "t_credit", "reward_credits": 25, "reward_scrap": 2, "reward_grunts": 1}])
+	CampaignMissionRegistry.set_daily_templates([{"id": "t_credit", "reward_credits": 25, "reward_scrap": 2, "reward_pilots": 1}])
+	# A pilot needs room under the cap, which is 20 per held base: the player holds one here.
+	CampaignBase.register_base("base_m_b", "node_m_b", "OUTPOST", FactionSystem.get_player_faction())
 	CampaignMissionRegistry.rotate_daily(1)
 	GlobalData.currency.credits = 10
 	GlobalData.currency.scrap = 0
 	CampaignMissionRegistry.complete_daily("node_m_b", 1)
 	_check(GlobalData.currency.credits == 35 and GlobalData.currency.scrap == 2, "daily reward pays credits and scrap once")
-	_check(int(CampaignPlayerManpowerPool.get_state()["available"]) == 1, "daily reward pays bonus Grunts once")
+	_check(CampaignPilotPool.get_pool().size() == 1, "daily reward gives one free pilot once (ADR 0005: pilots replace Grunts)")
 	CampaignMissionRegistry.complete_daily("node_m_b", 1)
-	_check(GlobalData.currency.credits == 35 and int(CampaignPlayerManpowerPool.get_state()["available"]) == 1, "repeat claim pays nothing")
+	_check(GlobalData.currency.credits == 35 and CampaignPilotPool.get_pool().size() == 1, "repeat claim pays nothing")
 
 
 func _test_next_day_rotation() -> void:
@@ -139,7 +145,7 @@ func _test_rewards_do_not_touch_territory_income() -> void:
 	CampaignTerritory.set_controlled("terr_m_x", "federation")
 	CampaignTerritory.set_yield("terr_m_x", "industrial", 30, 2)
 	var before := CampaignTerritory.get_controlled_income("federation")
-	CampaignMissionRegistry.set_daily_templates([{"id": "t_big", "reward_credits": 500, "reward_scrap": 50, "reward_grunts": 0}])
+	CampaignMissionRegistry.set_daily_templates([{"id": "t_big", "reward_credits": 500, "reward_scrap": 50, "reward_pilots": 0}])
 	CampaignMissionRegistry.rotate_daily(1)
 	CampaignMissionRegistry.complete_daily("node_m_a", 1)
 	var after := CampaignTerritory.get_controlled_income("federation")

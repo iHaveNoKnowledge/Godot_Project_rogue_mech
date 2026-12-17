@@ -698,7 +698,7 @@ func _slot_frame_max(slot: String) -> float:
 	var f = GlobalData.weapons.equipped_frames.get(slot)
 	var base_hp := 0.0
 	if f is Dictionary:
-		base_hp = float(f.get("hp", 0.0)) + LoadoutSystem.get_frame_upgrade_hp_bonus()
+		base_hp = float(f.get("hp", 0.0)) + LoadoutSystem.get_frame_upgrade_hp_bonus() + LoadoutSystem.get_frame_set_hp_bonus(slot)
 	if base_hp <= 0.0:
 		base_hp = _default_slot_frame(slot) + LoadoutSystem.get_frame_upgrade_hp_bonus()
 	return base_hp

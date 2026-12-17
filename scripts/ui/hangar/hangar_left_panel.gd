@@ -123,6 +123,10 @@ func build(root: Control) -> void:
 	controller.ammo_panel = HangarAmmoPanel.new()
 	controller.ammo_panel.build(left_box)
 
+	controller.weapon_module_panel = HangarWeaponModulePanel.new()
+	controller.weapon_module_panel.controller = controller
+	controller.weapon_module_panel.build(left_box)
+
 	controller.equip_button = Button.new()
 	controller.equip_button.text = "EQUIP SELECTION"
 	controller.equip_button.custom_minimum_size = Vector2(0, 42)

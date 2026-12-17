@@ -19,6 +19,12 @@ func select(slot: String) -> void:
 		controller.craft_panel.close_window()
 	var is_wep = slot.begins_with("weapon") or slot.begins_with("shoulder")
 	controller.sub_toggle_container.visible = not is_wep
+	# The mode bar is hidden on weapon tabs. These two modes replace the part list, so a leftover one would hide
+	# the weapons with no way back.
+	if is_wep and controller.current_mode in ["attachment", "upgrade"]:
+		controller.current_mode = "armor"
+		if controller.header_panel:
+			controller.header_panel.update_mode_highlights("armor")
 	if controller.ammo_panel:
 		controller.ammo_panel.ammo_loadout_box.visible = is_wep
 		if controller.ammo_panel.ammo_loadout_box.visible:

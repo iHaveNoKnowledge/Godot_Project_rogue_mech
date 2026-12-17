@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs every tests/*_verify.tscn headless with a per-test timeout and fails
+# Runs every test/unit/*_verify.tscn headless with a per-test timeout and fails
 # the build if any test fails or hangs.
 #
 # Usage:
@@ -26,7 +26,7 @@ ISSUES=()
 
 mkdir -p "$FAILED_LOG_DIR"
 
-for t in tests/*_verify.tscn tests/mecha/*_verify.tscn \
+for t in test/unit/*_verify.tscn test/unit/mecha/*_verify.tscn \
 	test/unit/missile_lock_release_verify.tscn \
 	test/unit/missile_salvo_execution_verify.tscn \
 	test/unit/missile_lock_cone_sweep_verify.tscn \

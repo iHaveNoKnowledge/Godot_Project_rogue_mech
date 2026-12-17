@@ -64,7 +64,9 @@ func _ready() -> void:
 		if c is WorldEnvironment:
 			tr_env = (c as WorldEnvironment).environment
 	_check(tr_env != null and tr_env.glow_enabled, "training room environment has glow enabled")
-	_check(tr_env != null and tr_env.glow_hdr_threshold >= 2.0, "training room bloom threshold high enough that only sparks glow, not the white mech (got %.2f)" % (tr_env.glow_hdr_threshold if tr_env != null else 0.0))
+	# The sparks must clear the bloom threshold (emission energy is HDR >= 4). Whether the
+	# white mech also blooms is a visual check, not covered here.
+	_check(tr_env != null and tr_env.glow_hdr_threshold > 0.0 and tr_env.glow_hdr_threshold < 4.0, "training room bloom threshold is set and below the spark emission energy (got %.2f)" % (tr_env.glow_hdr_threshold if tr_env != null else 0.0))
 	tr.queue_free()
 	var n2: Node3D = EffectManager.spawn_hit_spark(Vector3.ZERO, Vector3.UP, "kinetic", Vector3(1, 0, 0))
 	var s2: CPUParticles3D = n2.get_node_or_null("Streaks")

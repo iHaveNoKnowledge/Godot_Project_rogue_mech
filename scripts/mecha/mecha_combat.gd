@@ -250,7 +250,7 @@ func _close_assist_enemy(camera_forward: Vector3, crosshair_point: Vector3) -> N
 
 
 func _is_live_enemy(e: Node) -> bool:
-	if bool(e.get("ragdolled")):
+	if "ragdolled" in e and e.get("ragdolled"):
 		return false
 	var hs = e.get("health_system")
 	if hs is Node and bool((hs as Node).get("is_destroyed")):

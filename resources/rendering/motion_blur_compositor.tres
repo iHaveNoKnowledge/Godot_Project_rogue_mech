@@ -1,8 +1,18 @@
-[gd_resource type="Compositor" script_class="MotionBlurCompositor" load_steps=5 format=3 uid="uid://c_motion_blur_compositor"]
+[gd_resource type="Compositor" script_class="MotionBlurCompositor" format=3 uid="uid://oc5a1j7bgh4n"]
 
-[ext_resource type="Script" path="res://addons/SphynxMotionBlurToolkit/BaseClasses/mb_compositor.gd" id="1_mb_comp"]
-[ext_resource type="Script" path="res://addons/SphynxMotionBlurToolkit/PreBlurProcessing/pre_blur_processor.gd" id="2_pre_blur"]
-[ext_resource type="Script" path="res://addons/SphynxMotionBlurToolkit/Guertin/guertin_motion_blur.gd" id="3_guertin"]
+[ext_resource type="Resource" uid="uid://cslvcweyejh3c" path="res://addons/SphynxMotionBlurToolkit/PreBlurProcessing/default_camera_movement_component.tres" id="1_017q0"]
+[ext_resource type="Script" uid="uid://miqeye1gjimr" path="res://addons/SphynxMotionBlurToolkit/BaseClasses/mb_compositor.gd" id="1_mb_comp"]
+[ext_resource type="Resource" uid="uid://iru8ynu04i00" path="res://addons/SphynxMotionBlurToolkit/PreBlurProcessing/default_camera_rotation_component.tres" id="2_fvhmx"]
+[ext_resource type="Script" uid="uid://b4n1i7gnlrx1n" path="res://addons/SphynxMotionBlurToolkit/PreBlurProcessing/pre_blur_processor.gd" id="2_pre_blur"]
+[ext_resource type="Resource" uid="uid://rp3mpjmisoyh" path="res://addons/SphynxMotionBlurToolkit/PreBlurProcessing/default_object_movement_component.tres" id="3_3vrbo"]
+[ext_resource type="Script" uid="uid://cqf6jdsx4g8fd" path="res://addons/SphynxMotionBlurToolkit/Guertin/guertin_motion_blur.gd" id="3_guertin"]
+[ext_resource type="Resource" uid="uid://c8ulad7utgrg7" path="res://addons/SphynxMotionBlurToolkit/PreBlurProcessing/pre_blur_processing_stage.tres" id="4_oiuyy"]
+[ext_resource type="Resource" uid="uid://dre56ajymywpr" path="res://addons/SphynxMotionBlurToolkit/Guertin/guertin_blur_stage.tres" id="6_p25qn"]
+[ext_resource type="Resource" uid="uid://cvb65hfs2lrxo" path="res://addons/SphynxMotionBlurToolkit/Guertin/guertin_neighbor_max_stage.tres" id="7_m11aq"]
+[ext_resource type="Resource" uid="uid://bidsfymvdyhek" path="res://addons/SphynxMotionBlurToolkit/Guertin/guertin_overlay_stage.tres" id="8_ahg8u"]
+[ext_resource type="Resource" uid="uid://dipvwksvqb3dm" path="res://addons/SphynxMotionBlurToolkit/Guertin/guertin_tile_max_x_stage.tres" id="10_ii28e"]
+[ext_resource type="Resource" uid="uid://bxfg45ubc2pv7" path="res://addons/SphynxMotionBlurToolkit/Guertin/guertin_tile_max_y_stage.tres" id="11_1wuqp"]
+[ext_resource type="Resource" uid="uid://bqehecsdgt70s" path="res://addons/SphynxMotionBlurToolkit/Guertin/guertin_tile_variance_stage.tres" id="12_6fdub"]
 
 [sub_resource type="CompositorEffect" id="CompositorEffect_preblur"]
 resource_local_to_scene = false
@@ -12,12 +22,6 @@ effect_callback_type = 4
 needs_motion_vectors = true
 needs_normal_roughness = false
 script = ExtResource("2_pre_blur")
-samples = 16
-intensity = 1.0
-center_fade = 0.0
-framerate_independent = true
-uncapped_independence = false
-target_constant_framerate = 30.0
 
 [sub_resource type="CompositorEffect" id="CompositorEffect_guertin"]
 resource_local_to_scene = false
@@ -27,19 +31,9 @@ effect_callback_type = 4
 needs_motion_vectors = true
 needs_normal_roughness = false
 script = ExtResource("3_guertin")
-samples = 16
-intensity = 1.0
-center_fade = 0.0
-framerate_independent = true
-uncapped_independence = false
-target_constant_framerate = 30.0
 
 [resource]
-script = ExtResource("1_mb_comp")
 compositor_effects = Array[CompositorEffect]([SubResource("CompositorEffect_preblur"), SubResource("CompositorEffect_guertin")])
-samples = 16
+script = ExtResource("1_mb_comp")
 intensity = 0.4
-center_fade = 0.0
-framerate_independent = true
-uncapped_independence = false
 target_constant_framerate = 60.0

@@ -1,21 +1,20 @@
-[gd_scene load_steps=18 format=3]
+[gd_scene format=3 uid="uid://dtf3mfll5a8bc"]
 
 [ext_resource type="PackedScene" path="res://scenes/camera/mecha_camera.tscn" id="1"]
-[ext_resource type="PackedScene" path="res://scenes/mecha/mecha_base.tscn" id="2"]
-[ext_resource type="Script" path="res://scripts/mecha/weapon_manager.gd" id="3"]
+[ext_resource type="PackedScene" uid="uid://c68hdpgorbxsh" path="res://scenes/mecha/mecha_base.tscn" id="2"]
+[ext_resource type="Script" uid="uid://dj62niwt1r43y" path="res://scripts/mecha/weapon_manager.gd" id="3"]
 [ext_resource type="PackedScene" path="res://scenes/ui/core_hud.tscn" id="4"]
 [ext_resource type="PackedScene" path="res://scenes/ui/crosshair.tscn" id="6"]
 [ext_resource type="PackedScene" path="res://scenes/ui/weapon_hud.tscn" id="7"]
 [ext_resource type="PackedScene" path="res://scenes/ui/pause_menu.tscn" id="25"]
-[ext_resource type="Script" path="res://scripts/ui/combat_hud.gd" id="26"]
-[ext_resource type="Script" path="res://scripts/arena/harbor_map_builder.gd" id="30"]
+[ext_resource type="Script" uid="uid://dbhgxu7mgxowb" path="res://scripts/ui/combat_hud.gd" id="26"]
+[ext_resource type="Script" uid="uid://d3wb403lihaft" path="res://scripts/arena/harbor_map_builder.gd" id="30"]
 
 [sub_resource type="ProceduralSkyMaterial" id="SkyMat_Harbor"]
 sky_top_color = Color(0.22, 0.38, 0.58, 1)
 sky_horizon_color = Color(0.62, 0.72, 0.82, 1)
-sky_curve = 0.15
-ground_horizon_color = Color(0.40, 0.46, 0.52, 1)
 ground_bottom_color = Color(0.18, 0.22, 0.26, 1)
+ground_horizon_color = Color(0.4, 0.46, 0.52, 1)
 
 [sub_resource type="Sky" id="Sky_Harbor"]
 sky_material = SubResource("SkyMat_Harbor")
@@ -24,27 +23,23 @@ sky_material = SubResource("SkyMat_Harbor")
 background_mode = 2
 sky = SubResource("Sky_Harbor")
 ambient_light_source = 2
-ambient_light_color = Color(0.55, 0.60, 0.65, 1)
-ambient_light_energy = 1.10
+ambient_light_color = Color(0.55, 0.6, 0.65, 1)
+ambient_light_energy = 1.1
 tonemap_mode = 2
-tonemap_exposure = 1.10
-tonemap_white = 0.90
-glow_enabled = true
-glow_intensity = 0.25
-glow_bloom = 0.05
+tonemap_exposure = 1.1
+tonemap_white = 0.9
 ssao_enabled = true
 ssao_radius = 1.2
-ssao_intensity = 1.10
+ssao_intensity = 1.1
 ssao_power = 1.15
 ssao_detail = 0.0
 ssao_sharpness = 0.85
 ssao_light_affect = 0.35
-ssr_enabled = false
-ssil_enabled = false
-sdfgi_enabled = false
-volumetric_fog_enabled = false
+glow_enabled = true
+glow_intensity = 0.25
+glow_bloom = 0.05
 fog_enabled = true
-fog_light_color = Color(0.62, 0.70, 0.80, 1)
+fog_light_color = Color(0.62, 0.7, 0.8, 1)
 fog_light_energy = 0.85
 fog_density = 0.0016
 fog_aerial_perspective = 0.45
@@ -53,57 +48,49 @@ fog_sky_affect = 0.25
 [sub_resource type="BoxShape3D" id="SafetyFloorShape"]
 size = Vector3(400, 1, 400)
 
-[node name="HarborCombatMap" type="Node3D"]
+[node name="HarborCombatMap" type="Node3D" unique_id=1597205926]
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=491567378]
 environment = SubResource("Env_Harbor")
 
-[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=763354140]
 transform = Transform3D(0.819152, -0.40558, 0.40558, 0, 0.707107, 0.707107, -0.573576, -0.579228, 0.579228, 0, 25, 0)
 light_energy = 2.1
 shadow_enabled = true
 shadow_bias = 0.03
 shadow_normal_bias = 1.0
-shadow_blur = 1.0
-directional_shadow_mode = 2
 directional_shadow_max_distance = 130.0
-directional_shadow_pancaking = true
 
-[node name="ReflectionProbe" type="ReflectionProbe" parent="."]
+[node name="ReflectionProbe" type="ReflectionProbe" parent="." unique_id=1988666392]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 0)
-update_mode = 0
+intensity = 0.5
 size = Vector3(240, 35, 240)
-intensity = 0.50
-enable_shadows = false
 
-[node name="HarborMapBuilder" type="Node3D" parent="."]
+[node name="HarborMapBuilder" type="Node3D" parent="." unique_id=85628705]
 script = ExtResource("30")
-build_on_ready = true
-spawn_enemy_dummies = true
 
-[node name="DeepSafetyNet" type="StaticBody3D" parent="."]
+[node name="DeepSafetyNet" type="StaticBody3D" parent="." unique_id=1642562920]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -25, 0)
 collision_layer = 2
-collision_mask = 1
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="DeepSafetyNet"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="DeepSafetyNet" unique_id=2116963210]
 shape = SubResource("SafetyFloorShape")
 
-[node name="MechaCamera" parent="." instance=ExtResource("1")]
+[node name="MechaCamera" parent="." unique_id=38031049 instance=ExtResource("1")]
 
-[node name="Mecha" parent="." groups=["player"] instance=ExtResource("2")]
+[node name="Mecha" parent="." unique_id=1671023911 groups=["player"] instance=ExtResource("2")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 1.2, 10)
 
-[node name="WeaponManager" type="Node3D" parent="Mecha"]
+[node name="WeaponManager" type="Node3D" parent="Mecha" unique_id=102029093]
 script = ExtResource("3")
 
-[node name="CoreHUD" parent="." instance=ExtResource("4")]
+[node name="CoreHUD" parent="." unique_id=740814661 instance=ExtResource("4")]
 
-[node name="Crosshair" parent="." instance=ExtResource("6")]
+[node name="Crosshair" parent="." unique_id=1843239675 instance=ExtResource("6")]
 
-[node name="WeaponHUD" parent="." instance=ExtResource("7")]
+[node name="WeaponHUD" parent="." unique_id=771743099 instance=ExtResource("7")]
 
-[node name="CombatHUD" type="CanvasLayer" parent="."]
+[node name="CombatHUD" type="CanvasLayer" parent="." unique_id=862592558]
 script = ExtResource("26")
 
-[node name="PauseMenu" parent="." instance=ExtResource("25")]
+[node name="PauseMenu" parent="." unique_id=20960195 instance=ExtResource("25")]

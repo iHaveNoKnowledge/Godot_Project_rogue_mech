@@ -44,7 +44,8 @@ const COCKPIT_BLENDER_GLB := "res://assets/models/mech_cockpit_tub.glb"
 ## procedural builders. false = force procedural for every slot (debug/art check).
 ## Off for now: the Blender armor GLBs (blue set) were generated as full-body meshes and then
 ## cut by AI, so plates float and the chest armor covers the inner frame. Procedural frames and
-## armor render cleanly until the armor meshes are re-authored.
+## armor render cleanly until the armor meshes are re-authored. A re-authored part opts back in
+## on its own with ArmorPart.use_authored_mesh.
 @export var use_blender_models: bool = false
 var is_cockpit_open: bool = false
 var is_cockpit_pilot_seated: bool = false

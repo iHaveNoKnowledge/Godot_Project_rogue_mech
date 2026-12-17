@@ -2,7 +2,7 @@ extends Node
 ## MECH SOCKET LAYOUT VERIFY — Gunpla-style sockets (MechSocketLayout).
 ##  1. Socket-derived rest tables reproduce the expected numbers EXACTLY for every
 ##     frame variant (Standard: the old hand-typed table; Heavy: the shared joint
-##     layout of ADR 0007 with its wider shoulders and stance).
+##     layout, ADR 0008, with the same spans).
 ##  2. The legs set the height: swapping leg units moves body, arms and head
 ##     together; swapping the body never moves the hips.
 ##  3. Body sockets place the arms and head relative to the body.
@@ -16,7 +16,7 @@ var _fails := 0
 var _checks := 0
 
 ## Expected rest tables. Standard: the hand-typed table that existed before sockets (verbatim copy).
-## Heavy: the shared joint layout (ADR 0007), shoulders x 1.30 and hips x 0.80.
+## Heavy: the shared joint layout (ADR 0008), shoulders x 1.55 and hips x 0.95, as Standard.
 const LEGACY := {
 	"standard": {
 		"Head": Vector3(0, 5.627, -0.16), "Body": Vector3(0, 5.091, 0),

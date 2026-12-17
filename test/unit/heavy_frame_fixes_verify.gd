@@ -6,7 +6,7 @@ extends Node
 ##  3. A swing never hides a pivot-drawn mech: sockets and frame meshes stay, the skinned rig stays
 ##     hidden and the arm pivot carries the clip pose.
 ##  4. Pelvis (Leg Unit): waist and hip sockets on the shared joint layout (4.251 and 3.751, ADR 0008), the hips on its
-##     flanks (x 0.80); the torso clears the hip joints by its own shape. When the legs turn away from the
+##     flanks (x 0.95); the torso clears the hip joints by its own shape. When the legs turn away from the
 ##     body, the pelvis turns with them and the hips stay on its sockets.
 
 const MechaActionAnimatorScript := preload("res://scripts/mecha/mecha_action_animator.gd")

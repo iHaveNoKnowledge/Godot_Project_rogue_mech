@@ -4,7 +4,7 @@ extends Node
 ##  2. Heavy legs draw the leg unit (pelvis and hip plates) under LegUnit.
 ##  3. Standard legs swap it for the standard pelvis.
 ##  4. The Heavy body is wide (2.4 m across its shoulder sockets, 2.8 m with the shoulder drums its arms carry)
-##     and the mech stands at the shared height (ADR 0007).
+##     and the mech stands at the shared height (ADR 0008: body pivot 5.091).
 ##  5. The Heavy cockpit opens at the rear (spec 4.7): its hatch carries a door (SlidingCarriage/hatch_door, with
 ##     geometry: a hatch without one fails), slides straight back by the model's travel, its door clear of its
 ##     opening (open, the door no longer overlaps where it was closed; the guide rails it carries stay on the

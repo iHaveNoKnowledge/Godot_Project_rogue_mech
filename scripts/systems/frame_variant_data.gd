@@ -52,8 +52,8 @@ const LEG_UNIT_SOCKETS_STANDARD := {
 ## Every leg unit shares the stance (ADR 0008); Heavy differs by thickness and shape.
 const LEG_UNIT_SOCKETS_HEAVY := LEG_UNIT_SOCKETS_STANDARD
 
-## Joints inside the limb parts (elbow, knee, ankle). Every frame shares them (ADR 0007): frames differ in
-## thickness and shape, never in limb length, so the same clips give the same pose on every frame.
+## Joints inside the limb parts (elbow, knee, ankle). Every frame shares them (ADR 0007, numbers of ADR 0008):
+## frames differ in thickness and shape, never in limb length, so the same clips give the same pose on every frame.
 const LIMB_JOINTS_STANDARD := {
 	"ArmLeft/ForearmLeft": Vector3(0, -0.798, 0),
 	"ArmRight/ForearmRight": Vector3(0, -0.798, 0),
@@ -128,8 +128,9 @@ static func has_body_model(frame_type: String) -> bool:
 const DEFAULT_LEG_UNIT_MODEL := "res://assets/models/frames/standard_leg_unit.glb"
 
 ## Leg unit model per leg frame type: its pelvis, hip and waist sockets come from the model. The roller
-## (High-Mobility) leg unit is built with the Medium frame (tools/frames/recipes/medium.py): hips x 0.74 on the shared
-## layout, its pelvis top (3.066) below every model body's lowest point (controller ruling 8).
+## (High-Mobility) leg unit is built with the Medium frame (tools/frames/recipes/medium.py): the shared pelvis
+## (recipes/pelvis.py) on the ADR 0008 layout, hips x 0.95, its top (4.316 m) below every model body's lowest point
+## (controller ruling 8).
 const LEG_UNIT_MODEL_BY_FRAME_TYPE := {
 	"Standard Frame": DEFAULT_LEG_UNIT_MODEL,
 	"Valkyrion Frame": DEFAULT_LEG_UNIT_MODEL,
@@ -203,11 +204,11 @@ static func leg_unit_model_for(leg_types: Array) -> String:
 	return ""
 
 
-## ADR 0006 phase 2 on the shared joint layout (ADR 0007): the socket tables the worn frames call for. Body: a
-## body frame model's own sockets, else its type's table. Legs: one leg unit for the whole mech; if either
-## leg is Heavy both legs use the Heavy leg unit. Every vertical value comes from the layout
-## (conform_to_layout); frames only choose their horizontal spans (shoulder and hip x). Limb joints are the
-## same for every frame, so the arm types do not change them.
+## ADR 0006 phase 2 on the shared joint layout (ADR 0007, numbers of ADR 0008): the socket tables the worn frames
+## call for. Body: a body frame model's own sockets, else its type's table. Legs: one leg unit for the whole mech;
+## if either leg is Heavy both legs use the Heavy leg unit. Every vertical value comes from the layout
+## (conform_to_layout); a frame's horizontal spans (shoulder and hip x) may only be wider than the layout's. Limb
+## joints are the same for every frame, so the arm types do not change them.
 static func sockets_for_frames(body_type: String, leg_types: Array, _arm_left_type: String, _arm_right_type: String) -> Dictionary:
 	var heavy_legs := false
 	for t in leg_types:

@@ -1,15 +1,16 @@
 extends Node
 ## LEG UNIT MODELS VERIFY — each leg frame type brings its own leg unit (pelvis and hip sockets), on the shared
-## joint layout (ADR 0007).
-##  1. The leg unit model follows the leg frame type (Heavy and High-Mobility have one, Standard none).
+## joint layout (ADR 0007, numbers of ADR 0008).
+##  1. The leg unit model follows the leg frame type (Heavy and High-Mobility have their own; Standard, Valkyrion and
+##     Pre-Cog the standard pelvis).
 ##  2. The roller (High-Mobility) leg unit is built on the layout: its own waist sits at 4.251 and its hips at 3.751, its
-##     hips at x +-ROLLER_HIP_X (tools/frames/recipes/medium.py HIP_X), and sockets_for_frames reads them.
+##     hips at x +-ROLLER_HIP_X (the shared pelvis, tools/frames/recipes/pelvis.py, at frame_lib.LAYOUT hip_x), and
+##     sockets_for_frames reads them.
 ##  3. A real mech with roller legs mounts the roller leg unit and stands at the shared height.
 ##  4. Torso clearance (controller ruling 8): the roller pelvis's top sits below the lowest point of the drawn torso
 ##     (every visible mesh under Body, mech space) on each body drawn by its frame model: the Medium body
-##     (frame_body_03, the roller legs' own set) and the Heavy body (frame_body_04). Not the skinned rig. The Standard
-##     body is drawn by the skinned rig until Task 5 gives it a body model (its hidden pivot cockpit reaches 2.33 m,
-##     below the 3.751 hip axle, so no pelvis can clear it); it joins this check with its model.
+##     (frame_body_03, the roller legs' own set) and the Heavy body (frame_body_04). The Standard body has no body
+##     model yet (ADR 0008: it shows the procedural frame); it joins this check with its model (frame shapes step 5).
 
 const ROLLER_HIP_X := 0.95
 

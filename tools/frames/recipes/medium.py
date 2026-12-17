@@ -18,11 +18,11 @@ spec 4.3 table (at most two major blocks):
     diamond keel post at the centre line, cross-braced on both faces, with a deck plate on top. Its lower end runs back
     at 45 degrees to the chin beam, so it stays out of the region the raised thigh sweeps in the punch (see heavy.py).
     The sensor block sits flush on the keel's top.
-Everything else is the base house frame: one shoulder-mount bracket per side (Heavy doubles them), a stance between
-Standard and Heavy (hips x 0.74, shoulders x 1.22).
+Everything else is the base house frame: one shoulder-mount bracket per side (Heavy doubles them), on the shared
+stance of ADR 0008 (hips x 0.95, shoulders x 1.55; under ADR 0007 it stood between Standard and Heavy, 0.74 / 1.22).
 
-Units and axes: Blender (+X right, +Y front, +Z up). Limb pieces: container units around each piece's joint, drawn as
-the LEFT limb (outboard is -X). Body: container units (mesh_units "container"), origin at the Body pivot. Leg unit:
+Units and axes: Blender (+X right, +Y front, +Z up). Limb pieces: limb container units (metres / LIMB_WORLD_SCALE, 2.1)
+around each piece's joint, drawn as the LEFT limb (outboard is -X). Body: container units (mesh_units "container"), origin at the Body pivot. Leg unit:
 metres from the ground. Cross-sections and radii are Standard-equivalent values times THICKNESS (k()); paths are the
 Medium's own and are never scaled.
 
@@ -32,16 +32,20 @@ beams (SlidingCarriage: hatch_door, hatch_rails) that slides HATCH_TRAVEL back, 
 floor rails that then slides SEAT_TRAVEL back until the pilot lies wholly behind the cage. FrameVariantData
 HATCH_TRAVEL_BY_MODEL / SEAT_TRAVEL_BY_MODEL carry the same two values. build_frame_models.check() sweeps both.
 
-Layout constraints this shape meets (container units unless stated; hips at +-0.4405, i.e. 0.74 m):
+Layout constraints this shape meets on the ADR 0008 layout (body container units unless stated; hips at +-0.565, i.e.
+0.95 m, 1.34 m below the body pivot; measured in FRAME_BUILD, 2026-12-17):
   - the roller pelvis (leg unit) stays below the drawn torso (controller ruling 8, leg_unit_models_verify): the
     pelvis top is 4.316 m (PELVIS_TOP); the body's lowest point, the waist ring's underside at z -0.425 (4.377 m), and
     the floor's front channel stay above it with the body's idle lean;
-  - hip clearance: the cage's bottom side beams end at z -0.36 (above the hip top, z -0.381); everything lower stays
-    within |x| LOW_X;
+  - hip clearance: the body's lowest point (z -0.425, 4.377 m) stands 0.47 m over the thighs' top (3.902 m); the
+    cage's bottom side beams end at z -0.36 (above the hip top: ADR 0007 z -0.381, ADR 0008 z -0.679); everything
+    lower stays within |x| LOW_X;
   - thigh swing (frame_shapes_verify i): the chin and LOW_X as the Heavy; the thigh's inner face is 0.082 inboard
     of the hip at the top;
-  - mixed shoulders (frame_shapes_verify g): the body's shoulder rings end at |x| MOUNT_END 0.67 (1.126 m); the
-    upper arm's innermost point is 0.059 inboard of its socket (0.10 m);
+  - mixed shoulders (frame_shapes_verify g): the body's shoulder rings end at |x| MOUNT_END 0.67 (1.126 m,
+    ShoulderSpan.MOUNT_END); the arm's shoulder drum runs in from the 1.55 m socket to meet them (inner end 1.126 m).
+    On the Heavy body (mount end 1.210 m) that drum reaches 0.084 m into the bearing: frame_shapes_verify
+    MIXED_KNOWN, an open item;
   - the foot is 0.56 long (heel beam to claw tips, as the Heavy), its sole flat at SOLE_DROP_C; the wheel treads
     touch the sole line.
 """
@@ -137,7 +141,7 @@ FY = TUB_FRONT + GAP + B  # front posts
 RY = -(-TUB_BACK + GAP + B)  # rear posts
 TOP_Z = 0.33  # top of the cage's top beams (the hatch rails ride on them)
 TOP_C = TOP_Z - B  # top beam centre line
-BOT_C = -0.36 + B  # bottom side beams: lowest at -0.36, above the hip top (-0.381)
+BOT_C = -0.36 + B  # bottom side beams: lowest at -0.36, above the hip top (ADR 0007 -0.381; ADR 0008 -0.679)
 SOCKET_Z = 0.25  # shoulder socket height (0.42 m)
 MOUNT_END = 0.67  # outer end of the body's shoulder ring (the arm's drum starts there)
 FLOOR_X = 0.15  # floor rails and seat runners

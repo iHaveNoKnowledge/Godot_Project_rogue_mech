@@ -1,6 +1,6 @@
 extends Node
-## FRAME SHAPES VERIFY — every frame model stands on the one shared joint layout (ADR 0007) and differs
-## only in shape and thickness (docs/superpowers/specs/2026-12-11-frame-shapes-design.md).
+## FRAME SHAPES VERIFY — every frame model stands on the one shared joint layout (ADR 0007, numbers of ADR 0008)
+## and differs only in shape and thickness (docs/superpowers/specs/2026-12-11-frame-shapes-design.md).
 ## MODELS lists the catalog models that have their own frame models; each new model adds a row.
 ##  a. For every catalog model (all five suffixes), the composed rest puts each joint at the layout height.
 ##  b. A mech wearing a row's frames draws its model in every section: the body only the model's parts (no

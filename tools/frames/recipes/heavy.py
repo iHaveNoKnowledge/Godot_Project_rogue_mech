@@ -9,11 +9,11 @@ photos) is armour: each limb member here is about half to two-thirds as wide as 
 
 Heavy's variation (spec 4.3 table): doubled, larger shoulder-mount frames (two gusseted brackets per side around a
 bearing block); extra-thick shins (two deep C-channel side members, cross-braced in front, with two big exposed
-pistons behind); the widest stance (hips at x 0.80, the top of the layout range). Flat claw feet with three splayed
-claw toes.
+pistons behind). The widest stance of ADR 0007 (hips at x 0.80) is gone: every frame stands at hips x 0.95 and
+shoulders x 1.55 (ADR 0008). Flat claw feet with three splayed claw toes.
 
-Units and axes: Blender (+X right, +Y front, +Z up). Limb pieces: container units around each piece's joint,
-drawn as the LEFT limb (outboard is -X). Body: container units (mesh_units "container"), origin at the Body
+Units and axes: Blender (+X right, +Y front, +Z up). Limb pieces: limb container units (metres / LIMB_WORLD_SCALE,
+2.1) around each piece's joint, drawn as the LEFT limb (outboard is -X). Body: container units (mesh_units "container"), origin at the Body
 pivot. Leg unit: metres from the ground. Cross-sections and radii are Standard-equivalent values times THICKNESS
 (k()); paths (positions and lengths) are the Heavy's own and are never scaled.
 
@@ -31,16 +31,19 @@ under the chin, inside the cage's bounds but outside its hull. The cockpit opens
   - FrameVariantData.HATCH_TRAVEL_BY_MODEL / SEAT_TRAVEL_BY_MODEL carry the same two values for the GLB.
 build_frame_models.check() sweeps both slides with the seated pilot mannequin (_cockpit_problems).
 
-Layout constraints this shape meets (container units unless stated; hips at +-0.476, i.e. 0.80 m):
+Layout constraints this shape meets on the ADR 0008 layout (body container units unless stated; hips at +-0.565,
+i.e. 0.95 m, 1.34 m below the body pivot; measured in FRAME_BUILD, 2026-12-17):
   - hip clearance (heavy_frame_fixes_verify): body geometry within 0.4 m of a hip joint stays above the hip top
-    (z -0.381): the cage's bottom side beams end at z -0.36; everything lower (floor rails, floor channels, ties,
-    the waist ring) stays within |x| LOW_X (0.395 m), outside that reach;
+    (the hip plus 0.2 m, z -0.679): the body's lowest point, the waist ring at z -0.43 (4.369 m), stands 0.42 m over
+    the thighs' top (3.952 m). The cage's bottom side beams end at z -0.36 and everything lower (floor rails, floor
+    channels, ties, the waist ring) stays within |x| LOW_X (0.395 m), as on ADR 0007's layout (hip top z -0.381);
   - thigh swing (frame_shapes_verify i, run, punch and kneel): the chin, LOW_X and the floor's front edge
-    (FLOOR_FRONT) keep every body vertex 0.027 (4.6 cm) or more outside the thighs at the test's samples; the
-    thigh frame sits outboard on its hip (inner face 0.635 m);
-  - mixed shoulders (frame_shapes_verify g): the shoulder mounts end at |x| 0.72 (1.210 m); the upper arm's
-    innermost point (its inner elbow lug) is 0.068 inboard of the socket (1.186 m);
-  - the foot is 0.56 long (0.94 m, heel to claw tip), the length the run's landing on a 12 degree slope allows
+    (FLOOR_FRONT) keep every body vertex outside the thighs at the test's samples; the thigh frame sits outboard on
+    its hip (innermost point 0.660 m);
+  - mixed shoulders (frame_shapes_verify g): the shoulder mounts end at |x| MOUNT_END 0.72 (1.210 m,
+    ShoulderSpan.MOUNT_END); the arm's shoulder drum runs in from the 1.55 m socket to meet them, so its inner end
+    (1.210 m) is the upper arm's innermost point;
+  - the foot is 0.56 long (1.18 m, heel to claw tip), the length the run's landing on a 12 degree slope allows
     (heavy_legs_motion_verify), and its sole is flat at SOLE_DROP_C.
 """
 from frame_lib import SOLE_DROP_C, WRIST_DROP_C
@@ -124,7 +127,7 @@ FY = TUB_FRONT + GAP + B  # front posts
 RY = -(-TUB_BACK + GAP + B)  # rear posts
 TOP_Z = 0.33  # top of the cage's top beams (the hatch rails ride on them)
 TOP_C = TOP_Z - B  # top beam centre line
-BOT_C = -0.36 + B  # bottom side beams: lowest at -0.36, above the hip top (-0.381)
+BOT_C = -0.36 + B  # bottom side beams: lowest at -0.36, above the hip top (ADR 0007 -0.381; ADR 0008 -0.679)
 MOUNT_Y = 0.115  # the doubled shoulder-mount frames, in front of and behind the socket
 SOCKET_Z = 0.25  # shoulder socket height (0.42 m)
 MOUNT_END = 0.72  # outer end of the body's shoulder bearing (the arm's drum starts there)

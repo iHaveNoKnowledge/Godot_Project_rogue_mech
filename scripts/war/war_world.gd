@@ -453,7 +453,6 @@ func _setup_combat_systems() -> void:
 	# Reuse Arena combat stack from game_world.tscn (per user: ยกระบบ combat มาใช้แบบเดียวกับ arena)
 	for res in [
 		["SpawnManager", "res://scripts/systems/spawn_manager.gd"],
-		["EffectManager", "res://scripts/effects/effect_manager.gd"],
 		["ArenaSeedSystem", "res://scripts/arena/arena_seed_system.gd"],
 		["LootSystem", "res://scripts/systems/loot_system.gd"],
 		["ConvoyEscort", "res://scripts/systems/convoy_escort.gd"],

@@ -134,8 +134,17 @@ armor_catalog = {
 "color": Color(0.35, 0.42, 0.28, 1),
 "hp": 60.0,
 "id": "wanzer_arm_left_001",
-"name": "Wanzer Arm Left 001 (Trellis, clean)",
+"name": "WA-45 Bulwark Arm L",
 "path": "res://resources/mech/parts/arm_left/wanzer_arm_left_001.tres",
+"type": "Wanzer Armor",
+"weight": 12.0
+}, {
+"armor": 45.0,
+"color": Color(0.43, 0.39, 0.29, 1),
+"hp": 60.0,
+"id": "wanzer_arm_left",
+"name": "WA-38 Drover Arm L",
+"path": "res://resources/mech/parts/arm_left/wanzer_arm_left.tres",
 "type": "Wanzer Armor",
 "weight": 12.0
 }, {
@@ -286,8 +295,17 @@ armor_catalog = {
 "color": Color(0.35, 0.42, 0.28, 1),
 "hp": 60.0,
 "id": "wanzer_arm_right_001",
-"name": "Wanzer Arm Right 001 (Trellis, clean)",
+"name": "WA-45 Bulwark Arm R",
 "path": "res://resources/mech/parts/arm_right/wanzer_arm_right_001.tres",
+"type": "Wanzer Armor",
+"weight": 12.0
+}, {
+"armor": 45.0,
+"color": Color(0.43, 0.39, 0.29, 1),
+"hp": 60.0,
+"id": "wanzer_arm_right",
+"name": "WA-38 Drover Arm R",
+"path": "res://resources/mech/parts/arm_right/wanzer_arm_right.tres",
 "type": "Wanzer Armor",
 "weight": 12.0
 }, {
@@ -448,8 +466,17 @@ armor_catalog = {
 "color": Color(0.35, 0.42, 0.28, 1),
 "hp": 60.0,
 "id": "wanzer_body_001",
-"name": "Wanzer Body 001 (Trellis, clean)",
+"name": "WA-45 Bulwark Body",
 "path": "res://resources/mech/parts/body/wanzer_body_001.tres",
+"type": "Wanzer Armor",
+"weight": 12.0
+}, {
+"armor": 45.0,
+"color": Color(0.43, 0.39, 0.29, 1),
+"hp": 60.0,
+"id": "wanzer_body",
+"name": "WA-38 Drover Body",
+"path": "res://resources/mech/parts/body/wanzer_body.tres",
 "type": "Wanzer Armor",
 "weight": 12.0
 }, {
@@ -610,8 +637,17 @@ armor_catalog = {
 "color": Color(0.35, 0.42, 0.28, 1),
 "hp": 60.0,
 "id": "wanzer_head_001",
-"name": "Wanzer Head 001 (Trellis, clean)",
+"name": "WA-45 Bulwark Head",
 "path": "res://resources/mech/parts/head/wanzer_head_001.tres",
+"type": "Wanzer Armor",
+"weight": 12.0
+}, {
+"armor": 45.0,
+"color": Color(0.43, 0.39, 0.29, 1),
+"hp": 60.0,
+"id": "wanzer_head",
+"name": "WA-38 Drover Head",
+"path": "res://resources/mech/parts/head/wanzer_head.tres",
 "type": "Wanzer Armor",
 "weight": 12.0
 }, {
@@ -762,8 +798,17 @@ armor_catalog = {
 "color": Color(0.35, 0.42, 0.28, 1),
 "hp": 60.0,
 "id": "wanzer_leg_left_001",
-"name": "Wanzer Leg Left 001 (Trellis, clean)",
+"name": "WA-45 Bulwark Leg L",
 "path": "res://resources/mech/parts/leg_left/wanzer_leg_left_001.tres",
+"type": "Wanzer Armor",
+"weight": 12.0
+}, {
+"armor": 45.0,
+"color": Color(0.43, 0.39, 0.29, 1),
+"hp": 60.0,
+"id": "wanzer_leg_left",
+"name": "WA-38 Drover Leg L",
+"path": "res://resources/mech/parts/leg_left/wanzer_leg_left.tres",
 "type": "Wanzer Armor",
 "weight": 12.0
 }, {
@@ -914,8 +959,17 @@ armor_catalog = {
 "color": Color(0.35, 0.42, 0.28, 1),
 "hp": 60.0,
 "id": "wanzer_leg_right_001",
-"name": "Wanzer Leg Right 001 (Trellis, clean)",
+"name": "WA-45 Bulwark Leg R",
 "path": "res://resources/mech/parts/leg_right/wanzer_leg_right_001.tres",
+"type": "Wanzer Armor",
+"weight": 12.0
+}, {
+"armor": 45.0,
+"color": Color(0.43, 0.39, 0.29, 1),
+"hp": 60.0,
+"id": "wanzer_leg_right",
+"name": "WA-38 Drover Leg R",
+"path": "res://resources/mech/parts/leg_right/wanzer_leg_right.tres",
 "type": "Wanzer Armor",
 "weight": 12.0
 }, {
@@ -1067,6 +1121,7 @@ frame_catalog = {
 "carry_bonus": 7.0,
 "hp": 32.0,
 "id": "frame_arm_left_03",
+"model_path": "res://assets/models/frames/medium_arm_left.glb",
 "name": "High-Torque Hydraulic Arm Frame (L)",
 "type": "Medium Frame",
 "weight": 5.0
@@ -1074,6 +1129,7 @@ frame_catalog = {
 "carry_bonus": 9.0,
 "hp": 48.0,
 "id": "frame_arm_left_04",
+"model_path": "res://assets/models/frames/heavy_arm_left.glb",
 "name": "Heavy Reinforced Siege Arm Frame (L)",
 "type": "Heavy Frame",
 "weight": 8.0
@@ -1112,6 +1168,7 @@ frame_catalog = {
 "carry_bonus": 7.0,
 "hp": 32.0,
 "id": "frame_arm_right_03",
+"model_path": "res://assets/models/frames/medium_arm_right.glb",
 "name": "High-Torque Hydraulic Arm Frame (R)",
 "type": "Medium Frame",
 "weight": 5.0
@@ -1119,6 +1176,7 @@ frame_catalog = {
 "carry_bonus": 9.0,
 "hp": 48.0,
 "id": "frame_arm_right_04",
+"model_path": "res://assets/models/frames/heavy_arm_right.glb",
 "name": "Heavy Reinforced Siege Arm Frame (R)",
 "type": "Heavy Frame",
 "weight": 8.0
@@ -1158,6 +1216,7 @@ frame_catalog = {
 "carry_bonus": 16.0,
 "hp": 75.0,
 "id": "frame_body_03",
+"model_path": "res://assets/models/frames/medium_body_frame.glb",
 "name": "Reinforced Composite Torso Frame",
 "type": "Medium Frame",
 "weight": 10.0
@@ -1165,6 +1224,7 @@ frame_catalog = {
 "carry_bonus": 20.0,
 "hp": 110.0,
 "id": "frame_body_04",
+"model_path": "res://assets/models/frames/heavy_body_frame.glb",
 "name": "Fortress Heavy Structural Spine",
 "type": "Heavy Frame",
 "weight": 16.0
@@ -1240,6 +1300,7 @@ frame_catalog = {
 "carry_bonus": 8.0,
 "hp": 40.0,
 "id": "frame_leg_left_03",
+"model_path": "res://assets/models/frames/roller_legs.glb",
 "name": "Roller Suspension Leg Frame (L)",
 "type": "High-Mobility",
 "weight": 6.5
@@ -1247,6 +1308,7 @@ frame_catalog = {
 "carry_bonus": 10.0,
 "hp": 60.0,
 "id": "frame_leg_left_04",
+"model_path": "res://assets/models/frames/heavy_legs.glb",
 "name": "Heavy Hydraulic Titan Leg Frame (L)",
 "type": "Heavy Frame",
 "weight": 10.0
@@ -1285,6 +1347,7 @@ frame_catalog = {
 "carry_bonus": 8.0,
 "hp": 40.0,
 "id": "frame_leg_right_03",
+"model_path": "res://assets/models/frames/roller_legs.glb",
 "name": "Roller Suspension Leg Frame (R)",
 "type": "High-Mobility",
 "weight": 6.5
@@ -1292,6 +1355,7 @@ frame_catalog = {
 "carry_bonus": 10.0,
 "hp": 60.0,
 "id": "frame_leg_right_04",
+"model_path": "res://assets/models/frames/heavy_legs.glb",
 "name": "Heavy Hydraulic Titan Leg Frame (R)",
 "type": "Heavy Frame",
 "weight": 10.0

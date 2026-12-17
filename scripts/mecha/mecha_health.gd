@@ -100,7 +100,11 @@ func _init_parts() -> void:
 				parts[slot]["destroyed"] = true
 				parts[slot]["frame_hp"] = 0.0
 
-	is_player = true
+	# This script is shared by every mecha built from mecha_base.tscn, including enemy
+	# and ally mechs. Only a mech that is not tagged enemy or ally is the player's.
+	# Otherwise an enemy's destruction runs the player's death path (eject, remove our
+	# mech, end the combat) and shows our CORE BREACH popup.
+	is_player = not _is_non_player_mech()
 
 
 func _find_meshes() -> void:

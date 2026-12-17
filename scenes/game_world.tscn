@@ -7,7 +7,6 @@
 [ext_resource type="PackedScene" path="res://scenes/mecha/enemy_dummy_full.tscn" id="5"]
 [ext_resource type="PackedScene" path="res://scenes/ui/crosshair.tscn" id="6"]
 [ext_resource type="PackedScene" path="res://scenes/ui/weapon_hud.tscn" id="7"]
-[ext_resource type="Script" path="res://scripts/effects/effect_manager.gd" id="8"]
 [ext_resource type="Script" path="res://scripts/mecha/weapon_pickup.gd" id="9"]
 [ext_resource type="Script" path="res://scripts/systems/backup_mech_spawner.gd" id="13"]
 [ext_resource type="Script" path="res://scripts/systems/loot_system.gd" id="14"]
@@ -228,9 +227,6 @@ script = ExtResource("29")
 
 [node name="SquadHUD" type="CanvasLayer" parent="."]
 script = ExtResource("28")
-
-[node name="EffectManager" type="Node3D" parent="."]
-script = ExtResource("8")
 
 [node name="LootSystem" type="Node3D" parent="."]
 script = ExtResource("14")

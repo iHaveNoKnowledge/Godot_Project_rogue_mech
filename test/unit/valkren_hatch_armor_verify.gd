@@ -4,6 +4,9 @@ extends Node
 ## Invariant under test: HatchArmor.global = HatchCover.global x HatchArmor.local
 ## with HatchArmor.local STABLE across open/close. The hatch motion owner
 ## (ArmorMesh/SlidingCarriage) carries equipped hatch-zone armor automatically.
+## The cockpit opens at the rear (frame shapes spec 4.7): the hatch slides back
+## by HATCH_OPEN_POS, and no armour in front of the body rides it (the front
+## stays closed).
 ##
 ## Covers (§8-10): closed alignment sanity, open follows, close returns,
 ## 5x open/close cycles without drift, armor replacement A->B->A.
@@ -230,8 +233,13 @@ func _ready() -> void:
 	_check(s["ca"] != null, "equip A: armor motion owner exists")
 	_check((s["armor"] as Node).find_child("body_valkyrion", true, false) != null,
 		"equip A: Valkren catalog armor attached (not procedural fallback)")
-	_check((s["hatch"] as Array).size() >= 1, "equip A: hatch-zone armor classified under owner")
-	if s["ca"] != null and (s["hatch"] as Array).size() >= 1:
+	var front_riders := 0
+	for m in s["hatch"]:
+		var c0: Vector3 = (s["armor"] as Node3D).global_transform.affine_inverse() * ((m as Node3D).global_transform * (m as MeshInstance3D).get_aabb().get_center())
+		if c0.z < 0.0:
+			front_riders += 1
+	_check(front_riders == 0, "equip A: no armour in front of the body rides the hatch (%d)" % front_riders)
+	if s["ca"] != null:
 		_check((s["ca"] as Node).get_parent() == s["armor"], "owner parented under ArmorMesh (not Body root)")
 		# Closed sanity: no kilometer-scale offsets anywhere on the armor.
 		var body: Node3D = _mech.get_node_or_null("Body")

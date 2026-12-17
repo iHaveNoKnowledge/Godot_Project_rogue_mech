@@ -35,8 +35,8 @@ func _ready() -> void:
 	var holo = tub.find_child("HoloHUD_Display", true, false)
 	assert(holo != null, "HoloHUD_Display must exist inside CockpitTub")
 	assert(holo is MeshInstance3D, "HoloHUD must be a MeshInstance3D")
-	var pilot = tub.get_node_or_null("CockpitPilot")
-	assert(pilot != null, "CockpitPilot mannequin must exist inside CockpitTub")
+	var pilot = frame_mesh.get_node_or_null("CockpitSeat/CockpitPilot")
+	assert(pilot != null, "CockpitPilot mannequin must ride the CockpitSeat")
 	print("  [PASS] Cockpit Interior elements (Holo HUD, pilot mannequin, seat) verified")
 
 	# Test 2.5: Verify WaistCore articulated ball joint sub-node exists under Body FrameMesh
@@ -69,19 +69,21 @@ func _ready() -> void:
 	frame_carriage = frame_mesh.get_node_or_null("SlidingCarriage")
 	armor_carriage = armor_mesh.get_node_or_null("SlidingCarriage")
 
-	var expected_pos := Vector3(0.0, -0.22, -0.44)
-	var expected_rot := Vector3(10.0, 0.0, 0.0)
-	assert(frame_carriage.position.is_equal_approx(expected_pos), "Frame carriage position must match extended forward-down offset %s vs %s" % [frame_carriage.position, expected_pos])
-	assert(armor_carriage.position.is_equal_approx(expected_pos), "Armor carriage position must match extended forward-down offset %s vs %s" % [armor_carriage.position, expected_pos])
+	# The cockpit opens at the rear (frame shapes spec 4.7): the hatch slides straight back, no tilt.
+	var expected_pos := Vector3(0.0, 0.0, 0.44)
+	var expected_rot := Vector3.ZERO
+	assert(frame_carriage.position.is_equal_approx(expected_pos), "Frame carriage position must match the straight-back offset %s vs %s" % [frame_carriage.position, expected_pos])
+	assert(armor_carriage.position.is_equal_approx(expected_pos), "Armor carriage position must match the straight-back offset %s vs %s" % [armor_carriage.position, expected_pos])
 	assert(frame_carriage.rotation_degrees.is_equal_approx(expected_rot), "Frame carriage tilt must match %s" % expected_rot)
 	assert(armor_carriage.rotation_degrees.is_equal_approx(expected_rot), "Armor carriage tilt must match %s" % expected_rot)
-	print("  [PASS] Cockpit hatch extension (forward -0.44m, down -0.22m, tilt 10 deg) verified on both frame and armor")
+	print("  [PASS] Cockpit hatch extension (straight back +0.44, no tilt) verified on both frame and armor")
 
 	# Test 5.1: Verify Articulated Hatch Hydraulic Piston Pivots
 	var piv_tub_l = tub.find_child("HatchPivotTub_L", true, false)
 	var piv_tub_r = tub.find_child("HatchPivotTub_R", true, false)
-	var piv_car_l = frame_carriage.find_child("HatchPivotCarriage_L", true, false)
-	var piv_car_r = frame_carriage.find_child("HatchPivotCarriage_R", true, false)
+	# The Standard chest plate keeps its hydraulic rods; it stays closed as FrontCowl.
+	var piv_car_l = frame_mesh.find_child("HatchPivotCarriage_L", true, false)
+	var piv_car_r = frame_mesh.find_child("HatchPivotCarriage_R", true, false)
 	assert(piv_tub_l != null and piv_tub_r != null, "Tub hydraulic cylinder pivots must exist")
 	assert(piv_car_l != null and piv_car_r != null, "Carriage hydraulic rod pivots must exist")
 	print("  [PASS] Articulated hatch hydraulic cylinder & rod clevis pivots verified")
@@ -95,8 +97,7 @@ func _ready() -> void:
 
 	# Test 7: Test Pilot Seated Mannequin Visibility
 	pmm.set_cockpit_pilot_seated(false)
-	var tub_after = frame_mesh.get_node_or_null("CockpitTub")
-	var pilot_after = tub_after.get_node_or_null("CockpitPilot")
+	var pilot_after = frame_mesh.get_node_or_null("CockpitSeat/CockpitPilot")
 	assert(pilot_after.visible == false, "Pilot mannequin must be hidden when unoccupied")
 	pmm.set_cockpit_pilot_seated(true)
 	assert(pilot_after.visible == true, "Pilot mannequin must be visible when seated")

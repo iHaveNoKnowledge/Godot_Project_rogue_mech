@@ -12,6 +12,7 @@ var squad_name: String = ""
 var commander_mech: Node3D = null
 var members: Array[Node3D] = []
 var pilot_registry: Dictionary = {} # mech -> pilot_data Dictionary
+var slot_yaw: Dictionary = {} # mech -> world bearing of its flank slot around the target
 
 # Attacker Token Queue (prevents melee swarming)
 var active_attacker_tokens: Array[Node3D] = []
@@ -54,6 +55,7 @@ func unregister_member(mech: Node3D) -> void:
 		members.erase(mech)
 	var pilot: Dictionary = pilot_registry.get(mech, {})
 	pilot_registry.erase(mech)
+	slot_yaw.erase(mech)
 
 	if mech == commander_mech:
 		commander_mech = null
@@ -181,11 +183,16 @@ func get_tactical_waypoint(mech: Node3D, target: Node3D, ideal_distance: float) 
 	var target_pos: Vector3 = target.global_position
 	var flank_angle := get_tactical_flank_angle(mech)
 
-	# Face direction from target towards mech as baseline angle
-	var diff: Vector3 = mech.global_position - target_pos
-	diff.y = 0.0
-	var base_yaw: float = atan2(diff.x, diff.z) if diff.length_squared() > 0.01 else 0.0
-	var final_yaw: float = base_yaw + flank_angle
+	# The slot's bearing is fixed when the mech first asks for it. Re-deriving it from the mech's
+	# current position every tick makes the slot move with the mech, so it chases a point it
+	# always stays flank_angle short of and orbits the target forever.
+	if not slot_yaw.has(mech):
+		var diff: Vector3 = mech.global_position - target_pos
+		diff.y = 0.0
+		if diff.length_squared() <= 0.01:
+			return target_pos
+		slot_yaw[mech] = atan2(diff.x, diff.z)
+	var final_yaw: float = float(slot_yaw[mech]) + flank_angle
 
 	var offset := Vector3(sin(final_yaw), 0, cos(final_yaw)) * ideal_distance
 	return target_pos + offset

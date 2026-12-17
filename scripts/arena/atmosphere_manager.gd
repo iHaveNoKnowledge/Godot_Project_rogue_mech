@@ -1,4 +1,5 @@
 extends Node
+const Ps2LookScript = preload("res://scripts/effects/ps2_look.gd")
 
 ## Manages WorldEnvironment, Sky, Fog, and Lighting for Desert, Highrise City, Crossroads, and River Bridge themes.
 
@@ -17,6 +18,7 @@ const GRADE_SUN_DESATURATION := 0.35
 func _ready() -> void:
 	await get_tree().process_frame
 	_setup_atmosphere()
+	Ps2LookScript.install(self)
 
 
 ## Pure helper: pulls a colour toward grey of equal luminance.

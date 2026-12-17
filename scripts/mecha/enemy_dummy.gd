@@ -782,11 +782,10 @@ func _on_destroyed() -> void:
 
 
 func _on_armor_broken(slot_name: String) -> void:
+	# Breaking the body armor does not end the fight: the frame still has HP, and the health
+	# system destroys the dummy when the body frame (or the whole frame) is gone. Declaring it
+	# dead here left the frame at 36 HP and rejected every later punch.
 	if slot_name == "body":
-		if health_system and "layout" in health_system and health_system.layout == EnemyHealth.Layout.SIMPLE:
-			health_system.set("is_destroyed", true)
-			if health_system.has_signal("mecha_destroyed"):
-				health_system.mecha_destroyed.emit()
 		EffectManager.spawn_explosion(global_position + Vector3(0, 1.5, 0))
 
 
@@ -919,7 +918,7 @@ func _show_retreat_label() -> void:
 	_retreat_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_retreat_label.no_depth_test = true
 	_retreat_label.modulate = Color(1.0, 0.8, 0.25, 1.0)
-	_retreat_label.position = Vector3(0, 4.8, 0)
+	_retreat_label.position = Vector3(0, 6.05, 0)
 	add_child(_retreat_label)
 
 	# Pulse the plate so it draws the eye without hiding the enemy behind it.

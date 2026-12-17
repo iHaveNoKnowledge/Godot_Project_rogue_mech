@@ -20,9 +20,12 @@ var shake_amount: float = 0.0
 var shake_decay: float = 4.5
 
 # Camera Presets - matches MechaScaleSystem.COMBAT_CAM (true 6.4m) — newest
-const MECHA_SPRING_LENGTH: float = 13.22
-const MECHA_OFFSET_X: float = 4.09
-const MECHA_OFFSET_Y: float = 7.33
+# Pulled in again (9.0 -> 7.0): the mech sat too far away. Positive offset_x puts the camera right of
+# the mech, so the mech sits on the left of the screen and the crosshair area stays clear.
+# Still farther than the close-combat preset (6.2) so that mode keeps its punch-in.
+const MECHA_SPRING_LENGTH: float = 9.25
+const MECHA_OFFSET_X: float = 3.9
+const MECHA_OFFSET_Y: float = 6.25
 const MECHA_FOV: float = 76.0
 
 const PILOT_SPRING_LENGTH: float = 2.4 # Close tactical over-the-shoulder
@@ -86,9 +89,9 @@ func _on_combat_mode_toggled(mode: String) -> void:
 	if target and target.is_in_group("pilot"):
 		return
 	if mode == "close_combat":
-		_target_spring_length = 8.0
-		_target_offset_x = 3.0
-		_target_offset_y = 5.5
+		_target_spring_length = 7.75
+		_target_offset_x = 3.5
+		_target_offset_y = 5.85
 		_target_fov = 78.0
 		add_shake(0.25)
 	else:
@@ -122,6 +125,8 @@ func _physics_process(delta: float) -> void:
 	var eff_offset_x := _target_offset_x
 	var eff_offset_y := _target_offset_y
 	var eff_fov := _target_fov
+	if target and not target.is_in_group("pilot"):
+		eff_offset_y += float(target.get_meta(FrameVariantResolver.LIFT_KEY, 0.0))
 
 	if target and target.is_in_group("pilot"):
 		if Input.is_action_pressed("fire_right"):

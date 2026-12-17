@@ -20,6 +20,8 @@ var garage_cam: Camera3D
 var mecha_3d_root: Node3D
 var turntable_node: Node3D
 var selection_highlight: MeshInstance3D
+# Skinned frame model on the showroom mech (see sync_showroom_frame).
+var _skin_display: AttackRigDisplay = null
 var cam_target_pos: Vector3 = MechaScaleSystem.HANGAR_CAM["initial_pos"]
 var cam_look_target: Vector3 = MechaScaleSystem.HANGAR_CAM["initial_look"]
 var current_cam_pos: Vector3 = MechaScaleSystem.HANGAR_CAM["initial_pos"]
@@ -121,7 +123,7 @@ func build_garage() -> void:
 	var key_spot := SpotLight3D.new()
 	key_spot.position = Vector3(4.5, 7.5, 6.0) * rs
 	hangar_env_node.add_child(key_spot)
-	key_spot.look_at(Vector3(0, 4.2, 0) * rs, Vector3.UP)
+	key_spot.look_at(Vector3(0, 5.3, 0) * rs, Vector3.UP)
 	key_spot.light_energy = 6.2
 	key_spot.spot_range = 25.0 * rs
 	key_spot.spot_angle = 50.0
@@ -133,7 +135,7 @@ func build_garage() -> void:
 	var fill_spot := SpotLight3D.new()
 	fill_spot.position = Vector3(-5.0, 6.0, 5.0) * rs
 	hangar_env_node.add_child(fill_spot)
-	fill_spot.look_at(Vector3(0, 3.696, 0) * rs, Vector3.UP)
+	fill_spot.look_at(Vector3(0, 4.7, 0) * rs, Vector3.UP)
 	fill_spot.light_energy = 3.8
 	fill_spot.spot_range = 22.0 * rs
 	fill_spot.spot_angle = 55.0
@@ -160,7 +162,7 @@ func build_garage() -> void:
 	var rim_spot := SpotLight3D.new()
 	rim_spot.position = Vector3(0.0, 4.8, -4.5) * rs
 	hangar_env_node.add_child(rim_spot)
-	rim_spot.look_at(Vector3(0, 3.696, 0) * rs, Vector3.UP)
+	rim_spot.look_at(Vector3(0, 4.7, 0) * rs, Vector3.UP)
 	rim_spot.light_energy = 4.2
 	rim_spot.spot_range = 18.0 * rs
 	rim_spot.spot_angle = 60.0
@@ -191,6 +193,11 @@ func build_garage() -> void:
 		child.set_physics_process(false)
 	apply_tactical_idle_pose(scene_base)
 	mecha_3d_root.add_child(scene_base)
+	# Skinned frame model (Standard Frame today): the showroom draws the same model as battle. With
+	# MechaAnimation removed above, process() drives it from the posed pivots instead.
+	_skin_display = AttackRigDisplay.new()
+	_skin_display.name = "AttackRig"
+	scene_base.add_child(_skin_display)
 
 	var mecha_scale: float = scene_base.scale.x
 	cam_target_pos = MechaScaleSystem.HANGAR_CAM["initial_pos"] * mecha_scale
@@ -465,13 +472,13 @@ func apply_tactical_idle_pose(mecha_node: Node3D) -> void:
 		shin_right.position = pose["shin_pos"]
 		shin_right.rotation = Vector3(-deg_to_rad(18.0), 0.0, -deg_to_rad(8.0))
 	if arm_left:
-		arm_left.position = pose["arm_left_pos"]
+		arm_left.position = pose["arm_left_pos"] - Vector3(ShoulderSpan.of(mecha_node), 0, 0)
 		arm_left.rotation = Vector3(deg_to_rad(12.0), deg_to_rad(6.0), -deg_to_rad(28.0))
 	if forearm_left:
 		forearm_left.position = pose["forearm_pos"]
 		forearm_left.rotation = Vector3(deg_to_rad(28.0), 0.0, deg_to_rad(14.0))
 	if arm_right:
-		arm_right.position = pose["arm_right_pos"]
+		arm_right.position = pose["arm_right_pos"] + Vector3(ShoulderSpan.of(mecha_node), 0, 0)
 		arm_right.rotation = Vector3(deg_to_rad(14.0), -deg_to_rad(6.0), deg_to_rad(28.0))
 	if forearm_right:
 		forearm_right.position = pose["forearm_pos"]
@@ -483,6 +490,7 @@ func apply_tactical_idle_pose(mecha_node: Node3D) -> void:
 # Called every frame by the controller's _process: smooth camera follow + the
 # selection-tab blink pulse.
 func process(delta: float) -> void:
+	sync_showroom_frame()
 	current_cam_pos = current_cam_pos.lerp(cam_target_pos, 5.0 * delta)
 	current_look_pos = current_look_pos.lerp(cam_look_target, 5.0 * delta)
 	if garage_cam and is_instance_valid(garage_cam):
@@ -495,6 +503,19 @@ func process(delta: float) -> void:
 			_blink_timer = 0.0
 			_blink_on = not _blink_on
 			apply_tab_blink(_blink_on)
+
+
+## Draws the showroom mech with its frame's skinned model (same as battle) when it has one. The
+## realtime garage shows the live battle mech, whose MechaAnimation already does this.
+func sync_showroom_frame() -> bool:
+	if is_realtime_world or _skin_display == null or not is_instance_valid(_skin_display):
+		return false
+	var mecha := _skin_display.get_parent() as Node3D
+	if mecha == null:
+		return false
+	var rest: Dictionary = FrameVariantResolver.get_variant_for(mecha).get("rest", {})
+	var joints := {"original_body_pos": rest.get("Body", FrameVariantData.STANDARD_REST["Body"])}
+	return _skin_display.sync_skinned_frame(mecha, joints, false)
 
 
 # Mouse drag: rotate the turntable, or drag the selected attachment on the mech
@@ -715,6 +736,7 @@ func apply_armor_preview(slot: String, info: Dictionary) -> void:
 	if pmm:
 		var part: ArmorPart = pmm.build_part_for_slot(info)
 		pmm.initialize_slot(slot, part)
+		pmm.fit_shoulders_to_preview(slot, part)
 		if mecha:
 			update_weapon_preview(mecha)
 

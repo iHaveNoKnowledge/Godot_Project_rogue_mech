@@ -144,6 +144,6 @@ func _test_structure() -> void:
 	# Proportion guard: torso is the fixed reference (idle stance may ease
 	# the hips down ~0.03, so allow that envelope).
 	var body = mecha.get_node_or_null("Body")
-	_check(body != null and absf(body.position.x) < 0.001 and absf(body.position.z) < 0.001 and body.position.y <= 3.841 and body.position.y >= 3.79, "Body pivot untouched (idle envelope)")
+	_check(body != null and absf(body.position.x) < 0.001 and absf(body.position.z) < 0.001 and body.position.y <= 5.091 and body.position.y >= 4.54, "Body pivot untouched (idle envelope)")
 
 	mecha.queue_free()

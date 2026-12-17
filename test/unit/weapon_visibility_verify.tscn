@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://test/unit/weapon_visibility_verify.gd" id="1_wv"]
+
+[node name="WeaponVisibilityVerify" type="Node"]
+script = ExtResource("1_wv")

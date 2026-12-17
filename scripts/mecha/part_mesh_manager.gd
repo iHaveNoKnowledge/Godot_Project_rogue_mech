@@ -4,8 +4,15 @@ const MASTER_PBR_SHADER: Shader = preload("res://shaders/mecha_master_pbr.gdshad
 # Centralized scale — use MechaScaleSystem.WORLD_SCALE (newest). Kept here for legacy callers that reference part_mesh_manager.WORLD_SCALE
 const WORLD_SCALE: float = MechaScaleSystem.WORLD_SCALE
 const INV_WORLD_SCALE: float = MechaScaleSystem.INV_WORLD_SCALE
+const ArmorFrameFit = preload("res://scripts/mecha/armor_frame_fit.gd")
 
 var slot_meshes: Dictionary = {}
+# Visual section -> catalog frame type of its equipped frame ("" = no frame). Set on every rebuild.
+var slot_frame_types: Dictionary = {}
+## section -> ArmorPart of the armour the section was last built with (absent when it wears none).
+var _worn_armor: Dictionary = {}
+# Visual section -> true while the section is hidden (no frame, or its frame was destroyed).
+var slot_hidden: Dictionary = {}
 # When true, slots without an inner frame render a faint translucent skeleton
 # instead of hiding — used by the hangar's from-zero REGISTER assembly so the
 # player can see where each missing frame goes. Driven by the garage preview.
@@ -24,6 +31,7 @@ static var _shared_armor_mats: Dictionary = {}
 static var _shared_dark_trim_mat: ShaderMaterial = null
 static var _shared_frame_mat: Material = null
 static var _shared_chrome_mat: Material = null
+static var _shared_plain_trim_mat: Material = null
 static var _shared_eye_mat: Material = null
 static var _shared_holo_mat: StandardMaterial3D = null
 static var _shared_pilot_mat: StandardMaterial3D = null
@@ -81,24 +89,72 @@ func _hide_all_legacy_models() -> void:
 			_hide_legacy_slot_meshes(l_node)
 
 
+## Visual sections whose frame type has a skinned model (FrameVariantData), in VISUAL_SECTIONS order.
+## The skinned model draws only these sections; every other section keeps its pivot frame and armour.
+func skinned_sections() -> Array:
+	var out: Array = []
+	for section in GlobalData.VISUAL_SECTIONS:
+		var m := FrameVariantData.skinned_model_for_frame_type(String(slot_frame_types.get(section, "")))
+		if m != "":
+			out.append(section)
+	return out
+
+
+## Skinned model shared by the skinned sections, or "" when no section is skinned or two skinned
+## sections name different models (one rig cannot draw two models; those sections stay on pivots).
+func skinned_frame_model() -> String:
+	var model := ""
+	for section in skinned_sections():
+		var m := FrameVariantData.skinned_model_for_frame_type(String(slot_frame_types.get(section, "")))
+		if model == "":
+			model = m
+		elif m != model:
+			return ""
+	return model
+
+
+## True while `section` draws nothing (no frame equipped, or its frame was destroyed).
+func is_section_hidden(section: String) -> bool:
+	return bool(slot_hidden.get(section, false))
+
+
+static func frame_type_of(frame_data: Variant) -> String:
+	if frame_data is Dictionary:
+		return String((frame_data as Dictionary).get("type", ""))
+	return ""
+
+
 # Hides BOTH frame and armor for a slot when NO inner frame is equipped on that slot.
 func hide_slot_completely(slot_name: String) -> void:
+	slot_hidden[slot_name] = true
 	var entry = slot_meshes.get(slot_name)
 	if entry == null:
 		return
 	if entry["armor"]: entry["armor"].visible = false
 	if entry.get("armor_lower") and entry["armor_lower"]: entry["armor_lower"].visible = false
 	if entry.get("armor_foot") and entry["armor_foot"]: entry["armor_foot"].visible = false
+	if entry.get("pelvis") and entry["pelvis"]: entry["pelvis"].visible = false
 	if entry["frame"]: entry["frame"].visible = false
 	if entry.get("frame_lower") and entry["frame_lower"]: entry["frame_lower"].visible = false
 	if entry.get("frame_foot") and entry["frame_foot"]: entry["frame_foot"].visible = false
 
 
-## Hatch motion owner pose — single source of truth for the frame carriage AND
-## the armor carriage. Both must track identically so hatch armor inherits the
-## exact same motion as the hatch mechanism (no per-armor offsets).
-const HATCH_OPEN_POS := Vector3(0.0, -0.22, -0.44)
-const HATCH_OPEN_ROT := Vector3(10.0, 0.0, 0.0)
+## The cockpit opens at the rear (frame shapes spec 4.7). The hatch (SlidingCarriage) slides straight back (+Z),
+## then the CockpitSeat slides straight back out through the opening carrying the pilot; the front stays closed.
+## HATCH_OPEN_POS is the hatch travel, the single source of truth for the frame carriage AND the armor carriage:
+## both track identically so hatch armor inherits the exact motion of the hatch (no per-armor offsets).
+## SEAT_OPEN_POS is the seat travel. Both are the Standard travel in Body/FrameMesh container units; a body model
+## can set its own (HATCH_TRAVEL_BY_MODEL and SEAT_TRAVEL_BY_MODEL in FrameVariantData).
+const HATCH_OPEN_POS := Vector3(0.0, 0.0, 0.44)
+const SEAT_OPEN_POS := Vector3(0.0, 0.0, 1.05)
+const HATCH_SLIDE_TIME := 0.75
+const SEAT_SLIDE_TIME := 0.6
+## Travel of the body frame in use. Set when the body is built.
+var _hatch_open_pos: Vector3 = HATCH_OPEN_POS
+var _seat_open_pos: Vector3 = SEAT_OPEN_POS
+## How far open the hatch and the seat are (0 closed, 1 open).
+var _hatch_open_t := 0.0
+var _seat_open_t := 0.0
 
 
 ## Finds the hatch motion owner under a body container. Recursive: custom
@@ -109,31 +165,21 @@ func _find_hatch_carriage(container: Node) -> Node3D:
 	return container.find_child("SlidingCarriage", true, false) as Node3D
 
 
-## Toggles cockpit hatch extension. When open, front carriage slides forward-down along guide rails.
+## Opens or closes the cockpit at the rear (frame shapes spec 4.7). Opening slides the hatch (frame and armour
+## carriages together) straight back, then the seat with the pilot on it straight back out through the opening;
+## closing runs in reverse: the seat comes back in, then the hatch closes.
 func set_cockpit_open(open: bool, animate: bool = true) -> void:
 	is_cockpit_open = open
-	var target_pos := HATCH_OPEN_POS if open else Vector3.ZERO
-	var target_rot := HATCH_OPEN_ROT if open else Vector3.ZERO
-
-	var carriages: Array[Node3D] = []
-	var body_entry = slot_meshes.get("body")
-	if body_entry:
-		if body_entry.get("frame") and is_instance_valid(body_entry["frame"]):
-			var c = _find_hatch_carriage(body_entry["frame"])
-			if c is Node3D:
-				carriages.append(c)
-		if body_entry.get("armor") and is_instance_valid(body_entry["armor"]):
-			var c = _find_hatch_carriage(body_entry["armor"])
-			if c is Node3D:
-				carriages.append(c)
-
-	if carriages.is_empty():
+	var hatches := _hatch_carriages()
+	var seat := _cockpit_seat()
+	if hatches.is_empty() and seat == null:
 		return
 
 	if AudioManager and AudioManager.has_method("play_hatch_open"):
+		var sfx_node: Node3D = hatches[0] if not hatches.is_empty() else seat
 		var sfx_pos := Vector3.ZERO
-		if is_instance_valid(carriages[0]) and carriages[0].is_inside_tree():
-			sfx_pos = carriages[0].global_position
+		if is_instance_valid(sfx_node) and sfx_node.is_inside_tree():
+			sfx_pos = sfx_node.global_position
 		if open:
 			AudioManager.play_hatch_open(sfx_pos)
 		else:
@@ -142,24 +188,71 @@ func set_cockpit_open(open: bool, animate: bool = true) -> void:
 	if _cockpit_tween and _cockpit_tween.is_valid():
 		_cockpit_tween.kill()
 
+	var target := 1.0 if open else 0.0
 	if not animate or not is_inside_tree():
-		for c in carriages:
-			c.position = target_pos
-			c.rotation_degrees = target_rot
-		_update_hatch_pistons()
+		_pose_hatch(target)
+		_pose_seat(target)
 		return
 
 	_cockpit_tween = create_tween()
-	_cockpit_tween.set_parallel(true)
-	var duration := 0.75
-	var trans := Tween.TRANS_CUBIC
 	var ease := Tween.EASE_OUT if open else Tween.EASE_IN_OUT
+	if open:
+		_cockpit_tween.tween_method(_pose_hatch, _hatch_open_t, target, HATCH_SLIDE_TIME).set_trans(Tween.TRANS_CUBIC).set_ease(ease)
+		_cockpit_tween.tween_method(_pose_seat, _seat_open_t, target, SEAT_SLIDE_TIME).set_trans(Tween.TRANS_CUBIC).set_ease(ease)
+	else:
+		_cockpit_tween.tween_method(_pose_seat, _seat_open_t, target, SEAT_SLIDE_TIME).set_trans(Tween.TRANS_CUBIC).set_ease(ease)
+		_cockpit_tween.tween_method(_pose_hatch, _hatch_open_t, target, HATCH_SLIDE_TIME).set_trans(Tween.TRANS_CUBIC).set_ease(ease)
 
-	for c in carriages:
-		_cockpit_tween.tween_property(c, "position", target_pos, duration).set_trans(trans).set_ease(ease)
-		_cockpit_tween.tween_property(c, "rotation_degrees", target_rot, duration).set_trans(trans).set_ease(ease)
 
-	_cockpit_tween.tween_method(func(_v: float): _update_hatch_pistons(), 0.0, 1.0, duration)
+## The hatch motion owners of the body: the frame carriage and the armour carriage.
+func _hatch_carriages() -> Array[Node3D]:
+	var carriages: Array[Node3D] = []
+	var body_entry = slot_meshes.get("body")
+	if body_entry:
+		for key in ["frame", "armor"]:
+			if body_entry.get(key) and is_instance_valid(body_entry[key]):
+				var c := _find_hatch_carriage(body_entry[key])
+				if c != null:
+					carriages.append(c)
+	return carriages
+
+
+## The seat the pilot rides (Body/FrameMesh/CockpitSeat), or null.
+func _cockpit_seat() -> Node3D:
+	var body_entry = slot_meshes.get("body")
+	if body_entry and body_entry.get("frame") and is_instance_valid(body_entry["frame"]):
+		return (body_entry["frame"] as Node).find_child("CockpitSeat", true, false) as Node3D
+	return null
+
+
+## Closed place of a sliding cockpit part: where its model put it (generated parts sit at zero).
+func _closed_place(n: Node3D) -> Vector3:
+	return n.get_meta("closed_position", Vector3.ZERO)
+
+
+## Poses the hatch `t` of the way open (0 closed, 1 open).
+func _pose_hatch(t: float) -> void:
+	_hatch_open_t = t
+	for c in _hatch_carriages():
+		c.position = _closed_place(c) + _hatch_open_pos * t
+	_update_hatch_pistons()
+
+
+## Poses the seat `t` of the way out (0 in, 1 out behind the body).
+func _pose_seat(t: float) -> void:
+	_seat_open_t = t
+	var seat := _cockpit_seat()
+	if seat != null:
+		seat.position = _closed_place(seat) + _seat_open_pos * t
+
+
+## Where the pilot steps off and boards (world space): the seat's open position, behind the mech. Null when the
+## body has no seat in the tree.
+func cockpit_exit_position() -> Variant:
+	var seat := _cockpit_seat()
+	if seat == null or not seat.is_inside_tree():
+		return null
+	return (seat.get_parent() as Node3D).global_transform * (_closed_place(seat) + _seat_open_pos)
 
 
 ## Dynamically tracks and rotates the hatch hydraulic cylinders on the tub and piston rods on the carriage
@@ -177,13 +270,13 @@ func _update_hatch_pistons() -> void:
 		return
 	var frame_mesh: Node3D = body_entry["frame"]
 	var tub = frame_mesh.get_node_or_null("CockpitTub")
-	var carriage = frame_mesh.get_node_or_null("SlidingCarriage")
-	if not tub or not carriage:
+	if not tub:
 		return
 
+	# The rods' clevis pivots sit on the hatch, or on the closed FrontCowl of a front-opening model.
 	for side in ["L", "R"]:
 		var piv_tub = tub.find_child("HatchPivotTub_" + side, true, false) as Node3D
-		var piv_car = carriage.find_child("HatchPivotCarriage_" + side, true, false) as Node3D
+		var piv_car = frame_mesh.find_child("HatchPivotCarriage_" + side, true, false) as Node3D
 		if piv_tub and piv_car and piv_tub.is_inside_tree() and piv_car.is_inside_tree():
 			var g_tub: Vector3 = piv_tub.global_position
 			var g_car: Vector3 = piv_car.global_position
@@ -242,42 +335,35 @@ func _fit_hatch_rod(piv_car: Node3D, g_tub: Vector3, g_car: Vector3, side: Strin
 		rod.position = local_dir.normalized() * (need * 0.5)
 
 
-## Sets whether the pilot mannequin inside the cockpit tub is visible.
+## Sets whether the pilot mannequin on the cockpit seat is visible.
 func set_cockpit_pilot_seated(seated: bool) -> void:
 	is_cockpit_pilot_seated = seated
-	var body_entry = slot_meshes.get("body")
-	if body_entry and body_entry.get("frame") and is_instance_valid(body_entry["frame"]):
-		var pilot = body_entry["frame"].get_node_or_null("CockpitTub/CockpitPilot")
-		if pilot is Node3D:
-			pilot.visible = seated
+	var seat := _cockpit_seat()
+	var pilot: Node = seat.find_child("CockpitPilot", true, false) if seat != null else null
+	if pilot is Node3D:
+		pilot.visible = seated
 
 
 ## Synchronizes newly rebuilt slot meshes with current cockpit open/seated state.
 func _sync_cockpit_state() -> void:
-	var target_pos := HATCH_OPEN_POS if is_cockpit_open else Vector3.ZERO
-	var target_rot := HATCH_OPEN_ROT if is_cockpit_open else Vector3.ZERO
-	var body_entry = slot_meshes.get("body")
-	if body_entry:
-		if body_entry.get("frame") and is_instance_valid(body_entry["frame"]):
-			var c = _find_hatch_carriage(body_entry["frame"])
-			if c is Node3D:
-				c.position = target_pos
-				c.rotation_degrees = target_rot
-			var pilot = body_entry["frame"].get_node_or_null("CockpitTub/CockpitPilot")
-			if pilot is Node3D:
-				pilot.visible = is_cockpit_pilot_seated
-		if body_entry.get("armor") and is_instance_valid(body_entry["armor"]):
-			var c = _find_hatch_carriage(body_entry["armor"])
-			if c is Node3D:
-				c.position = target_pos
-				c.rotation_degrees = target_rot
-	_update_hatch_pistons()
+	if _cockpit_tween and _cockpit_tween.is_valid():
+		_cockpit_tween.kill()
+	var target := 1.0 if is_cockpit_open else 0.0
+	_pose_hatch(target)
+	_pose_seat(target)
+	set_cockpit_pilot_seated(is_cockpit_pilot_seated)
+
+
+## Metres per container unit for a section (MechaScaleSystem): the limbs have their own unit.
+static func container_unit(section: String) -> float:
+	return MechaScaleSystem.LIMB_WORLD_SCALE if section.begins_with("arm_") or section.begins_with("leg_") else WORLD_SCALE
 
 
 func initialize_slot(slot_name: String, part: ArmorPart, apply_player_damage: bool = true, frame_data: Variant = null) -> void:
 	var parent_node = _get_slot_parent_node(slot_name)
 	if parent_node == null:
 		return
+	slot_hidden[slot_name] = false
 
 	var lower_parent_node = _get_slot_lower_parent_node(slot_name)
 	var foot_parent_node = _get_slot_foot_parent_node(slot_name)
@@ -289,25 +375,26 @@ func initialize_slot(slot_name: String, part: ArmorPart, apply_player_damage: bo
 	if foot_parent_node:
 		_hide_legacy_slot_meshes(foot_parent_node)
 
+	var unit := container_unit(slot_name)
 	# 1. Setup Frame & Armor containers for Upper Joint (Shoulder / Hip)
 	# Scale 1.0 world: containers scaled to WORLD_SCALE so procedural meshes (authored at 1.6) render at true 4.73m
 	var frame_mesh = parent_node.get_node_or_null("FrameMesh")
 	if frame_mesh == null:
 		frame_mesh = Node3D.new()
 		frame_mesh.name = "FrameMesh"
-		frame_mesh.scale = Vector3.ONE * WORLD_SCALE
+		frame_mesh.scale = Vector3.ONE * unit
 		parent_node.add_child(frame_mesh)
 	else:
-		frame_mesh.scale = Vector3.ONE * WORLD_SCALE
+		frame_mesh.scale = Vector3.ONE * unit
 
 	var armor_mesh = parent_node.get_node_or_null("ArmorMesh")
 	if armor_mesh == null:
 		armor_mesh = Node3D.new()
 		armor_mesh.name = "ArmorMesh"
-		armor_mesh.scale = Vector3.ONE * WORLD_SCALE
+		armor_mesh.scale = Vector3.ONE * unit
 		parent_node.add_child(armor_mesh)
 	else:
-		armor_mesh.scale = Vector3.ONE * WORLD_SCALE
+		armor_mesh.scale = Vector3.ONE * unit
 
 	# 2. Setup Frame & Armor containers for Lower Joint (Elbow / Knee)
 	var frame_mesh_lower: Node3D = null
@@ -317,19 +404,19 @@ func initialize_slot(slot_name: String, part: ArmorPart, apply_player_damage: bo
 		if frame_mesh_lower == null:
 			frame_mesh_lower = Node3D.new()
 			frame_mesh_lower.name = "FrameMesh"
-			frame_mesh_lower.scale = Vector3.ONE * WORLD_SCALE
+			frame_mesh_lower.scale = Vector3.ONE * unit
 			lower_parent_node.add_child(frame_mesh_lower)
 		else:
-			frame_mesh_lower.scale = Vector3.ONE * WORLD_SCALE
+			frame_mesh_lower.scale = Vector3.ONE * unit
 
 		armor_mesh_lower = lower_parent_node.get_node_or_null("ArmorMesh")
 		if armor_mesh_lower == null:
 			armor_mesh_lower = Node3D.new()
 			armor_mesh_lower.name = "ArmorMesh"
-			armor_mesh_lower.scale = Vector3.ONE * WORLD_SCALE
+			armor_mesh_lower.scale = Vector3.ONE * unit
 			lower_parent_node.add_child(armor_mesh_lower)
 		else:
-			armor_mesh_lower.scale = Vector3.ONE * WORLD_SCALE
+			armor_mesh_lower.scale = Vector3.ONE * unit
 
 	# 2b. Setup Frame & Armor containers for the Ankle/Foot Joint.
 	# The foot is a separate movable part from the lower leg so FootIK can
@@ -341,19 +428,19 @@ func initialize_slot(slot_name: String, part: ArmorPart, apply_player_damage: bo
 		if frame_mesh_foot == null:
 			frame_mesh_foot = Node3D.new()
 			frame_mesh_foot.name = "FrameMesh"
-			frame_mesh_foot.scale = Vector3.ONE * WORLD_SCALE
+			frame_mesh_foot.scale = Vector3.ONE * unit
 			foot_parent_node.add_child(frame_mesh_foot)
 		else:
-			frame_mesh_foot.scale = Vector3.ONE * WORLD_SCALE
+			frame_mesh_foot.scale = Vector3.ONE * unit
 
 		armor_mesh_foot = foot_parent_node.get_node_or_null("ArmorMesh")
 		if armor_mesh_foot == null:
 			armor_mesh_foot = Node3D.new()
 			armor_mesh_foot.name = "ArmorMesh"
-			armor_mesh_foot.scale = Vector3.ONE * WORLD_SCALE
+			armor_mesh_foot.scale = Vector3.ONE * unit
 			foot_parent_node.add_child(armor_mesh_foot)
 		else:
-			armor_mesh_foot.scale = Vector3.ONE * WORLD_SCALE
+			armor_mesh_foot.scale = Vector3.ONE * unit
 
 	slot_meshes[slot_name] = {
 		"armor": armor_mesh,
@@ -373,7 +460,19 @@ func initialize_slot(slot_name: String, part: ArmorPart, apply_player_damage: bo
 	if frame_mesh_foot: _clear_children(frame_mesh_foot)
 
 	var frame_ok := false
-	if use_blender_models and part and (part.inner_frame_scene != null or part.inner_frame_scene_lower != null):
+	# A frame model (catalog model_path) defines the arm's inner frame: upper arm on the shoulder, forearm
+	# on the elbow. Geometry stays in container units (no counter-scale), like the body frame model.
+	var arm_model := _frame_model_path(frame_data)
+	if slot_name == "head" and FrameVariantData.has_body_model(frame_type_of(frame_data)):
+		# The head is part of the body (ADR 0001). A body frame model has its camera built in, so the head
+		# draws no frame; the Head pivot stays as the camera and aim anchor.
+		frame_ok = true
+	elif (slot_name == "arm_left" or slot_name == "arm_right") and arm_model != "" and frame_mesh_lower != null:
+		frame_ok = _attach_frame_model(frame_mesh, frame_mesh_lower, arm_model, slot_name, null,
+			FrameVariantData.thickness_for_frame_type(frame_type_of(frame_data)))
+	elif slot_name.begins_with("leg_") and arm_model != "" and frame_mesh_lower != null and frame_mesh_foot != null:
+		frame_ok = _attach_frame_model(frame_mesh, frame_mesh_lower, arm_model, slot_name, frame_mesh_foot)
+	if not frame_ok and use_blender_models and part and (part.inner_frame_scene != null or part.inner_frame_scene_lower != null):
 		frame_ok = _attach_custom_mesh_scene(frame_mesh, frame_mesh_lower, part.inner_frame_scene, part.inner_frame_scene_lower, frame_mesh_foot)
 	if not frame_ok:
 		# Ensure a failed Blender attach leaves no half-built nodes behind.
@@ -381,6 +480,8 @@ func initialize_slot(slot_name: String, part: ArmorPart, apply_player_damage: bo
 		if frame_mesh_lower: _clear_children(frame_mesh_lower)
 		if frame_mesh_foot: _clear_children(frame_mesh_foot)
 		_build_procedural_inner_frame(slot_name, frame_mesh, frame_mesh_lower, frame_data, frame_mesh_foot)
+	if slot_name.to_lower() == "body":
+		_seat_cockpit(frame_mesh)
 	# Authored dark steel (metallic 0.92 / roughness 0.22) has nothing to reflect and renders
 	# as flat black slabs (chest armour, cockpit walls). Matte it across the whole inner frame.
 	_matte_dark_metal_surfaces(frame_mesh, null)
@@ -395,20 +496,27 @@ func initialize_slot(slot_name: String, part: ArmorPart, apply_player_damage: bo
 	if armor_mesh_lower: _clear_children(armor_mesh_lower)
 	if armor_mesh_foot: _clear_children(armor_mesh_foot)
 
-	# True when the armor above came from a Blender scene (not the procedural
-	# fallback). Only Blender armor needs hatch-ownership binding — procedural
-	# armor already parents its hatch plates under its own carriage.
-	var armor_from_custom_scene := false
 	if part != null:
 		var armor_ok := false
-		if use_blender_models and (part.mesh_scene != null or part.mesh_scene_lower != null):
-			armor_ok = _attach_custom_mesh_scene(armor_mesh, armor_mesh_lower, part.mesh_scene, part.mesh_scene_lower, armor_mesh_foot)
-			armor_from_custom_scene = armor_ok
+		if (use_blender_models or part.use_authored_mesh) and (part.mesh_scene != null or part.mesh_scene_lower != null):
+			armor_ok = _attach_custom_mesh_scene(armor_mesh, armor_mesh_lower, part.mesh_scene, part.mesh_scene_lower, armor_mesh_foot, 1.0 / unit if part.use_authored_mesh else INV_WORLD_SCALE)
+			if armor_ok:
+				# Opt-in: armour that ships a FitCavity marker is sized to the frame it
+				# covers. Runs before hatch binding, which reads the fitted transforms.
+				_fit_armor_to_frame(armor_mesh, frame_mesh)
+				_fit_armor_to_frame(armor_mesh_lower, frame_mesh_lower)
+				_fit_armor_to_frame(armor_mesh_foot, frame_mesh_foot)
+				if part.use_authored_mesh and slot_name.begins_with("arm_"):
+					_float_pauldron(armor_mesh)
 		if not armor_ok:
 			_clear_children(armor_mesh)
 			if armor_mesh_lower: _clear_children(armor_mesh_lower)
 			if armor_mesh_foot: _clear_children(armor_mesh_foot)
 			_build_procedural_outer_armor(slot_name, armor_mesh, armor_mesh_lower, part, armor_mesh_foot)
+		if slot_name == "body" and FrameVariantData.has_body_model(frame_type_of(frame_data)):
+			_enclose_body_model(armor_mesh, frame_mesh)
+		if slot_name.begins_with("leg_"):
+			_dress_pelvis(slot_name, part, armor_mesh)
 		# Arms without a shoulder piece in their armour (e.g. the default blue arm) get a
 		# pauldron here; armour that already ships one (tankmech) is left alone.
 		if slot_name == "arm_left" or slot_name == "arm_right":
@@ -430,10 +538,13 @@ func initialize_slot(slot_name: String, part: ArmorPart, apply_player_damage: bo
 			armor_mesh.visible = true
 			if armor_mesh_lower: armor_mesh_lower.visible = true
 			if armor_mesh_foot: armor_mesh_foot.visible = true
+			if slot_meshes[slot_name].get("pelvis"): slot_meshes[slot_name]["pelvis"].visible = true
 	else:
 		armor_mesh.visible = false
 		if armor_mesh_lower: armor_mesh_lower.visible = false
 		if armor_mesh_foot: armor_mesh_foot.visible = false
+		if slot_name.begins_with("leg_"):
+			_dress_pelvis(slot_name, null, null)
 
 	# Register with ArmorDamageVisuals if health system exists on mecha.
 	# Runs for EVERY slot (armored or bare frame): armor plates bind to the
@@ -450,6 +561,8 @@ func initialize_slot(slot_name: String, part: ArmorPart, apply_player_damage: bo
 					dmg_vis.register_slot_container(slot_name, armor_mesh_lower, "armor")
 				if armor_mesh_foot:
 					dmg_vis.register_slot_container(slot_name, armor_mesh_foot, "armor")
+				if slot_meshes[slot_name].get("pelvis"):
+					dmg_vis.register_slot_container(slot_name, slot_meshes[slot_name]["pelvis"], "armor")
 				if frame_mesh:
 					dmg_vis.register_slot_container(slot_name, frame_mesh, "frame")
 				if frame_mesh_lower:
@@ -475,28 +588,126 @@ func initialize_slot(slot_name: String, part: ArmorPart, apply_player_damage: bo
 								dmg_vis.update_slot_hit(slot_name, m_layer, m_pos as Vector3, m_rad)
 
 	if slot_name.to_lower() == "body":
-		if armor_from_custom_scene:
+		# Body armour over the (rear) hatch rides it; the rest, the front included, stays put.
+		if part != null:
 			_bind_body_hatch_armor(
 				slot_meshes["body"]["frame"] as Node3D,
-				slot_meshes["body"]["armor"] as Node3D)
+				slot_meshes["body"]["armor"] as Node3D,
+				part.use_authored_mesh)
 		_sync_cockpit_state()
 
 
-## HATCH ARMOR OWNERSHIP (Body slot, Blender armor only).
+## Grows the body armour so it encloses the body frame model in width (X) and depth (Z): the armour pieces level
+## with the model are mapped, as one group, from their own bounds onto bounds that hold the model's bounds plus
+## ArmorFrameFit.CLEARANCE on the front, back and both sides. Armour that already reaches past the model on an axis
+## keeps that axis; pieces above or below the model (pelvis armour, skirts) are not moved. Bounds are taken with
+## both hatches closed and the seat in (a SlidingCarriage's children are measured in its parent's space), so the
+## armour hatch still follows the frame hatch. Works for any body model, from the model's own bounds.
+func _enclose_body_model(armor: Node3D, frame: Node3D) -> void:
+	var frame_box := AABB()
+	var have_frame := false
+	for c in frame.get_children():
+		if c is Node3D and (c as Node3D).visible:
+			var n := c as Node3D
+			var closed := Transform3D(n.basis, _closed_place(n)) if String(n.name) in ["SlidingCarriage", "CockpitSeat"] else n.transform
+			var b := _closed_box(n, closed)
+			if b.size != Vector3.ZERO:
+				frame_box = b if not have_frame else frame_box.merge(b)
+				have_frame = true
+	if not have_frame:
+		return
+	# Armour pieces: the container's children, and the children of its hatch carriage.
+	var pieces: Array = []
+	var boxes: Array = []
+	for c in armor.get_children():
+		if not (c is Node3D) or not (c as Node3D).visible:
+			continue
+		var holder := c as Node3D
+		var items: Array = holder.get_children() if String(holder.name) == "SlidingCarriage" else [holder]
+		for it in items:
+			if not (it is Node3D):
+				continue
+			var b := _closed_box(it as Node3D, (it as Node3D).transform)
+			if b.size == Vector3.ZERO or b.end.y < frame_box.position.y or b.position.y > frame_box.end.y:
+				continue
+			pieces.append(it)
+			boxes.append(b)
+	if pieces.is_empty():
+		return
+	var armor_box: AABB = boxes[0]
+	for b in boxes:
+		armor_box = armor_box.merge(b)
+	var gap := ArmorFrameFit.CLEARANCE / WORLD_SCALE
+	var stretch := Vector3.ONE
+	var offset := Vector3.ZERO
+	for axis in [0, 2]:
+		var size: float = armor_box.size[axis]
+		if size <= 0.0001:
+			continue
+		var lo := minf(armor_box.position[axis], frame_box.position[axis] - gap)
+		var hi := maxf(armor_box.end[axis], frame_box.end[axis] + gap)
+		stretch[axis] = (hi - lo) / size
+		offset[axis] = lo - stretch[axis] * armor_box.position[axis]
+	var fit := Transform3D(Basis.from_scale(stretch), offset)
+	for p in pieces:
+		(p as Node3D).transform = fit * (p as Node3D).transform
+
+
+## Bounds of the visible meshes under `node`, with `xf` as the node's transform in the measuring space.
+func _closed_box(node: Node3D, xf: Transform3D) -> AABB:
+	var box := AABB()
+	var any := false
+	var stack: Array = [[node, xf]]
+	while not stack.is_empty():
+		var item: Array = stack.pop_back()
+		var n: Node3D = item[0]
+		var t: Transform3D = item[1]
+		if n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
+			var b := ArmorFrameFit.xform_aabb((n as MeshInstance3D).get_aabb(), t)
+			box = b if not any else box.merge(b)
+			any = true
+		for ch in n.get_children():
+			if ch is Node3D and (ch as Node3D).visible:
+				stack.append([ch, t * (ch as Node3D).transform])
+	return box
+
+
+## HATCH ARMOR OWNERSHIP (Body slot, every body armour).
 ##
 ## Motion invariant: the frame carriage and the armor carriage are always posed
-## identically (HATCH_OPEN_POS/ROT), so anything parented under the armor
+## identically (the body's hatch travel), so anything parented under the armor
 ## carriage inherits hatch motion automatically — gameplay code never translates
 ## armor per hatch state.
 ##
-## Blender armor scenes ship as flat geometry_N meshes with no hatch metadata,
-## so at equip time each armor mesh is classified spatially against the FRAME
+## Armor ships with no hatch metadata (Blender armor as flat geometry_N meshes,
+## procedural armor with its front plates under FrontCowl), so at equip time each
+## armor mesh is classified spatially against the FRAME
 ## hatch zone (the frame carriage's own bounds — never armor names): meshes
 ## whose AABB center lies inside the zone are hatch-covering and ride the armor
-## carriage; the rest stay body-fixed. Reparenting preserves global transform,
+## carriage; the rest stay body-fixed. A hatch that carries more than its door (the rails it slides on) names the
+## door HATCH_DOOR_NODE, and only the door's bounds make the zone: the armour over the door rides it, the armour
+## over the rails' reach does not. Reparenting preserves global transform,
 ## so the closed pose is unchanged. Replacement rebuilds the slot from scratch,
 ## so no drift can accumulate across swaps.
 const HATCH_ZONE_MARGIN := 0.10
+const HATCH_DOOR_NODE := "hatch_door"
+## Rear door mesh name in re-authored body armor (ArmorPart.use_authored_mesh).
+const ARMOR_DOOR_NODE := "HatchRear"
+
+
+## Hangs the pod of re-authored arm armour on a FloatingPauldron at the shoulder joint.
+func _float_pauldron(armor_mesh: Node3D) -> void:
+	var pod := armor_mesh.find_child("pauldron_shell", true, false) as Node3D
+	var mecha := get_parent() as Node3D
+	if pod == null or mecha == null:
+		return
+	var pivot := FloatingPauldron.new()
+	pivot.name = "PauldronPivot"
+	armor_mesh.add_child(pivot)
+	pod.reparent(pivot, false)
+	# The GLB root carries the container counter-scale; the pivot does not.
+	pod.scale = Vector3.ONE * MechaScaleSystem.INV_LIMB_WORLD_SCALE
+	pivot.setup(mecha)
 
 
 ## World-space AABB of one mesh: 8 local corners through the global transform.
@@ -556,14 +767,14 @@ func _subtree_world_aabb(n: Node) -> AABB:
 	return box
 
 
-## Mesh bounds of the carriage in CARRIAGE-LOCAL space. Rigid (pose-invariant):
+## Mesh bounds of the carriage (or of its door, `part`, when given) in CARRIAGE-LOCAL space. Rigid (pose-invariant):
 ## sliding the carriage never changes these, so the hatch zone derived from
 ## them is identical whether the hatch is open or closed at equip time.
-func _carriage_local_aabb(carriage: Node3D) -> AABB:
+func _carriage_local_aabb(carriage: Node3D, part: Node = null) -> AABB:
 	var box := AABB()
 	var any := false
 	var inv: Transform3D = carriage.global_transform.affine_inverse()
-	var stack: Array = [carriage]
+	var stack: Array = [carriage if part == null else part]
 	while not stack.is_empty():
 		var cur: Node = stack.pop_back()
 		if cur is MeshInstance3D and (cur as MeshInstance3D).mesh != null:
@@ -582,10 +793,26 @@ func _aabb_to_local(aabb: AABB, target: Node3D) -> AABB:
 	return _aabb_xform(aabb, target.global_transform.affine_inverse())
 
 
+## ARMOUR-TO-FRAME FIT (opt-in, see ArmorFrameFit).
+##
+## Sizes one armour segment container to the frame segment it covers. Only armour that
+## ships a FitCavity marker is changed; the fit scales about the container origin (the
+## joint pivot) so joints stay aligned. Returns true when a fit was applied.
+func _fit_armor_to_frame(armor_container: Node3D, frame_container: Node3D) -> bool:
+	if armor_container == null or frame_container == null:
+		return false
+	if armor_container.find_child(ArmorFrameFit.FIT_CAVITY_NODE, true, false) == null:
+		return false
+	return ArmorFrameFit.fit_container(armor_container,
+		ArmorFrameFit.subtree_local_aabb(frame_container, armor_container))
+
+
 ## Guarantees the armor-side hatch motion owner exists and sorts the equipped
 ## Blender armor meshes under it by spatial ownership. Safe to call on every
 ## body rebuild: the slot is cleared first, so classification is deterministic.
-func _bind_body_hatch_armor(frame_mesh: Node3D, armor_mesh: Node3D) -> void:
+## Re-authored armor (`by_name`) names its door ARMOR_DOOR_NODE, so only that mesh moves: its big torso
+## plates overlap the hatch zone and would otherwise be taken by position.
+func _bind_body_hatch_armor(frame_mesh: Node3D, armor_mesh: Node3D, by_name: bool = false) -> void:
 	if frame_mesh == null or armor_mesh == null:
 		return
 	if not frame_mesh.is_inside_tree() or not armor_mesh.is_inside_tree():
@@ -598,14 +825,22 @@ func _bind_body_hatch_armor(frame_mesh: Node3D, armor_mesh: Node3D) -> void:
 		armor_carriage = Node3D.new()
 		armor_carriage.name = "SlidingCarriage"
 		armor_mesh.add_child(armor_carriage)
+	if by_name:
+		var armor_door := armor_mesh.find_child(ARMOR_DOOR_NODE, true, false) as Node3D
+		if armor_door != null:
+			armor_door.reparent(armor_carriage, false)
+			# The GLB root carries the container counter-scale; the carriage does not.
+			armor_door.scale = Vector3.ONE * INV_WORLD_SCALE
+		return
 	# Hatch zone = frame carriage's own mesh bounds, placed at the carriage
 	# REST pose (closed) and expressed in armor-local space. Carriage-local
 	# bounds are rigid, so this zone is identical whether the hatch is open
 	# or closed at equip time — classification never depends on hatch state.
 	var rest_global: Transform3D = frame_carriage.get_parent().global_transform
-	var zone_world := _aabb_xform(_carriage_local_aabb(frame_carriage), rest_global)
+	var door := frame_carriage.find_child(HATCH_DOOR_NODE, true, false)
+	var zone_world := _aabb_xform(_carriage_local_aabb(frame_carriage, door), rest_global)
 	if zone_world.size.length_squared() <= 0.0:
-		return
+		return  # A generated hatch has no meshes: it claims no armour.
 	var zone: AABB = _aabb_to_local(zone_world, armor_mesh).grow(HATCH_ZONE_MARGIN)
 	for child in armor_mesh.get_children():
 		if child == armor_carriage:
@@ -645,7 +880,7 @@ func _normalize_mesh_orientation(node: Node3D) -> void:
 # Any failure (null scene, broken instance, no meshes) returns false so the
 # caller can fall back to the procedural builders — the mech never renders
 # an empty slot just because a .glb/.tscn is missing.
-func _attach_custom_mesh_scene(upper_container: Node3D, lower_container: Node3D, upper_scene: PackedScene, lower_scene: PackedScene, foot_container: Node3D = null) -> bool:
+func _attach_custom_mesh_scene(upper_container: Node3D, lower_container: Node3D, upper_scene: PackedScene, lower_scene: PackedScene, foot_container: Node3D = null, to_unit: float = INV_WORLD_SCALE) -> bool:
 	if upper_container == null:
 		return false
 	if upper_scene == null and lower_scene == null:
@@ -657,14 +892,14 @@ func _attach_custom_mesh_scene(upper_container: Node3D, lower_container: Node3D,
 		if upper_scene != null:
 			var up_inst := _try_safe_instantiate(upper_scene)
 			if up_inst != null:
-				up_inst.scale *= INV_WORLD_SCALE
+				up_inst.scale *= to_unit
 				_normalize_mesh_orientation(up_inst)
 				upper_container.add_child(up_inst)
 				_apply_realistic_fix_recursive(up_inst)
 				attached_any = true
 		var low_inst := _try_safe_instantiate(lower_scene)
 		if low_inst != null:
-			low_inst.scale *= INV_WORLD_SCALE
+			low_inst.scale *= to_unit
 			_normalize_mesh_orientation(low_inst)
 			lower_container.add_child(low_inst)
 			_apply_realistic_fix_recursive(low_inst)
@@ -678,7 +913,7 @@ func _attach_custom_mesh_scene(upper_container: Node3D, lower_container: Node3D,
 		var instance := _try_safe_instantiate(upper_scene)
 		if instance == null:
 			return false
-		instance.scale *= INV_WORLD_SCALE
+		instance.scale *= to_unit
 		_normalize_mesh_orientation(instance)
 		if lower_container != null:
 			var lower_nodes: Array[Node] = []
@@ -702,7 +937,7 @@ func _attach_custom_mesh_scene(upper_container: Node3D, lower_container: Node3D,
 					if lnode is Node3D:
 						var ln3d := lnode as Node3D
 						# Compensate: instance root INV no longer affects it, so apply INV directly
-						ln3d.scale *= INV_WORLD_SCALE
+						ln3d.scale *= to_unit
 						_normalize_mesh_orientation(ln3d)
 					lower_container.add_child(lnode)
 					_apply_realistic_fix_recursive(lnode)
@@ -711,7 +946,7 @@ func _attach_custom_mesh_scene(upper_container: Node3D, lower_container: Node3D,
 					instance.remove_child(fnode)
 					if fnode is Node3D:
 						var fn3d := fnode as Node3D
-						fn3d.scale *= INV_WORLD_SCALE
+						fn3d.scale *= to_unit
 						_normalize_mesh_orientation(fn3d)
 					foot_container.add_child(fnode)
 					_apply_realistic_fix_recursive(fnode)
@@ -748,6 +983,236 @@ func _try_safe_instantiate(scene: PackedScene) -> Node3D:
 
 
 # True when the container (or any descendant) holds a MeshInstance3D with a mesh.
+## The model path of a frame: its own entry, or the catalog entry of its id. "" when it has none.
+func _frame_model_path(frame_data: Variant) -> String:
+	if frame_data is Dictionary:
+		var direct := String((frame_data as Dictionary).get("model_path", ""))
+		if direct != "":
+			return direct
+		if (frame_data as Dictionary).has("id"):
+			return String(ArmorSystem.get_frame_catalog_entry(String((frame_data as Dictionary).get("id", ""))).get("model_path", ""))
+	elif frame_data is String and String(frame_data) != "":
+		return String(ArmorSystem.get_frame_catalog_entry(String(frame_data)).get("model_path", ""))
+	return ""
+
+
+## Splits a frame model into the upper container (shoulder) and the lower container (elbow): children
+## named forearm or hand go to the lower one. Positions are kept, so each part is authored where its
+## joint is. An arm model ends at a wrist cuff (FRAME_MODEL_WRIST_Y); the Standard manipulator hand,
+## scaled to the frame, is built below it. A leg model holds both sides in one file: a leg section keeps
+## only the children whose name ends _l / _r (its side); shin names go to the lower container, foot or toe
+## names to `foot`, the rest to the upper one. An arm's hand is the Standard hand times `hand_scale` (the
+## frame's thickness, FrameVariantData.thickness_for_frame_type). Returns true when the upper container holds meshes.
+func _attach_frame_model(upper: Node3D, lower: Node3D, path: String, slot_name: String = "", foot: Node3D = null, hand_scale: float = 1.0) -> bool:
+	if upper == null or lower == null or not ResourceLoader.exists(path):
+		return false
+	var packed := load(path) as PackedScene
+	if packed == null:
+		return false
+	var inst := packed.instantiate() as Node3D
+	if inst == null:
+		return false
+	var is_leg := slot_name == "leg_left" or slot_name == "leg_right"
+	var side_suffix := "_l" if slot_name == "leg_left" else "_r"
+	for child in inst.get_children().duplicate():
+		var cname := String(child.name).to_lower()
+		var target: Node3D
+		if is_leg:
+			if not cname.ends_with(side_suffix):
+				continue
+			if cname.contains("shin"):
+				target = lower
+			elif (cname.contains("foot") or cname.contains("toe")) and foot != null:
+				target = foot
+			else:
+				target = upper
+		else:
+			target = lower if (cname.contains("forearm") or cname.contains("hand")) else upper
+		inst.remove_child(child)
+		child.owner = null
+		target.add_child(child)
+	inst.free()
+	if slot_name == "arm_left" or slot_name == "arm_right":
+		var hand := Node3D.new()
+		hand.name = "ManipulatorHand"
+		hand.scale = Vector3.ONE * hand_scale
+		# The Standard palm top sits at HAND_PALM_TOP_Y; scaled, it meets the model's wrist cuff.
+		hand.position.y = FRAME_MODEL_WRIST_Y - HAND_PALM_TOP_Y * hand_scale
+		lower.add_child(hand)
+		_build_manipulator_hand(hand, slot_name, _get_dark_frame_material(), _get_chrome_material())
+	return _container_has_meshes(upper)
+
+
+# Frame-model arms (container units): the wrist cuff's lower face. HAND_PALM_TOP_Y is the top of the
+# Standard palm (-0.66 + 0.11).
+const FRAME_MODEL_WRIST_Y := -0.465
+const HAND_PALM_TOP_Y := -0.55
+
+
+## The Standard frame's articulated manipulator hand (palm, knuckle bar, back armour, four
+## three-segment fingers and an opposing thumb), built under `parent` in forearm-container units.
+## The Standard procedural arm builds it straight into its forearm container; a frame model's arm
+## (Heavy) puts it under a scaled ManipulatorHand node at its wrist.
+func _build_manipulator_hand(parent: Node3D, slot_name: String, frame_mat: Material, chrome_mat: Material) -> void:
+	# --- Modular articulated manipulator hand (VISUAL ONLY, no new joints) ---
+	# Forearm remains the physical/runtime authority. Hand pieces ride
+	# the Forearm container rigidly (they follow forearm rotation exactly,
+	# like every other frame mesh): no new pivots, no animation changes,
+	# no mount/combat changes. The hand mount (HAND_FOREARM_POS y=-0.72)
+	# lands mid-palm by construction.
+	var hand_side := -1.0 if slot_name.to_lower() == "arm_left" else 1.0
+	var hand_trim := _get_plain_trim_material()
+
+	# 1. Armored Palm Base
+	var palm = MeshInstance3D.new()
+	palm.name = "HandPalm"
+	var palm_box = BoxMesh.new()
+	palm_box.size = Vector3(0.19, 0.22, 0.13)
+	palm.mesh = palm_box
+	palm.position = Vector3(0, -0.66, -0.01)
+	palm.material_override = frame_mat
+	parent.add_child(palm)
+
+	# 2. Palm Knuckle Bar (Mounting plate across metacarpal base)
+	var knuckle_bar = MeshInstance3D.new()
+	knuckle_bar.name = "CH_KnuckleBar"
+	var kb_box = BoxMesh.new()
+	kb_box.size = Vector3(0.195, 0.035, 0.05)
+	knuckle_bar.mesh = kb_box
+	knuckle_bar.position = Vector3(0, -0.745, -0.045)
+	knuckle_bar.material_override = hand_trim
+	parent.add_child(knuckle_bar)
+
+	# 3. Palm Back Armor Guard (Dorsal protector plate)
+	var back_armor = MeshInstance3D.new()
+	back_armor.name = "CH_HandBackArmor"
+	var ba_box = BoxMesh.new()
+	ba_box.size = Vector3(0.17, 0.14, 0.02)
+	back_armor.mesh = ba_box
+	back_armor.position = Vector3(0, -0.64, 0.065)
+	back_armor.material_override = frame_mat
+	parent.add_child(back_armor)
+
+	# 4. Articulated 4-Finger Manipulator Array
+	# Each finger features 3 distinct articulated segments with cylindrical mechanical hinges.
+	for fi in range(4):
+		var finger_x := -0.066 + float(fi) * 0.044
+		# Base Proximal Phalanx segment
+		var finger = MeshInstance3D.new()
+		finger.name = "HandFinger%d" % (fi + 1)
+		var f_base_box = BoxMesh.new()
+		f_base_box.size = Vector3(0.034, 0.070, 0.048)
+		finger.mesh = f_base_box
+		finger.position = Vector3(finger_x, -0.76, -0.035)
+		finger.rotation_degrees = Vector3(-25.0, 0.0, 0.0)
+		finger.material_override = hand_trim
+
+		# Proximal Hinge Joint (Cylindrical mechanical pivot)
+		var jnt1 = MeshInstance3D.new()
+		jnt1.name = "Joint1"
+		var jnt1_cyl = CylinderMesh.new()
+		jnt1_cyl.top_radius = 0.016
+		jnt1_cyl.bottom_radius = 0.016
+		jnt1_cyl.height = 0.036
+		jnt1.mesh = jnt1_cyl
+		jnt1.rotation_degrees = Vector3(0, 0, 90.0)
+		jnt1.position = Vector3(0, -0.038, 0.005)
+		jnt1.material_override = chrome_mat
+		finger.add_child(jnt1)
+
+		# Intermediate Phalanx Segment
+		var mid_seg = MeshInstance3D.new()
+		mid_seg.name = "Middle"
+		var mid_box = BoxMesh.new()
+		mid_box.size = Vector3(0.030, 0.060, 0.042)
+		mid_seg.mesh = mid_box
+		mid_seg.position = Vector3(0, -0.075, 0.012)
+		mid_seg.rotation_degrees = Vector3(-35.0, 0.0, 0.0)
+		mid_seg.material_override = hand_trim
+		finger.add_child(mid_seg)
+
+		# Distal Hinge Joint (Second mechanical pivot)
+		var jnt2 = MeshInstance3D.new()
+		jnt2.name = "Joint2"
+		var jnt2_cyl = CylinderMesh.new()
+		jnt2_cyl.top_radius = 0.013
+		jnt2_cyl.bottom_radius = 0.013
+		jnt2_cyl.height = 0.032
+		jnt2.mesh = jnt2_cyl
+		jnt2.rotation_degrees = Vector3(0, 0, 90.0)
+		jnt2.position = Vector3(0, -0.110, 0.020)
+		jnt2.material_override = chrome_mat
+		finger.add_child(jnt2)
+
+		# Distal Tip / Gripper Claw (Inward curved grasp)
+		var tip_seg = MeshInstance3D.new()
+		tip_seg.name = "Tip"
+		var tip_box = BoxMesh.new()
+		tip_box.size = Vector3(0.026, 0.055, 0.038)
+		tip_seg.mesh = tip_box
+		tip_seg.position = Vector3(0, -0.140, 0.030)
+		tip_seg.rotation_degrees = Vector3(-45.0, 0.0, 0.0)
+		tip_seg.material_override = hand_trim
+		finger.add_child(tip_seg)
+
+		# Dorsal Knuckle Armor Shell
+		var f_armor = MeshInstance3D.new()
+		f_armor.name = "ArmorPlate"
+		var fa_box = BoxMesh.new()
+		fa_box.size = Vector3(0.036, 0.045, 0.012)
+		f_armor.mesh = fa_box
+		f_armor.position = Vector3(0, -0.015, -0.025)
+		f_armor.material_override = frame_mat
+		finger.add_child(f_armor)
+
+		parent.add_child(finger)
+
+	# 5. Articulated Opposing Thumb
+	var thumb = MeshInstance3D.new()
+	thumb.name = "HandThumb"
+	var t_base_box = BoxMesh.new()
+	t_base_box.size = Vector3(0.044, 0.065, 0.052)
+	thumb.mesh = t_base_box
+	thumb.position = Vector3(hand_side * 0.105, -0.68, -0.025)
+	thumb.rotation_degrees = Vector3(-20.0, 0.0, -hand_side * 30.0)
+	thumb.material_override = hand_trim
+
+	# Thumb Metacarpal Hinge Joint
+	var t_jnt = MeshInstance3D.new()
+	t_jnt.name = "Joint1"
+	var t_jnt_cyl = CylinderMesh.new()
+	t_jnt_cyl.top_radius = 0.018
+	t_jnt_cyl.bottom_radius = 0.018
+	t_jnt_cyl.height = 0.046
+	t_jnt.mesh = t_jnt_cyl
+	t_jnt.rotation_degrees = Vector3(0, 0, 90.0)
+	t_jnt.position = Vector3(0, -0.038, 0.005)
+	t_jnt.material_override = chrome_mat
+	thumb.add_child(t_jnt)
+
+	# Thumb Distal Opposing Pad / Tip
+	var t_tip = MeshInstance3D.new()
+	t_tip.name = "Tip"
+	var t_tip_box = BoxMesh.new()
+	t_tip_box.size = Vector3(0.038, 0.065, 0.044)
+	t_tip.mesh = t_tip_box
+	t_tip.position = Vector3(0, -0.075, 0.018)
+	t_tip.rotation_degrees = Vector3(-30.0, 0.0, hand_side * 20.0)
+	t_tip.material_override = hand_trim
+	thumb.add_child(t_tip)
+
+	# Thumb Lateral Armor Plate
+	var t_armor = MeshInstance3D.new()
+	t_armor.name = "ArmorPlate"
+	var ta_box = BoxMesh.new()
+	ta_box.size = Vector3(0.046, 0.050, 0.014)
+	t_armor.mesh = ta_box
+	t_armor.position = Vector3(hand_side * 0.012, -0.020, -0.024)
+	t_armor.material_override = frame_mat
+	thumb.add_child(t_armor)
+
+	parent.add_child(thumb)
+
 func _container_has_meshes(container: Node) -> bool:
 	if container == null:
 		return false
@@ -767,6 +1232,8 @@ func _hide_legacy_slot_meshes(parent_node: Node3D) -> void:
 			and child.name != "ShinLeft" and child.name != "ShinRight" \
 			and child.name != "FootLeft" and child.name != "FootRight" \
 			and not child.name.begins_with("WeaponVisual_") \
+			and not child.name.begins_with("WeaponMesh_") \
+			and not child.name.begins_with("ShoulderMesh_") \
 			and not child.name.begins_with("Attachment_") \
 			and not child is Light3D:
 			child.visible = false
@@ -789,6 +1256,8 @@ func build_part_for_slot(equipped: Variant) -> ArmorPart:
 		if authored != null:
 			part_obj.mesh_scene = authored.mesh_scene
 			part_obj.mesh_scene_lower = authored.mesh_scene_lower
+			part_obj.use_authored_mesh = authored.use_authored_mesh
+			part_obj.shoulder_push = authored.shoulder_push
 			part_obj.inner_frame_scene = authored.inner_frame_scene
 			part_obj.inner_frame_scene_lower = authored.inner_frame_scene_lower
 			part_obj.slot_id = authored.slot_id
@@ -871,6 +1340,7 @@ func refresh_slots() -> void:
 				hide_slot_completely(slot)
 			continue
 		_rebuild_slot(slot, GlobalData.weapons.equipped_frames.get(data_slot), GlobalData.weapons.equipped_parts.get(data_slot), true)
+	_apply_composed_rest()
 	_queue_collision_fit()
 
 
@@ -883,7 +1353,179 @@ func refresh_from_loadout(loadout: Dictionary) -> void:
 	for slot in GlobalData.VISUAL_SECTIONS:
 		var entry: Dictionary = loadout.get(GlobalData.data_slot_for_section(slot), {})
 		_rebuild_slot(slot, entry.get("frame"), entry.get("armor"), false)
+	_apply_composed_rest()
 	_queue_collision_fit()
+
+
+## ADR 0006 phase 2: the mech's rest pose follows the sockets of the frames it wears. Body height comes
+## from the leg unit's waist socket, arms and head from the body's sockets, legs from the hip sockets
+## (MechSocketLayout.compose_rest). Standard frames compose exactly the Standard rest. When the rest
+## changes, the animation, foot IK and clip retarget forget the rest they captured and take the new one.
+func _apply_composed_rest() -> void:
+	var mecha := get_parent() as Node3D
+	if mecha == null:
+		return
+	var sockets := FrameVariantData.sockets_for_frames(
+		String(slot_frame_types.get("body", "")),
+		[String(slot_frame_types.get("leg_left", "")), String(slot_frame_types.get("leg_right", ""))],
+		String(slot_frame_types.get("arm_left", "")),
+		String(slot_frame_types.get("arm_right", "")))
+	var shoulder: Vector3 = sockets["body"][MechSocketLayout.SHOULDER_L]
+	var push := _worn_shoulder_push(shoulder)
+	mecha.set_meta(ShoulderSpan.PUSH_KEY, push)
+	sockets["body"] = ShoulderSpan.pushed(sockets["body"], push)
+	if slot_meshes.has("body"):
+		ShoulderSpan.draw_axles(slot_meshes["body"]["frame"], String(slot_frame_types.get("body", "")), shoulder, push,
+			_get_chrome_material(), _get_shared_dark_trim_mat())
+	var rest := MechSocketLayout.compose_rest(sockets["body"], sockets["legs"], sockets["limb"])
+	if rest.is_empty():
+		return
+	var before := _rest_snapshot(mecha, rest)
+	FrameVariantResolver.apply_rest(mecha, {"rest": rest, "sockets": {"body": sockets["body"], "legs": sockets["legs"]}})
+	var body := mecha.get_node_or_null("Body") as Node3D
+	if body != null:
+		FrameVariantResolver.apply_height_lift(mecha, body.position.y - FrameVariantResolver.STANDARD_BODY_Y)
+	# The leg unit model (pelvis and hip plates) is drawn under the LegUnit node while the legs are Heavy.
+	var unit_path := FrameVariantData.leg_unit_model_for([slot_frame_types.get("leg_left", ""), slot_frame_types.get("leg_right", "")])
+	_mount_leg_unit(mecha, unit_path)
+	if _rest_snapshot(mecha, rest) == before:
+		return
+	var anim = mecha.get_node_or_null("MechaAnimation")
+	if anim != null and anim.has_method("recapture_rest"):
+		anim.recapture_rest()
+	var fk = mecha.get_node_or_null("FootIKSystem")
+	if fk != null and fk.has_method("recapture_rest"):
+		fk.recapture_rest()
+
+
+## The hangar draws one armour on its own (initialize_slot) before it is equipped: the shoulders follow it too.
+func fit_shoulders_to_preview(slot: String, part: ArmorPart) -> void:
+	if not slot in ["body", "arm_left", "arm_right"]:
+		return
+	_worn_armor[slot] = part
+	_apply_composed_rest()
+
+
+## How far the armour now worn pushes the shoulders out (ShoulderSpan).
+func _worn_shoulder_push(shoulder: Vector3) -> float:
+	var armor := {}
+	var authored: Array = []
+	for slot in ["body", "arm_left", "arm_right"]:
+		armor[slot] = null
+		if _worn_armor.has(slot) and slot_meshes.has(slot):
+			armor[slot] = slot_meshes[slot]["armor"]
+			authored.append((_worn_armor[slot] as ArmorPart).shoulder_push)
+	return ShoulderSpan.push_for(armor["body"], [armor["arm_left"], armor["arm_right"]], shoulder, authored)
+
+
+## The LegUnit node (the pelvis and its sockets). Enemy and ally scenes without one get it here.
+func _leg_unit_node(mecha: Node3D) -> Node3D:
+	var unit := mecha.get_node_or_null("LegUnit") as Node3D
+	if unit == null:
+		unit = Node3D.new()
+		unit.name = "LegUnit"
+		mecha.add_child(unit)
+	return unit
+
+
+const PELVIS_ARMOR_NODE := "PelvisArmor"
+## Pelvis mesh in re-authored leg armour, in metres from the midpoint between the hips. Both legs carry it
+## (they share one model); the left one is drawn.
+const PELVIS_MESH_NODE := "PelvisShell"
+
+
+## Dresses the pelvis with the leg armour: it turns and drops with the hips, not with the torso.
+func _dress_pelvis(slot_name: String, part: ArmorPart, armor_mesh: Node3D) -> void:
+	var shell: Node3D = null
+	if armor_mesh != null:
+		shell = armor_mesh.find_child(PELVIS_MESH_NODE, true, false) as Node3D
+	if slot_name != "leg_left":
+		if shell != null:
+			shell.get_parent().remove_child(shell)
+			shell.queue_free()
+		return
+	var mecha := get_parent() as Node3D
+	if mecha == null:
+		return
+	var unit := _leg_unit_node(mecha)
+	var holder := unit.get_node_or_null(PELVIS_ARMOR_NODE) as Node3D
+	if holder == null:
+		holder = Node3D.new()
+		holder.name = PELVIS_ARMOR_NODE
+		holder.position = Vector3(0.0, (FrameVariantData.LEG_UNIT_SOCKETS_STANDARD[MechSocketLayout.HIP_L] as Vector3).y, 0.0)
+		unit.add_child(holder)
+	_clear_children(holder)
+	slot_meshes["leg_left"]["pelvis"] = holder
+	if part == null:
+		return
+	if shell != null:
+		shell.get_parent().remove_child(shell)
+		shell.transform = Transform3D.IDENTITY
+		holder.add_child(shell)
+		return
+	# Procedural stand-in: a pelvis block, a crotch plate and two hip plates.
+	var plate_mat := _get_shared_armor_mat(part.part_color if part.part_color.a > 0.1 else Color(0.28, 0.32, 0.38))
+	var trim_mat := _get_shared_dark_trim_mat()
+	for piece in [
+		["pelvis_block", Vector3(0.94, 0.46, 0.94), Vector3(0.0, 0.08, 0.0), trim_mat],
+		["pelvis_crotch", Vector3(0.44, 0.72, 0.20), Vector3(0.0, -0.10, -0.52), plate_mat],
+		["pelvis_tail", Vector3(0.44, 0.60, 0.18), Vector3(0.0, -0.06, 0.52), plate_mat],
+		["pelvis_hip_l", Vector3(0.52, 0.52, 0.14), Vector3(-0.56, 0.10, -0.56), plate_mat],
+		["pelvis_hip_r", Vector3(0.52, 0.52, 0.14), Vector3(0.56, 0.10, -0.56), plate_mat],
+	]:
+		var mi := MeshInstance3D.new()
+		mi.name = piece[0]
+		var box := BoxMesh.new()
+		box.size = piece[1]
+		mi.mesh = box
+		mi.position = piece[2]
+		mi.material_override = piece[3]
+		holder.add_child(mi)
+
+
+## Draws the leg unit model under LegUnit, or removes it when `path` is empty. Idempotent per path.
+func _mount_leg_unit(mecha: Node3D, path: String) -> void:
+	var unit := _leg_unit_node(mecha)
+	var current := unit.get_node_or_null("LegUnitModel")
+	if path == "" or not ResourceLoader.exists(path):
+		if current != null:
+			unit.remove_child(current)
+			current.free()
+		return
+	if current != null and String(current.get_meta("model_path", "")) == path:
+		return
+	if current != null:
+		unit.remove_child(current)
+		current.free()
+	var packed := load(path) as PackedScene
+	if packed == null:
+		return
+	var inst := packed.instantiate() as Node3D
+	if inst == null:
+		return
+	inst.name = "LegUnitModel"
+	inst.set_meta("model_path", path)
+	unit.add_child(inst)
+	_fill_frame_material(inst)
+
+
+## Gives every mesh of a frame model the frame's dark gunmetal (the exported default material is not the
+## frame's look). Only used for frame models that are drawn as frames, never for armour.
+func _fill_frame_material(root: Node) -> void:
+	var dark := _get_dark_frame_material()
+	for c in root.find_children("*", "MeshInstance3D", true, false):
+		var mi := c as MeshInstance3D
+		if mi.mesh != null:
+			mi.material_override = dark
+
+
+## Current local positions of every pivot the rest table names, in table order (for change detection).
+static func _rest_snapshot(mecha: Node3D, rest: Dictionary) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for path in rest:
+		var n := mecha.get_node_or_null(String(path)) as Node3D
+		out.append(n.position if n != null else Vector3.ZERO)
+	return out
 
 
 # Re-fits the owner's capsule to the assembled meshes. Waits one frame: the rebuild
@@ -900,6 +1542,8 @@ func _rebuild_slot(slot: String, frame_data: Variant, equipped: Variant, apply_p
 	# stored per data slot, so look them up through that.
 	var data_slot := GlobalData.data_slot_for_section(slot)
 	var has_frame = frame_data != null and not (frame_data is Dictionary and frame_data.is_empty())
+	slot_frame_types[slot] = frame_type_of(frame_data) if has_frame else ""
+	_worn_armor.erase(slot)
 
 	var is_armor_equipped = (
 		equipped != null and
@@ -935,7 +1579,8 @@ func _rebuild_slot(slot: String, frame_data: Variant, equipped: Variant, apply_p
 		_show_inner_frame(slot)
 	else:
 		# INNER FRAME + OUTER ARMOR EQUIPPED: Render armor over inner frame
-		initialize_slot(slot, build_part_for_slot(equipped), apply_player_scrap, frame_data)
+		_worn_armor[slot] = build_part_for_slot(equipped)
+		initialize_slot(slot, _worn_armor[slot], apply_player_scrap, frame_data)
 
 
 # Rebuilds (or removes) the ScrapPatch primitive visuals for a patched slot.
@@ -981,7 +1626,7 @@ func _render_scrap_patch(slot: String) -> void:
 		if container == null:
 			container = Node3D.new()
 			container.name = "ScrapPatch"
-			container.scale = Vector3.ONE * WORLD_SCALE
+			container.scale = Vector3.ONE * (WORLD_SCALE if parent.name in ["Body", "Head"] else MechaScaleSystem.LIMB_WORLD_SCALE)
 			parent.add_child(container)
 		if not containers_used.has(container):
 			_free_patch_children(container)
@@ -1120,10 +1765,10 @@ func _get_slot_foot_parent_node(slot_name: String) -> Node3D:
 			return null
 		foot = Node3D.new()
 		foot.name = "FootLeft" if slot_name.to_lower() == "leg_left" else "FootRight"
-		# Ankle height in Shin-local space: the old ankle actuator sat at
+		# Ankle height in Shin-local space (the layout's 1.6135): the old ankle actuator sat at
 		# container-local -0.53 inside the WORLD_SCALE (1.68) container, so the
 		# pivot sits at -0.53 * WORLD_SCALE to keep world placement identical.
-		foot.position = Vector3(0, -0.77 * WORLD_SCALE, 0)
+		foot.position = Vector3(0, -0.7685 * MechaScaleSystem.LIMB_WORLD_SCALE, 0)
 		shin.add_child(foot)
 	return foot
 
@@ -1162,6 +1807,7 @@ func _show_inner_frame(slot_name: String) -> void:
 	if entry["armor"]: entry["armor"].visible = false
 	if entry.get("armor_lower") and entry["armor_lower"]: entry["armor_lower"].visible = false
 	if entry.get("armor_foot") and entry["armor_foot"]: entry["armor_foot"].visible = false
+	if entry.get("pelvis") and entry["pelvis"]: entry["pelvis"].visible = false
 	if entry["frame"]: entry["frame"].visible = true
 	if entry.get("frame_lower") and entry["frame_lower"]: entry["frame_lower"].visible = true
 	if entry.get("frame_foot") and entry["frame_foot"]: entry["frame_foot"].visible = true
@@ -1377,6 +2023,18 @@ func _get_chrome_material() -> Material:
 		_shared_chrome_mat = mat
 	return _shared_chrome_mat
 
+## The dark trim colour as plain PBR. The master shader (_get_shared_dark_trim_mat) writes POSITION only while its
+## PS2 snap is on, so with the snap off its meshes draw nothing: the hand's finger segments were invisible and the
+## chrome finger joints floated below the palm.
+func _get_plain_trim_material() -> Material:
+	if _shared_plain_trim_mat == null or not is_instance_valid(_shared_plain_trim_mat):
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.12, 0.14, 0.18)
+		mat.metallic = 0.12
+		mat.roughness = 0.72
+		_shared_plain_trim_mat = mat
+	return _shared_plain_trim_mat
+
 func _get_eye_sensor_material() -> Material:
 	if _shared_eye_mat == null or not is_instance_valid(_shared_eye_mat):
 		var mat := StandardMaterial3D.new()
@@ -1567,6 +2225,91 @@ func _create_cockpit_pilot_mannequin() -> Node3D:
 # ==============================================================================
 # SKELETAL INNER FRAME GENERATOR (UPPER + LOWER JOINT SPLIT)
 # ==============================================================================
+## Draws a body model's cockpit parts into the Body frame container: WaistCore, SlidingCarriage (the rear hatch),
+## CockpitSeat (the seat the pilot rides) and CockpitTub (with the HUD material). A model without its own
+## CockpitTub node is the whole cockpit shell. The cockpit opens at the rear (frame shapes spec 4.7): a
+## SlidingCarriage in front of the body origin is the chest plate of the old front-opening cockpit, so it stays
+## closed as FrontCowl and the body gets a generated rear hatch (_seat_cockpit). Returns false when the model
+## cannot load.
+func _attach_body_model(upper_container: Node3D, path: String) -> bool:
+	if path.is_empty() or not ResourceLoader.exists(path):
+		return false
+	var scene := load(path) as PackedScene
+	if scene == null:
+		return false
+	var b_inst = scene.instantiate()
+
+	# Extract WaistCore (Mailes Kenbu style hemispherical ball joint + hydraulic dampers)
+	var b_waist = b_inst.find_child("WaistCore", true, false)
+	if b_waist:
+		b_waist.get_parent().remove_child(b_waist)
+		b_waist.owner = null
+		b_waist.name = "WaistCore"
+		upper_container.add_child(b_waist)
+
+	# Extract SlidingCarriage: the rear hatch, or the closed FrontCowl of a front-opening model.
+	var b_carriage = b_inst.find_child("SlidingCarriage", true, false)
+	if b_carriage:
+		b_carriage.get_parent().remove_child(b_carriage)
+		b_carriage.owner = null
+		var front: bool = _closed_box(b_carriage, (b_carriage as Node3D).transform).get_center().z < 0.0
+		b_carriage.name = "FrontCowl" if front else "SlidingCarriage"
+		b_carriage.set_meta("closed_position", (b_carriage as Node3D).position)
+		upper_container.add_child(b_carriage)
+
+	# Extract CockpitSeat (the pilot rides it) before the tub, which may hold it.
+	var b_seat = b_inst.find_child("CockpitSeat", true, false)
+	if b_seat:
+		b_seat.get_parent().remove_child(b_seat)
+		b_seat.owner = null
+		b_seat.name = "CockpitSeat"
+		b_seat.set_meta("closed_position", (b_seat as Node3D).position)
+		upper_container.add_child(b_seat)
+
+	# Extract CockpitTub (Stationary tub structure)
+	var b_tub = b_inst.find_child("CockpitTub", true, false)
+	if b_tub:
+		b_tub.get_parent().remove_child(b_tub)
+		b_tub.owner = null
+		b_tub.name = "CockpitTub"
+		upper_container.add_child(b_tub)
+		b_inst.queue_free()
+	else:
+		# A frame model without its own cockpit parts is the whole cockpit shell.
+		b_inst.name = "CockpitTub"
+		_fill_frame_material(b_inst)
+		upper_container.add_child(b_inst)
+		b_tub = b_inst
+
+	# Set holographic display shader material on HUD if present
+	var holo = b_tub.find_child("HoloHUD_Display", true, false)
+	if holo == null:
+		holo = b_tub.find_child("CenterHUD", true, false)
+		if holo:
+			holo.name = "HoloHUD_Display"
+	if holo and holo is MeshInstance3D:
+		holo.material_override = _get_shared_holo_mat()
+	return true
+
+
+## Gives a body frame its rear hatch and its seat (frame shapes spec 4.7), the same for every body: a body model's
+## own SlidingCarriage and CockpitSeat when it carries them, otherwise generated holders at the body origin (closed
+## at zero). The pilot mannequin rides the seat, at the seat's origin.
+func _seat_cockpit(container: Node3D) -> void:
+	if container.get_node_or_null("SlidingCarriage") == null:
+		var hatch := Node3D.new()
+		hatch.name = "SlidingCarriage"
+		container.add_child(hatch)
+	var seat := container.get_node_or_null("CockpitSeat") as Node3D
+	if seat == null:
+		seat = Node3D.new()
+		seat.name = "CockpitSeat"
+		container.add_child(seat)
+	var pilot_mannequin := _create_cockpit_pilot_mannequin()
+	pilot_mannequin.visible = is_cockpit_pilot_seated
+	seat.add_child(pilot_mannequin)
+
+
 func _build_procedural_inner_frame(slot_name: String, upper_container: Node3D, lower_container: Node3D = null, frame_data: Variant = null, foot_container: Node3D = null) -> void:
 	var frame_mat = _get_dark_frame_material()
 	var chrome_mat = _get_chrome_material()
@@ -1615,6 +2358,20 @@ func _build_procedural_inner_frame(slot_name: String, upper_container: Node3D, l
 				upper_container.add_child(flange)
 
 		"body":
+			# Resolve custom 3D inner frame model if specified for this body frame series
+			var target_frame = frame_data
+			if target_frame == null and GlobalData != null and GlobalData.weapons != null:
+				target_frame = GlobalData.weapons.equipped_frames.get("body")
+			# If still null/unspecified and in standalone testing, fallback to default standard frame (frame_body_01)
+			if target_frame == null and GlobalData != null and GlobalData.frame_catalog.has("body") and not GlobalData.frame_catalog["body"].is_empty():
+				target_frame = GlobalData.frame_catalog["body"][0]
+			var frame_model_path := _frame_model_path(target_frame)
+			_hatch_open_pos = FrameVariantData.hatch_travel_for_model(frame_model_path, HATCH_OPEN_POS)
+			_seat_open_pos = FrameVariantData.seat_travel_for_model(frame_model_path, SEAT_OPEN_POS)
+			# A body frame model (FrameVariantData.BODY_MODEL_BY_FRAME_TYPE) is the whole body frame: no
+			# procedural chassis is built around it (frame shapes design 4.6).
+			if FrameVariantData.has_body_model(frame_type_of(target_frame)) and _attach_body_model(upper_container, frame_model_path):
+				return
 			# --- 1. SEGMENTED TWIN-RAIL SPINE (primary load-bearing members) ---
 			# Two articulated rails run behind the cockpit tub (never inside the
 			# pilot clearance volume) with pivot pins and gaps between segments.
@@ -1644,81 +2401,10 @@ func _build_procedural_inner_frame(slot_name: String, upper_container: Node3D, l
 			ch_pin.material_override = chrome_mat
 			upper_container.add_child(ch_pin)
 
-			# Resolve custom 3D inner frame model if specified for this body frame series
-			var frame_model_path: String = ""
-			var target_frame = frame_data
-			if target_frame == null and GlobalData != null and GlobalData.weapons != null:
-				target_frame = GlobalData.weapons.equipped_frames.get("body")
-			# If still null/unspecified and in standalone testing, fallback to default standard frame (frame_body_01)
-			if target_frame == null and GlobalData != null and GlobalData.frame_catalog.has("body") and not GlobalData.frame_catalog["body"].is_empty():
-				target_frame = GlobalData.frame_catalog["body"][0]
-
-			if target_frame is Dictionary:
-				frame_model_path = target_frame.get("model_path", "")
-				if frame_model_path.is_empty() and target_frame.has("id"):
-					var entry = ArmorSystem.get_frame_catalog_entry(target_frame.get("id", ""))
-					frame_model_path = entry.get("model_path", "")
-			elif target_frame is String and not target_frame.is_empty():
-				var entry = ArmorSystem.get_frame_catalog_entry(target_frame)
-				frame_model_path = entry.get("model_path", "")
-
 			# --- 2. COCKPIT TUB & SLIDING CARRIAGE (Blender 3D Asset or Procedural Fallback) ---
 			var has_waist_core := false
-			var blender_cockpit_scene: PackedScene = null
-			if not frame_model_path.is_empty() and ResourceLoader.exists(frame_model_path):
-				blender_cockpit_scene = load(frame_model_path) as PackedScene
-			if blender_cockpit_scene != null:
-				var b_inst = blender_cockpit_scene.instantiate()
-
-				# Extract WaistCore (Mailes Kenbu style hemispherical ball joint + hydraulic dampers)
-				var b_waist = b_inst.find_child("WaistCore", true, false)
-				if b_waist:
-					b_waist.get_parent().remove_child(b_waist)
-					b_waist.owner = null
-					b_waist.name = "WaistCore"
-					upper_container.add_child(b_waist)
-					has_waist_core = true
-
-				# Extract SlidingCarriage (Kenbu front armor cowl & hatch)
-				var b_carriage = b_inst.find_child("SlidingCarriage", true, false)
-				if b_carriage:
-					b_carriage.get_parent().remove_child(b_carriage)
-					b_carriage.owner = null
-					b_carriage.name = "SlidingCarriage"
-					if is_cockpit_open:
-						b_carriage.position = HATCH_OPEN_POS
-						b_carriage.rotation_degrees = HATCH_OPEN_ROT
-					else:
-						b_carriage.position = Vector3.ZERO
-						b_carriage.rotation_degrees = Vector3.ZERO
-					upper_container.add_child(b_carriage)
-
-				# Extract CockpitTub (Stationary tub structure)
-				var b_tub = b_inst.find_child("CockpitTub", true, false)
-				if b_tub:
-					b_tub.get_parent().remove_child(b_tub)
-					b_tub.owner = null
-					b_tub.name = "CockpitTub"
-					upper_container.add_child(b_tub)
-					b_inst.queue_free()
-				else:
-					b_inst.name = "CockpitTub"
-					upper_container.add_child(b_inst)
-					b_tub = b_inst
-
-				# Set holographic display shader material on HUD if present
-				var holo = b_tub.find_child("HoloHUD_Display", true, false)
-				if holo == null:
-					holo = b_tub.find_child("CenterHUD", true, false)
-					if holo:
-						holo.name = "HoloHUD_Display"
-				if holo and holo is MeshInstance3D:
-					holo.material_override = _get_shared_holo_mat()
-
-								# Mount seated pilot mannequin into cockpit tub
-				var pilot_mannequin = _create_cockpit_pilot_mannequin()
-				pilot_mannequin.visible = is_cockpit_pilot_seated
-				b_tub.add_child(pilot_mannequin)
+			if _attach_body_model(upper_container, frame_model_path):
+				has_waist_core = upper_container.get_node_or_null("WaistCore") != null
 			else:
 				# --- Procedural Fallback ---
 				var cockpit_tub = Node3D.new()
@@ -1843,16 +2529,9 @@ func _build_procedural_inner_frame(slot_name: String, upper_container: Node3D, l
 				holo_screen.material_override = _get_shared_holo_mat()
 				cockpit_tub.add_child(holo_screen)
 
-				var pilot_mannequin = _create_cockpit_pilot_mannequin()
-				pilot_mannequin.visible = is_cockpit_pilot_seated
-				cockpit_tub.add_child(pilot_mannequin)
-
-				# --- 3. SLIDING FRONT CARRIAGE (Slides forward and down when cockpit open) ---
+				# --- 3. FRONT COWL (stays closed: the cockpit opens at the rear, spec 4.7) ---
 				var carriage = Node3D.new()
-				carriage.name = "SlidingCarriage"
-				if is_cockpit_open:
-					carriage.position = HATCH_OPEN_POS
-					carriage.rotation_degrees = HATCH_OPEN_ROT
+				carriage.name = "FrontCowl"
 				upper_container.add_child(carriage)
 
 				# Front Rib Arc
@@ -2032,50 +2711,6 @@ func _build_procedural_inner_frame(slot_name: String, upper_container: Node3D, l
 				ch_shb.material_override = ch_trim
 				upper_container.add_child(ch_shb)
 
-				# 2h. Hip suspension: spring housing + coaxial piston rod.
-				var ch_hspring = MeshInstance3D.new()
-				ch_hspring.name = "CH_HipSpring" + ch_tag
-				var ch_hspring_cyl = CylinderMesh.new()
-				ch_hspring_cyl.top_radius = 0.08
-				ch_hspring_cyl.bottom_radius = 0.08
-				ch_hspring_cyl.height = 0.10
-				ch_hspring.mesh = ch_hspring_cyl
-				ch_hspring.position = Vector3(ch_side * 0.529, -0.30, 0.0)
-				ch_hspring.material_override = ch_trim
-				upper_container.add_child(ch_hspring)
-
-				var ch_hpiston = MeshInstance3D.new()
-				ch_hpiston.name = "CH_HipPiston" + ch_tag
-				var ch_hpiston_cyl = CylinderMesh.new()
-				ch_hpiston_cyl.top_radius = 0.045
-				ch_hpiston_cyl.bottom_radius = 0.045
-				ch_hpiston_cyl.height = 0.16
-				ch_hpiston.mesh = ch_hpiston_cyl
-				ch_hpiston.position = Vector3(ch_side * 0.529, -0.30, 0.0)
-				ch_hpiston.material_override = chrome_mat
-				upper_container.add_child(ch_hpiston)
-
-				# 2i. Hip actuator cylinder + outer hip mounting plate.
-				var ch_hact = MeshInstance3D.new()
-				ch_hact.name = "CH_HipActuator" + ch_tag
-				var ch_hact_cyl = CylinderMesh.new()
-				ch_hact_cyl.top_radius = 0.035
-				ch_hact_cyl.bottom_radius = 0.035
-				ch_hact_cyl.height = 0.30
-				ch_hact.mesh = ch_hact_cyl
-				ch_hact.position = Vector3(ch_side * 0.40, -0.30, 0.10)
-				ch_hact.material_override = chrome_mat
-				upper_container.add_child(ch_hact)
-
-				var ch_hplate = MeshInstance3D.new()
-				ch_hplate.name = "CH_HipPlate" + ch_tag
-				var ch_hplate_box = BoxMesh.new()
-				ch_hplate_box.size = Vector3(0.05, 0.24, 0.30)
-				ch_hplate.mesh = ch_hplate_box
-				ch_hplate.position = Vector3(ch_side * 0.62, -0.45, 0.0)
-				ch_hplate.material_override = frame_mat
-				upper_container.add_child(ch_hplate)
-
 				# 2j. Cable conduit + service channel on the rib line.
 				var ch_conduit = MeshInstance3D.new()
 				ch_conduit.name = "CH_Conduit" + ch_tag
@@ -2182,64 +2817,7 @@ func _build_procedural_inner_frame(slot_name: String, upper_container: Node3D, l
 					piston.material_override = chrome_mat
 					upper_container.add_child(piston)
 
-			# --- PELVIS / HIP GIRDLE CHASSIS (connects waist directly to leg hip pivots X = ±0.529, Y = -0.518) ---
-			# 1. Central Pelvis / Sacrum Core
-			# Wanzer rebalance: widened/deepened (Y unchanged) so the pelvis
-			# properly connects the fixed torso to the thicker thighs.
-			var pelvis = MeshInstance3D.new()
-			var p_box = BoxMesh.new()
-			p_box.size = Vector3(0.60, 0.22, 0.40)
-			pelvis.mesh = p_box
-			pelvis.position = Vector3(0, -0.48, 0)
-			pelvis.material_override = frame_mat
-			upper_container.add_child(pelvis)
-
-			# 2. Transverse Hip Axle Beam bridging from waist to left & right hip joints
-			var hip_axle = MeshInstance3D.new()
-			var a_cyl = CylinderMesh.new()
-			a_cyl.top_radius = 0.13
-			a_cyl.bottom_radius = 0.13
-			a_cyl.height = 1.10
-			hip_axle.mesh = a_cyl
-			hip_axle.rotation_degrees.z = 90
-			hip_axle.position = Vector3(0, -0.518, 0)
-			hip_axle.material_override = chrome_mat
-			upper_container.add_child(hip_axle)
-
-			# 3. Left & Right Hip Ball Socket Cups (Enclosing the leg hip spheres!)
-			for hip_sign in [-1.0, 1.0]:
-				var hip_socket = MeshInstance3D.new()
-				var hs_cyl = CylinderMesh.new()
-				hs_cyl.top_radius = 0.24
-				hs_cyl.bottom_radius = 0.24
-				hs_cyl.height = 0.18
-				hip_socket.mesh = hs_cyl
-				hip_socket.rotation_degrees.z = 90
-				hip_socket.position = Vector3(hip_sign * 0.529, -0.518, 0)
-				hip_socket.material_override = frame_mat
-				upper_container.add_child(hip_socket)
-
-				# Diagonal Hip Hydraulic Brace from pelvis to hip socket
-				var brace = MeshInstance3D.new()
-				var b_cyl = CylinderMesh.new()
-				b_cyl.top_radius = 0.05
-				b_cyl.bottom_radius = 0.05
-				b_cyl.height = 0.24
-				brace.mesh = b_cyl
-				brace.rotation_degrees.z = hip_sign * 45.0
-				brace.position = Vector3(hip_sign * 0.32, -0.45, 0)
-				brace.material_override = chrome_mat
-				upper_container.add_child(brace)
-
-			# 4. Front Groin / Crotch Armor Deflector
-			var crotch = MeshInstance3D.new()
-			var c_box = BoxMesh.new()
-			c_box.size = Vector3(0.28, 0.24, 0.20)
-			crotch.mesh = c_box
-			crotch.position = Vector3(0, -0.52, -0.12)
-			crotch.rotation_degrees.x = -15.0
-			crotch.material_override = frame_mat
-			upper_container.add_child(crotch)
+			# The pelvis is not part of the torso: the leg unit draws it (_mount_leg_unit, ADR 0008).
 
 		"arm_left", "arm_right":
 			# --- UPPER ARM SEGMENT (Attaches to Shoulder Pivot ArmLeft/ArmRight) ---
@@ -2321,164 +2899,7 @@ func _build_procedural_inner_frame(slot_name: String, upper_container: Node3D, l
 				hand_block.material_override = chrome_mat
 				lower_container.add_child(hand_block)
 
-				# --- Modular articulated manipulator hand (VISUAL ONLY, no new joints) ---
-				# Forearm remains the physical/runtime authority. Hand pieces ride
-				# the Forearm container rigidly (they follow forearm rotation exactly,
-				# like every other frame mesh): no new pivots, no animation changes,
-				# no mount/combat changes. The hand mount (HAND_FOREARM_POS y=-0.72)
-				# lands mid-palm by construction.
-				var hand_side := -1.0 if slot_name.to_lower() == "arm_left" else 1.0
-				var hand_trim := _get_shared_dark_trim_mat()
-
-				# 1. Armored Palm Base
-				var palm = MeshInstance3D.new()
-				palm.name = "HandPalm"
-				var palm_box = BoxMesh.new()
-				palm_box.size = Vector3(0.19, 0.22, 0.13)
-				palm.mesh = palm_box
-				palm.position = Vector3(0, -0.66, -0.01)
-				palm.material_override = frame_mat
-				lower_container.add_child(palm)
-
-				# 2. Palm Knuckle Bar (Mounting plate across metacarpal base)
-				var knuckle_bar = MeshInstance3D.new()
-				knuckle_bar.name = "CH_KnuckleBar"
-				var kb_box = BoxMesh.new()
-				kb_box.size = Vector3(0.195, 0.035, 0.05)
-				knuckle_bar.mesh = kb_box
-				knuckle_bar.position = Vector3(0, -0.745, -0.045)
-				knuckle_bar.material_override = hand_trim
-				lower_container.add_child(knuckle_bar)
-
-				# 3. Palm Back Armor Guard (Dorsal protector plate)
-				var back_armor = MeshInstance3D.new()
-				back_armor.name = "CH_HandBackArmor"
-				var ba_box = BoxMesh.new()
-				ba_box.size = Vector3(0.17, 0.14, 0.02)
-				back_armor.mesh = ba_box
-				back_armor.position = Vector3(0, -0.64, 0.065)
-				back_armor.material_override = frame_mat
-				lower_container.add_child(back_armor)
-
-				# 4. Articulated 4-Finger Manipulator Array
-				# Each finger features 3 distinct articulated segments with cylindrical mechanical hinges.
-				for fi in range(4):
-					var finger_x := -0.066 + float(fi) * 0.044
-					# Base Proximal Phalanx segment
-					var finger = MeshInstance3D.new()
-					finger.name = "HandFinger%d" % (fi + 1)
-					var f_base_box = BoxMesh.new()
-					f_base_box.size = Vector3(0.034, 0.070, 0.048)
-					finger.mesh = f_base_box
-					finger.position = Vector3(finger_x, -0.76, -0.035)
-					finger.rotation_degrees = Vector3(-25.0, 0.0, 0.0)
-					finger.material_override = hand_trim
-
-					# Proximal Hinge Joint (Cylindrical mechanical pivot)
-					var jnt1 = MeshInstance3D.new()
-					jnt1.name = "Joint1"
-					var jnt1_cyl = CylinderMesh.new()
-					jnt1_cyl.top_radius = 0.016
-					jnt1_cyl.bottom_radius = 0.016
-					jnt1_cyl.height = 0.036
-					jnt1.mesh = jnt1_cyl
-					jnt1.rotation_degrees = Vector3(0, 0, 90.0)
-					jnt1.position = Vector3(0, -0.038, 0.005)
-					jnt1.material_override = chrome_mat
-					finger.add_child(jnt1)
-
-					# Intermediate Phalanx Segment
-					var mid_seg = MeshInstance3D.new()
-					mid_seg.name = "Middle"
-					var mid_box = BoxMesh.new()
-					mid_box.size = Vector3(0.030, 0.060, 0.042)
-					mid_seg.mesh = mid_box
-					mid_seg.position = Vector3(0, -0.075, 0.012)
-					mid_seg.rotation_degrees = Vector3(-35.0, 0.0, 0.0)
-					mid_seg.material_override = hand_trim
-					finger.add_child(mid_seg)
-
-					# Distal Hinge Joint (Second mechanical pivot)
-					var jnt2 = MeshInstance3D.new()
-					jnt2.name = "Joint2"
-					var jnt2_cyl = CylinderMesh.new()
-					jnt2_cyl.top_radius = 0.013
-					jnt2_cyl.bottom_radius = 0.013
-					jnt2_cyl.height = 0.032
-					jnt2.mesh = jnt2_cyl
-					jnt2.rotation_degrees = Vector3(0, 0, 90.0)
-					jnt2.position = Vector3(0, -0.110, 0.020)
-					jnt2.material_override = chrome_mat
-					finger.add_child(jnt2)
-
-					# Distal Tip / Gripper Claw (Inward curved grasp)
-					var tip_seg = MeshInstance3D.new()
-					tip_seg.name = "Tip"
-					var tip_box = BoxMesh.new()
-					tip_box.size = Vector3(0.026, 0.055, 0.038)
-					tip_seg.mesh = tip_box
-					tip_seg.position = Vector3(0, -0.140, 0.030)
-					tip_seg.rotation_degrees = Vector3(-45.0, 0.0, 0.0)
-					tip_seg.material_override = hand_trim
-					finger.add_child(tip_seg)
-
-					# Dorsal Knuckle Armor Shell
-					var f_armor = MeshInstance3D.new()
-					f_armor.name = "ArmorPlate"
-					var fa_box = BoxMesh.new()
-					fa_box.size = Vector3(0.036, 0.045, 0.012)
-					f_armor.mesh = fa_box
-					f_armor.position = Vector3(0, -0.015, -0.025)
-					f_armor.material_override = frame_mat
-					finger.add_child(f_armor)
-
-					lower_container.add_child(finger)
-
-				# 5. Articulated Opposing Thumb
-				var thumb = MeshInstance3D.new()
-				thumb.name = "HandThumb"
-				var t_base_box = BoxMesh.new()
-				t_base_box.size = Vector3(0.044, 0.065, 0.052)
-				thumb.mesh = t_base_box
-				thumb.position = Vector3(hand_side * 0.105, -0.68, -0.025)
-				thumb.rotation_degrees = Vector3(-20.0, 0.0, -hand_side * 30.0)
-				thumb.material_override = hand_trim
-
-				# Thumb Metacarpal Hinge Joint
-				var t_jnt = MeshInstance3D.new()
-				t_jnt.name = "Joint1"
-				var t_jnt_cyl = CylinderMesh.new()
-				t_jnt_cyl.top_radius = 0.018
-				t_jnt_cyl.bottom_radius = 0.018
-				t_jnt_cyl.height = 0.046
-				t_jnt.mesh = t_jnt_cyl
-				t_jnt.rotation_degrees = Vector3(0, 0, 90.0)
-				t_jnt.position = Vector3(0, -0.038, 0.005)
-				t_jnt.material_override = chrome_mat
-				thumb.add_child(t_jnt)
-
-				# Thumb Distal Opposing Pad / Tip
-				var t_tip = MeshInstance3D.new()
-				t_tip.name = "Tip"
-				var t_tip_box = BoxMesh.new()
-				t_tip_box.size = Vector3(0.038, 0.065, 0.044)
-				t_tip.mesh = t_tip_box
-				t_tip.position = Vector3(0, -0.075, 0.018)
-				t_tip.rotation_degrees = Vector3(-30.0, 0.0, hand_side * 20.0)
-				t_tip.material_override = hand_trim
-				thumb.add_child(t_tip)
-
-				# Thumb Lateral Armor Plate
-				var t_armor = MeshInstance3D.new()
-				t_armor.name = "ArmorPlate"
-				var ta_box = BoxMesh.new()
-				ta_box.size = Vector3(0.046, 0.050, 0.014)
-				t_armor.mesh = ta_box
-				t_armor.position = Vector3(hand_side * 0.012, -0.020, -0.024)
-				t_armor.material_override = frame_mat
-				thumb.add_child(t_armor)
-
-				lower_container.add_child(thumb)
+				_build_manipulator_hand(lower_container, slot_name, frame_mat, chrome_mat)
 
 				# Forearm cable conduit + wrist collar ring.
 				var ch_econduit = MeshInstance3D.new()
@@ -2755,14 +3176,10 @@ func _build_procedural_outer_armor(slot_name: String, upper_container: Node3D, l
 			upper_container.add_child(collar)
 
 		"body":
-			# Classic Outer Armor Hatch Plate attached to SlidingCarriage.
-			# Tracks the shared HATCH_OPEN pose exactly like the frame
-			# carriage so both inherit identical hatch motion.
+			# Classic outer chest armour on the FrontCowl. The cockpit opens at the
+			# rear (spec 4.7), so the front armour stays closed.
 			var armor_carriage = Node3D.new()
-			armor_carriage.name = "SlidingCarriage"
-			if is_cockpit_open:
-				armor_carriage.position = HATCH_OPEN_POS
-				armor_carriage.rotation_degrees = HATCH_OPEN_ROT
+			armor_carriage.name = "FrontCowl"
 			upper_container.add_child(armor_carriage)
 
 			# Classic Angled Chest Armor Plate (รูป 2-3)
@@ -2830,26 +3247,7 @@ func _build_procedural_outer_armor(slot_name: String, upper_container: Node3D, l
 				shoulder_cowl.material_override = dark_trim_mat
 				upper_container.add_child(shoulder_cowl)
 
-			# Pelvis chassis & hip girdle (bridges waist to leg hip joints)
-			# Wanzer rebalance: widened (Y unchanged) to meet the thicker thighs.
-			var pelvis_armor = MeshInstance3D.new()
-			var p_box = BoxMesh.new()
-			p_box.size = Vector3(0.76, 0.24, 0.40)
-			pelvis_armor.mesh = p_box
-			pelvis_armor.position = Vector3(0, -0.48, -0.04)
-			pelvis_armor.material_override = dark_trim_mat
-			upper_container.add_child(pelvis_armor)
-
-			# Left & right articulated hip skirts (cover hip sockets and connect waist to thighs)
-			for side_x in [-0.54, 0.54]:
-				var skirt = MeshInstance3D.new()
-				var sk_box = BoxMesh.new()
-				sk_box.size = Vector3(0.13, 0.34, 0.42)
-				skirt.mesh = sk_box
-				skirt.position = Vector3(side_x, -0.48, -0.02)
-				skirt.rotation_degrees.z = -12.0 if side_x < 0 else 12.0
-				skirt.material_override = armor_mat
-				upper_container.add_child(skirt)
+			# The pelvis and its skirts are leg armour (_dress_pelvis).
 
 		"arm_left", "arm_right":
 			var is_left = slot_name.to_lower() == "arm_left"
@@ -3333,14 +3731,19 @@ func _ensure_arm_pauldron(slot_name: String, armor_mesh: Node3D) -> void:
 		return
 	var sign_x := -1.0 if slot_name == "arm_left" else 1.0
 	var side := "L" if sign_x < 0.0 else "R"
+	var pivot := FloatingPauldron.new()
+	pivot.name = "PauldronPivot"
+	armor_mesh.add_child(pivot)
 	var holder := Node3D.new()
 	holder.name = "Pauldron%s" % side
-	holder.scale = Vector3.ONE * INV_WORLD_SCALE
-	armor_mesh.add_child(holder)
+	holder.scale = Vector3.ONE * MechaScaleSystem.INV_LIMB_WORLD_SCALE
+	pivot.add_child(holder)
+	if get_parent() is Node3D:
+		pivot.setup(get_parent() as Node3D)
 	var mat := _get_shared_armor_mat(Color(0.28, 0.32, 0.38))
 	var parts := [
-		["pauldron_%s" % side, PAULDRON_SIZE, Vector3(sign_x * 0.85, 0.08, -0.05)],
-		["pauldron_skirt_%s" % side, PAULDRON_SKIRT_SIZE, Vector3(sign_x * 1.02, -0.30, 0.0)],
+		["pauldron_%s" % side, PAULDRON_SIZE, Vector3(sign_x * 0.50, 0.16, -0.05)],
+		["pauldron_skirt_%s" % side, PAULDRON_SKIRT_SIZE, Vector3(sign_x * 0.78, -0.26, 0.0)],
 	]
 	for entry in parts:
 		var mi := MeshInstance3D.new()

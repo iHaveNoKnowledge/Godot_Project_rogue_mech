@@ -192,14 +192,14 @@ func _fist() -> WeaponPart:
 		_fist_weapon = WeaponPart.new()
 		_fist_weapon.weapon_name = "Bare Fist"
 		_fist_weapon.weapon_type = WeaponPart.WeaponType.MELEE
-		_fist_weapon.range_distance = 4.5
-		_fist_weapon.damage = 18.0
 		_fist_weapon.damage = FIST_DAMAGE
 		_fist_weapon.fire_rate = FIST_FIRE_INTERVAL
 		_fist_weapon.impact = FIST_IMPACT
 		_fist_weapon.max_ammo = 0
 		_fist_weapon.ammo_per_shot = 0
-		_fist_weapon.range_distance = 3.0
+		# Reach a few metres out, close to the heat blade, so a punch lands on an enemy that
+		# is still in range rather than only one that has closed to arm's length.
+		_fist_weapon.range_distance = 5.0
 	return _fist_weapon
 
 
@@ -1804,7 +1804,7 @@ func _execute_pending_melee_hit() -> void:
 	var weapon: WeaponPart = _pending_melee.get("weapon")
 	_check_melee_hit(mecha, _pending_melee.get("dir", Vector3.ZERO),
 		float(_pending_melee.get("damage", 0.0)), weapon,
-		bool(_pending_melee.get("blast", true)))
+		bool(_pending_melee.get("blast", true)), String(_pending_melee.get("hand", "")))
 
 # --- SHOULDER BASH / DUAL CHARGE (destroyed arms still fight) ---
 
@@ -2063,7 +2063,28 @@ func _spawn_melee_trail(mecha: Node3D, direction: Vector3, weapon: WeaponPart = 
 	)
 
 
-func _check_melee_hit(mecha: Node3D, direction: Vector3, damage: float, weapon: WeaponPart = null, is_loaded_blast: bool = true) -> void:
+## Strike height when no arm can be found: the upper body (mecha units above the mech's origin).
+const MELEE_FALLBACK_HEIGHT := 3.0
+
+## Where the striking hand's weapon (or the fist) is at this moment: the weapon's muzzle or tip when a
+## weapon is mounted, else the hand itself on the forearm. With no hand given, or a missing arm, the
+## strike is taken at the upper body's height (MELEE_FALLBACK_HEIGHT).
+func _melee_strike_point(mecha: Node3D, hand: String) -> Vector3:
+	var fallback := mecha.global_position + Vector3(0.0, MELEE_FALLBACK_HEIGHT, 0.0)
+	if hand != "left" and hand != "right":
+		return fallback
+	var muzzle := _get_muzzle_world_pos(hand)
+	if muzzle.is_finite():
+		return muzzle
+	var side := "Left" if hand == "left" else "Right"
+	var forearm := mecha.get_node_or_null("Arm%s/Forearm%s" % [side, side]) as Node3D
+	if forearm == null or not is_instance_valid(forearm):
+		return fallback
+	return forearm.to_global(WeaponVisualFactory.hand_mount_position(hand))
+
+
+func _check_melee_hit(mecha: Node3D, direction: Vector3, damage: float, weapon: WeaponPart = null, is_loaded_blast: bool = true, hand: String = "") -> void:
+	var tip := _melee_strike_point(mecha, hand)
 	# Hit location comes from the same aim authority as the swing itself.
 	var aim := _aim_solution()
 	var aim_point: Vector3 = aim.get("point", mecha.global_position + (-mecha.global_transform.basis.z) * 10.0)
@@ -2073,6 +2094,7 @@ func _check_melee_hit(mecha: Node3D, direction: Vector3, damage: float, weapon: 
 	var swing_range = maxf(lunge_dist + FrameVariantResolver.melee_hit_reach_for(mecha), 3.8)
 	var aim2 := Vector2(direction.x, direction.z).normalized()
 	var is_pile := weapon != null and weapon.weapon_name.to_lower().contains("pile")
+	var any_connected := false
 
 	for enemy in enemies:
 		if not is_instance_valid(enemy):
@@ -2096,6 +2118,7 @@ func _check_melee_hit(mecha: Node3D, direction: Vector3, damage: float, weapon: 
 				hit_connected = true
 		if not hit_connected:
 			continue
+		any_connected = true
 
 		var melee_type := weapon.get_damage_type() if weapon != null else "blunt"
 		if is_pile and is_loaded_blast:
@@ -2107,16 +2130,25 @@ func _check_melee_hit(mecha: Node3D, direction: Vector3, damage: float, weapon: 
 			enemy.take_damage(damage, melee_type)
 		melee_hit_landed.emit()
 
+		# One contact spark at the point of contact (front of the target, chest
+		# height), thrown along the swing.
+		var contact_pos: Vector3 = enemy.global_position + Vector3(0, 1.2, 0) - Vector3(to_dir.x, 0.0, to_dir.y) * 0.7
+		if tip.is_finite():
+			contact_pos.y = tip.y # the spark sits at the height the striking arm reached
+		var contact_normal := Vector3(-aim2.x, 0.25, -aim2.y).normalized()
+		var spark_scale := 1.0 + clampf(damage / 60.0, 0.0, 1.0) * 0.6
+		if is_pile and is_loaded_blast:
+			spark_scale = 1.6
+		EffectManager.spawn_hit_spark(contact_pos, contact_normal, melee_type, direction, spark_scale)
+		if not is_pile:
+			spawn_blunt_impact_fx(enemy.get_tree(), contact_pos, damage)
+
 		if is_pile and is_loaded_blast:
 			_apply_pile_hitstop()
-			if EffectManager:
-				EffectManager.spawn_hit_spark(enemy.global_position + Vector3(0, 1.5, 0), Vector3.UP, "heat")
 			EffectManager.spawn_damage_number(enemy.global_position + Vector3(0, 2.5, 0), damage, Color(1, 0.2, 0))
 			AudioManager.play_pile_bunker_hit(enemy.global_position)
 		elif is_pile:
 			# Empty mechanical hammer hit
-			if EffectManager:
-				EffectManager.spawn_hit_spark(enemy.global_position + Vector3(0, 1.5, 0), Vector3.UP, "pierce")
 			EffectManager.spawn_damage_number(enemy.global_position + Vector3(0, 2.5, 0), damage, Color(0.9, 0.9, 0.9))
 			AudioManager.play_melee_hit(weapon, enemy.global_position)
 		else:
@@ -2124,6 +2156,37 @@ func _check_melee_hit(mecha: Node3D, direction: Vector3, damage: float, weapon: 
 				enemy.apply_impact(weapon.impact, direction)
 			EffectManager.spawn_damage_number(enemy.global_position + Vector3(0, 2.5, 0), damage, Color(1, 0.5, 0))
 			AudioManager.play_melee_hit(weapon, enemy.global_position)
+
+	# No enemy struck: a swing that bites a wall or terrain still grinds sparks.
+	if not any_connected:
+		EffectManager.spawn_melee_surface_spark(mecha, tip, Vector3(aim2.x, 0.0, aim2.y), minf(swing_range, 4.5), direction)
+	elif mecha.get("is_player_driven") == true:
+		# A landed hit kicks the camera; the player's own strikes only.
+		shake_camera_on_hit(get_tree(), damage)
+
+
+## Visible punch/blow impact: a bright shock ring at the contact point plus a burst of armour
+## shards, so a landed blunt hit reads at a glance. Scales up with the damage dealt.
+static func spawn_blunt_impact_fx(tree: SceneTree, pos: Vector3, damage: float) -> void:
+	if tree == null:
+		return
+	var power := clampf(damage / 40.0, 0.4, 1.4)
+	EffectFactory.spawn_expanding_ring(tree, pos, Color(1.0, 0.9, 0.6),
+		Vector3.ONE * 0.15, Vector3(1.0, 0.6, 1.0) * (0.9 + power * 0.5), 0.2)
+	EffectFactory.spawn_armor_shatter_debris(tree, pos, int(round(4 + 6 * power)), 0.1, Color(0.82, 0.8, 0.74))
+
+
+## Camera kick for a melee strike that lands, scaled by its damage: a fist taps, a blade or pile hits harder.
+static func hit_shake_for_damage(damage: float) -> float:
+	return clampf(0.09 + damage * 0.0022, 0.1, 0.4)
+
+
+static func shake_camera_on_hit(tree: SceneTree, damage: float) -> void:
+	if tree == null:
+		return
+	var rigs := tree.get_nodes_in_group("camera_rig")
+	if not rigs.is_empty() and rigs[0].has_method("add_shake"):
+		rigs[0].add_shake(hit_shake_for_damage(damage))
 
 
 # ====================================================================

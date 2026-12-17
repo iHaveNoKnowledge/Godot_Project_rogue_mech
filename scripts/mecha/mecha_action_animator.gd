@@ -20,6 +20,18 @@ const AF_SWORD_ATTACK_PATH := "res://assets/animations/actionforge/sword_attack-
 const AF_SWORD_COMBO_PATH := "res://assets/animations/actionforge/sword_regular_combo-inplace-anim-only.glb"
 const AF_SWORD_ATTACK := "AF_SwordAttack"
 const AF_SWORD_COMBO := "AF_SwordCombo"
+# The same two takes baked bone-for-bone onto the innerframe skeleton (tools/bake_actionforge_attack.py)
+# and stored in innerframe_attack_clips.glb. They keep the source timing (1.53 s and 3.0 s), so the
+# combo windows below apply unchanged. When available they play on the skinned AttackRigDisplay;
+# the AF_* pivot approximation is only the fallback.
+const SWORD_CLIP := "Mech_AttackSword"
+const SWORD_COMBO_CLIP := "Mech_AttackSwordCombo"
+const SWORD_CLIP_FOR_AF := {AF_SWORD_ATTACK: SWORD_CLIP, AF_SWORD_COMBO: SWORD_COMBO_CLIP}
+## Left-hand mirrors of the baked sword clips (tools/mirror_attack_clips.py): same keys and timing,
+## reflected across the sagittal plane so the left arm swings.
+const SWORD_CLIP_LEFT := "Mech_AttackSwordL"
+const SWORD_COMBO_CLIP_LEFT := "Mech_AttackSwordComboL"
+const SWORD_CLIP_FOR_AF_LEFT := {AF_SWORD_ATTACK: SWORD_CLIP_LEFT, AF_SWORD_COMBO: SWORD_COMBO_CLIP_LEFT}
 
 # Shared Animation Library cache across all mechas
 static var _cached_anim_library: Dictionary = {}
@@ -55,6 +67,9 @@ var strike_times: Array = []
 var _strike_idx: int = 0
 var _pending_strikes: int = 0
 var _completed_pending: bool = false
+## When true, a finished swing holds its last pose instead of fading to rest, until
+## release_hold(). The enemy keeps the strike up through its recovery window.
+var _hold_pose: bool = false
 
 # Retargeted attack source (MechaClipRetarget, injected by MechaAnimation). When it can play the
 # current Mech_Attack clip, the pose comes from its skeleton; timing stays in this class.
@@ -619,6 +634,18 @@ func poll_strike() -> bool:
 	return false
 
 
+## Holds the swing's final pose until release_hold(). Takes effect for the current or next swing.
+func set_hold_pose(on: bool) -> void:
+	_hold_pose = on
+
+
+## Lets a held swing fade back to rest now. A swing that is not holding is unaffected.
+func release_hold() -> void:
+	_hold_pose = false
+	if is_active and anim_time >= anim_length:
+		anim_time = maxf(anim_length - fade_out_time, 0.0)
+
+
 ## Fires exactly once when the active swing finishes (recovery done,
 ## ownership returns to locomotion/hold).
 func poll_attack_complete() -> bool:
@@ -692,7 +719,7 @@ func play_af_melee(hand: String = "right", forced_combo_step: int = 0) -> bool:
 	last_attack_time_ms = now
 	melee_hand = hand
 
-	var clip_name := AF_SWORD_ATTACK if combo_index == 1 else AF_SWORD_COMBO
+	var clip_name := sword_clip_for(AF_SWORD_ATTACK if combo_index == 1 else AF_SWORD_COMBO, hand == "left")
 	if not _cached_anim_library.has(clip_name):
 		return false
 
@@ -722,13 +749,26 @@ func play_af_melee(hand: String = "right", forced_combo_step: int = 0) -> bool:
 	return started
 
 
+## Clip that plays an ActionForge sword take: the baked innerframe clip when the retargeted source
+## can play it (skinned display, bone-for-bone), else the AF_* clip itself (pivot approximation).
+## left = true picks the mirrored left-arm clip.
+func sword_clip_for(af_name: String, left: bool = false) -> String:
+	_ensure_library_cached()
+	var baked: String = String((SWORD_CLIP_FOR_AF_LEFT if left else SWORD_CLIP_FOR_AF).get(af_name, ""))
+	if baked != "" and use_retargeted_attack and clip_source != null \
+			and clip_source.has_clip(baked) and _cached_anim_library.has(baked):
+		return baked
+	return af_name
+
+
 func play_enemy_af_melee(hand: String = "right", telegraph_dur: float = 0.5) -> bool:
 	_ensure_library_cached()
-	var anim: Animation = _cached_anim_library.get(AF_SWORD_ATTACK, null)
+	var clip_name := sword_clip_for(AF_SWORD_ATTACK, hand == "left")
+	var anim: Animation = _cached_anim_library.get(clip_name, null)
 	if anim == null:
 		return false
 	melee_hand = hand
-	current_anim_name = AF_SWORD_ATTACK
+	current_anim_name = clip_name
 	anim_time = 0.0
 	anim_length = anim.length
 	is_custom_pacing = true
@@ -746,7 +786,7 @@ func play_enemy_af_melee(hand: String = "right", telegraph_dur: float = 0.5) -> 
 	attack_id += 1
 	melee_mode = true
 	combo_index = 1
-	_begin_attack_lifecycle(AF_SWORD_ATTACK)
+	_begin_attack_lifecycle(clip_name)
 	return true
 
 
@@ -845,7 +885,10 @@ func update(delta: float) -> void:
 		else:
 			blend_weight = 1.0
 
-		if anim_time >= anim_length:
+		if anim_time >= anim_length and _hold_pose:
+			anim_time = anim_length
+			blend_weight = 1.0
+		elif anim_time >= anim_length:
 			is_active = false
 			blend_weight = 0.0
 			_completed_pending = true

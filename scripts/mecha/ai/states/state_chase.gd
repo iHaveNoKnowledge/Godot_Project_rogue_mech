@@ -80,15 +80,28 @@ func physics_process(delta: float) -> void:
 	_follow_path(delta)
 
 
+## Within this range the chase runs straight at the target. Flank waypoints are only for
+## the approach: close in, they put the enemy on a ring around the player, which reads as
+## circling and dashing sideways.
+const DIRECT_CHASE_RANGE := 12.0
+
+
+## Where the chase is heading: the target itself when close, a squad flank point when far.
+func goal_point() -> Vector3:
+	var target_pos: Vector3 = enemy.target.global_position
+	var dist := enemy.global_position.distance_to(target_pos)
+	if dist > DIRECT_CHASE_RANGE and enemy.get("squad_coordinator") != null and is_instance_valid(enemy.squad_coordinator):
+		target_pos = enemy.squad_coordinator.get_tactical_waypoint(enemy, enemy.target, enemy.attack_range * 0.7)
+	return target_pos
+
+
 func _update_path() -> void:
 	var maps = NavigationServer3D.get_maps()
 	if maps.is_empty():
 		return
 
 	var start_pos = enemy.global_position
-	var target_pos = enemy.target.global_position
-	if enemy.get("squad_coordinator") != null and is_instance_valid(enemy.squad_coordinator):
-		target_pos = enemy.squad_coordinator.get_tactical_waypoint(enemy, enemy.target, enemy.attack_range * 0.7)
+	var target_pos: Vector3 = goal_point()
 
 	path = NavigationServer3D.map_get_path(maps[0], start_pos, target_pos, true)
 	path_index = 0

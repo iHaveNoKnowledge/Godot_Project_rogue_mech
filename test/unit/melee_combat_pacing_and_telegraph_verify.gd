@@ -69,14 +69,20 @@ func _test_pacing_and_back_pedal() -> void:
 	var forward_dot: float = enemy.velocity.normalized().dot(to_target)
 	_check(forward_dot < -0.4, "Enemy back-pedals firmly away from target when closer than 5.5m (dot=%.2f < -0.4)" % forward_dot)
 
-	# Case B: Target is in sweet spot (7.0m) -> Enemy circle-strafes (velocity perpendicular)
+	# Case B: Target is in the sweet spot (7.0m) -> Enemy holds its ground. It does not orbit the
+	# player: a sideways circle never ends and reads as dashing around the target.
 	target.global_position = Vector3(0, 0, -7.0)
 	state_attack.physics_process(0.016)
+	# Horizontal speed only: this test has no floor, so gravity moves the body vertically.
+	var horiz_speed := Vector2(enemy.velocity.x, enemy.velocity.z).length()
+	_check(horiz_speed < 0.3, "Enemy holds position in the sweet spot at 7.0m, no orbit (%.2f m/s)" % horiz_speed)
 
-	var vel_norm := enemy.velocity.normalized()
-	var dot_radial := absf(vel_norm.dot(to_target))
-	_check(dot_radial < 0.65, "Enemy circle-strafes laterally rather than rushing straight at target (radial_dot=%.2f < 0.65)" % dot_radial)
-	_check(enemy.velocity.length() > 1.0, "Enemy has active pacing velocity at 7.0m (%.2f m/s)" % enemy.velocity.length())
+	# Case C: Target is beyond the pacing band (11m) -> Enemy closes straight in, no sideways drift.
+	target.global_position = Vector3(0, 0, -11.0)
+	state_attack.physics_process(0.016)
+	var to_far: Vector3 = (target.global_position - enemy.global_position).normalized()
+	var far_dot: float = enemy.velocity.normalized().dot(to_far)
+	_check(far_dot > 0.9, "Enemy closes straight toward a target at 11m (dot=%.2f > 0.9)" % far_dot)
 
 	target.queue_free()
 	enemy.queue_free()

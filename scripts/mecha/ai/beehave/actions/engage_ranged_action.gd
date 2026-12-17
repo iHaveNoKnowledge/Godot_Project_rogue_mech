@@ -32,7 +32,6 @@ func tick(actor: Node, blackboard: Blackboard) -> int:
 	
 	# Movement positioning (Tactical Flanking & Boid Separation)
 	var move_speed: float = float(actor.get("move_speed")) if actor.get("move_speed") != null else 4.0
-	var delta: float = actor.get_physics_process_delta_time() if actor.has_method("get_physics_process_delta_time") else 0.016
 	
 	var coordinator: EnemySquadCoordinator = blackboard.get_value("squad_coordinator")
 	if coordinator == null and actor.get("squad_coordinator") != null:
@@ -51,23 +50,16 @@ func tick(actor: Node, blackboard: Blackboard) -> int:
 	var move_dir := Vector3.ZERO
 	if waypoint_dist > 2.5:
 		move_dir = to_waypoint.normalized()
-	else:
-		# Small lateral strafing when holding flanking slot
-		var strafe_dir: float = blackboard.get_value("strafe_dir", 1.0)
-		var strafe_timer: float = blackboard.get_value("strafe_timer", 0.0) - delta
-		if strafe_timer <= 0.0:
-			strafe_dir = -strafe_dir if randf() < 0.6 else strafe_dir
-			strafe_timer = randf_range(1.5, 3.5)
-			blackboard.set_value("strafe_dir", strafe_dir)
-		blackboard.set_value("strafe_timer", strafe_timer)
-		
-		var perp: Vector3 = Vector3(-diff.z, 0, diff.x).normalized() * strafe_dir
-		move_dir = perp * 0.5
+	# Holding the slot (move_dir stays ZERO): stand and fire. A sideways strafe here reads as circling.
 
-	# Add Mutual Boids Separation Force to prevent blobbing
+	# Mutual boids separation keeps squadmates from blobbing. Only its part along the line to the
+	# target is kept: the sideways part is what turns the squad into an orbit around the player.
 	var separation := Vector3.ZERO
 	if coordinator != null and is_instance_valid(coordinator):
 		separation = coordinator.get_separation_vector(actor as Node3D, 7.0)
+		if dist > 0.01:
+			var radial := diff / dist
+			separation = radial * separation.dot(radial)
 
 	var raw_dir := (move_dir + separation * 1.5).normalized() if (move_dir + separation * 1.5).length() > 0.01 else Vector3.ZERO
 	if raw_dir.length() > 0.01:

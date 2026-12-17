@@ -26,7 +26,6 @@ var energy_system: Node = null
 # Roller state (kept on controller — input + VFX are controller concerns).
 var is_roller_dashing: bool = false
 var roller_spark_timer: float = 0.0
-var _roller_micro_skid_timer: float = 0.0
 var _emp_spark_timer: float = 0.0
 
 # Recoil (weapon kick).
@@ -288,10 +287,6 @@ func _physics_process(delta: float) -> void:
 		var ratio := h_speed / maxf(current_speed * 2.0, 1.0)
 		if AudioManager:
 			AudioManager.update_roller_dash(global_position, ratio)
-			_roller_micro_skid_timer -= delta
-			if _roller_micro_skid_timer <= 0.0:
-				_roller_micro_skid_timer = randf_range(0.35, 0.70)
-				AudioManager.play_roller_skate(global_position)
 	elif AudioManager:
 		AudioManager.stop_roller_dash()
 
@@ -593,9 +588,7 @@ func _apply_movement(delta: float) -> void:
 		roller_spark_timer -= delta
 		if roller_spark_timer <= 0.0:
 			roller_spark_timer = 0.08
-			var spark_pos := global_position + Vector3(randf_range(-0.3, 0.3), 0.1, randf_range(-0.3, 0.3))
-			EffectFactory.spawn_box_spark(get_tree(), spark_pos,
-				Vector3(0.15, 0.05, 0.4), Color(1.0, 0.7, 0.2), 0.15, 4.0)
+			emit_roller_scrape_spark(desired_velocity)
 
 	# Recoil decay.
 	if recoil_vector.length() > 0.001:
@@ -616,6 +609,22 @@ func _apply_movement(delta: float) -> void:
 			EffectFactory.spawn_electric_spark(get_tree(), global_position + spark_offset, Color(0.4, 0.85, 1.0), randf_range(0.5, 0.9), 0.12, 5.5)
 
 	velocity.y -= GRAVITY * delta
+
+
+## Roller-dash scrape contact: sparks at the wheel/ground contact thrown back
+## along the slide direction.
+func emit_roller_scrape_spark(slide_velocity: Vector3) -> void:
+	var slide := Vector3(slide_velocity.x, 0.0, slide_velocity.z)
+	var back := -slide.normalized() if slide.length_squared() > 0.001 else Vector3.UP
+	var dir := (back + Vector3.UP * 0.6).normalized()
+	# One spark per leg contact (LegLeft / LegRight); a missing pivot is skipped.
+	for leg_name in ["LegLeft", "LegRight"]:
+		var leg := get_node_or_null(leg_name) as Node3D
+		if leg == null or not is_instance_valid(leg):
+			continue
+		var spark_pos := Vector3(leg.global_position.x, global_position.y + 0.05, leg.global_position.z)
+		spark_pos += Vector3(randf_range(-0.1, 0.1), 0.0, randf_range(-0.1, 0.1))
+		EffectManager.spawn_hit_spark(spark_pos, Vector3.UP, "kinetic", dir, 0.7)
 
 
 func _recoil_decay_rate() -> float:

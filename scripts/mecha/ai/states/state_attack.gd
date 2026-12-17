@@ -90,6 +90,7 @@ func enter() -> void:
 func exit() -> void:
 	_cleanup_ground_telegraph()
 	_release_attacker_token()
+	_release_attack_pose()
 	melee_phase = MeleePhase.PACING
 	is_direction_locked = false
 	_telegraph_active = false
@@ -188,27 +189,17 @@ func _process_melee_pacing(delta: float, distance: float) -> void:
 	var target_yaw := MechFacing.yaw_toward(to_target_norm)
 	MechFacing.turn_toward(enemy, target_yaw, 8.0 * delta)
 
-	# Circle-strafe & distance control
-	strafe_timer += delta
-	if strafe_timer > 2.8:
-		strafe_timer = 0.0
-		strafe_direction *= -1.0
-
-	var lateral := Vector3(-to_target_norm.z, 0, to_target_norm.x) * strafe_direction
+	# Range keeping, no orbit: back straight off when too close, close straight in when too far,
+	# and hold still inside the band until the attack timer fires. A sideways circle around the
+	# player never ended, which read as dashing in circles.
 	var move_dir := Vector3.ZERO
-
 	if distance < pacing_min:
-		# Player too close: Back-pedal firmly to maintain personal space
-		move_dir = -to_target_norm * 1.2 + lateral * 0.35
+		move_dir = -to_target_norm
 	elif distance > pacing_max:
-		# Approach gently into pacing zone
-		move_dir = to_target_norm * 0.9 + lateral * 0.4
-	else:
-		# Sweet spot: Circle-strafe around the player with slight radial dampening
-		var radial_corr: float = clampf(((pacing_min + pacing_max) * 0.5 - distance), -1.0, 1.0)
-		move_dir = lateral + to_target_norm * (radial_corr * 0.35)
+		move_dir = to_target_norm
 
-	move_dir = move_dir.normalized()
+	if move_dir.length_squared() > 0.0:
+		move_dir = move_dir.normalized()
 	if enemy.get("ragdolled") != true:
 		enemy.velocity.x = move_dir.x * enemy.move_speed * 0.85
 		enemy.velocity.z = move_dir.z * enemy.move_speed * 0.85
@@ -370,10 +361,12 @@ func _process_melee_recovery(delta: float) -> void:
 func _start_melee_disengage() -> void:
 	melee_phase = MeleePhase.DISENGAGE
 	melee_phase_timer = 0.32
+	# The strike pose has been held through the recovery window; it fades now.
+	_release_attack_pose()
 
-	# Rusher performs a quick backward burst/dash
-	if enemy.archetype == 0 and enemy.has_method("start_dash"):
-		enemy.start_dash(-_melee_swing_dir)
+	# No Rusher back-dash here. A dash after every attack carried the Rusher about 6 m away each
+	# cycle, so the player never got a window to punch. It steps back at walking pace and then
+	# holds its range (see _process_melee_pacing), which leaves time to close in.
 
 	# Shield Melee restores shield defense upon disengaging
 	if enemy.archetype == 4 and enemy.has_method("set_shield_up"):
@@ -520,6 +513,16 @@ func _telegraph_duration() -> float:
 	return clampf(base, TELEGRAPH_MIN, TELEGRAPH_MAX)
 
 
+## Action animator currently holding this enemy's strike pose, if any.
+var _held_anim: MechaActionAnimator = null
+
+
+func _release_attack_pose() -> void:
+	if _held_anim != null and is_instance_valid(_held_anim):
+		_held_anim.release_hold()
+	_held_anim = null
+
+
 func _trigger_enemy_melee_animation() -> void:
 	if not enemy or not is_instance_valid(enemy):
 		return
@@ -536,6 +539,9 @@ func _trigger_enemy_melee_animation() -> void:
 		action_anim = enemy.get_node_or_null("MechaAnimation/ActionAnimator") as MechaActionAnimator
 
 	if action_anim != null:
+		# Hold the strike pose through recovery; _release_attack_pose lets it fade.
+		action_anim.set_hold_pose(true)
+		_held_anim = action_anim
 		var hand := "right"
 		var t_dur := _telegraph_duration()
 		var played_af := false

@@ -33,6 +33,25 @@
 
 ---
 
+## 1b. Socket แบบ Gunpla (ADR 0006)
+
+body กับ leg unit ต้องมี socket ครบเสมอ แขน ขา และหัวจะเสียบเข้าที่ socket เหล่านี้
+
+| ชิ้น | socket ที่ต้องมี | พิกัด |
+| --- | --- | --- |
+| Body | `Socket_Shoulder_L`, `Socket_Shoulder_R`, `Socket_Neck`, `Socket_Waist` | วัดจาก pivot ของ body |
+| Leg unit | `Socket_Waist`, `Socket_Hip_L`, `Socket_Hip_R` | วัดจากพื้นใต้เท้า (y = 0) |
+
+- **ขาเป็นตัวกำหนดความสูง:** ตำแหน่ง body = `Socket_Waist` ของขา ลบ `Socket_Waist` ของ body
+  ส่วนแขนและหัววางต่อจาก socket ของ body ห้ามกำหนดความสูงของชิ้นที่อยู่เหนือเอวเอง
+- ใน Blender ให้ใส่ Empty ตั้งชื่อตามตารางนี้ทุกตัว ตอน import Godot จะได้ Node3D ชื่อเดียวกัน
+  (อ่านได้ด้วย `MechSocketLayout.sockets_from_scene`)
+- ค่า socket ของแต่ละ frame อยู่ใน `FrameVariantData` (`BODY_SOCKETS_*`, `LEG_UNIT_SOCKETS_*`)
+  ตาราง `*_REST` สร้างจาก socket อัตโนมัติ ห้ามแก้ตารางนี้ด้วยมือ
+- ใน `mecha_base.tscn` จะเห็น marker อยู่ที่ `Body/Socket_*` และ `LegUnit/Socket_*`
+
+---
+
 ## 2. วิธีที่เกมรู้จัก "พาร์ตหนึ่งชิ้น" — ไฟล์ ArmorPart
 
 ทุกพาร์ตถูกนิยามด้วยไฟล์ Resource ชนิด `ArmorPart`
@@ -118,6 +137,46 @@ resources/mech/parts/{slot}/{id}.tres   ← ArmorPart ผูก mesh (แก้�
    (รอยซ้อนที่ข้อต่อโดนเกราะทับมองไม่เห็นอยู่แล้ว เหลือไว้ได้นิดหน่อย) แล้วตั้ง
    pivot ที่ข้อต่อตามข้อ 4.1 (ไหล่/ศอก/สะโพก/เข่า/คอ)
 4. ค่อย export `.glb` (`Forward: -Z, Up: +Y`, Apply Transforms) แล้วทำข้อ 4.2 ต่อ
+
+### 4.1c เกราะปรับขนาดตามโครงใน (FitCavity, opt-in)
+
+เกราะแต่ละท่อน (ท่อนบน / ท่อนล่าง / เท้า) ปรับขนาดให้พอดีกับโครงในที่ใส่อยู่ได้เอง
+ถ้าไฟล์เกราะมี empty ชื่อ **`FitCavity`** (โค้ด: `scripts/mecha/armor_frame_fit.gd`,
+เรียกจาก `PartMeshManager._fit_armor_to_frame`)
+
+- ใน Blender: เพิ่ม Empty แบบ **Cube** (display size 1) ตั้งชื่อ `FitCavity` วางให้ครอบ
+  "โพรงด้านใน" ที่ออกแบบไว้ (ขนาดโครงในบวกระยะเผื่อ) — ระบบอ่านกล่อง `[-1, 1]` ของ empty
+  ตาม transform ของมัน จึงใช้ scale ของ empty กำหนดขนาดโพรง
+- ตอนติดตั้ง ระบบวัดกรอบของโครงในท่อนเดียวกัน แล้ว scale เกราะทีละแกนให้โพรง = โครง +
+  `CLEARANCE` (3 ซม. ต่อด้าน) โดย **scale รอบ pivot ข้อต่อ** (origin ของท่อน) ข้อต่อจึงไม่เลื่อน
+- scale ถูกจำกัดที่ `0.85–1.25` ถ้าโครงต่างจากที่ออกแบบมากกว่านี้ ให้ทำเกราะอีกรุ่นแทนการยืด
+- เกราะที่ **ไม่มี** `FitCavity` จะไม่ถูกแตะเลย (พฤติกรรมเดิม)
+- **Standard Frame (skinned):** โครงในถูกวาดด้วยโมเดล skinned ส่วน `ArmorMesh` ของแต่ละ
+  pivot จะเกาะกระดูกที่ตรงกัน (`AttackRigDisplay.follow_armor`, ตาราง `ARMOR_FOLLOW`) ทั้งตอน
+  เดินและตอนเล่นท่าโจมตี และเกราะที่มี `FitCavity` จะปรับขนาดตาม mesh ของท่อนนั้นในโมเดล
+  skinned (เช่น `Arm_L_Forearm`) เมื่อออกจากโหมด skinned เกราะจะกลับไปที่ pivot และปรับขนาด
+  ตาม pivot frame อีกครั้ง
+- การปรับเริ่มจาก transform เดิมทุกครั้ง จึงปรับซ้ำ (pivot ↔ skinned) ได้โดยไม่ scale ซ้อน
+- ข้อจำกัด: เป็นการ scale ตรงๆ รายละเอียดอย่างสกรูจะยืดตามเล็กน้อย และเกราะเป็นชิ้นแข็ง
+  เกาะกระดูกเดียวต่อท่อน (ไม่ skinned)
+- เทส: `test/unit/armor_frame_fit_verify.tscn`, `test/unit/skinned_armor_follow_verify.tscn`
+### 4.1d เกราะที่ปั้นใหม่ด้วย script (ตัวอย่างอ้างอิง: WA-45 Bulwark / WA-38 Drover)
+
+- `use_blender_models` ปิดอยู่ เกราะทุกชุดจึงวาดแบบ procedural ยกเว้นพาร์ตที่ตั้ง
+  `use_authored_mesh = true` ใน `.tres` ซึ่งจะใช้ model จริง
+- สร้างไฟล์: `pip install bpy==5.3.1` แล้ว `python tools/armor/build_armor.py [bulwark|drover] [slot]`
+  (รูปทรงอยู่ใน `tools/armor/recipes.py`)
+- GLB เดียวต่อพาร์ต ลูกชั้นแรกชื่อมี `Forearm` / `Shin` / `Foot` จะถูกย้ายไปข้อต่อของมันเอง
+  ต้องปั้นเทียบ pivot ของข้อต่อนั้นและไม่มี transform ค้าง
+- ขาทั้งสองข้างใช้ model เดียวกัน (slot `leg`) จึงต้องสมมาตรซ้าย-ขวา
+- ประตูห้องนักบิน (ด้านหลัง) ต้องชื่อ `HatchRear` ชิ้นอื่นของลำตัวจะอยู่กับที่
+- ขนาดมาตรฐาน (ADR 0008) หน่วยเมตร สเกล 1.0 ปั้นเท่าขนาดจริงได้เลย ไม่ต้องคูณอะไรเพิ่ม:
+  เอว (0, 4.251) สะโพก (±0.95, 3.751) เข่า 1.675 ใต้สะโพก ข้อเท้า 1.6135 ใต้เข่า (0.4625 เหนือพื้น)
+  ไหล่ ±1.55 ศอก 0.798 ใต้ไหล่ กำปั้น 0.90 ใต้ศอก จุดหมุนลำตัวสูง 5.091
+- ห้องนักบินมีขนาดตายตัว ถ้าสัดส่วนไม่ดีให้แก้ที่แขนขา ห้ามย่อลำตัว
+- mesh `pauldron_shell` จะถูกแขวนกับ `FloatingPauldron` ให้กล่องไหล่อยู่เกือบระดับเวลายกแขน
+- ทุกเฟรมวาดบน pivot โมเดล skinned ของ Standard เหลือหน้าที่เป็นแหล่งท่าฟันที่ซ่อนอยู่
+- แขนต้องมี mesh ชื่อมีคำว่า `pauldron` ไม่อย่างนั้นเกมจะเติมกล่องไหล่ให้
 
 ### 4.2 วางไฟล์ + import
 
@@ -226,3 +285,13 @@ core_breach, shield_raise, roller_dash, recoil
 | `scripts/mecha/mecha_animation.gd`                  | procedural ปัจจุบัน + ตัวเปิดคลิป`use_clip_animation`   |
 | `scenes/mecha/mecha_base.tscn`                      | โครงโหนด (`Head/Body/Arm*/Leg*`, `Rig`, `AnimationPlayer`)     |
 | `scenes/mecha/parts/`, `scenes/mecha/animations/` | โฟลเดอร์วาง`.glb`                                               |
+
+## Authoring size (1 unit = 1 m)
+
+- ขนาดอ้างอิงคือ Standard Frame แบบ skinned ที่แสดงในเกม (สูงประมาณ 6.6 ม., ตรงกับ `TRUE_HEIGHT` 6.643
+  ใน `scripts/systems/mecha_scale_system.gd`)
+- ไฟล์อ้างอิงสำหรับ Blender: `assets/reference/standard_frame_1m.glb` มี node แม่ scale 1.0365 ไว้แล้ว
+  (= `ROOT_SCALE` 1.382 × `DISPLAY_SCALE` 0.75 ของ AttackRigDisplay) เมื่อ import ที่ scale 1 ได้ขนาดเมตรจริง
+- ตอนปั้นชิ้นส่วนใหม่ ให้ใช้ไฟล์นี้เป็นตัววัดและ export เป็นเมตร (ไม่ต้องคูณเอง)
+- หมายเหตุ: ค่า scale ในโค้ดยังคูณซ้อนกันอยู่ (ROOT, container 1.68, DISPLAY) รวมเป็นหนึ่งเดียวตาม
+  WORK_HANDOFF §20 Step 2 ซึ่งยังไม่ได้ทำ

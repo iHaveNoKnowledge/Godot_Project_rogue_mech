@@ -13,19 +13,41 @@ const POOL_SIZE_2D := 8
 
 ## Rate-limit for the metallic armor-hit clank (seconds).
 const MECH_HIT_COOLDOWN := 0.06
-## Roller-dash pitch range.
-const ROLLER_PITCH_MIN := 0.75
-const ROLLER_PITCH_MAX := 1.9
-## Seconds for the roller clip to rev from its stretched low pitch to full pitch.
-const ROLLER_REV_SECONDS := 1.0
+## Roller-dash engine: layered RPM loops, not one clip (see roller_dash_sfx_verify).
+const ROLLER_IDLE_RPM := 1000.0
+const ROLLER_MAX_RPM := 7000.0
+## Virtual RPM each motor loop was generated at, low to high.
+const ROLLER_LAYER_REF_RPM: Array[float] = [1000.0, 2500.0, 4500.0, 6500.0]
+## Pitch beyond ~2x sounds like a chipmunk, so each layer is bent only within this band.
+const ROLLER_LAYER_PITCH_MIN := 0.6
+const ROLLER_LAYER_PITCH_MAX := 1.8
+## RPM inertia: it climbs faster than it falls.
+const ROLLER_RISE_RATE := 2.5
+const ROLLER_FALL_RATE := 1.5
+const ROLLER_FADE_IN_RATE := 14.0
+const ROLLER_FADE_OUT_RATE := 5.0
+const ROLLER_MOTOR_GAIN := 0.4
+const ROLLER_ROLL_GAIN := 0.5
+const ROLLER_ROLL_PITCH_MIN := 0.8
+const ROLLER_ROLL_PITCH_MAX := 1.4
+const ROLLER_SHOT_COOLDOWN_MS := 400
+const ROLLER_STOP_SHOT_MIN_SPEED := 0.4
 
 var sfx_pool: Array[AudioStreamPlayer3D] = []
 var sfx_2d_pool: Array[AudioStreamPlayer] = []
 var _sound_cache: Dictionary = {}
 var _last_mech_hit_time := -1.0
-var _roller_player: AudioStreamPlayer3D = null
-var _roller_active := false
-var _roller_start_ms := 0
+var _roller_motor: Array[AudioStreamPlayer3D] = []
+var _roller_roll: AudioStreamPlayer3D = null
+var _roller_shot: AudioStreamPlayer3D = null
+## Smoothed virtual engine RPM that drives every layer's pitch and crossfade.
+var roller_rpm := ROLLER_IDLE_RPM
+var _roller_engaged := false
+var _roller_drive := 0.0
+var _roller_speed := 0.0
+var _roller_master := 0.0
+var _roller_roll_gain := 0.0
+var _roller_last_shot_ms := -100000
 
 ## Set by AudioManager — when true all SFX play calls are dropped.
 var combat_muted: bool = false
@@ -99,20 +121,11 @@ func _generate_sounds() -> void:
 	var hatch_close_file: Variant = _load_sfx_file("hatch_close")
 	_sound_cache["hatch_close"] = hatch_close_file if hatch_close_file != null else _gen_hatch_close()
 	_sound_cache["roller_skate"] = _gen_roller_skate_grunt()
-	var roller_file: Variant = _load_sfx_file("roller_dash")
-	_sound_cache["roller_dash"] = roller_file if roller_file != null else _gen_roller_loop()
-	# Roller dash plays once per dash (the MP3 clip is stretched and revved, not looped).
-	# Other roller loops, if any, must loop like the procedural one: WAV uses LOOP_FORWARD.
-	var roller_streams: Array = _sound_cache["roller_dash"] if _sound_cache["roller_dash"] is Array else [_sound_cache["roller_dash"]]
-	for stream in roller_streams:
-		if stream is AudioStreamMP3:
-			stream.loop = false
-		if stream is AudioStreamWAV:
-			stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
-			stream.loop_begin = 0
-			if stream.format == AudioStreamWAV.FORMAT_16_BITS:
-				var bytes_per_frame := 4 if stream.stereo else 2
-				stream.loop_end = int(stream.data.size() / bytes_per_frame)
+	for i in ROLLER_LAYER_REF_RPM.size():
+		_sound_cache["roller_motor_%d" % i] = _gen_roller_motor_loop(ROLLER_LAYER_REF_RPM[i])
+	_sound_cache["roller_roll"] = _gen_roller_roll_loop()
+	_sound_cache["roller_dash_start"] = _gen_roller_dash_start()
+	_sound_cache["roller_dash_stop"] = _gen_roller_dash_stop()
 	_sound_cache["reload_complete"] = _gen_heavy_reload_complete()
 	var lock_on_beep_file: Variant = _load_sfx_file("lock_on_beep")
 	_sound_cache["lock_on_beep"] = lock_on_beep_file if lock_on_beep_file != null else _gen_tactical_lock_beep()
@@ -592,48 +605,131 @@ func play_sfx_by_name(sound_name: String, pos: Vector3 = Vector3.ZERO, volume_db
 
 
 # ═══════════════════════════════════════════════════════════════════════
-# ROLLER-DASH LOOP
+# ROLLER-DASH ENGINE
+# Four seamless motor loops (idle / mid / high / top) play forever and are
+# only crossfaded by volume. A smoothed virtual RPM drives each loop's pitch
+# and its equal-power weight, so the sound revs up and winds down like an
+# engine. A separate ground/wheel loop follows the real speed.
 # ═══════════════════════════════════════════════════════════════════════
 
-func _ensure_roller_player() -> AudioStreamPlayer3D:
-	if _roller_player == null:
-		_roller_player = AudioStreamPlayer3D.new()
-		_roller_player.name = "RollerLoop"
-		_roller_player.bus = "Movement"
-		_roller_player.volume_db = -10.0
-		add_child(_roller_player)
-	return _roller_player
+func _make_roller_player(player_name: String, stream: AudioStream) -> AudioStreamPlayer3D:
+	var player := AudioStreamPlayer3D.new()
+	player.name = player_name
+	player.bus = "Movement"
+	player.stream = stream
+	player.volume_db = -80.0
+	add_child(player)
+	if stream != null:
+		player.play()
+	return player
 
 
-func update_roller_dash(pos: Vector3, speed_ratio: float) -> void:
+func _ensure_roller_layers() -> void:
+	if not _roller_motor.is_empty():
+		return
+	for i in ROLLER_LAYER_REF_RPM.size():
+		_roller_motor.append(_make_roller_player("RollerMotor%d" % i, _sound_cache.get("roller_motor_%d" % i)))
+	_roller_roll = _make_roller_player("RollerRoll", _sound_cache.get("roller_roll"))
+	_roller_shot = AudioStreamPlayer3D.new()
+	_roller_shot.name = "RollerShot"
+	_roller_shot.bus = "Movement"
+	add_child(_roller_shot)
+
+
+## Equal-power crossfade weight of motor layer `index` at `rpm`. Only the two
+## layers whose reference RPM surround `rpm` are audible, and their weights sum
+## to constant power so the middle of the fade never dips.
+static func roller_layer_weight(index: int, rpm: float) -> float:
+	var refs := ROLLER_LAYER_REF_RPM
+	var n := refs.size()
+	if rpm <= refs[0]:
+		return 1.0 if index == 0 else 0.0
+	if rpm >= refs[n - 1]:
+		return 1.0 if index == n - 1 else 0.0
+	for k in range(n - 1):
+		if rpm >= refs[k] and rpm <= refs[k + 1]:
+			var t := (rpm - refs[k]) / (refs[k + 1] - refs[k])
+			if index == k:
+				return cos(t * PI * 0.5)
+			if index == k + 1:
+				return sin(t * PI * 0.5)
+			return 0.0
+	return 0.0
+
+
+## `speed_ratio` is the real ground speed (0..1). `drive` is the throttle (0..1);
+## when omitted it is derived from the speed so a faster dash screams higher.
+func update_roller_dash(pos: Vector3, speed_ratio: float, drive: float = -1.0) -> void:
 	if combat_muted:
 		stop_roller_dash()
 		return
-	var player := _ensure_roller_player()
-	if player.stream == null:
-		player.stream = _pick_stream("roller_dash")
-	if player.stream == null:
-		return
-	player.global_position = pos
-	if not _roller_active:
-		_roller_active = true
-		_roller_start_ms = Time.get_ticks_msec()
-		player.pitch_scale = ROLLER_PITCH_MIN
-		player.play()
-	# The clip starts stretched at low pitch and revs up with time through the dash.
-	# Speed can push it higher sooner; it never restarts mid-dash.
-	var elapsed := float(Time.get_ticks_msec() - _roller_start_ms) / 1000.0
-	var rev := clampf(elapsed / ROLLER_REV_SECONDS, 0.0, 1.0)
-	var push := clampf(speed_ratio, 0.0, 1.0)
-	player.pitch_scale = lerpf(ROLLER_PITCH_MIN, ROLLER_PITCH_MAX, maxf(rev, push))
+	_ensure_roller_layers()
+	var speed_n := clampf(speed_ratio, 0.0, 1.0)
+	if not _roller_engaged:
+		_roller_engaged = true
+		_play_roller_shot("roller_dash_start")
+	_roller_speed = speed_n
+	_roller_drive = clampf(drive, 0.0, 1.0) if drive >= 0.0 else clampf(0.45 + 0.55 * speed_n, 0.0, 1.0)
+	if is_inside_tree():
+		for player in _roller_motor:
+			player.global_position = pos
+		_roller_roll.global_position = pos
+		_roller_shot.global_position = pos
 
 
+## Lets go of the throttle. The loops keep playing and fade to silence while the
+## RPM winds down; they are never stop()ped, so there is no click or restart.
 func stop_roller_dash() -> void:
-	_roller_active = false
-	if _roller_player != null:
-		_roller_player.pitch_scale = ROLLER_PITCH_MIN
-		if _roller_player.playing:
-			_roller_player.stop()
+	if _roller_engaged and _roller_speed > ROLLER_STOP_SHOT_MIN_SPEED:
+		_play_roller_shot("roller_dash_stop")
+	_roller_engaged = false
+	_roller_drive = 0.0
+	_roller_speed = 0.0
+
+
+func _play_roller_shot(sound_name: String) -> void:
+	var now := Time.get_ticks_msec()
+	if _roller_shot == null or now - _roller_last_shot_ms < ROLLER_SHOT_COOLDOWN_MS:
+		return
+	var stream: AudioStream = _sound_cache.get(sound_name)
+	if stream == null:
+		return
+	_roller_last_shot_ms = now
+	_roller_shot.stream = stream
+	_roller_shot.volume_db = -4.0
+	_roller_shot.play()
+
+
+func _process(delta: float) -> void:
+	tick_roller(delta)
+
+
+## Advances the virtual RPM and applies it to every layer. Runs every frame.
+func tick_roller(delta: float) -> void:
+	if _roller_motor.is_empty():
+		return
+	var target_rpm := lerpf(ROLLER_IDLE_RPM, ROLLER_MAX_RPM, _roller_drive)
+	var rate := ROLLER_RISE_RATE if target_rpm > roller_rpm else ROLLER_FALL_RATE
+	roller_rpm = lerpf(roller_rpm, target_rpm, 1.0 - exp(-rate * delta))
+
+	var master_target := 1.0 if _roller_engaged else 0.0
+	var fade_rate := ROLLER_FADE_IN_RATE if master_target > _roller_master else ROLLER_FADE_OUT_RATE
+	_roller_master = lerpf(_roller_master, master_target, 1.0 - exp(-fade_rate * delta))
+	if combat_muted:
+		_roller_master = 0.0
+
+	var load_gain := (0.6 + 0.4 * _roller_drive) * _roller_master * ROLLER_MOTOR_GAIN
+	for i in _roller_motor.size():
+		var player := _roller_motor[i]
+		player.pitch_scale = clampf(roller_rpm / ROLLER_LAYER_REF_RPM[i], ROLLER_LAYER_PITCH_MIN, ROLLER_LAYER_PITCH_MAX)
+		player.volume_db = linear_to_db(maxf(roller_layer_weight(i, roller_rpm) * load_gain, 0.0001))
+
+	var roll_target := _roller_speed if _roller_engaged else 0.0
+	_roller_roll_gain = lerpf(_roller_roll_gain, roll_target, 1.0 - exp(-20.0 * delta))
+	if combat_muted:
+		_roller_roll_gain = 0.0
+	_roller_roll.pitch_scale = lerpf(ROLLER_ROLL_PITCH_MIN, ROLLER_ROLL_PITCH_MAX, _roller_roll_gain)
+	_roller_roll.volume_db = linear_to_db(maxf(_roller_roll_gain * ROLLER_ROLL_GAIN, 0.0001))
 
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -661,54 +757,132 @@ func _gen_sine_sweep(freq_start: float, freq_end: float, duration: float, volume
 	return stream
 
 
-## Smooth continuous ground-skate / turbine glide loop (seamless).
-## Clean sub drone (160 Hz / 240 Hz) + high-speed mechanical bearing whir (540 Hz)
-## + layered pink/brown ground-friction noise with a 150 ms smooth crossfade.
-## Free of artificial low-frequency wobble or periodic pulsing.
-func _gen_roller_loop() -> AudioStreamWAV:
-	var sample_rate := 22050
-	var num_samples := int(3.0 * sample_rate)
-	var samples := PackedFloat32Array()
-	samples.resize(num_samples)
-	var lp_acc := 0.0
-	var lp_acc2 := 0.0
-	for i in range(num_samples):
-		var t := float(i) / sample_rate
-		# Continuous stable tones: integer cycles within 3.0 seconds
-		# 160 Hz (480 cycles), 240 Hz (720 cycles), 540 Hz (1620 cycles), 1080 Hz (3240 cycles)
-		var sig := 0.22 * sin(TAU * 160.0 * t) \
-			+ 0.16 * sin(TAU * 240.0 * t) \
-			+ 0.18 * sin(TAU * 540.0 * t) \
-			+ 0.08 * sin(TAU * 1080.0 * t) \
-			+ 0.03 * sin(TAU * 2160.0 * t)
-		# Smooth two-pole lowpass filtered noise (skate friction on asphalt/sand)
-		var white := randf() * 2.0 - 1.0
-		lp_acc += 0.05 * (white - lp_acc)
-		lp_acc2 += 0.08 * (lp_acc - lp_acc2)
-		sig += lp_acc2 * 0.35 + (white - lp_acc) * 0.04
-		samples[i] = sig * 0.48
-
-	# Generous crossfade at the boundary for seamless infinite looping
-	var xf := int(sample_rate * 0.15)
-	for j in range(xf):
-		var w := float(j) / float(xf)
-		var smooth_w := 0.5 * (1.0 - cos(PI * w))
-		var idx_tail := num_samples - xf + j
-		samples[idx_tail] = samples[idx_tail] * (1.0 - smooth_w) + samples[j] * smooth_w
-
+## Converts float samples (-1..1) into a 16-bit mono stream, optionally looping.
+func _pcm16_stream(samples: PackedFloat32Array, sample_rate: int, loop: bool) -> AudioStreamWAV:
 	var data := PackedByteArray()
-	data.resize(num_samples * 2)
-	for i in range(num_samples):
-		var val := int(clamp(samples[i] * 32767.0, -32767.0, 32767.0))
+	data.resize(samples.size() * 2)
+	for i in range(samples.size()):
+		var val := int(clampf(samples[i], -1.0, 1.0) * 32767.0)
 		data[i * 2] = val & 0xFF
 		data[i * 2 + 1] = (val >> 8) & 0xFF
 	var stream := AudioStreamWAV.new()
 	stream.data = data
 	stream.format = AudioStreamWAV.FORMAT_16_BITS
 	stream.mix_rate = sample_rate
-	stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	stream.loop_end = num_samples
+	if loop:
+		stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		stream.loop_begin = 0
+		stream.loop_end = samples.size()
+	else:
+		stream.loop_mode = AudioStreamWAV.LOOP_DISABLED
 	return stream
+
+
+## Scales samples so the loudest one hits `peak`.
+func _normalize_peak(samples: PackedFloat32Array, peak: float) -> void:
+	var loudest := 0.0
+	for v in samples:
+		loudest = maxf(loudest, absf(v))
+	if loudest <= 0.0:
+		return
+	var k := peak / loudest
+	for i in range(samples.size()):
+		samples[i] *= k
+
+
+## Runs two one-pole low-pass stages over the loop twice and keeps the second
+## pass, so the filter state at the loop point matches and there is no click.
+func _lowpass_loop(samples: PackedFloat32Array, cutoff_hz: float, sample_rate: int) -> void:
+	var a := 1.0 - exp(-TAU * cutoff_hz / float(sample_rate))
+	var s1 := 0.0
+	var s2 := 0.0
+	for pass_index in range(2):
+		for i in range(samples.size()):
+			s1 += a * (samples[i] - s1)
+			s2 += a * (s1 - s2)
+			if pass_index == 1:
+				samples[i] = s2
+
+
+## One seamless motor loop at a constant virtual RPM: engine firing pulses, a
+## half-order rumble and an electric whine, each a whole number of cycles per loop.
+func _gen_roller_motor_loop(rpm: float) -> AudioStreamWAV:
+	var sample_rate := 22050
+	var fire_hz := rpm / 30.0
+	var half_cycles := maxi(int(round(fire_hz)), 1)
+	var num_samples := int(round(2.0 * float(half_cycles) * sample_rate / fire_hz))
+	var samples := PackedFloat32Array()
+	samples.resize(num_samples)
+	for i in range(num_samples):
+		var phase := float(i) / float(num_samples)
+		var pulse := exp(-fposmod(phase * 2.0 * half_cycles, 1.0) * 9.0)
+		var sig := (pulse - 0.111) * 0.9
+		sig += sin(TAU * phase * half_cycles) * 0.35
+		sig += sin(TAU * phase * 2.0 * half_cycles) * 0.25
+		sig += sin(TAU * phase * 16.0 * half_cycles) * 0.06
+		sig += sin(TAU * phase * 24.0 * half_cycles) * 0.03
+		sig += (randf() * 2.0 - 1.0) * pulse * 0.3
+		samples[i] = sig
+	_lowpass_loop(samples, 1200.0 + rpm * 0.55, sample_rate)
+	_normalize_peak(samples, 0.85)
+	return _pcm16_stream(samples, sample_rate, true)
+
+
+## Seamless wheel / ground friction loop (band-passed noise with a slow wobble).
+func _gen_roller_roll_loop() -> AudioStreamWAV:
+	var sample_rate := 22050
+	var num_samples := 2 * sample_rate
+	var samples := PackedFloat32Array()
+	samples.resize(num_samples)
+	for i in range(num_samples):
+		samples[i] = randf() * 2.0 - 1.0
+	var low := samples.duplicate()
+	_lowpass_loop(samples, 3000.0, sample_rate)
+	_lowpass_loop(low, 300.0, sample_rate)
+	for i in range(num_samples):
+		var phase := float(i) / float(num_samples)
+		var wobble := 1.0 + 0.2 * sin(TAU * phase * 3.0) + 0.1 * sin(TAU * phase * 7.0)
+		samples[i] = (samples[i] - low[i]) * wobble
+	_normalize_peak(samples, 0.8)
+	return _pcm16_stream(samples, sample_rate, true)
+
+
+## Dash kick: a low thump, a rising turbine whine and a burst of air.
+func _gen_roller_dash_start() -> AudioStreamWAV:
+	var sample_rate := 22050
+	var num_samples := int(0.7 * sample_rate)
+	var samples := PackedFloat32Array()
+	samples.resize(num_samples)
+	var whine_phase := 0.0
+	for i in range(num_samples):
+		var t := float(i) / sample_rate
+		var thump := sin(TAU * lerpf(150.0, 55.0, minf(t / 0.2, 1.0)) * t) * exp(-t * 11.0)
+		var whine_hz := lerpf(300.0, 1800.0, t / 0.7)
+		whine_phase += TAU * whine_hz / sample_rate
+		var whine := sin(whine_phase) * sin(PI * t / 0.7) * 0.5
+		var air := (randf() * 2.0 - 1.0) * exp(-t * 6.0) * 0.35
+		samples[i] = thump * 0.9 + whine + air
+	_normalize_peak(samples, 0.9)
+	return _pcm16_stream(samples, sample_rate, false)
+
+
+## Brake skid: a falling wheel screech over grinding noise and a clunk.
+func _gen_roller_dash_stop() -> AudioStreamWAV:
+	var sample_rate := 22050
+	var num_samples := int(0.55 * sample_rate)
+	var samples := PackedFloat32Array()
+	samples.resize(num_samples)
+	var screech_phase := 0.0
+	var grit := 0.0
+	for i in range(num_samples):
+		var t := float(i) / sample_rate
+		screech_phase += TAU * lerpf(1600.0, 420.0, t / 0.55) / sample_rate
+		var screech := sin(screech_phase) * exp(-t * 5.0) * 0.45
+		grit += 0.35 * ((randf() * 2.0 - 1.0) - grit)
+		var clunk := sin(TAU * 70.0 * t) * exp(-t * 18.0) * 0.8
+		samples[i] = screech + grit * exp(-t * 4.0) * 0.6 + clunk
+	_normalize_peak(samples, 0.9)
+	return _pcm16_stream(samples, sample_rate, false)
 
 
 func _gen_tactical_lock_beep() -> AudioStreamWAV:

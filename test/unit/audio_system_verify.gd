@@ -83,7 +83,13 @@ func _test_procedural_sounds() -> void:
 		"cannon_fire",
 		"cannon_explosion",
 		"missile_explosion",
-		"roller_dash",
+		"roller_motor_0",
+		"roller_motor_1",
+		"roller_motor_2",
+		"roller_motor_3",
+		"roller_roll",
+		"roller_dash_start",
+		"roller_dash_stop",
 	]
 
 	for sname in required_sounds:
@@ -106,8 +112,8 @@ func _test_procedural_sounds() -> void:
 	_check(cannon_explosion_st is AudioStreamMP3, "Cannon explosion sound is loaded from cannon_explosion.mp3 file (AudioStreamMP3)")
 	var missile_explosion_st = AudioManager._pick_stream("missile_explosion")
 	_check(missile_explosion_st is AudioStreamMP3, "Missile explosion sound is loaded from missile_explosion.mp3 file (AudioStreamMP3)")
-	var roller_dash_st = AudioManager._pick_stream("roller_dash")
-	_check(roller_dash_st is AudioStreamWAV, "Roller dash sound is loaded from roller_dash.wav file (AudioStreamWAV)")
+	var roller_roll_st = AudioManager._pick_stream("roller_roll")
+	_check(roller_roll_st is AudioStreamWAV and roller_roll_st.loop_mode == AudioStreamWAV.LOOP_FORWARD, "Roller ground loop is a looping generated WAV (AudioStreamWAV)")
 	var dash_st = AudioManager._pick_stream("dash")
 	_check(dash_st is AudioStreamMP3, "Dash sound is loaded from dash.mp3 file (AudioStreamMP3)")
 

@@ -1,4 +1,4 @@
-[gd_scene load_steps=2 format=3 uid="uid://ct4g7b5kx8p3q"]
+[gd_scene format=3 uid="uid://ct4g7b5kx8p3q"]
 
 [ext_resource type="Script" path="res://test/unit/hangar_stats_and_equip_verify.gd" id="1_test"]
 

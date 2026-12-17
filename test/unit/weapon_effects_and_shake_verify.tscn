@@ -1,4 +1,4 @@
-[gd_scene load_steps=2 format=3 uid="uid://cx6r0r1m5x8q9"]
+[gd_scene format=3 uid="uid://cx6r0r1m5x8ra"]
 
 [ext_resource type="Script" path="res://test/unit/weapon_effects_and_shake_verify.gd" id="1_test"]
 

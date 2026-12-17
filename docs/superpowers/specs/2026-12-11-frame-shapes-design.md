@@ -66,22 +66,25 @@ rig's proportions, or keep the split. The design owner chose to join the pivot p
 
 ### 4.1 The joint layout (one for every frame)
 
-All values are mecha-local metres (root scale 1.382 applies on top). They are today's Standard
-values:
+All values are mecha-local metres (root scale 1.382 applies on top). ADR 0008 (2026-12-16) replaced
+this table's first numbers (hips 3.001, knee 1.34, ankle 1.291, elbow 0.6384, shoulder x 1.10 to 1.40,
+hip x 0.60 to 0.80); the table below carries ADR 0008's:
 
 | Joint | Where | Value |
 |---|---|---|
-| Leg unit waist | `Socket_Waist` | (0, 3.001, 0) |
-| Hips | `Socket_Hip_L/R` | y 3.001, x ±0.64 (may range ±0.60 to ±0.80 per leg design) |
-| Knee | `LegX/ShinX` below hip | −1.34 |
-| Ankle | `ShinX/FootX` below knee | −1.291 (ankle 0.37 above ground) |
-| Body waist | body `Socket_Waist` | (0, −0.84, 0), so the body pivot sits at 3.841 |
-| Shoulders | body `Socket_Shoulder_L/R` | y 0.42, z 0; x may range ±1.10 to ±1.40 per body width |
-| Elbow | `ArmX/ForearmX` below shoulder | −0.6384 |
+| Leg unit waist | `Socket_Waist` | (0, 4.251, 0), 0.5 above the hips: the room for the pelvis |
+| Hips | `Socket_Hip_L/R` | y 3.751, x ±0.95 (a leg design may only be wider) |
+| Knee | `LegX/ShinX` below hip | −1.675 |
+| Ankle | `ShinX/FootX` below knee | −1.6135 (ankle 0.4625 above ground) |
+| Body waist | body `Socket_Waist` | (0, −0.84, 0), so the body pivot sits at 5.091 |
+| Shoulders | body `Socket_Shoulder_L/R` | y 0.42, z 0; x ±1.55 (a body may only be wider; ShoulderSpan slides them out for armour) |
+| Elbow | `ArmX/ForearmX` below shoulder | −0.798 |
+| Fist | hand mount below the elbow | −0.90 (Heavy −1.00) |
 | Camera | body `Socket_Neck` | (0, 0.536, −0.16), an invisible marker for the built-in camera |
 
-Only horizontal spans (shoulder x, hip x) may vary with a design's width. Every vertical value and
-every limb length is fixed. The Heavy tables (`LIMB_JOINTS_HEAVY`, `LEG_UNIT_SOCKETS_HEAVY`, the
+Limb models are authored in limb container units (metres / `LIMB_WORLD_SCALE`, 2.1), body model meshes in
+body container units (metres / 1.68, their sockets in metres), leg units in metres. Every vertical value
+and every limb length is fixed. The Heavy tables (`LIMB_JOINTS_HEAVY`, `LEG_UNIT_SOCKETS_HEAVY`, the
 Heavy body and leg unit GLB sockets, `HEAVY_REST`) collapse onto this layout. So does the unused
 `EXTENDED` variant.
 

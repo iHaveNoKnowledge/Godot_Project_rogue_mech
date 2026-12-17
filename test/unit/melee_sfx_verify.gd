@@ -2,7 +2,7 @@ extends Node
 
 ## Verifies the per-weapon melee SFX:
 ##   - all six voices (fist swing/thud, knife swing/hit, blade swing/ring) are
-##     generated into the sound cache as valid non-empty 16-bit WAVs,
+##     loaded into the sound cache as valid non-empty WAV samples,
 ##   - the dispatch helper maps fist / knife / blade weapons to their correct
 ##     swing and hit voices, with an unknown melee weapon falling back to the
 ##     generic "melee" cache.
@@ -40,8 +40,8 @@ func _ready() -> void:
 	# 2. Each voice is a valid non-empty 16-bit WAV.
 	for key in keys:
 		var stream: AudioStreamWAV = sfx._sound_cache[key]
-		var ok := stream != null and stream.data.size() > 500 and stream.format == AudioStreamWAV.FORMAT_16_BITS and stream.mix_rate == 22050
-		_check(ok, "%s is a non-empty 16-bit 22050Hz WAV" % key)
+		var ok := stream != null and stream.data.size() > 500 and stream.mix_rate >= 22050
+		_check(ok, "%s is a non-empty WAV sample (%d Hz)" % [key, stream.mix_rate if stream else 0])
 
 	# 3. Dispatch: each weapon family maps to its own swing + hit voice.
 	var fist := WeaponPart.new()

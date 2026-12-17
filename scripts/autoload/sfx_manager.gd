@@ -141,12 +141,12 @@ func _generate_sounds() -> void:
 		preload("res://resources/audio/sfx/melee_hit02.wav"),
 		preload("res://resources/audio/sfx/melee_hit01.wav"),
 	]
-	_sound_cache["fist_swing"] = _gen_fist_swing()
-	_sound_cache["fist_thud"] = _gen_fist_thud()
-	_sound_cache["knife_swing"] = _gen_knife_swing()
-	_sound_cache["knife_hit"] = _gen_knife_hit()
-	_sound_cache["blade_swing"] = _gen_blade_swing()
-	_sound_cache["blade_ring"] = _gen_blade_ring()
+	_sound_cache["fist_swing"] = preload("res://resources/audio/sfx/melee_fist_swing.wav")
+	_sound_cache["fist_thud"] = preload("res://resources/audio/sfx/melee_fist_hit.wav")
+	_sound_cache["knife_swing"] = preload("res://resources/audio/sfx/melee_knife_swing.wav")
+	_sound_cache["knife_hit"] = preload("res://resources/audio/sfx/melee_knife_hit.wav")
+	_sound_cache["blade_swing"] = preload("res://resources/audio/sfx/melee_blade_swing.wav")
+	_sound_cache["blade_ring"] = preload("res://resources/audio/sfx/melee_blade_ring.wav")
 	_sound_cache["enemy_melee_swing"] = _gen_enemy_melee_swing()
 	_sound_cache["pile_bunker_fire"] = _gen_pile_bunker_fire()
 	_sound_cache["pile_bunker_hit"] = _gen_pile_bunker_hit()
@@ -860,66 +860,6 @@ func _gen_pile_bunker_hit() -> AudioStreamWAV:
 		sample += sin(TAU * 520.0 * t) * 0.32 * clang_env
 		sample += sin(TAU * 1040.0 * t) * 0.16 * clang_env
 		sample += (randf() * 2.0 - 1.0) * 0.2 * attack * exp(-t * 30.0)
-		var val = int(clamp(sample * 32767.0, -32767.0, 32767.0))
-		data[i * 2] = val & 0xFF
-		data[i * 2 + 1] = (val >> 8) & 0xFF
-	var stream = AudioStreamWAV.new()
-	stream.data = data
-	stream.format = AudioStreamWAV.FORMAT_16_BITS
-	stream.mix_rate = sample_rate
-	stream.loop_mode = AudioStreamWAV.LOOP_DISABLED
-	return stream
-
-
-func _gen_fist_swing() -> AudioStreamWAV:
-	return _gen_noise_burst(0.1, 0.35)
-
-
-func _gen_fist_thud() -> AudioStreamWAV:
-	var sample_rate = 22050
-	var duration = 0.18
-	var num_samples = int(duration * sample_rate)
-	var data = PackedByteArray()
-	data.resize(num_samples * 2)
-	for i in range(num_samples):
-		var t = float(i) / sample_rate
-		var envelope = exp(-t * 22.0)
-		var sample = sin(TAU * lerp(90.0, 35.0, t / duration) * t) * 0.6 * envelope
-		sample += (randf() * 2.0 - 1.0) * 0.15 * envelope
-		var val = int(clamp(sample * 32767.0, -32767.0, 32767.0))
-		data[i * 2] = val & 0xFF
-		data[i * 2 + 1] = (val >> 8) & 0xFF
-	var stream = AudioStreamWAV.new()
-	stream.data = data
-	stream.format = AudioStreamWAV.FORMAT_16_BITS
-	stream.mix_rate = sample_rate
-	stream.loop_mode = AudioStreamWAV.LOOP_DISABLED
-	return stream
-
-
-func _gen_knife_swing() -> AudioStreamWAV:
-	return _gen_sine_sweep(2200.0, 800.0, 0.08, 0.25)
-
-
-func _gen_knife_hit() -> AudioStreamWAV:
-	return _gen_sine_sweep(3000.0, 600.0, 0.06, 0.35)
-
-
-func _gen_blade_swing() -> AudioStreamWAV:
-	return _gen_sine_sweep(1800.0, 600.0, 0.12, 0.3)
-
-
-func _gen_blade_ring() -> AudioStreamWAV:
-	var sample_rate = 22050
-	var duration = 0.35
-	var num_samples = int(duration * sample_rate)
-	var data = PackedByteArray()
-	data.resize(num_samples * 2)
-	for i in range(num_samples):
-		var t = float(i) / sample_rate
-		var envelope = exp(-t * 7.0)
-		var sample = sin(TAU * 1750.0 * t) * 0.4 * envelope
-		sample += sin(TAU * 3500.0 * t) * 0.1 * envelope
 		var val = int(clamp(sample * 32767.0, -32767.0, 32767.0))
 		data[i * 2] = val & 0xFF
 		data[i * 2 + 1] = (val >> 8) & 0xFF

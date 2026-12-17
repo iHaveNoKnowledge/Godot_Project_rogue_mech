@@ -4,9 +4,12 @@ The fixture for build_frame_models.check(). It uses every section, required piec
 socket and feature kind the library interprets, each piece built around its own
 joint and far under every triangle budget. It is not a frame design.
 """
-from frame_lib import ANKLE_DROP_C, ELBOW_DROP_C, KNEE_DROP_C, SOLE_DROP_C, WRIST_DROP_C
+from frame_lib import ANKLE_DROP_C, ELBOW_DROP_C, KNEE_DROP_C, LAYOUT, SOLE_DROP_C, WRIST_DROP_C
 
 THICKNESS = 1.0
+SHOULDER_X = LAYOUT["shoulder_x"][0]  # metres; the spans and heights are the layout's (ADR 0008)
+HIP_X = LAYOUT["hip_x"][0]
+HIP_Y = LAYOUT["hip_y"]
 
 
 def _tube(piece, name, top_z, bottom_z, r_top, r_bottom):
@@ -23,7 +26,7 @@ RECIPE = {
     "id": "contract_probe",
     "thickness": THICKNESS,
     "body": {
-        "shoulder_x": 1.25,
+        "shoulder_x": SHOULDER_X,
         "members": [
             # Tub from the waist socket up past the shoulder line, widest at the chest.
             {"piece": "CockpitTub", "name": "probe_tub", "path": [(0.0, 0.0, -0.84), (0.0, 0.0, 0.55)],
@@ -34,7 +37,7 @@ RECIPE = {
         ],
         "features": [
             # Yoke from flank to flank through both shoulder sockets.
-            ("strut", {"piece": "CockpitTub", "name": "probe_yoke", "a": (-1.25, 0.0, 0.42), "b": (1.25, 0.0, 0.42), "r": 0.08}),
+            ("strut", {"piece": "CockpitTub", "name": "probe_yoke", "a": (-SHOULDER_X, 0.0, 0.42), "b": (SHOULDER_X, 0.0, 0.42), "r": 0.08}),
         ],
     },
     "arm": {
@@ -60,10 +63,10 @@ RECIPE = {
         ],
     },
     "leg_unit": {
-        "hip_x": 0.70,
+        "hip_x": HIP_X,
         "members": [
             # Pelvis bar from hip to hip at hip height; a member along X takes its width on Z.
-            {"piece": "leg_pelvis", "name": "probe_pelvis", "path": [(-0.70, 0.0, 3.001), (0.70, 0.0, 3.001)],
+            {"piece": "leg_pelvis", "name": "probe_pelvis", "path": [(-HIP_X, 0.0, HIP_Y), (HIP_X, 0.0, HIP_Y)],
              "stations": [(0.0, 0.16, 0.20), (0.5, 0.24, 0.28), (1.0, 0.16, 0.20)], "exponent": 3.0},
         ],
         "features": [],

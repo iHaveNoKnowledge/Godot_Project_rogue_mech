@@ -58,6 +58,12 @@
 * One narrow judgment per question; state the exact condition literally; thresholds scale with risk (read-only ~0.6, destructive ~0.9).
 * Invoke via `python "C:\Users\hackd\.local\bin\jev" <command>` (bare `jev` does not execute in PowerShell).
 
+## 🎯 Accepted Designs Not Yet Built
+
+Tell the owner about these at the start of a session when they are relevant to the task, and flag any change that conflicts with them:
+
+* **Squad Thinning (ADR 0007):** enemy grunts fight weaker in a crowd (musou) and rise to normal behaviour as they thin out (action game). Read [`docs/adr/0007-squad-thinning-two-flavour-combat.md`](docs/adr/0007-squad-thinning-two-flavour-combat.md) before touching enemy AI in `scripts/mecha/ai/`.
+
 ## Agent skills
 
 ### Issue tracker

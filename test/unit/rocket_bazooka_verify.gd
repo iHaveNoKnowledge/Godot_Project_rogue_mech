@@ -96,15 +96,16 @@ func _ready() -> void:
 	add_child(holder)
 	EffectFactory.spawn_smoke_cloud(get_tree(), Vector3.ZERO, 4, 0.3, 0.6, 1.0, holder)
 	await get_tree().process_frame
-	var puffs := holder.get_children()
-	_check(puffs.size() >= 4, "smoke cloud spawns the requested puffs (%d)" % puffs.size())
+	# One particle node draws every puff
+	var puffs := holder.get_child(0) as GPUParticles3D if holder.get_child_count() > 0 else null
+	_check(puffs != null and puffs.amount >= 4, "smoke cloud spawns the requested puffs")
 	var ok_mat := false
-	if not puffs.is_empty() and puffs[0] is MeshInstance3D:
-		var mat := (puffs[0] as MeshInstance3D).material_override as StandardMaterial3D
-		if mat != null:
-			var c := mat.albedo_color
-			ok_mat = mat.billboard_mode == BaseMaterial3D.BILLBOARD_ENABLED and mat.albedo_texture != null \
-				and (c.r + c.g + c.b) / 3.0 > 0.35
+	if puffs != null and puffs.draw_pass_1 != null:
+		var mat := puffs.draw_pass_1.surface_get_material(0) as ShaderMaterial
+		var c := (puffs.process_material as ParticleProcessMaterial).color
+		# The smoke_puff shader turns every sprite to the camera
+		ok_mat = mat != null and mat.shader == SmokeFX.SHADER \
+			and mat.get_shader_parameter("flipbook") != null and (c.r + c.g + c.b) / 3.0 > 0.35
 	_check(ok_mat, "smoke puffs are billboarded, textured, and light grey (not black)")
 	holder.queue_free()
 

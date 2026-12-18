@@ -52,11 +52,11 @@ func _create_ui() -> void:
 	root_control.add_child(panel)
 
 	var style = StyleBoxFlat.new()
-	style.bg_color = Color(0.08, 0.10, 0.16, 0.96)
-	style.corner_radius_top_left = 4
-	style.corner_radius_top_right = 4
-	style.corner_radius_bottom_left = 4
-	style.corner_radius_bottom_right = 4
+	style.bg_color = Color(MonoTacticalStyle.SURFACE, 0.96)
+	style.corner_radius_top_left = 0
+	style.corner_radius_top_right = 0
+	style.corner_radius_bottom_left = 0
+	style.corner_radius_bottom_right = 0
 	style.content_margin_left = 20
 	style.content_margin_right = 20
 	style.content_margin_top = 16
@@ -65,7 +65,7 @@ func _create_ui() -> void:
 	style.border_width_right = 1
 	style.border_width_top = 1
 	style.border_width_bottom = 1
-	style.border_color = Color(0.3, 0.5, 0.7, 0.5)
+	style.border_color = Color(MonoTacticalStyle.HAIRLINE_STRONG, 0.5)
 	panel.add_theme_stylebox_override("panel", style)
 
 	var vbox = VBoxContainer.new()
@@ -76,7 +76,7 @@ func _create_ui() -> void:
 	title_label.text = "RESEARCH LAB & TECHNOLOGY ARCHIVE"
 	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_label.add_theme_font_size_override("font_size", 20)
-	title_label.add_theme_color_override("font_color", Color(0.4, 0.8, 1.0))
+	title_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	vbox.add_child(title_label)
 
 	# --- Tab Bar ---
@@ -110,7 +110,7 @@ func _create_ui() -> void:
 	info_label.text = ""
 	info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info_label.add_theme_font_size_override("font_size", 12)
-	info_label.add_theme_color_override("font_color", Color(0.7, 0.75, 0.8))
+	info_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 	blueprints_view.add_child(info_label)
 
 	var active_label = Label.new()
@@ -144,7 +144,7 @@ func _create_ui() -> void:
 	tech_info_label.text = ""
 	tech_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tech_info_label.add_theme_font_size_override("font_size", 12)
-	tech_info_label.add_theme_color_override("font_color", Color(0.7, 0.8, 0.9))
+	tech_info_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	tech_discovery_view.add_child(tech_info_label)
 
 	var tech_scroll = ScrollContainer.new()
@@ -168,7 +168,7 @@ func _create_ui() -> void:
 	status_label.text = ""
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status_label.add_theme_font_size_override("font_size", 11)
-	status_label.add_theme_color_override("font_color", Color(0.8, 0.85, 0.9))
+	status_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	vbox.add_child(status_label)
 
 	_update_tab_buttons()
@@ -187,8 +187,8 @@ func _update_tab_buttons() -> void:
 	blueprints_view.visible = is_bp
 	tech_discovery_view.visible = not is_bp
 
-	tab_blueprints_btn.add_theme_color_override("font_color", Color(0.4, 0.9, 1.0) if is_bp else Color(0.6, 0.65, 0.7))
-	tab_tech_btn.add_theme_color_override("font_color", Color(0.4, 0.9, 1.0) if not is_bp else Color(0.6, 0.65, 0.7))
+	tab_blueprints_btn.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN if is_bp else MonoTacticalStyle.TEXT_MUTED)
+	tab_tech_btn.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN if not is_bp else MonoTacticalStyle.TEXT_MUTED)
 
 
 func _on_tile_entered(pos: Vector2i, _data: Node) -> void:
@@ -248,7 +248,7 @@ func _refresh_blueprints_tab() -> void:
 		var empty_lbl := Label.new()
 		empty_lbl.text = "No active manufacturing research."
 		empty_lbl.add_theme_font_size_override("font_size", 11)
-		empty_lbl.add_theme_color_override("font_color", Color(0.5, 0.5, 0.5))
+		empty_lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 		active_container.add_child(empty_lbl)
 
 	# --- Available projects ---
@@ -285,7 +285,7 @@ func _refresh_blueprints_tab() -> void:
 		var done_lbl := Label.new()
 		done_lbl.text = "All blueprint projects completed or in progress."
 		done_lbl.add_theme_font_size_override("font_size", 11)
-		done_lbl.add_theme_color_override("font_color", Color(0.5, 0.5, 0.5))
+		done_lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 		projects_container.add_child(done_lbl)
 
 	status_label.text = "Data Cores: %d | Credits: %d" % [GlobalData.currency.data_cores, GlobalData.currency.credits]
@@ -322,7 +322,7 @@ func _refresh_tech_discovery_tab() -> void:
 
 		var card := PanelContainer.new()
 		var card_style := StyleBoxFlat.new()
-		card_style.bg_color = Color(0.11, 0.13, 0.20, 0.9)
+		card_style.bg_color = Color(MonoTacticalStyle.SURFACE_RAISED, 0.9)
 		card_style.border_width_left = 2
 		card_style.border_width_top = 1
 		card_style.border_width_right = 1
@@ -331,20 +331,20 @@ func _refresh_tech_discovery_tab() -> void:
 		card_style.content_margin_right = 12
 		card_style.content_margin_top = 8
 		card_style.content_margin_bottom = 8
-		card_style.corner_radius_top_left = 3
-		card_style.corner_radius_top_right = 3
-		card_style.corner_radius_bottom_left = 3
-		card_style.corner_radius_bottom_right = 3
+		card_style.corner_radius_top_left = 0
+		card_style.corner_radius_top_right = 0
+		card_style.corner_radius_bottom_left = 0
+		card_style.corner_radius_bottom_right = 0
 
 		# State color coding
 		var state_col := Color(0.5, 0.5, 0.5)
 		match state:
 			TechSys.DiscoveryState.UNKNOWN:
 				state_col = Color(0.45, 0.45, 0.5)
-				card_style.border_color = Color(0.25, 0.25, 0.3)
+				card_style.border_color = MonoTacticalStyle.HAIRLINE
 			TechSys.DiscoveryState.ENCOUNTERED:
 				state_col = Color(0.4, 0.75, 0.9)
-				card_style.border_color = Color(0.3, 0.55, 0.75)
+				card_style.border_color = MonoTacticalStyle.HAIRLINE_STRONG
 			TechSys.DiscoveryState.SALVAGED:
 				state_col = Color(1.0, 0.65, 0.25)
 				card_style.border_color = Color(0.85, 0.55, 0.2)
@@ -372,14 +372,14 @@ func _refresh_tech_discovery_tab() -> void:
 		var name_lbl := Label.new()
 		name_lbl.text = display_name
 		name_lbl.add_theme_font_size_override("font_size", 13)
-		name_lbl.add_theme_color_override("font_color", Color.WHITE if not is_unknown else Color(0.65, 0.65, 0.7))
+		name_lbl.add_theme_color_override("font_color", Color.WHITE if not is_unknown else MonoTacticalStyle.TEXT_MUTED)
 		name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		top_row.add_child(name_lbl)
 
 		var meta_lbl := Label.new()
 		meta_lbl.text = "Gen %d  |  %s" % [gen, fam]
 		meta_lbl.add_theme_font_size_override("font_size", 11)
-		meta_lbl.add_theme_color_override("font_color", Color(0.7, 0.75, 0.85))
+		meta_lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 		top_row.add_child(meta_lbl)
 
 		var badge := Label.new()
@@ -393,7 +393,7 @@ func _refresh_tech_discovery_tab() -> void:
 		desc_lbl.text = desc
 		desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		desc_lbl.add_theme_font_size_override("font_size", 10)
-		desc_lbl.add_theme_color_override("font_color", Color(0.65, 0.7, 0.75))
+		desc_lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 		c_vbox.add_child(desc_lbl)
 
 		# Bottom Row: Metric & Action Guidance / Buttons
@@ -417,7 +417,7 @@ func _refresh_tech_discovery_tab() -> void:
 					action_msg = "Evidence: %.0f / %.0f (Ready to Identify)" % [cur_ev, req_ev]
 					var id_btn := Button.new()
 					id_btn.text = "[ IDENTIFY ]"
-					id_btn.add_theme_color_override("font_color", Color(1.0, 0.9, 0.3))
+					id_btn.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 					id_btn.pressed.connect(_on_identify_tech.bind(tid))
 					bot_row.add_child(id_btn)
 				else:
@@ -437,7 +437,7 @@ func _refresh_tech_discovery_tab() -> void:
 					if TechSys.can_start_research(tid):
 						var start_btn := Button.new()
 						start_btn.text = "[ START RESEARCH ]"
-						start_btn.add_theme_color_override("font_color", Color(0.4, 0.9, 1.0))
+						start_btn.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 						start_btn.pressed.connect(_on_start_tech_research.bind(tid))
 						bot_row.add_child(start_btn)
 					elif TechSys.can_complete_research(tid):
@@ -461,7 +461,7 @@ func _refresh_tech_discovery_tab() -> void:
 		var act_lbl := Label.new()
 		act_lbl.text = action_msg
 		act_lbl.add_theme_font_size_override("font_size", 10)
-		act_lbl.add_theme_color_override("font_color", Color(0.8, 0.85, 0.9))
+		act_lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 		act_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		bot_row.add_child(act_lbl)
 		bot_row.move_child(act_lbl, 0)

@@ -79,7 +79,7 @@ func build_garage() -> void:
 	var hangar_world_env := WorldEnvironment.new()
 	var h_env := Environment.new()
 	h_env.background_mode = Environment.BG_COLOR
-	h_env.background_color = Color(0.12, 0.14, 0.18)
+	h_env.background_color = MonoTacticalStyle.SURFACE_RAISED
 	h_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	h_env.ambient_light_color = Color(0.60, 0.68, 0.80)
 	h_env.ambient_light_energy = 1.70
@@ -593,9 +593,9 @@ func apply_tab_blink(on: bool) -> void:
 	style.corner_radius_bottom_right = 0
 	for state in ["normal", "hover", "pressed", "focus"]:
 		btn.add_theme_stylebox_override(state, style)
-	btn.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
-	btn.add_theme_color_override("font_hover_color", Color(1.0, 1.0, 1.0, 1.0))
-	btn.add_theme_color_override("font_pressed_color", Color(1.0, 1.0, 1.0, 1.0))
+	btn.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
+	btn.add_theme_color_override("font_hover_color", MonoTacticalStyle.TEXT_MAIN)
+	btn.add_theme_color_override("font_pressed_color", MonoTacticalStyle.TEXT_MAIN)
 
 
 func update_camera_focus(slot: String) -> void:

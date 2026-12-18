@@ -86,16 +86,16 @@ func build_window() -> void:
 	modal.offset_bottom = -40
 
 	var style = StyleBoxFlat.new()
-	style.bg_color = Color(0.08, 0.09, 0.11, 0.94)
+	style.bg_color = Color(MonoTacticalStyle.SURFACE, 0.94)
 	style.border_width_left = 1
 	style.border_width_top = 1
 	style.border_width_right = 1
 	style.border_width_bottom = 1
 	style.border_color = controller._highlight_color
-	style.corner_radius_top_left = 4
-	style.corner_radius_top_right = 4
-	style.corner_radius_bottom_left = 4
-	style.corner_radius_bottom_right = 4
+	style.corner_radius_top_left = 0
+	style.corner_radius_top_right = 0
+	style.corner_radius_bottom_left = 0
+	style.corner_radius_bottom_right = 0
 	modal.add_theme_stylebox_override("panel", style)
 
 	var vbox = VBoxContainer.new()
@@ -128,7 +128,8 @@ func build_window() -> void:
 	# customize page into the catalog).
 	var chassis_title = Label.new()
 	chassis_title.text = "=== CHASSIS (MODEL) ==="
-	chassis_title.add_theme_color_override("font_color", Color(0.4, 0.85, 1.0))
+	chassis_title.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
+	chassis_title.add_theme_font_override("font", MonoTacticalStyle.display_font_medium())
 	chassis_title.add_theme_font_size_override("font_size", 13)
 	rows.add_child(chassis_title)
 
@@ -168,7 +169,8 @@ func build_window() -> void:
 			continue
 		var sec_title = Label.new()
 		sec_title.text = "=== %s ===" % slot.to_upper()
-		sec_title.add_theme_color_override("font_color", Color(0.4, 0.85, 1.0))
+		sec_title.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
+		sec_title.add_theme_font_override("font", MonoTacticalStyle.display_font_medium())
 		sec_title.add_theme_font_size_override("font_size", 13)
 		rows.add_child(sec_title)
 
@@ -217,7 +219,7 @@ func build_window() -> void:
 
 	var wsec = Label.new()
 	wsec.text = "=== WEAPON STASH (OWNED) ==="
-	wsec.add_theme_color_override("font_color", Color(0.4, 0.85, 1.0))
+	wsec.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	wsec.add_theme_font_size_override("font_size", 13)
 	rows.add_child(wsec)
 

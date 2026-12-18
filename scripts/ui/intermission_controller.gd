@@ -67,7 +67,7 @@ func _create_ui() -> void:
 	root_control.add_child(menu_panel)
 
 	var menu_style = StyleBoxFlat.new()
-	menu_style.bg_color = Color(0.1, 0.1, 0.15, 0.9)
+	menu_style.bg_color = Color(MonoTacticalStyle.SURFACE, 0.9)
 	menu_style.corner_radius_top_left = 0
 	menu_style.corner_radius_top_right = 0
 	menu_style.corner_radius_bottom_left = 0
@@ -125,7 +125,7 @@ func _create_ui() -> void:
 	root_control.add_child(info_panel)
 
 	var info_style = StyleBoxFlat.new()
-	info_style.bg_color = Color(0.1, 0.1, 0.15, 0.9)
+	info_style.bg_color = Color(MonoTacticalStyle.SURFACE, 0.9)
 	info_style.corner_radius_top_left = 0
 	info_style.corner_radius_top_right = 0
 	info_style.corner_radius_bottom_left = 0
@@ -168,7 +168,7 @@ func _create_ui() -> void:
 	root_control.add_child(status_panel)
 
 	var status_style = StyleBoxFlat.new()
-	status_style.bg_color = Color(0.06, 0.09, 0.16, 0.94)
+	status_style.bg_color = Color(MonoTacticalStyle.SURFACE, 0.94)
 	status_style.corner_radius_top_left = 0
 	status_style.corner_radius_top_right = 0
 	status_style.corner_radius_bottom_left = 0
@@ -181,14 +181,14 @@ func _create_ui() -> void:
 	status_style.border_width_right = 1
 	status_style.border_width_top = 1
 	status_style.border_width_bottom = 1
-	status_style.border_color = Color(0.22, 0.22, 0.22, 1.0)
+	status_style.border_color = MonoTacticalStyle.HAIRLINE
 	status_panel.add_theme_stylebox_override("panel", status_style)
 
 	status_label = Label.new()
 	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status_label.text = _get_status_text()
 	status_label.add_theme_font_size_override("font_size", 12)
-	status_label.add_theme_color_override("font_color", Color(0.85, 0.92, 1.0))
+	status_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	status_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	status_panel.add_child(status_label)
 
@@ -770,9 +770,9 @@ func _rebuild_status_bars() -> void:
 		header.text = "%s: %s%s" % [slot.replace("_", " ").capitalize(), part_name, dur_text]
 		header.add_theme_font_size_override("font_size", 12)
 		if a_dmg >= 0.40 or f_dmg >= 0.40 or dur_ratio < 0.70:
-			header.add_theme_color_override("font_color", Color(1.0, 0.85, 0.35))
+			header.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 		else:
-			header.add_theme_color_override("font_color", Color(0.85, 0.85, 0.85))
+			header.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 		cell.add_child(header)
 
 		cell.add_child(_make_status_bar("Armor", armor_cur, armor_max, Color(0.77, 0.76, 0.75), Color(0.6, 0.6, 0.6)))
@@ -790,7 +790,7 @@ func _make_status_bar(label_text: String, current: float, max_value: float, fill
 	name.text = label_text
 	name.custom_minimum_size = Vector2(44, 0)
 	name.add_theme_font_size_override("font_size", 9)
-	name.add_theme_color_override("font_color", Color(0.7, 0.7, 0.7))
+	name.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 	row.add_child(name)
 
 	var bar := Control.new()

@@ -32,12 +32,12 @@ func setup_target(enemy: Node3D) -> void:
 func _create_ui() -> void:
 	panel = PanelContainer.new()
 	var style = StyleBoxFlat.new()
-	style.bg_color = Color(0.09, 0.09, 0.09, 0.96)
+	style.bg_color = Color(MonoTacticalStyle.SURFACE, 0.96)
 	style.border_width_left = 1
 	style.border_width_top = 1
 	style.border_width_right = 1
 	style.border_width_bottom = 1
-	style.border_color = Color(0.22, 0.22, 0.22, 1.0)
+	style.border_color = MonoTacticalStyle.HAIRLINE
 	style.corner_radius_top_left = 0
 	style.corner_radius_top_right = 0
 	style.corner_radius_bottom_left = 0

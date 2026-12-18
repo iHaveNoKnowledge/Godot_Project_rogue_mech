@@ -23,7 +23,7 @@ func build(root: Control) -> void:
 	header.mouse_filter = Control.MOUSE_FILTER_PASS
 
 	var style_hdr = StyleBoxFlat.new()
-	style_hdr.bg_color = Color(0.09, 0.09, 0.09, 0.96)
+	style_hdr.bg_color = Color(MonoTacticalStyle.SURFACE, 0.96)
 	header.add_theme_stylebox_override("panel", style_hdr)
 
 	var header_vbox = VBoxContainer.new()
@@ -37,14 +37,14 @@ func build(root: Control) -> void:
 	var title_lbl = Label.new()
 	title_lbl.text = " 🛠️ 3D MECHA GARAGE "
 	title_lbl.add_theme_font_size_override("font_size", 16)
-	title_lbl.add_theme_color_override("font_color", Color(1.0, 0.8, 0.2))
+	title_lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	hdr_box.add_child(title_lbl)
 
 	var selection_label = Label.new()
 	selection_label.name = "SelectionLabel"
 	selection_label.text = "EDITING: CHASSIS"
 	selection_label.add_theme_font_size_override("font_size", 14)
-	selection_label.add_theme_color_override("font_color", Color(0.25, 0.9, 1.0))
+	selection_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	hdr_box.add_child(selection_label)
 
 	# Mech-slot switcher (badge + prev/next) lives in the roster panel.
@@ -82,16 +82,16 @@ func build(root: Control) -> void:
 	# Currency Badge (Credits & Scrap)
 	var cur_panel := PanelContainer.new()
 	var cur_style := StyleBoxFlat.new()
-	cur_style.bg_color = Color(0.12, 0.13, 0.16, 0.95)
+	cur_style.bg_color = Color(MonoTacticalStyle.SURFACE_RAISED, 0.95)
 	cur_style.border_width_left = 1
 	cur_style.border_width_top = 1
 	cur_style.border_width_right = 1
 	cur_style.border_width_bottom = 1
-	cur_style.border_color = Color(0.35, 0.45, 0.55, 0.8)
-	cur_style.corner_radius_top_left = 3
-	cur_style.corner_radius_top_right = 3
-	cur_style.corner_radius_bottom_left = 3
-	cur_style.corner_radius_bottom_right = 3
+	cur_style.border_color = Color(MonoTacticalStyle.HAIRLINE_STRONG, 0.8)
+	cur_style.corner_radius_top_left = 0
+	cur_style.corner_radius_top_right = 0
+	cur_style.corner_radius_bottom_left = 0
+	cur_style.corner_radius_bottom_right = 0
 	cur_style.content_margin_left = 12
 	cur_style.content_margin_right = 12
 	cur_style.content_margin_top = 4
@@ -131,16 +131,16 @@ func build(root: Control) -> void:
 	var overview_panel := PanelContainer.new()
 	overview_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var ov_style := StyleBoxFlat.new()
-	ov_style.bg_color = Color(0.06, 0.07, 0.09, 0.9)
+	ov_style.bg_color = Color(MonoTacticalStyle.SURFACE, 0.9)
 	ov_style.border_width_left = 1
 	ov_style.border_width_top = 1
 	ov_style.border_width_right = 1
 	ov_style.border_width_bottom = 1
-	ov_style.border_color = Color(0.25, 0.35, 0.45, 0.6)
-	ov_style.corner_radius_top_left = 2
-	ov_style.corner_radius_top_right = 2
-	ov_style.corner_radius_bottom_left = 2
-	ov_style.corner_radius_bottom_right = 2
+	ov_style.border_color = Color(MonoTacticalStyle.HAIRLINE_STRONG, 0.6)
+	ov_style.corner_radius_top_left = 0
+	ov_style.corner_radius_top_right = 0
+	ov_style.corner_radius_bottom_left = 0
+	ov_style.corner_radius_bottom_right = 0
 	ov_style.content_margin_left = 10
 	ov_style.content_margin_right = 10
 	ov_style.content_margin_top = 3
@@ -180,7 +180,7 @@ func build(root: Control) -> void:
 	var wt_lbl := Label.new()
 	wt_lbl.text = "WEIGHT: 0/0kg"
 	wt_lbl.add_theme_font_size_override("font_size", 11)
-	wt_lbl.add_theme_color_override("font_color", Color(0.7, 0.8, 0.9))
+	wt_lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	controller.weight_label = wt_lbl
 	wt_box.add_child(wt_lbl)
 
@@ -195,10 +195,10 @@ var mode_buttons: Dictionary = {}
 
 func _build_mode_buttons() -> void:
 	var mode_items = [
-		{"id": "armor", "label": "🛡️ OUTER ARMOR", "color": Color(0.25, 0.90, 1.0), "bg": Color(0.12, 0.22, 0.35, 0.95)},
-		{"id": "frame", "label": "⚙️ INNER FRAME", "color": Color(0.25, 0.95, 0.60), "bg": Color(0.10, 0.25, 0.18, 0.95)},
-		{"id": "attachment", "label": "🔩 FRAME PROPERTIES & MODS", "color": Color(1.0, 0.85, 0.30), "bg": Color(0.28, 0.22, 0.08, 0.95)},
-		{"id": "upgrade", "label": "⚡ REACTOR UPGRADE", "color": Color(0.85, 0.45, 1.0), "bg": Color(0.24, 0.10, 0.30, 0.95)}
+		{"id": "armor", "label": "OUTER ARMOR", "color": Color(0.25, 0.90, 1.0), "bg": Color(0.12, 0.22, 0.35, 0.95)},
+		{"id": "frame", "label": "INNER FRAME", "color": Color(0.25, 0.95, 0.60), "bg": Color(0.10, 0.25, 0.18, 0.95)},
+		{"id": "attachment", "label": "FRAME PROPS & MODS", "color": Color(1.0, 0.85, 0.30), "bg": Color(0.28, 0.22, 0.08, 0.95)},
+		{"id": "upgrade", "label": "REACTOR UPGRADE", "color": Color(0.85, 0.45, 1.0), "bg": Color(0.24, 0.10, 0.30, 0.95)}
 	]
 
 	mode_buttons = {}
@@ -225,42 +225,10 @@ func update_mode_highlights(active_mode: String) -> void:
 	if target_buttons.is_empty():
 		return
 
-	var mode_configs = {
-		"armor": {"border": Color(0.25, 0.90, 1.0), "bg": Color(0.12, 0.22, 0.35, 0.95)},
-		"frame": {"border": Color(0.25, 0.95, 0.60), "bg": Color(0.10, 0.25, 0.18, 0.95)},
-		"attachment": {"border": Color(1.0, 0.85, 0.30), "bg": Color(0.28, 0.22, 0.08, 0.95)},
-		"upgrade": {"border": Color(0.85, 0.45, 1.0), "bg": Color(0.24, 0.10, 0.30, 0.95)}
-	}
-
+	# Mono Tactical v2: the active mode is the inverted (white) tab.
 	for m_id: String in target_buttons:
 		var btn: Button = target_buttons[m_id]
-		var is_active: bool = (m_id == active_mode)
-		var style := StyleBoxFlat.new()
-		style.corner_radius_top_left = 3
-		style.corner_radius_top_right = 3
-		style.corner_radius_bottom_left = 3
-		style.corner_radius_bottom_right = 3
-
-		if is_active:
-			var cfg = mode_configs.get(m_id, {"border": Color(0.4, 0.8, 1.0), "bg": Color(0.15, 0.2, 0.3)})
-			style.bg_color = cfg["bg"]
-			style.border_width_left = 2
-			style.border_width_right = 2
-			style.border_width_top = 2
-			style.border_width_bottom = 2
-			style.border_color = cfg["border"]
-			btn.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0))
-		else:
-			style.bg_color = Color(0.14, 0.15, 0.18, 0.9)
-			style.border_width_left = 1
-			style.border_width_right = 1
-			style.border_width_top = 1
-			style.border_width_bottom = 1
-			style.border_color = Color(0.3, 0.35, 0.42, 0.6)
-			btn.add_theme_color_override("font_color", Color(0.72, 0.76, 0.82))
-
-		for st in ["normal", "hover", "pressed", "focus", "disabled"]:
-			btn.add_theme_stylebox_override(st, style)
+		MonoTacticalStyle.style_tab(btn, m_id == active_mode)
 
 
 func update_header() -> void:
@@ -301,7 +269,7 @@ func update_slot_indicators() -> void:
 			btn.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
 		elif max_dmg > 0.05:
 			btn.text = "🟢 %s" % base_text
-			btn.add_theme_color_override("font_color", Color(0.7, 0.95, 0.7))
+			btn.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 		else:
 			btn.text = base_text
 			btn.remove_theme_color_override("font_color")

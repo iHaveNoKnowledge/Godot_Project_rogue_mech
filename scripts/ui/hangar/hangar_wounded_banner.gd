@@ -53,7 +53,7 @@ func build(root: Control) -> void:
 	var label = Label.new()
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.8))
+	label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	label.add_theme_font_size_override("font_size", 12)
 	panel.add_child(label)
 

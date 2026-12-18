@@ -36,7 +36,7 @@ func build(root: Control) -> void:
 	root.add_child(panel)
 
 	var style = StyleBoxFlat.new()
-	style.bg_color = Color(0.09, 0.09, 0.09, 0.96)
+	style.bg_color = Color(MonoTacticalStyle.SURFACE, 0.96)
 	style.corner_radius_top_left = 0
 	style.corner_radius_bottom_left = 0
 	style.content_margin_left = 14
@@ -52,7 +52,7 @@ func build(root: Control) -> void:
 	var title = Label.new()
 	title.text = "SORTIE (เลือกคนลงสนาม)"
 	title.add_theme_font_size_override("font_size", 16)
-	title.add_theme_color_override("font_color", Color(1.0, 0.8, 0.2))
+	title.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	box.add_child(title)
 
 	var desc = Label.new()

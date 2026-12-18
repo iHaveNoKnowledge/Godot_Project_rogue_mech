@@ -219,10 +219,10 @@ func _update_eject_hud(is_eject: bool) -> void:
 								_pilot_ammo_label.add_theme_color_override("font_color", Color(1.0, 0.75, 0.2))
 							else:
 								_pilot_ammo_label.text = "AMMO: [ %d / %d ]  (Res: %d) [R]" % [cur_mag, max_mag, reserve_cnt]
-								_pilot_ammo_label.add_theme_color_override("font_color", Color(0.3, 0.95, 1.0) if cur_mag > 0 else Color(1.0, 0.3, 0.25))
+								_pilot_ammo_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN if cur_mag > 0 else Color(1.0, 0.3, 0.25))
 						else:
 							_pilot_ammo_label.text = "AMMO: ∞ (Melee)"
-							_pilot_ammo_label.add_theme_color_override("font_color", Color(0.8, 0.9, 1.0))
+							_pilot_ammo_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 
 					if _pilot_reload_bar:
 						_pilot_reload_bar.visible = is_rel
@@ -242,16 +242,16 @@ func _create_pilot_hud_panel() -> void:
 	_pilot_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.06, 0.08, 0.12, 0.92)
+	style.bg_color = Color(MonoTacticalStyle.SURFACE, 0.92)
 	style.border_width_left = 2
 	style.border_width_top = 2
 	style.border_width_right = 2
 	style.border_width_bottom = 2
-	style.border_color = Color(0.3, 0.8, 1.0, 0.8)
-	style.corner_radius_top_left = 4
-	style.corner_radius_top_right = 4
-	style.corner_radius_bottom_left = 4
-	style.corner_radius_bottom_right = 4
+	style.border_color = Color(MonoTacticalStyle.HAIRLINE_STRONG, 0.8)
+	style.corner_radius_top_left = 0
+	style.corner_radius_top_right = 0
+	style.corner_radius_bottom_left = 0
+	style.corner_radius_bottom_right = 0
 	style.content_margin_left = 14
 	style.content_margin_right = 14
 	style.content_margin_top = 8
@@ -268,14 +268,14 @@ func _create_pilot_hud_panel() -> void:
 	title.text = "🧑‍✈️ PILOT ON FOOT [TPS STANCE]"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 11)
-	title.add_theme_color_override("font_color", Color(0.4, 0.9, 1.0))
+	title.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	vbox.add_child(title)
 
 	# Health Bar
 	_pilot_hp_label = Label.new()
 	_pilot_hp_label.text = "PILOT HEALTH: 100 / 100"
 	_pilot_hp_label.add_theme_font_size_override("font_size", 10)
-	_pilot_hp_label.add_theme_color_override("font_color", Color(0.9, 0.95, 0.8))
+	_pilot_hp_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	vbox.add_child(_pilot_hp_label)
 
 	_pilot_hp_bar = ProgressBar.new()
@@ -287,7 +287,7 @@ func _create_pilot_hud_panel() -> void:
 	_pilot_hp_fill.bg_color = Color(0.2, 0.8, 0.3)
 	_pilot_hp_bar.add_theme_stylebox_override("fill", _pilot_hp_fill)
 	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color(0.1, 0.12, 0.18, 0.9)
+	bg.bg_color = Color(MonoTacticalStyle.SURFACE_RAISED, 0.9)
 	_pilot_hp_bar.add_theme_stylebox_override("background", bg)
 	vbox.add_child(_pilot_hp_bar)
 
@@ -295,7 +295,7 @@ func _create_pilot_hud_panel() -> void:
 	_pilot_stamina_label = Label.new()
 	_pilot_stamina_label.text = "STAMINA: 100%"
 	_pilot_stamina_label.add_theme_font_size_override("font_size", 9)
-	_pilot_stamina_label.add_theme_color_override("font_color", Color(0.45, 0.85, 1.0))
+	_pilot_stamina_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	vbox.add_child(_pilot_stamina_label)
 
 	_pilot_stamina_bar = ProgressBar.new()
@@ -307,7 +307,7 @@ func _create_pilot_hud_panel() -> void:
 	_pilot_stamina_fill.bg_color = Color(0.2, 0.75, 1.0)
 	_pilot_stamina_bar.add_theme_stylebox_override("fill", _pilot_stamina_fill)
 	var s_bg := StyleBoxFlat.new()
-	s_bg.bg_color = Color(0.1, 0.12, 0.18, 0.9)
+	s_bg.bg_color = Color(MonoTacticalStyle.SURFACE_RAISED, 0.9)
 	_pilot_stamina_bar.add_theme_stylebox_override("background", s_bg)
 	vbox.add_child(_pilot_stamina_bar)
 
@@ -315,14 +315,14 @@ func _create_pilot_hud_panel() -> void:
 	_pilot_weapon_label = Label.new()
 	_pilot_weapon_label.text = "WEAPON: Sidearm Submachine Gun"
 	_pilot_weapon_label.add_theme_font_size_override("font_size", 10)
-	_pilot_weapon_label.add_theme_color_override("font_color", Color(0.85, 0.9, 1.0))
+	_pilot_weapon_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	vbox.add_child(_pilot_weapon_label)
 
 	# Ammo info & Reload indicator
 	_pilot_ammo_label = Label.new()
 	_pilot_ammo_label.text = "AMMO: [ 30 / 30 ]  (Res: 120) [R]"
 	_pilot_ammo_label.add_theme_font_size_override("font_size", 10)
-	_pilot_ammo_label.add_theme_color_override("font_color", Color(0.3, 0.95, 1.0))
+	_pilot_ammo_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	vbox.add_child(_pilot_ammo_label)
 
 	_pilot_reload_bar = ProgressBar.new()
@@ -363,7 +363,7 @@ func _create_energy_row() -> void:
 	energy_label = Label.new()
 	energy_label.text = "ENERGY:"
 	energy_label.add_theme_font_size_override("font_size", 9)
-	energy_label.add_theme_color_override("font_color", Color(0.45, 0.85, 1.0))
+	energy_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	row.add_child(energy_label)
 
 	energy_bar = ProgressBar.new()
@@ -379,7 +379,7 @@ func _create_energy_row() -> void:
 	_energy_fill.corner_radius_bottom_right = 0
 	energy_bar.add_theme_stylebox_override("fill", _energy_fill)
 	_energy_bg = StyleBoxFlat.new()
-	_energy_bg.bg_color = Color(0.1, 0.12, 0.18, 0.9)
+	_energy_bg.bg_color = Color(MonoTacticalStyle.SURFACE_RAISED, 0.9)
 	_energy_bg.corner_radius_top_left = 0
 	_energy_bg.corner_radius_top_right = 0
 	_energy_bg.corner_radius_bottom_left = 0
@@ -524,7 +524,7 @@ func _create_drop_tank_row() -> void:
 	_dt_hp_fill.bg_color = Color(0.85, 0.55, 0.1)
 	_dt_hp_bar.add_theme_stylebox_override("fill", _dt_hp_fill)
 	var dt_bg := StyleBoxFlat.new()
-	dt_bg.bg_color = Color(0.1, 0.12, 0.18, 0.9)
+	dt_bg.bg_color = Color(MonoTacticalStyle.SURFACE_RAISED, 0.9)
 	_dt_hp_bar.add_theme_stylebox_override("background", dt_bg)
 	_dt_container.add_child(_dt_hp_bar)
 
@@ -652,13 +652,13 @@ func _create_combat_mode_widget() -> void:
 	_mode_label = Label.new()
 	_mode_label.text = "MODE: BALANCED"
 	_mode_label.add_theme_font_size_override("font_size", 10)
-	_mode_label.add_theme_color_override("font_color", Color(0.4, 0.8, 1.0))
+	_mode_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	row.add_child(_mode_label)
 
 	_guard_badge = Label.new()
 	_guard_badge.text = "[Q] GUARD"
 	_guard_badge.add_theme_font_size_override("font_size", 10)
-	_guard_badge.add_theme_color_override("font_color", Color(0.6, 0.7, 0.8))
+	_guard_badge.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 	row.add_child(_guard_badge)
 
 	_pile_badge = Label.new()
@@ -676,7 +676,7 @@ func _on_combat_mode_toggled(mode: String) -> void:
 			_mode_label.add_theme_color_override("font_color", Color(1.0, 0.35, 0.2))
 		else:
 			_mode_label.text = "MODE: BALANCED"
-			_mode_label.add_theme_color_override("font_color", Color(0.4, 0.8, 1.0))
+			_mode_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 
 	if _mode_vignette != null:
 		if _mode_vignette_tween and _mode_vignette_tween.is_valid():
@@ -691,10 +691,10 @@ func _on_guard_state_changed(is_guarding: bool) -> void:
 		return
 	if is_guarding:
 		_guard_badge.text = "[Q] GUARDING"
-		_guard_badge.add_theme_color_override("font_color", Color(0.2, 0.9, 1.0))
+		_guard_badge.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	else:
 		_guard_badge.text = "[Q] GUARD"
-		_guard_badge.add_theme_color_override("font_color", Color(0.6, 0.7, 0.8))
+		_guard_badge.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 
 
 func _on_deflect_triggered(_pos: Vector3, is_perfect: bool) -> void:
@@ -709,7 +709,7 @@ func _on_deflect_triggered(_pos: Vector3, is_perfect: bool) -> void:
 		var b = instance_from_id(badge_id) if badge_id != 0 else null
 		if is_instance_valid(b):
 			b.text = "[Q] GUARD"
-			b.add_theme_color_override("font_color", Color(0.6, 0.7, 0.8))
+			b.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 	)
 
 
@@ -722,7 +722,7 @@ func _on_pile_bunker_fired(is_loaded_blast: bool, _target_pos: Vector3) -> void:
 		_pile_badge.add_theme_color_override("font_color", Color(1.0, 0.2, 0.0))
 	else:
 		_pile_badge.text = "PILE: COMBO [HAMMER]"
-		_pile_badge.add_theme_color_override("font_color", Color(0.9, 0.9, 0.9))
+		_pile_badge.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 
 
 func _create_interaction_prompt_widget() -> void:
@@ -734,16 +734,16 @@ func _create_interaction_prompt_widget() -> void:
 	_interaction_panel.offset_top = -150
 	_interaction_panel.offset_bottom = -105
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.06, 0.08, 0.12, 0.92)
+	style.bg_color = Color(MonoTacticalStyle.SURFACE, 0.92)
 	style.border_width_left = 2
 	style.border_width_top = 2
 	style.border_width_right = 2
 	style.border_width_bottom = 2
-	style.border_color = Color(0.2, 0.85, 1.0, 0.8)
-	style.corner_radius_top_left = 4
-	style.corner_radius_top_right = 4
-	style.corner_radius_bottom_left = 4
-	style.corner_radius_bottom_right = 4
+	style.border_color = Color(MonoTacticalStyle.HAIRLINE_STRONG, 0.8)
+	style.corner_radius_top_left = 0
+	style.corner_radius_top_right = 0
+	style.corner_radius_bottom_left = 0
+	style.corner_radius_bottom_right = 0
 	style.content_margin_left = 12
 	style.content_margin_right = 12
 	style.content_margin_top = 6
@@ -756,7 +756,7 @@ func _create_interaction_prompt_widget() -> void:
 	_interaction_label.text = "[ F ] Board Mecha"
 	_interaction_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_interaction_label.add_theme_font_size_override("font_size", 14)
-	_interaction_label.add_theme_color_override("font_color", Color(0.3, 0.95, 1.0))
+	_interaction_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	_interaction_panel.add_child(_interaction_label)
 
 
@@ -784,10 +784,10 @@ func _create_penalty_hud_widget() -> void:
 	style.border_width_right = 1
 	style.border_width_bottom = 1
 	style.border_color = Color(1.0, 0.35, 0.35, 0.85)
-	style.corner_radius_top_left = 3
-	style.corner_radius_top_right = 3
-	style.corner_radius_bottom_left = 3
-	style.corner_radius_bottom_right = 3
+	style.corner_radius_top_left = 0
+	style.corner_radius_top_right = 0
+	style.corner_radius_bottom_left = 0
+	style.corner_radius_bottom_right = 0
 	style.content_margin_left = 10
 	style.content_margin_right = 10
 	style.content_margin_top = 4

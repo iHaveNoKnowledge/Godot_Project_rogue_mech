@@ -151,7 +151,8 @@ func _refresh() -> void:
 	var fuel_hdr = Label.new()
 	fuel_hdr.text = "CONVOY FUEL CONSUMABLES (stored in stash, use in Inventory)"
 	fuel_hdr.add_theme_font_size_override("font_size", 12)
-	fuel_hdr.add_theme_color_override("font_color", Color(0.2, 0.9, 1.0))
+	fuel_hdr.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
+	fuel_hdr.add_theme_font_override("font", MonoTacticalStyle.display_font_medium())
 	stock_container.add_child(fuel_hdr)
 
 	for fc in GlobalData.FUEL_CONSUMABLES:
@@ -182,7 +183,7 @@ func _refresh() -> void:
 	dt_desc.text = "Adds +40 fuel capacity per tank. Tanks are fragile — enemy fire can detonate them."
 	dt_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	dt_desc.add_theme_font_size_override("font_size", 10)
-	dt_desc.add_theme_color_override("font_color", Color(0.7, 0.7, 0.7))
+	dt_desc.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 	stock_container.add_child(dt_desc)
 	var current_tanks: int = GlobalData.fuel.drop_tanks_attached
 	var max_tanks: int = GlobalData.DROP_TANK_MAX_ATTACHED
@@ -199,7 +200,7 @@ func _refresh() -> void:
 		var maxed_label = Label.new()
 		maxed_label.text = "All %d drop tank slots filled." % max_tanks
 		maxed_label.add_theme_font_size_override("font_size", 11)
-		maxed_label.add_theme_color_override("font_color", Color(0.5, 0.5, 0.5))
+		maxed_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 		stock_container.add_child(maxed_label)
 	if current_tanks > 0:
 		var detach_btn = Button.new()

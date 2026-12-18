@@ -90,7 +90,7 @@ func _create_ui() -> void:
 	root_control.add_child(panel)
 
 	var style = StyleBoxFlat.new()
-	style.bg_color = Color(0.1, 0.15, 0.2, 0.95)
+	style.bg_color = Color(MonoTacticalStyle.SURFACE_RAISED, 0.95)
 	style.corner_radius_top_left = 0
 	style.corner_radius_top_right = 0
 	style.corner_radius_bottom_left = 0
@@ -154,7 +154,7 @@ func _column_frame(header: String, list: VBoxContainer, with_take_all: bool = fa
 	frame.custom_minimum_size = Vector2(310, 0)
 	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var frame_style := StyleBoxFlat.new()
-	frame_style.bg_color = Color(0.05, 0.07, 0.1, 0.6)
+	frame_style.bg_color = Color(MonoTacticalStyle.SURFACE, 0.6)
 	frame_style.corner_radius_top_left = 0
 	frame_style.corner_radius_top_right = 0
 	frame_style.corner_radius_bottom_left = 0

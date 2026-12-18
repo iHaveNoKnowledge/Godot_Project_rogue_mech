@@ -39,7 +39,7 @@ func _build_ui() -> void:
 	_root.add_child(_panel)
 
 	var panel_style := StyleBoxFlat.new()
-	panel_style.bg_color = Color(0.05, 0.07, 0.13, 0.96)
+	panel_style.bg_color = Color(MonoTacticalStyle.SURFACE, 0.96)
 	panel_style.corner_radius_top_left = 0
 	panel_style.corner_radius_top_right = 0
 	panel_style.corner_radius_bottom_left = 0
@@ -78,7 +78,8 @@ func _build_ui() -> void:
 	_subtitle_label = Label.new()
 	_subtitle_label.text = "Hostile Artillery Fleet in range executed a bombardment strike!"
 	_subtitle_label.add_theme_font_size_override("font_size", 11)
-	_subtitle_label.add_theme_color_override("font_color", Color(0.75, 0.82, 0.9))
+	_subtitle_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
+	_subtitle_label.add_theme_font_override("font", MonoTacticalStyle.display_font_medium())
 	header_vbox.add_child(_subtitle_label)
 
 	_continue_btn = Button.new()
@@ -183,7 +184,7 @@ func _build_unit_card(
 	card.custom_minimum_size = Vector2(195, 130)
 
 	var card_style := StyleBoxFlat.new()
-	card_style.bg_color = Color(0.08, 0.11, 0.18, 0.95)
+	card_style.bg_color = Color(MonoTacticalStyle.SURFACE, 0.95)
 	card_style.corner_radius_top_left = 0
 	card_style.corner_radius_top_right = 0
 	card_style.corner_radius_bottom_left = 0
@@ -212,13 +213,13 @@ func _build_unit_card(
 	var name_lbl := Label.new()
 	name_lbl.text = unit_name
 	name_lbl.add_theme_font_size_override("font_size", 13)
-	name_lbl.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0))
+	name_lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	cvbox.add_child(name_lbl)
 
 	var sub_lbl := Label.new()
 	sub_lbl.text = sub_info
 	sub_lbl.add_theme_font_size_override("font_size", 10)
-	sub_lbl.add_theme_color_override("font_color", Color(0.65, 0.72, 0.8))
+	sub_lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 	cvbox.add_child(sub_lbl)
 
 	# --- Animated HP Bar ---
@@ -240,7 +241,7 @@ func _build_unit_card(
 	var hp_text_lbl := Label.new()
 	hp_text_lbl.text = "HP: %d / %d" % [int(old_hp), int(max_hp)]
 	hp_text_lbl.add_theme_font_size_override("font_size", 10)
-	hp_text_lbl.add_theme_color_override("font_color", Color(0.85, 0.9, 0.95))
+	hp_text_lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	cvbox.add_child(hp_text_lbl)
 
 	if extra_info != "":

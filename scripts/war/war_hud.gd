@@ -37,12 +37,12 @@ func _show_resource_overlay() -> void:
 	panel.offset_top = 20
 	panel.offset_bottom = 80
 	var style = StyleBoxFlat.new()
-	style.bg_color = Color(0.08, 0.09, 0.12, 0.92)
+	style.bg_color = Color(MonoTacticalStyle.SURFACE, 0.92)
 	style.border_width_left = 1
 	style.border_width_top = 1
 	style.border_width_right = 1
 	style.border_width_bottom = 1
-	style.border_color = Color(0.3, 0.6, 1.0, 0.9)
+	style.border_color = Color(MonoTacticalStyle.HAIRLINE_STRONG, 0.9)
 	panel.add_theme_stylebox_override("panel", style)
 	var hbox = HBoxContainer.new()
 	hbox.add_theme_constant_override("separation", 16)
@@ -54,7 +54,7 @@ func _show_resource_overlay() -> void:
 		var lbl = Label.new()
 		lbl.text = txt
 		lbl.add_theme_font_size_override("font_size", 12)
-		lbl.add_theme_color_override("font_color", Color(0.9, 0.95, 1.0))
+		lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 		hbox.add_child(lbl)
 	add_child(panel)
 	_resource_overlay = panel
@@ -75,12 +75,12 @@ func _toggle_inventory() -> void:
 	panel.set_anchors_preset(Control.PRESET_CENTER)
 	panel.custom_minimum_size = Vector2(600, 400)
 	var style = StyleBoxFlat.new()
-	style.bg_color = Color(0.09, 0.09, 0.11, 0.96)
+	style.bg_color = Color(MonoTacticalStyle.SURFACE, 0.96)
 	style.border_width_left = 1
 	style.border_width_top = 1
 	style.border_width_right = 1
 	style.border_width_bottom = 1
-	style.border_color = Color(0.5, 0.55, 0.65, 1.0)
+	style.border_color = MonoTacticalStyle.HAIRLINE_STRONG
 	panel.add_theme_stylebox_override("panel", style)
 	var lbl = Label.new()
 	lbl.text = "INVENTORY (I to close) — Phase 1 placeholder\nParts / Modules / Backpack / Weapons"

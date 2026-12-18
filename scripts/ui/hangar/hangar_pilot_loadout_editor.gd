@@ -52,7 +52,7 @@ func _build_ui() -> void:
 	_root.add_child(panel)
 
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.09, 0.09, 0.09, 0.96)
+	style.bg_color = Color(MonoTacticalStyle.SURFACE, 0.96)
 	style.corner_radius_top_left = 0
 	style.corner_radius_top_right = 0
 	style.corner_radius_bottom_left = 0
@@ -61,7 +61,7 @@ func _build_ui() -> void:
 	style.border_width_right = 1
 	style.border_width_top = 1
 	style.border_width_bottom = 1
-	style.border_color = Color(0.3, 0.6, 1.0, 0.5)
+	style.border_color = Color(MonoTacticalStyle.HAIRLINE_STRONG, 0.5)
 	style.content_margin_left = 18
 	style.content_margin_right = 18
 	style.content_margin_top = 14
@@ -76,7 +76,7 @@ func _build_ui() -> void:
 	title.text = "PILOT LOADOUT"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 18)
-	title.add_theme_color_override("font_color", Color(1.0, 0.8, 0.2))
+	title.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	vbox.add_child(title)
 
 	var desc := Label.new()
@@ -91,13 +91,13 @@ func _build_ui() -> void:
 	var section := Label.new()
 	section.text = "PERSONAL WEAPONS (click to equip/unequip)"
 	section.add_theme_font_size_override("font_size", 13)
-	section.add_theme_color_override("font_color", Color(0.45, 0.85, 1.0))
+	section.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	vbox.add_child(section)
 
 	var budget_label := Label.new()
 	budget_label.name = "BudgetLabel"
 	budget_label.add_theme_font_size_override("font_size", 12)
-	budget_label.add_theme_color_override("font_color", Color(0.75, 0.9, 0.75))
+	budget_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	vbox.add_child(budget_label)
 
 	var weapon_scroll := ScrollContainer.new()
@@ -113,7 +113,8 @@ func _build_ui() -> void:
 	var ammo_title := Label.new()
 	ammo_title.text = "PERSONAL AMMO (top up from convoy reserve)"
 	ammo_title.add_theme_font_size_override("font_size", 13)
-	ammo_title.add_theme_color_override("font_color", Color(0.45, 0.85, 1.0))
+	ammo_title.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
+	ammo_title.add_theme_font_override("font", MonoTacticalStyle.display_font_medium())
 	vbox.add_child(ammo_title)
 
 	_ammo_label = Label.new()
@@ -124,7 +125,8 @@ func _build_ui() -> void:
 	var item_title := Label.new()
 	item_title.text = "HEALING ITEMS"
 	item_title.add_theme_font_size_override("font_size", 13)
-	item_title.add_theme_color_override("font_color", Color(0.45, 0.85, 1.0))
+	item_title.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
+	item_title.add_theme_font_override("font", MonoTacticalStyle.display_font_medium())
 	vbox.add_child(item_title)
 
 	_item_label = Label.new()
@@ -135,7 +137,7 @@ func _build_ui() -> void:
 	_status_label = Label.new()
 	_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status_label.add_theme_font_size_override("font_size", 11)
-	_status_label.add_theme_color_override("font_color", Color(0.7, 0.9, 0.7))
+	_status_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	vbox.add_child(_status_label)
 
 	var close_btn := Button.new()
@@ -186,9 +188,9 @@ func _refresh_ui() -> void:
 		row.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		row.focus_mode = Control.FOCUS_NONE
 		row.disabled = not is_eq and not fits
-		row.add_theme_color_override("font_color", Color(0.6, 1.0, 0.6) if is_eq else Color(0.85, 0.9, 0.95))
+		row.add_theme_color_override("font_color", Color(0.6, 1.0, 0.6) if is_eq else MonoTacticalStyle.TEXT_MAIN)
 		if not is_eq and not fits:
-			row.add_theme_color_override("font_color", Color(0.5, 0.55, 0.6))
+			row.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 		row.tooltip_text = "Personal weapon carried on foot. Click to %s." % ("unequip" if is_eq else "equip")
 		row.pressed.connect(_toggle_weapon.bind(wpath))
 		_weapon_list.add_child(row)

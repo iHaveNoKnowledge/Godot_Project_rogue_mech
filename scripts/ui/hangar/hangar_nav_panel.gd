@@ -82,7 +82,7 @@ func build_landing_rail(root: Control) -> void:
 	root.add_child(submenu_panel)
 
 	var style_rail = StyleBoxFlat.new()
-	style_rail.bg_color = Color(0.09, 0.09, 0.09, 0.96)
+	style_rail.bg_color = Color(MonoTacticalStyle.SURFACE, 0.96)
 	style_rail.corner_radius_top_left = 0
 	style_rail.corner_radius_top_right = 0
 	style_rail.corner_radius_bottom_left = 0
@@ -101,7 +101,8 @@ func build_landing_rail(root: Control) -> void:
 	rail_title.text = "HANGAR MENU"
 	# rail_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rail_title.add_theme_font_size_override("font_size", 18)
-	rail_title.add_theme_color_override("font_color", Color(1.0, 0.8, 0.2))
+	rail_title.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
+	rail_title.add_theme_font_override("font", MonoTacticalStyle.display_font_medium())
 	rail_box.add_child(rail_title)
 
 	var rail_sep = HSeparator.new()

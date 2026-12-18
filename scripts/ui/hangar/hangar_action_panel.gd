@@ -45,7 +45,7 @@ func show(info: Dictionary) -> void:
 	modal_panel.offset_bottom = 140
 
 	var style = StyleBoxFlat.new()
-	style.bg_color = Color(0.08, 0.10, 0.15, 0.95)
+	style.bg_color = Color(MonoTacticalStyle.SURFACE, 0.95)
 	style.border_width_left = 1
 	style.border_width_top = 1
 	style.border_width_right = 1
@@ -96,7 +96,7 @@ func show(info: Dictionary) -> void:
 					dur_ratio = GlobalData.get_part_durability(controller.selected_slot)
 			details.text = "DURABILITY: %.0f / %.0f HP  |  WEIGHT: %.1f kg" % [full_hp * dur_ratio, full_hp, wt_val]
 	details.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	details.add_theme_color_override("font_color", Color(0.8, 0.85, 0.9))
+	details.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	vbox.add_child(details)
 
 	var validation := LoadoutSystem.validate_equip_request(controller.selected_slot, info)
@@ -169,7 +169,7 @@ func show(info: Dictionary) -> void:
 			toggle_btn.tooltip_text = str(validation.get("message", "Technology not authorized"))
 		elif r == "physically_incompatible":
 			toggle_btn.text = "[ INCOMPATIBLE ]"
-			toggle_btn.add_theme_color_override("font_color", Color(0.85, 0.65, 0.35))
+			toggle_btn.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 			var req_b: String = str(validation.get("required_bridge_summary", ""))
 			if req_b != "":
 				toggle_btn.tooltip_text = "Requires: %s" % req_b
@@ -181,7 +181,7 @@ func show(info: Dictionary) -> void:
 			toggle_btn.tooltip_text = str(validation.get("message", "Arm is destroyed"))
 		else:
 			toggle_btn.text = "[ CANNOT EQUIP ]"
-			toggle_btn.add_theme_color_override("font_color", Color(0.6, 0.6, 0.6))
+			toggle_btn.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 			toggle_btn.tooltip_text = str(validation.get("message", "Cannot equip item"))
 
 	toggle_btn.custom_minimum_size = Vector2(180, 36)
@@ -235,7 +235,7 @@ func show(info: Dictionary) -> void:
 		var oh_scrap: int = int(lost_pct * 15.0) + 5
 		var overhaul_btn = Button.new()
 		overhaul_btn.text = "OVERHAUL (100%% DUR - %d cr, %d sc)" % [oh_cr, oh_scrap]
-		overhaul_btn.add_theme_color_override("font_color", Color(0.3, 0.85, 1.0))
+		overhaul_btn.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 		overhaul_btn.custom_minimum_size = Vector2(180, 36)
 		overhaul_btn.pressed.connect(func():
 			if GlobalData.currency.credits < oh_cr:

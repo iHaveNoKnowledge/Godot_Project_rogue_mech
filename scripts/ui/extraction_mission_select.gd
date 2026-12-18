@@ -23,7 +23,7 @@ func _build_ui() -> void:
 
 	var bg := ColorRect.new()
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.color = Color(0.04, 0.05, 0.08, 0.94)
+	bg.color = Color(MonoTacticalStyle.BG, 0.94)
 	# MOUSE_FILTER_STOP on the background consumes clicks outside dialog cards
 	# so they don't accidentally click 3D board tiles under the modal.
 	bg.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -38,16 +38,16 @@ func _build_ui() -> void:
 	panel.custom_minimum_size = Vector2(880, 600)
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	var p_style := StyleBoxFlat.new()
-	p_style.bg_color = Color(0.08, 0.10, 0.14, 0.98)
-	p_style.border_color = Color(0.25, 0.45, 0.70, 1.0)
+	p_style.bg_color = Color(MonoTacticalStyle.SURFACE, 0.98)
+	p_style.border_color = MonoTacticalStyle.HAIRLINE_STRONG
 	p_style.border_width_left = 2
 	p_style.border_width_top = 2
 	p_style.border_width_right = 2
 	p_style.border_width_bottom = 2
-	p_style.corner_radius_top_left = 8
-	p_style.corner_radius_top_right = 8
-	p_style.corner_radius_bottom_left = 8
-	p_style.corner_radius_bottom_right = 8
+	p_style.corner_radius_top_left = 0
+	p_style.corner_radius_top_right = 0
+	p_style.corner_radius_bottom_left = 0
+	p_style.corner_radius_bottom_right = 0
 	panel.add_theme_stylebox_override("panel", p_style)
 	center.add_child(panel)
 
@@ -67,13 +67,13 @@ func _build_ui() -> void:
 	var title := Label.new()
 	title.text = "🚁 SELECT EXTRACTION CONTRACT"
 	title.add_theme_font_size_override("font_size", 22)
-	title.add_theme_color_override("font_color", Color(0.3, 0.8, 1.0))
+	title.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	vbox.add_child(title)
 
 	var subtitle := Label.new()
 	subtitle.text = "Select your target sector and extraction contract before deploying. Each mission takes place in a distinct biome with unique terrain hazards, primary objectives, and wanted escalation."
 	subtitle.add_theme_font_size_override("font_size", 13)
-	subtitle.add_theme_color_override("font_color", Color(0.7, 0.75, 0.8))
+	subtitle.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 	subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vbox.add_child(subtitle)
 
@@ -103,16 +103,16 @@ func _populate_contracts() -> void:
 		var c_box := PanelContainer.new()
 		c_box.mouse_filter = Control.MOUSE_FILTER_STOP
 		var box_style := StyleBoxFlat.new()
-		box_style.bg_color = Color(0.12, 0.15, 0.20, 0.95)
-		box_style.border_color = Color(0.25, 0.35, 0.45)
+		box_style.bg_color = Color(MonoTacticalStyle.SURFACE_RAISED, 0.95)
+		box_style.border_color = MonoTacticalStyle.HAIRLINE_STRONG
 		box_style.border_width_left = 1
 		box_style.border_width_top = 1
 		box_style.border_width_right = 1
 		box_style.border_width_bottom = 1
-		box_style.corner_radius_top_left = 6
-		box_style.corner_radius_top_right = 6
-		box_style.corner_radius_bottom_left = 6
-		box_style.corner_radius_bottom_right = 6
+		box_style.corner_radius_top_left = 0
+		box_style.corner_radius_top_right = 0
+		box_style.corner_radius_bottom_left = 0
+		box_style.corner_radius_bottom_right = 0
 		c_box.add_theme_stylebox_override("panel", box_style)
 		_contract_list.add_child(c_box)
 
@@ -146,7 +146,7 @@ func _populate_contracts() -> void:
 		var name_lbl := Label.new()
 		name_lbl.text = "%s  [Heat: %s (%d★-%d★)]" % [c_name, stars, min_h, max_h]
 		name_lbl.add_theme_font_size_override("font_size", 16)
-		name_lbl.add_theme_color_override("font_color", Color(1.0, 0.85, 0.4))
+		name_lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 		info_vbox.add_child(name_lbl)
 
 		# Biome Badge & Target Area Description
@@ -173,7 +173,7 @@ func _populate_contracts() -> void:
 		var desc_lbl := Label.new()
 		desc_lbl.text = str(contract.get("desc", ""))
 		desc_lbl.add_theme_font_size_override("font_size", 12)
-		desc_lbl.add_theme_color_override("font_color", Color(0.8, 0.85, 0.9))
+		desc_lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 		desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		info_vbox.add_child(desc_lbl)
 
@@ -189,7 +189,7 @@ func _populate_contracts() -> void:
 		var rew_lbl := Label.new()
 		rew_lbl.text = "💰 BOUNTY: +%d Credits | +%d Scrap" % [reward_credits, reward_scrap]
 		rew_lbl.add_theme_font_size_override("font_size", 12)
-		rew_lbl.add_theme_color_override("font_color", Color(0.9, 0.9, 0.9))
+		rew_lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 		info_vbox.add_child(rew_lbl)
 
 		var btn_vbox := VBoxContainer.new()

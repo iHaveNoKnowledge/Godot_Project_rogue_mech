@@ -45,7 +45,7 @@ func build_window() -> void:
 	modal.offset_bottom = -40
 
 	var style = StyleBoxFlat.new()
-	style.bg_color = Color(0.09, 0.09, 0.09, 0.96)
+	style.bg_color = Color(MonoTacticalStyle.SURFACE, 0.96)
 	style.border_width_left = 1
 	style.border_width_top = 1
 	style.border_width_right = 1
@@ -77,7 +77,7 @@ func build_window() -> void:
 	var bp_hint = Label.new()
 	bp_hint.text = "[BLUEPRINT] parts require researching their blueprint at the Research Base first."
 	bp_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	bp_hint.add_theme_color_override("font_color", Color(0.5, 0.7, 0.9))
+	bp_hint.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 	bp_hint.add_theme_font_size_override("font_size", 11)
 	vbox.add_child(bp_hint)
 

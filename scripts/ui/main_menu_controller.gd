@@ -14,7 +14,7 @@ func _create_ui() -> void:
 	# Mono Tactical — Ultra Minimal: flat near-black + 1px hairlines, no gradients
 	var bg = ColorRect.new()
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.color = Color(0.06, 0.06, 0.06, 1.0)
+	bg.color = MonoTacticalStyle.SURFACE
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
 
@@ -32,7 +32,7 @@ func _create_ui() -> void:
 	center.add_child(panel)
 
 	var style = StyleBoxFlat.new()
-	style.bg_color = Color(0.09, 0.09, 0.09, 1.0)
+	style.bg_color = MonoTacticalStyle.SURFACE
 	style.corner_radius_top_left = 0
 	style.corner_radius_top_right = 0
 	style.corner_radius_bottom_left = 0
@@ -45,7 +45,7 @@ func _create_ui() -> void:
 	style.border_width_right = 1
 	style.border_width_top = 1
 	style.border_width_bottom = 1
-	style.border_color = Color(0.22, 0.22, 0.22, 1.0)
+	style.border_color = MonoTacticalStyle.HAIRLINE
 	panel.add_theme_stylebox_override("panel", style)
 
 	var vbox = VBoxContainer.new()
@@ -57,7 +57,7 @@ func _create_ui() -> void:
 	title.text = "MECHA  ROGUELIKE"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 28)
-	title.add_theme_color_override("font_color", Color(0.96, 0.96, 0.96, 1.0))
+	title.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	title.add_theme_font_override("font", preload("res://resources/fonts/ChakraPetch-SemiBold.ttf"))
 	vbox.add_child(title)
 
@@ -65,7 +65,7 @@ func _create_ui() -> void:
 	subtitle.text = "TACTICAL  //  SECTOR 01  //  CONVOY OPS"
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	subtitle.add_theme_font_size_override("font_size", 10)
-	subtitle.add_theme_color_override("font_color", Color(0.68, 0.68, 0.68, 1.0))
+	subtitle.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 	subtitle.add_theme_font_override("font", preload("res://resources/fonts/ChakraPetch-Medium.ttf"))
 	vbox.add_child(subtitle)
 
@@ -77,7 +77,7 @@ func _create_ui() -> void:
 	hint.text = "SELECT  OPERATION"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.add_theme_font_size_override("font_size", 11)
-	hint.add_theme_color_override("font_color", Color(0.72, 0.72, 0.72, 1.0))
+	hint.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 	hint.add_theme_font_override("font", preload("res://resources/fonts/ChakraPetch-Medium.ttf"))
 	vbox.add_child(hint)
 
@@ -111,7 +111,7 @@ func _create_ui() -> void:
 	footer.text = "v0.6  //  GODOT 4.6  //  MONO TACTICAL"
 	footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	footer.add_theme_font_size_override("font_size", 9)
-	footer.add_theme_color_override("font_color", Color(0.52, 0.52, 0.52, 1.0))
+	footer.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 	footer.add_theme_font_override("font", preload("res://resources/fonts/ChakraPetch-Regular.ttf"))
 	vbox.add_child(footer)
 
@@ -140,63 +140,9 @@ func _make_button(text: String, is_primary: bool = false, is_ghost: bool = false
 	btn.mouse_filter = Control.MOUSE_FILTER_STOP
 	btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
 
-	# Ultra-minimal: 1px border, 0 radius, flat fills, no shadow
-	var normal = StyleBoxFlat.new()
-	var hover = StyleBoxFlat.new()
-	var pressed = StyleBoxFlat.new()
-	var disabled = StyleBoxFlat.new()
-	for s in [normal, hover, pressed, disabled]:
-		s.corner_radius_top_left = 0
-		s.corner_radius_top_right = 0
-		s.corner_radius_bottom_left = 0
-		s.corner_radius_bottom_right = 0
-		s.content_margin_left = 12
-		s.content_margin_right = 12
-		s.content_margin_top = 8
-		s.content_margin_bottom = 8
-		s.border_width_left = 1
-		s.border_width_right = 1
-		s.border_width_top = 1
-		s.border_width_bottom = 1
-
-	if is_ghost:
-		# Text-only ghost: transparent, 1px border only on hover
-		normal.bg_color = Color(0, 0, 0, 0)
-		normal.border_color = Color(0, 0, 0, 0)
-		hover.bg_color = Color(0.09, 0.09, 0.09, 1.0)
-		hover.border_color = Color(0.26, 0.26, 0.26, 1.0)
-		pressed.bg_color = Color(0.07, 0.07, 0.07, 1.0)
-		pressed.border_color = Color(0.22, 0.22, 0.22, 1.0)
-		disabled.bg_color = Color(0, 0, 0, 0)
-		disabled.border_color = Color(0, 0, 0, 0)
-		btn.add_theme_color_override("font_color", Color(0.55, 0.55, 0.55, 1.0))
-		btn.add_theme_color_override("font_hover_color", Color(0.85, 0.85, 0.85, 1.0))
-		btn.add_theme_color_override("font_pressed_color", Color(0.75, 0.75, 0.75, 1.0))
-		btn.add_theme_color_override("font_disabled_color", Color(0.30, 0.30, 0.30, 1.0))
-	else:
-		normal.bg_color = Color(0.11, 0.11, 0.11, 1.0) if not is_primary else Color(0.14, 0.14, 0.14, 1.0)
-		normal.border_color = Color(0.20, 0.20, 0.20, 1.0) if not is_primary else Color(0.28, 0.28, 0.28, 1.0)
-		hover.bg_color = Color(0.92, 0.92, 0.92, 1.0)
-		hover.border_color = Color(0.92, 0.92, 0.92, 1.0)
-		pressed.bg_color = Color(0.82, 0.82, 0.82, 1.0)
-		pressed.border_color = Color(0.82, 0.82, 0.82, 1.0)
-		disabled.bg_color = Color(0.08, 0.08, 0.08, 1.0)
-		disabled.border_color = Color(0.15, 0.15, 0.15, 1.0)
-		btn.add_theme_color_override("font_color", Color(0.88, 0.88, 0.88, 1.0))
-		btn.add_theme_color_override("font_hover_color", Color(0.06, 0.06, 0.06, 1.0))
-		btn.add_theme_color_override("font_pressed_color", Color(0.06, 0.06, 0.06, 1.0))
-		btn.add_theme_color_override("font_disabled_color", Color(0.35, 0.35, 0.35, 1.0))
-
-	btn.add_theme_stylebox_override("normal", normal)
-	btn.add_theme_stylebox_override("hover", hover)
-	btn.add_theme_stylebox_override("pressed", pressed)
-	btn.add_theme_stylebox_override("disabled", disabled)
-	btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-
+	# Mono Tactical v2: skewed button, inverts to white on hover.
+	MonoTacticalStyle.style_button(btn, "ghost" if is_ghost else ("primary" if is_primary else "normal"))
 	btn.add_theme_font_size_override("font_size", 13)
-	btn.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0))
-	btn.add_theme_font_override("font", preload("res://resources/fonts/ChakraPetch-Medium.ttf"))
-
 	return btn
 
 
@@ -227,7 +173,7 @@ func _show_theme_select() -> void:
 	center.add_child(panel)
 
 	var style = StyleBoxFlat.new()
-	style.bg_color = Color(0.09, 0.09, 0.09, 1.0)
+	style.bg_color = MonoTacticalStyle.SURFACE
 	style.corner_radius_top_left = 0
 	style.corner_radius_top_right = 0
 	style.corner_radius_bottom_left = 0
@@ -240,7 +186,7 @@ func _show_theme_select() -> void:
 	style.border_width_right = 1
 	style.border_width_top = 1
 	style.border_width_bottom = 1
-	style.border_color = Color(0.22, 0.22, 0.22, 1.0)
+	style.border_color = MonoTacticalStyle.HAIRLINE
 	panel.add_theme_stylebox_override("panel", style)
 
 	var vbox = VBoxContainer.new()
@@ -251,7 +197,7 @@ func _show_theme_select() -> void:
 	title.text = "CHOOSE  STORY"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 13)
-	title.add_theme_color_override("font_color", Color(0.85, 0.85, 0.85, 1.0))
+	title.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	title.add_theme_font_override("font", preload("res://resources/fonts/ChakraPetch-Regular.ttf"))
 	vbox.add_child(title)
 
@@ -259,7 +205,7 @@ func _show_theme_select() -> void:
 	sub.text = "SELECT  RUN  THEME  //  1  OF  %d" % GlobalData.run_themes.size()
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.add_theme_font_size_override("font_size", 8)
-	sub.add_theme_color_override("font_color", Color(0.50, 0.50, 0.50, 1.0))
+	sub.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 	vbox.add_child(sub)
 
 	var sep = HSeparator.new()

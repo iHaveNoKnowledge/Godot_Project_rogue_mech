@@ -25,7 +25,7 @@ func build(root: Control) -> void:
 	root.add_child(left_panel)
 
 	var style_left = StyleBoxFlat.new()
-	style_left.bg_color = Color(0.09, 0.09, 0.09, 0.96)
+	style_left.bg_color = Color(MonoTacticalStyle.SURFACE, 0.96)
 	style_left.corner_radius_top_left = 0
 	style_left.corner_radius_bottom_left = 0
 	style_left.content_margin_left = 12
@@ -41,14 +41,15 @@ func build(root: Control) -> void:
 	var list_title = Label.new()
 	list_title.text = "SCAVENGER INVENTORY & CATALOG"
 	list_title.add_theme_font_size_override("font_size", 14)
-	list_title.add_theme_color_override("font_color", Color(0.4, 0.85, 1.0))
+	list_title.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
+	list_title.add_theme_font_override("font", MonoTacticalStyle.display_font_medium())
 	left_box.add_child(list_title)
 
 	# --- CURRENTLY EQUIPPED SLOT BOX ---
 	var eq_box_panel = PanelContainer.new()
 	eq_box_panel.custom_minimum_size = Vector2(0, 68)
 	var eq_box_style = StyleBoxFlat.new()
-	eq_box_style.bg_color = Color(0.09, 0.09, 0.09, 0.96)
+	eq_box_style.bg_color = Color(MonoTacticalStyle.SURFACE, 0.96)
 	eq_box_style.border_width_left = 1
 	eq_box_style.border_width_right = 1
 	eq_box_style.border_width_top = 1
@@ -90,7 +91,7 @@ func build(root: Control) -> void:
 	var eq_sub_label = Label.new()
 	eq_sub_label.text = "-"
 	eq_sub_label.add_theme_font_size_override("font_size", 11)
-	eq_sub_label.add_theme_color_override("font_color", Color(0.7, 0.78, 0.88))
+	eq_sub_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	eq_sub_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	controller.currently_equipped_sublabel = eq_sub_label
 	eq_vbox.add_child(eq_sub_label)
@@ -104,7 +105,7 @@ func build(root: Control) -> void:
 	var inv_sub_title = Label.new()
 	inv_sub_title.text = "INVENTORY SPARES"
 	inv_sub_title.add_theme_font_size_override("font_size", 12)
-	inv_sub_title.add_theme_color_override("font_color", Color(0.55, 0.75, 0.95))
+	inv_sub_title.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 	left_box.add_child(inv_sub_title)
 
 	controller.part_item_list = ItemList.new()

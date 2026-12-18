@@ -115,7 +115,7 @@ func update() -> void:
 		if total_weight > max_weight:
 			controller.weight_label.add_theme_color_override("font_color", Color(1.0, 0.35, 0.35))
 		else:
-			controller.weight_label.add_theme_color_override("font_color", Color(0.75, 0.85, 0.95))
+			controller.weight_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 
 	if "total_stats_label" in controller and controller.total_stats_label:
 		var total_penalties := ""

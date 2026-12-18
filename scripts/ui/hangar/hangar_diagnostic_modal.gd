@@ -44,16 +44,16 @@ func open() -> void:
 	modal_panel.process_mode = Node.PROCESS_MODE_ALWAYS
 
 	var bg_style := StyleBoxFlat.new()
-	bg_style.bg_color = Color(0.06, 0.08, 0.12, 0.97)
+	bg_style.bg_color = Color(MonoTacticalStyle.SURFACE, 0.97)
 	bg_style.border_width_left = 2
 	bg_style.border_width_top = 2
 	bg_style.border_width_right = 2
 	bg_style.border_width_bottom = 2
-	bg_style.border_color = Color(0.3, 0.65, 0.95, 0.85)
-	bg_style.corner_radius_top_left = 4
-	bg_style.corner_radius_top_right = 4
-	bg_style.corner_radius_bottom_left = 4
-	bg_style.corner_radius_bottom_right = 4
+	bg_style.border_color = Color(MonoTacticalStyle.HAIRLINE_STRONG, 0.85)
+	bg_style.corner_radius_top_left = 0
+	bg_style.corner_radius_top_right = 0
+	bg_style.corner_radius_bottom_left = 0
+	bg_style.corner_radius_bottom_right = 0
 	bg_style.content_margin_left = 16
 	bg_style.content_margin_right = 16
 	bg_style.content_margin_top = 12
@@ -71,7 +71,7 @@ func open() -> void:
 	var title_lbl := Label.new()
 	title_lbl.text = "🛰️ MECHA TELEMETRY & DIAGNOSTIC REPORT"
 	title_lbl.add_theme_font_size_override("font_size", 16)
-	title_lbl.add_theme_color_override("font_color", Color(0.3, 0.85, 1.0))
+	title_lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	hdr_box.add_child(title_lbl)
 
 	var hdr_spacer := Control.new()
@@ -90,7 +90,7 @@ func open() -> void:
 	var pen_summary = "[color=#44ff77]✓ ALL SYSTEMS OPTIMAL (0 Malfunctions)[/color]" if active_penalties.is_empty() else "[color=#ff5555]⚠ %d ACTIVE MALFUNCTIONS DETECTED[/color]" % active_penalties.size()
 	sub_lbl.text = "Diagnostic Scan for Pilot: %s  |  Status: %s" % [pilot_name, "OPTIMAL" if active_penalties.is_empty() else "%d DEBUFFS DETECTED" % active_penalties.size()]
 	sub_lbl.add_theme_font_size_override("font_size", 12)
-	sub_lbl.add_theme_color_override("font_color", Color(0.7, 0.8, 0.9))
+	sub_lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	main_vbox.add_child(sub_lbl)
 
 	var sep1 := HSeparator.new()
@@ -134,7 +134,7 @@ func open() -> void:
 	full_repair_btn.text = "🛠️ REPAIR ENTIRE MECH (%d cr)" % total_repair_cost if total_repair_cost > 0 else "✓ ENTIRE MECH FULLY REPAIRED (0 cr)"
 	full_repair_btn.disabled = total_repair_cost <= 0
 	full_repair_btn.custom_minimum_size = Vector2(250, 36)
-	full_repair_btn.add_theme_color_override("font_color", Color(0.4, 1.0, 0.5) if total_repair_cost > 0 else Color(0.6, 0.6, 0.6))
+	full_repair_btn.add_theme_color_override("font_color", Color(0.4, 1.0, 0.5) if total_repair_cost > 0 else MonoTacticalStyle.TEXT_MUTED)
 	full_repair_btn.pressed.connect(func():
 		if GlobalData.currency.try_spend_credits(total_repair_cost):
 			for sm in slot_meta:
@@ -173,15 +173,15 @@ func open() -> void:
 func _build_slot_diagnostic_card(slot: String, slot_title: String, slot_sub: String) -> PanelContainer:
 	var card := PanelContainer.new()
 	var card_style := StyleBoxFlat.new()
-	card_style.bg_color = Color(0.09, 0.11, 0.15, 0.9)
+	card_style.bg_color = Color(MonoTacticalStyle.SURFACE, 0.9)
 	card_style.border_width_left = 1
 	card_style.border_width_top = 1
 	card_style.border_width_right = 1
 	card_style.border_width_bottom = 1
-	card_style.corner_radius_top_left = 3
-	card_style.corner_radius_top_right = 3
-	card_style.corner_radius_bottom_left = 3
-	card_style.corner_radius_bottom_right = 3
+	card_style.corner_radius_top_left = 0
+	card_style.corner_radius_top_right = 0
+	card_style.corner_radius_bottom_left = 0
+	card_style.corner_radius_bottom_right = 0
 	card_style.content_margin_left = 10
 	card_style.content_margin_right = 10
 	card_style.content_margin_top = 8
@@ -209,7 +209,7 @@ func _build_slot_diagnostic_card(slot: String, slot_title: String, slot_sub: Str
 	elif is_degraded:
 		card_style.border_color = Color(1.0, 0.75, 0.25, 0.8)
 	else:
-		card_style.border_color = Color(0.2, 0.35, 0.5, 0.5)
+		card_style.border_color = Color(MonoTacticalStyle.HAIRLINE_STRONG, 0.5)
 
 	card.add_theme_stylebox_override("panel", card_style)
 
@@ -227,13 +227,13 @@ func _build_slot_diagnostic_card(slot: String, slot_title: String, slot_sub: Str
 	var title_l := Label.new()
 	title_l.text = "%s%s" % [status_icon, slot_title]
 	title_l.add_theme_font_size_override("font_size", 13)
-	title_l.add_theme_color_override("font_color", Color(1.0, 0.4, 0.4) if combined_dmg >= PartPenaltySystem.THRESHOLD_SEVERE else (Color(1.0, 0.85, 0.3) if is_degraded else Color(0.4, 0.95, 0.5)))
+	title_l.add_theme_color_override("font_color", Color(1.0, 0.4, 0.4) if combined_dmg >= PartPenaltySystem.THRESHOLD_SEVERE else (MonoTacticalStyle.WARN if is_degraded else Color(0.4, 0.95, 0.5)))
 	left_vbox.add_child(title_l)
 
 	var desc_l := Label.new()
 	desc_l.text = slot_sub
 	desc_l.add_theme_font_size_override("font_size", 10)
-	desc_l.add_theme_color_override("font_color", Color(0.6, 0.65, 0.75))
+	desc_l.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 	left_vbox.add_child(desc_l)
 
 	# Middle Column: Health Meters & Specific Symptom Breakdown

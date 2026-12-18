@@ -70,7 +70,7 @@ func _build_ui() -> void:
 	_root.add_child(panel)
 
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.09, 0.09, 0.09, 0.96)
+	style.bg_color = Color(MonoTacticalStyle.SURFACE, 0.96)
 	style.corner_radius_top_left = 0
 	style.corner_radius_top_right = 0
 	style.corner_radius_bottom_left = 0
@@ -79,7 +79,7 @@ func _build_ui() -> void:
 	style.border_width_right = 1
 	style.border_width_top = 1
 	style.border_width_bottom = 1
-	style.border_color = Color(0.35, 0.65, 1.0, 0.55)
+	style.border_color = Color(MonoTacticalStyle.HAIRLINE_STRONG, 0.55)
 	style.content_margin_left = 20
 	style.content_margin_right = 20
 	style.content_margin_top = 16
@@ -94,14 +94,14 @@ func _build_ui() -> void:
 	title.text = "FIELD COMMAND"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 20)
-	title.add_theme_color_override("font_color", Color(1.0, 0.85, 0.35))
+	title.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	vbox.add_child(title)
 
 	var hint := Label.new()
 	hint.text = "TAB to close — battlefield actions"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.add_theme_font_size_override("font_size", 11)
-	hint.add_theme_color_override("font_color", Color(0.6, 0.7, 0.85))
+	hint.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 	vbox.add_child(hint)
 
 	var sep := HSeparator.new()
@@ -154,7 +154,7 @@ func _show_main_menu() -> void:
 		"SQUAD ORDERS — COMING SOON",
 	]
 	for text in placeholders:
-		var btn := _make_button(text, Color(0.45, 0.5, 0.6), false)
+		var btn := _make_button(text, MonoTacticalStyle.TEXT_MUTED, false)
 		_menu_list.add_child(btn)
 
 	var footer := _menu_list.get_parent().get_node_or_null("FooterNote")
@@ -175,7 +175,7 @@ func _show_reserve_list() -> void:
 	var title := Label.new()
 	title.text = "FREE MECHS — pick one to drop in"
 	title.add_theme_font_size_override("font_size", 13)
-	title.add_theme_color_override("font_color", Color(0.5, 0.85, 1.0))
+	title.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	_menu_list.add_child(title)
 
 	if _free_mechs.is_empty():
@@ -183,7 +183,7 @@ func _show_reserve_list() -> void:
 		empty.text = "No free mechs in the hangar.\nEvery parked machine is already on this battlefield."
 		empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		empty.add_theme_font_size_override("font_size", 12)
-		empty.add_theme_color_override("font_color", Color(0.7, 0.75, 0.85))
+		empty.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 		_menu_list.add_child(empty)
 		return
 

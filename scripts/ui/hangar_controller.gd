@@ -36,9 +36,9 @@ const PilotLoadoutEditorScript = preload("res://scripts/ui/hangar/hangar_pilot_l
 ## - Live 3D Viewport Turntable renders mix-and-matched scavenger armor colors over the dark Valkyrion Inner Frame!
 
 var root_control: Control
-var _bg_color: Color = Color(0.08, 0.08, 0.12, 0.85)
-var _accent_color: Color = Color(0.3, 0.6, 1.0, 1.0)
-var _highlight_color: Color = Color(1.0, 0.9, 0.3, 1.0)
+var _bg_color: Color = Color(MonoTacticalStyle.SURFACE, 0.85)
+var _accent_color: Color = MonoTacticalStyle.TEXT_MAIN
+var _highlight_color: Color = MonoTacticalStyle.TEXT_MAIN
 var _dim_color: Color = Color(0.5, 0.5, 0.5, 1.0)
 var current_mode: String = "armor" # "armor", "frame", "attachment", "chassis", "upgrade"
 var selected_slot: String = "body"
@@ -461,10 +461,10 @@ func show_toast(message: String, is_warning: bool = false, duration: float = 2.5
 	toast.offset_bottom = 170
 
 	var style := StyleBoxFlat.new()
-	style.corner_radius_top_left = 4
-	style.corner_radius_top_right = 4
-	style.corner_radius_bottom_left = 4
-	style.corner_radius_bottom_right = 4
+	style.corner_radius_top_left = 0
+	style.corner_radius_top_right = 0
+	style.corner_radius_bottom_left = 0
+	style.corner_radius_bottom_right = 0
 	style.border_width_left = 2
 	style.border_width_top = 2
 	style.border_width_right = 2
@@ -474,13 +474,10 @@ func show_toast(message: String, is_warning: bool = false, duration: float = 2.5
 	style.content_margin_top = 8
 	style.content_margin_bottom = 8
 
-	var icon_str := "⚠️ " if is_warning else "✅ "
-	if is_warning:
-		style.bg_color = Color(0.24, 0.05, 0.05, 0.96)
-		style.border_color = Color(1.0, 0.35, 0.35, 1.0)
-	else:
-		style.bg_color = Color(0.04, 0.22, 0.14, 0.96)
-		style.border_color = Color(0.3, 0.95, 0.6, 1.0)
+	var icon_str := "!  " if is_warning else "✓  "
+	# Mono surface; the meaning colour is only the border.
+	style.bg_color = Color(MonoTacticalStyle.BG, 0.96)
+	style.border_color = MonoTacticalStyle.DANGER if is_warning else MonoTacticalStyle.OK
 	toast.add_theme_stylebox_override("panel", style)
 
 	var lbl := Label.new()
@@ -488,7 +485,7 @@ func show_toast(message: String, is_warning: bool = false, duration: float = 2.5
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	lbl.add_theme_font_size_override("font_size", 13)
-	lbl.add_theme_color_override("font_color", Color(1.0, 0.9, 0.9) if is_warning else Color(0.9, 1.0, 0.9))
+	lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	toast.add_child(lbl)
 	toast_container.add_child(toast)
 

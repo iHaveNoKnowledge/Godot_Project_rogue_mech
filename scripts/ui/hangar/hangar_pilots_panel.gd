@@ -41,7 +41,7 @@ func build(root: Control) -> void:
 	root.add_child(panel)
 
 	var style = StyleBoxFlat.new()
-	style.bg_color = Color(0.09, 0.09, 0.09, 0.96)
+	style.bg_color = Color(MonoTacticalStyle.SURFACE, 0.96)
 	style.corner_radius_top_left = 0
 	style.corner_radius_bottom_left = 0
 	style.content_margin_left = 14
@@ -293,13 +293,13 @@ func _refresh_skills() -> void:
 			var lock_lbl := Label.new()
 			lock_lbl.text = "🔒 SPECIALIZATION LOCKED: Requires Pilot Level 3"
 			lock_lbl.add_theme_font_size_override("font_size", 11)
-			lock_lbl.add_theme_color_override("font_color", Color(0.7, 0.7, 0.7))
+			lock_lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 			spec_container.add_child(lock_lbl)
 		else:
 			var prompt_lbl := Label.new()
 			prompt_lbl.text = "CHOOSE SPECIALIZATION (เลือกสายความชำนาญ):"
 			prompt_lbl.add_theme_font_size_override("font_size", 11)
-			prompt_lbl.add_theme_color_override("font_color", Color(1.0, 0.8, 0.2))
+			prompt_lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 			spec_container.add_child(prompt_lbl)
 
 			var btn_row := HBoxContainer.new()
@@ -339,7 +339,7 @@ func _build_skill_card(skill: Dictionary) -> void:
 
 	var card := PanelContainer.new()
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.14, 0.18, 0.14, 0.9) if is_unlocked else Color(0.12, 0.12, 0.12, 0.9)
+	style.bg_color = Color(MonoTacticalStyle.SURFACE_RAISED, 0.9) if is_unlocked else Color(MonoTacticalStyle.SURFACE, 0.9)
 	style.content_margin_left = 10
 	style.content_margin_right = 10
 	style.content_margin_top = 8
@@ -365,7 +365,7 @@ func _build_skill_card(skill: Dictionary) -> void:
 	var desc_lbl := Label.new()
 	desc_lbl.text = sdesc
 	desc_lbl.add_theme_font_size_override("font_size", 11)
-	desc_lbl.add_theme_color_override("font_color", Color(0.8, 0.8, 0.8))
+	desc_lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info_vbox.add_child(desc_lbl)
 
@@ -378,7 +378,7 @@ func _build_skill_card(skill: Dictionary) -> void:
 		var req_lbl := Label.new()
 		req_lbl.text = req_str
 		req_lbl.add_theme_font_size_override("font_size", 10)
-		req_lbl.add_theme_color_override("font_color", Color(0.6, 0.6, 0.6))
+		req_lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 		info_vbox.add_child(req_lbl)
 
 	var btn := Button.new()

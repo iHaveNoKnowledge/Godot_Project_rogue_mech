@@ -47,7 +47,7 @@ func _build_ui() -> void:
 	add_child(_panel)
 
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.07, 0.09, 0.14, 0.97)
+	style.bg_color = Color(MonoTacticalStyle.SURFACE, 0.97)
 	style.content_margin_left = 16
 	style.content_margin_right = 16
 	style.content_margin_top = 14
@@ -56,7 +56,7 @@ func _build_ui() -> void:
 	style.border_width_top = 1
 	style.border_width_right = 1
 	style.border_width_bottom = 1
-	style.border_color = Color(0.3, 0.7, 1.0, 0.9)
+	style.border_color = Color(MonoTacticalStyle.HAIRLINE_STRONG, 0.9)
 	_panel.add_theme_stylebox_override("panel", style)
 
 	var vbox := VBoxContainer.new()
@@ -67,7 +67,7 @@ func _build_ui() -> void:
 	title.text = "WAR LAUNCH SETUP"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 20)
-	title.add_theme_color_override("font_color", Color(0.9, 0.95, 1.0))
+	title.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	vbox.add_child(title)
 
 	var desc := Label.new()
@@ -75,7 +75,7 @@ func _build_ui() -> void:
 	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.add_theme_font_size_override("font_size", 11)
-	desc.add_theme_color_override("font_color", Color(0.75, 0.8, 0.9))
+	desc.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	vbox.add_child(desc)
 
 	vbox.add_child(HSeparator.new())
@@ -92,7 +92,7 @@ func _build_ui() -> void:
 		lbl.text = key.to_upper()
 		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		lbl.add_theme_font_size_override("font_size", 10)
-		lbl.add_theme_color_override("font_color", Color(0.6, 0.75, 0.9))
+		lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 		col.add_child(lbl)
 		var val := Label.new()
 		val.name = "Val_%s" % key
@@ -124,7 +124,7 @@ func _build_ui() -> void:
 	_ace_label = Label.new()
 	_ace_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_ace_label.add_theme_font_size_override("font_size", 12)
-	_ace_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.4))
+	_ace_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	vbox.add_child(_ace_label)
 
 	_status_label = Label.new()

@@ -88,7 +88,7 @@ func _show_warning_modal(warnings: Array[String], on_confirm: Callable) -> void:
 	modal.offset_bottom = 150
 
 	var style = StyleBoxFlat.new()
-	style.bg_color = Color(0.09, 0.09, 0.09, 0.96)
+	style.bg_color = Color(MonoTacticalStyle.SURFACE, 0.96)
 	style.border_width_left = 1
 	style.border_width_top = 1
 	style.border_width_right = 1
@@ -113,7 +113,7 @@ func _show_warning_modal(warnings: Array[String], on_confirm: Callable) -> void:
 	var msg = Label.new()
 	msg.text = "\n".join(warnings) + "\n\nคุณยังคงเข้าเล่นด่านได้ (LAUNCH ANYWAY) หรือกลับไปจัดการใน hangar (BACK TO HANGAR)"
 	msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	msg.add_theme_color_override("font_color", Color(0.9, 0.9, 0.9))
+	msg.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vbox.add_child(msg)
 

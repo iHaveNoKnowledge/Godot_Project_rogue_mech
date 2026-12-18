@@ -49,12 +49,12 @@ func build(root: Control) -> void:
 	var eq_box_panel = PanelContainer.new()
 	eq_box_panel.custom_minimum_size = Vector2(0, 68)
 	var eq_box_style = StyleBoxFlat.new()
-	eq_box_style.bg_color = Color(MonoTacticalStyle.SURFACE, 0.96)
+	eq_box_style.bg_color = Color(MonoTacticalStyle.SURFACE_RAISED, 0.96)
 	eq_box_style.border_width_left = 1
 	eq_box_style.border_width_right = 1
 	eq_box_style.border_width_top = 1
 	eq_box_style.border_width_bottom = 1
-	eq_box_style.border_color = Color(0.2, 0.85, 0.55, 0.9) # Cyber emerald highlight
+	eq_box_style.border_color = MonoTacticalStyle.HAIRLINE_STRONG  # grey frame; the green bar alone says "equipped"
 	eq_box_style.corner_radius_top_left = 0
 	eq_box_style.corner_radius_top_right = 0
 	eq_box_style.corner_radius_bottom_left = 0
@@ -74,16 +74,22 @@ func build(root: Control) -> void:
 	var eq_header_row = HBoxContainer.new()
 	eq_vbox.add_child(eq_header_row)
 
+	eq_header_row.add_theme_constant_override("separation", 8)
+	var eq_mark = ColorRect.new()
+	eq_mark.name = "EquippedMark"
+	eq_mark.color = MonoTacticalStyle.OK
+	eq_mark.custom_minimum_size = Vector2(3, 12)
+	eq_mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	eq_header_row.add_child(eq_mark)
 	var eq_badge = Label.new()
-	eq_badge.text = "● CURRENTLY EQUIPPED"
-	eq_badge.add_theme_font_size_override("font_size", 11)
-	eq_badge.add_theme_color_override("font_color", Color(0.3, 0.95, 0.6))
+	eq_badge.text = "CURRENTLY EQUIPPED"
+	MonoTacticalStyle.style_label(eq_badge, "section", 10)
 	eq_header_row.add_child(eq_badge)
 
 	var eq_name_label = Label.new()
 	eq_name_label.text = "(None Equipped)"
-	eq_name_label.add_theme_font_size_override("font_size", 13)
-	eq_name_label.add_theme_color_override("font_color", Color.WHITE)
+	eq_name_label.add_theme_font_size_override("font_size", 14)
+	eq_name_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	eq_name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	controller.currently_equipped_label = eq_name_label
 	eq_vbox.add_child(eq_name_label)
@@ -91,7 +97,7 @@ func build(root: Control) -> void:
 	var eq_sub_label = Label.new()
 	eq_sub_label.text = "-"
 	eq_sub_label.add_theme_font_size_override("font_size", 11)
-	eq_sub_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
+	eq_sub_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 	eq_sub_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	controller.currently_equipped_sublabel = eq_sub_label
 	eq_vbox.add_child(eq_sub_label)

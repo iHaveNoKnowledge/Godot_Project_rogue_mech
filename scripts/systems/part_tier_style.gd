@@ -154,11 +154,25 @@ static func tier_of_spacer(icon: Texture2D) -> int:
 
 
 ## Styles one ItemList row as a tier row (fade, bar, code; name stays white).
-static func apply_itemlist_row(list: ItemList, row: int, tier: int) -> void:
+## `meta` is an optional short grey info text drawn at the right of the row,
+## such as "HP 150 · 28.0 KG".
+static func apply_itemlist_row(list: ItemList, row: int, tier: int, meta: String = "") -> void:
 	if list == null or row < 0 or row >= list.item_count:
 		return
 	list.set_item_icon(row, tier_spacer(tier))
-	TierListDecor.attach(list)
+	var decor := TierListDecor.attach(list)
+	if decor != null and decor.is_node_ready():
+		decor.set_row_meta(row, meta)
+	elif decor != null:
+		decor.ready.connect(func() -> void: decor.set_row_meta(row, meta), CONNECT_ONE_SHOT)
+
+
+## The grey info text of a tier row, or "".
+static func row_meta(list: ItemList, row: int) -> String:
+	if list == null or not list.has_meta(TierListDecor.META):
+		return ""
+	var decor = list.get_meta(TierListDecor.META)
+	return decor.row_meta(row) if is_instance_valid(decor) else ""
 
 
 ## Styles a Button as a tier row.

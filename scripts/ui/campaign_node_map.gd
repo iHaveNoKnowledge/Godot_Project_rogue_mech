@@ -149,7 +149,7 @@ func _create_ui_structure() -> void:
 	header_style.content_margin_right = 16
 	header_style.content_margin_top = 8
 	header_style.content_margin_bottom = 8
-	header_panel.add_theme_stylebox_override("panel", header_style)
+	header_panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(header_style))
 	root_vbox.add_child(header_panel)
 
 	var header_hbox := HBoxContainer.new()
@@ -209,7 +209,7 @@ func _create_ui_structure() -> void:
 	map_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	map_container.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var map_bg_style := _create_flat_stylebox(MonoTacticalStyle.BG, COLOR_BORDER, 0, 1)
-	map_container.add_theme_stylebox_override("panel", map_bg_style)
+	map_container.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(map_bg_style))
 	workspace_hbox.add_child(map_container)
 
 	_map_scroll = ScrollContainer.new()
@@ -239,7 +239,7 @@ func _create_ui_structure() -> void:
 	sidebar_style.content_margin_right = 18
 	sidebar_style.content_margin_top = 16
 	sidebar_style.content_margin_bottom = 16
-	sidebar_panel.add_theme_stylebox_override("panel", sidebar_style)
+	sidebar_panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(sidebar_style))
 	workspace_hbox.add_child(sidebar_panel)
 
 	var sidebar_scroll := ScrollContainer.new()

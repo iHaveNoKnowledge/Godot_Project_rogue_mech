@@ -96,7 +96,7 @@ func _create_ui() -> void:
 	style.border_width_top = 1
 	style.border_width_bottom = 1
 	style.border_color = Color(MonoTacticalStyle.HAIRLINE_STRONG, 0.6)
-	panel.add_theme_stylebox_override("panel", style)
+	panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style))
 	root_control.add_child(panel)
 
 	var columns = HBoxContainer.new()

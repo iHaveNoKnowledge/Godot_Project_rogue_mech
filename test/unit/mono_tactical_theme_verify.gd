@@ -15,6 +15,7 @@ var _checks := 0
 
 func _ready() -> void:
 	_verify()
+	_verify_to_panel()
 	print("mono_tactical_theme_verify: %d checks, %d failures" % [_checks, _fails])
 	get_tree().quit(1 if _fails > 0 else 0)
 
@@ -36,9 +37,16 @@ func _verify() -> void:
 		return
 	var built := MonoTacticalStyle.build_theme()
 
-	var p := t.get_stylebox("panel", "PanelContainer") as StyleBoxFlat
-	_check(p != null and p.bg_color.is_equal_approx(MonoTacticalStyle.SURFACE), "PanelContainer uses SURFACE")
-	_check(p != null and p.corner_radius_top_left == MonoTacticalStyle.CUT_PANEL and p.corner_radius_bottom_right == MonoTacticalStyle.CUT_PANEL and p.corner_radius_top_right == 0 and p.corner_detail == 1, "panels are chamfered")
+	var p := t.get_stylebox("panel", "PanelContainer") as MonoPanelStyle
+	_check(p != null, "PanelContainer uses MonoPanelStyle (gradient panel)")
+	if p != null:
+		_check(Color(p.fill, 1.0).is_equal_approx(MonoTacticalStyle.SURFACE), "panel fill is SURFACE")
+		_check(is_equal_approx(p.fill.a, MonoTacticalStyle.PANEL_ALPHA), "panels are %d%% opaque" % int(MonoTacticalStyle.PANEL_ALPHA * 100))
+		_check(p.fill_top().get_luminance() > p.fill_bottom().get_luminance(), "panel fill fades from a lighter top to a darker bottom")
+		_check(p.cut == MonoTacticalStyle.CUT_PANEL and p.cut_top_left and p.cut_bottom_right, "panels are chamfered top-left / bottom-right")
+		var pts := p.outline(Rect2(0, 0, 200, 100))
+		_check(pts.size() == 6 and pts[0] == Vector2(0, 18) and pts[1] == Vector2(18, 0), "chamfer cut runs '/' at the top-left, like the button lean")
+		_check(is_equal_approx(p.cut_for(Vector2(40, 24)), 6.0), "chamfer shrinks on small panels")
 	var bn := t.get_stylebox("normal", "Button") as StyleBoxFlat
 	var bh := t.get_stylebox("hover", "Button") as StyleBoxFlat
 	_check(bn != null and is_equal_approx(bn.skew.x, MonoTacticalStyle.BUTTON_SKEW), "buttons are skewed")
@@ -59,7 +67,10 @@ func _verify() -> void:
 	_check(t.get_font("display", "Orbitron") != null, "Orbitron display font is in the theme")
 
 	# Saved theme is in step with the code.
-	for pair in [["panel", "PanelContainer"], ["normal", "Button"], ["hover", "Button"], ["panel", "ItemList"], ["normal", "LineEdit"]]:
+	var bp := built.get_stylebox("panel", "PanelContainer") as MonoPanelStyle
+	_check(p != null and bp != null and p.fill.is_equal_approx(bp.fill) and p.border_color.is_equal_approx(bp.border_color) and is_equal_approx(p.lift, bp.lift),
+		"main_theme.tres PanelContainer/panel matches build_theme() (run tools/build_main_theme.gd)")
+	for pair in [["normal", "Button"], ["hover", "Button"], ["panel", "ItemList"], ["normal", "LineEdit"]]:
 		var a := t.get_stylebox(pair[0], pair[1]) as StyleBoxFlat
 		var b := built.get_stylebox(pair[0], pair[1]) as StyleBoxFlat
 		_check(a != null and b != null and a.bg_color.is_equal_approx(b.bg_color) and a.border_color.is_equal_approx(b.border_color),
@@ -79,3 +90,20 @@ func _contrast(a: Color, b: Color) -> float:
 	var la := _lum(a)
 	var lb := _lum(b)
 	return (maxf(la, lb) + 0.05) / (minf(la, lb) + 0.05)
+
+
+# to_panel: interface chrome becomes a gradient panel, meaning boxes don't.
+func _verify_to_panel() -> void:
+	var chrome := StyleBoxFlat.new()
+	chrome.bg_color = Color(MonoTacticalStyle.SURFACE, 0.96)
+	chrome.border_color = MonoTacticalStyle.HAIRLINE
+	chrome.set_border_width_all(2)
+	chrome.content_margin_left = 7
+	var out := MonoTacticalStyle.to_panel(chrome)
+	_check(out is MonoPanelStyle, "to_panel converts a dark grey StyleBoxFlat")
+	if out is MonoPanelStyle:
+		_check(is_equal_approx(out.fill.a, MonoTacticalStyle.PANEL_ALPHA), "to_panel caps opacity at PANEL_ALPHA")
+		_check(out.border_width == 2 and is_equal_approx(out.content_margin_left, 7.0), "to_panel keeps border width and margins")
+	var warn := StyleBoxFlat.new()
+	warn.bg_color = Color(0.4, 0.05, 0.05, 0.9)
+	_check(MonoTacticalStyle.to_panel(warn) == warn, "to_panel leaves a red warning box alone")

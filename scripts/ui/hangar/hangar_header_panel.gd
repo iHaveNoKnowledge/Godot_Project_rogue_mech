@@ -24,7 +24,7 @@ func build(root: Control) -> void:
 
 	var style_hdr = StyleBoxFlat.new()
 	style_hdr.bg_color = Color(MonoTacticalStyle.SURFACE, 0.96)
-	header.add_theme_stylebox_override("panel", style_hdr)
+	header.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style_hdr))
 
 	var header_vbox = VBoxContainer.new()
 	header_vbox.add_theme_constant_override("separation", 2)
@@ -96,7 +96,7 @@ func build(root: Control) -> void:
 	cur_style.content_margin_right = 12
 	cur_style.content_margin_top = 4
 	cur_style.content_margin_bottom = 4
-	cur_panel.add_theme_stylebox_override("panel", cur_style)
+	cur_panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(cur_style))
 	hdr_box.add_child(cur_panel)
 
 	var cur_rtl := RichTextLabel.new()
@@ -145,7 +145,7 @@ func build(root: Control) -> void:
 	ov_style.content_margin_right = 10
 	ov_style.content_margin_top = 3
 	ov_style.content_margin_bottom = 3
-	overview_panel.add_theme_stylebox_override("panel", ov_style)
+	overview_panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(ov_style))
 	overview_row.add_child(overview_panel)
 
 	var ov_hbox := HBoxContainer.new()

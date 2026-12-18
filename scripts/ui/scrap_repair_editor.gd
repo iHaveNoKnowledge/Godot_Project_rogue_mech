@@ -217,7 +217,7 @@ func _build_ui() -> void:
 	left_panel.custom_minimum_size = Vector2(240, 0)
 	root_control.add_child(left_panel)
 	var left_style := _make_panel_style(Color(MonoTacticalStyle.SURFACE_RAISED, 0.95))
-	left_panel.add_theme_stylebox_override("panel", left_style)
+	left_panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(left_style))
 
 	var left_vbox := VBoxContainer.new()
 	left_vbox.add_theme_constant_override("separation", 6)
@@ -265,7 +265,7 @@ func _build_ui() -> void:
 	right_panel.offset_left = -315
 	root_control.add_child(right_panel)
 	var right_style := _make_panel_style(Color(MonoTacticalStyle.SURFACE_RAISED, 0.95))
-	right_panel.add_theme_stylebox_override("panel", right_style)
+	right_panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(right_style))
 
 	var right_vbox := VBoxContainer.new()
 	right_vbox.add_theme_constant_override("separation", 6)

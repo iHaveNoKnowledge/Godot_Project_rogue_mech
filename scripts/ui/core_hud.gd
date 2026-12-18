@@ -256,7 +256,7 @@ func _create_pilot_hud_panel() -> void:
 	style.content_margin_right = 14
 	style.content_margin_top = 8
 	style.content_margin_bottom = 8
-	_pilot_panel.add_theme_stylebox_override("panel", style)
+	_pilot_panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style))
 	_pilot_panel.visible = false
 	add_child(_pilot_panel)
 
@@ -748,7 +748,7 @@ func _create_interaction_prompt_widget() -> void:
 	style.content_margin_right = 12
 	style.content_margin_top = 6
 	style.content_margin_bottom = 6
-	_interaction_panel.add_theme_stylebox_override("panel", style)
+	_interaction_panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style))
 	_interaction_panel.visible = false
 	add_child(_interaction_panel)
 
@@ -792,7 +792,7 @@ func _create_penalty_hud_widget() -> void:
 	style.content_margin_right = 10
 	style.content_margin_top = 4
 	style.content_margin_bottom = 4
-	_penalty_panel.add_theme_stylebox_override("panel", style)
+	_penalty_panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style))
 	_penalty_panel.visible = false
 	add_child(_penalty_panel)
 

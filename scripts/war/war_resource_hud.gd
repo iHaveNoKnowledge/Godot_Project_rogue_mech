@@ -37,7 +37,7 @@ func _show() -> void:
 	style.border_width_right = 1
 	style.border_width_bottom = 1
 	style.border_color = Color(MonoTacticalStyle.HAIRLINE_STRONG, 0.9)
-	panel.add_theme_stylebox_override("panel", style)
+	panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style))
 	var hbox := HBoxContainer.new()
 	hbox.add_theme_constant_override("separation", 16)
 	hbox.alignment = BoxContainer.ALIGNMENT_CENTER

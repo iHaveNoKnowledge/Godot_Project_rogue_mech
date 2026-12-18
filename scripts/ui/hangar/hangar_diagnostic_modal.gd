@@ -58,7 +58,7 @@ func open() -> void:
 	bg_style.content_margin_right = 16
 	bg_style.content_margin_top = 12
 	bg_style.content_margin_bottom = 12
-	modal_panel.add_theme_stylebox_override("panel", bg_style)
+	modal_panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(bg_style))
 
 	var main_vbox := VBoxContainer.new()
 	main_vbox.add_theme_constant_override("separation", 10)
@@ -211,7 +211,7 @@ func _build_slot_diagnostic_card(slot: String, slot_title: String, slot_sub: Str
 	else:
 		card_style.border_color = Color(MonoTacticalStyle.HAIRLINE_STRONG, 0.5)
 
-	card.add_theme_stylebox_override("panel", card_style)
+	card.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(card_style))
 
 	var row_hbox := HBoxContainer.new()
 	row_hbox.add_theme_constant_override("separation", 12)

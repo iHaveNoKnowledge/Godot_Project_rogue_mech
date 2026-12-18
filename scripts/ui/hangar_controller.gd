@@ -478,7 +478,7 @@ func show_toast(message: String, is_warning: bool = false, duration: float = 2.5
 	# Mono surface; the meaning colour is only the border.
 	style.bg_color = Color(MonoTacticalStyle.BG, 0.96)
 	style.border_color = MonoTacticalStyle.DANGER if is_warning else MonoTacticalStyle.OK
-	toast.add_theme_stylebox_override("panel", style)
+	toast.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style))
 
 	var lbl := Label.new()
 	lbl.text = icon_str + message

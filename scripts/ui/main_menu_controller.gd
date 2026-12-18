@@ -46,7 +46,7 @@ func _create_ui() -> void:
 	style.border_width_top = 1
 	style.border_width_bottom = 1
 	style.border_color = MonoTacticalStyle.HAIRLINE
-	panel.add_theme_stylebox_override("panel", style)
+	panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style))
 
 	var vbox = VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 10)
@@ -187,7 +187,7 @@ func _show_theme_select() -> void:
 	style.border_width_top = 1
 	style.border_width_bottom = 1
 	style.border_color = MonoTacticalStyle.HAIRLINE
-	panel.add_theme_stylebox_override("panel", style)
+	panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style))
 
 	var vbox = VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 8)

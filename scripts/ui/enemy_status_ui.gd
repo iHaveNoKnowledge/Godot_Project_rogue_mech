@@ -46,7 +46,7 @@ func _create_ui() -> void:
 	style.content_margin_right = 6
 	style.content_margin_top = 4
 	style.content_margin_bottom = 4
-	panel.add_theme_stylebox_override("panel", style)
+	panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style))
 	add_child(panel)
 
 	var root_vbox = VBoxContainer.new()

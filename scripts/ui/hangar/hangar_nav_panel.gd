@@ -91,7 +91,7 @@ func build_landing_rail(root: Control) -> void:
 	style_rail.content_margin_right = 14
 	style_rail.content_margin_top = 14
 	style_rail.content_margin_bottom = 14
-	submenu_panel.add_theme_stylebox_override("panel", style_rail)
+	submenu_panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style_rail))
 
 	var rail_box = VBoxContainer.new()
 	rail_box.add_theme_constant_override("separation", 8)

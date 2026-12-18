@@ -48,7 +48,7 @@ func build(root: Control) -> void:
 	style.content_margin_right = 14
 	style.content_margin_top = 14
 	style.content_margin_bottom = 14
-	panel.add_theme_stylebox_override("panel", style)
+	panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style))
 
 	var box = VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
@@ -344,7 +344,7 @@ func _build_skill_card(skill: Dictionary) -> void:
 	style.content_margin_right = 10
 	style.content_margin_top = 8
 	style.content_margin_bottom = 8
-	card.add_theme_stylebox_override("panel", style)
+	card.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style))
 	skills_grid.add_child(card)
 
 	var hbox := HBoxContainer.new()

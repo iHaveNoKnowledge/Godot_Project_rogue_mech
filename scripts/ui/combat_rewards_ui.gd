@@ -99,7 +99,7 @@ func _create_ui() -> void:
 	style.content_margin_right = 25
 	style.content_margin_top = 20
 	style.content_margin_bottom = 20
-	panel.add_theme_stylebox_override("panel", style)
+	panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style))
 
 	var vbox = VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 10)
@@ -163,7 +163,7 @@ func _column_frame(header: String, list: VBoxContainer, with_take_all: bool = fa
 	frame_style.content_margin_right = 12
 	frame_style.content_margin_top = 10
 	frame_style.content_margin_bottom = 10
-	frame.add_theme_stylebox_override("panel", frame_style)
+	frame.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(frame_style))
 
 	var column_vbox := VBoxContainer.new()
 	column_vbox.add_theme_constant_override("separation", 8)

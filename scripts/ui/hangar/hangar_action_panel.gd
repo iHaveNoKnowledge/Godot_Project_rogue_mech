@@ -55,7 +55,7 @@ func show(info: Dictionary) -> void:
 	style.corner_radius_top_right = 0
 	style.corner_radius_bottom_left = 0
 	style.corner_radius_bottom_right = 0
-	modal_panel.add_theme_stylebox_override("panel", style)
+	modal_panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style))
 
 	var vbox = VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 8)

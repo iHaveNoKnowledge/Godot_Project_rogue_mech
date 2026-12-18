@@ -228,7 +228,7 @@ func _create_ui() -> void:
 	ap_style.corner_radius_top_right = 0
 	ap_style.corner_radius_bottom_left = 0
 	ap_style.corner_radius_bottom_right = 0
-	ammo_panel.add_theme_stylebox_override("panel", ap_style)
+	ammo_panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(ap_style))
 
 	var ap_margin = MarginContainer.new()
 	ap_margin.add_theme_constant_override("margin_left", 8)
@@ -305,7 +305,7 @@ func _build_panel_frame(title: String, border_color: Color) -> Dictionary:
 	style.corner_radius_top_right = 0
 	style.corner_radius_bottom_left = 0
 	style.corner_radius_bottom_right = 0
-	p.add_theme_stylebox_override("panel", style)
+	p.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style))
 
 	var m = MarginContainer.new()
 	m.add_theme_constant_override("margin_left", 14)
@@ -345,7 +345,7 @@ func _build_hand_slot_card(slot_name: String) -> PanelContainer:
 	style.corner_radius_top_right = 0
 	style.corner_radius_bottom_left = 0
 	style.corner_radius_bottom_right = 0
-	p.add_theme_stylebox_override("panel", style)
+	p.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style))
 
 	var m = MarginContainer.new()
 	m.add_theme_constant_override("margin_left", 10)
@@ -469,7 +469,7 @@ func _build_ground_item_card(pickup: Node3D) -> PanelContainer:
 	style.corner_radius_top_right = 0
 	style.corner_radius_bottom_left = 0
 	style.corner_radius_bottom_right = 0
-	p.add_theme_stylebox_override("panel", style)
+	p.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style))
 
 	var w: WeaponPart = pickup.get("weapon_resource")
 	var wname := w.weapon_name if w else "Weapon Wreckage"
@@ -617,7 +617,8 @@ func _update_hand_slot_card(card: PanelContainer, slot_title: String, w: WeaponP
 
 	header_lbl.text = slot_title
 
-	var style: StyleBoxFlat = card.get_theme_stylebox("panel")
+	# Either a StyleBoxFlat or a MonoPanelStyle (see MonoTacticalStyle.to_panel).
+	var style = card.get_theme_stylebox("panel")
 
 	if w != null:
 		name_lbl.text = w.weapon_name
@@ -625,14 +626,14 @@ func _update_hand_slot_card(card: PanelContainer, slot_title: String, w: WeaponP
 		sub_lbl.text = "DMG: %d  |  WT: %.1f kg  |  AMMO: %d/%d" % [w.damage, w.weight, w.max_ammo, w.max_ammo]
 		sub_lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 		style.border_color = ACCENT_CYAN
-		style.bg_color = CARD_BG_HOVER
+		_set_card_fill(style, CARD_BG_HOVER)
 	else:
 		name_lbl.text = "[EMPTY / มือเปล่า]"
 		name_lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 		sub_lbl.text = "Drag weapon here to equip"
 		sub_lbl.add_theme_color_override("font_color", Color(0.35, 0.4, 0.5))
 		style.border_color = MonoTacticalStyle.HAIRLINE_STRONG
-		style.bg_color = CARD_BG
+		_set_card_fill(style, CARD_BG)
 
 	# Drag & drop on hand slot
 	card.gui_input.connect(func(ev: InputEvent):
@@ -685,7 +686,7 @@ func _build_carrier_item_card(w: WeaponPart, index: int) -> PanelContainer:
 	style.corner_radius_top_right = 0
 	style.corner_radius_bottom_left = 0
 	style.corner_radius_bottom_right = 0
-	p.add_theme_stylebox_override("panel", style)
+	p.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style))
 
 	var m = MarginContainer.new()
 	m.add_theme_constant_override("margin_left", 10)
@@ -803,7 +804,7 @@ func _create_drag_ghost(w: WeaponPart) -> void:
 	style.corner_radius_top_right = 0
 	style.corner_radius_bottom_left = 0
 	style.corner_radius_bottom_right = 0
-	_drag_ghost.add_theme_stylebox_override("panel", style)
+	_drag_ghost.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style))
 
 	var m = MarginContainer.new()
 	m.add_theme_constant_override("margin_left", 12)
@@ -1062,3 +1063,11 @@ func _style_cyber_button(btn: Button, border_color: Color) -> void:
 	hover.bg_color = border_color.lerp(Color.BLACK, 0.7)
 	hover.border_color = border_color.lightened(0.3)
 	btn.add_theme_stylebox_override("hover", hover)
+
+
+
+func _set_card_fill(style: StyleBox, col: Color) -> void:
+	if style is MonoPanelStyle:
+		(style as MonoPanelStyle).fill = Color(col.r, col.g, col.b, minf(col.a, MonoTacticalStyle.PANEL_ALPHA))
+	elif style is StyleBoxFlat:
+		(style as StyleBoxFlat).bg_color = col

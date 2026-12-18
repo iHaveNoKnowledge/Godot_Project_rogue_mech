@@ -55,7 +55,7 @@ func _build_swap_confirm_modal(kind: String, part_name: String, from_mech: Strin
 	style.corner_radius_top_right = 0
 	style.corner_radius_bottom_left = 0
 	style.corner_radius_bottom_right = 0
-	modal.add_theme_stylebox_override("panel", style)
+	modal.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style))
 
 	var vbox := VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 10)

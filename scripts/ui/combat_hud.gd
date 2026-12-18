@@ -66,7 +66,7 @@ func _create_ui() -> void:
 	style.content_margin_right = 15
 	style.content_margin_top = 6
 	style.content_margin_bottom = 6
-	panel.add_theme_stylebox_override("panel", style)
+	panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style))
 
 	status_label = Label.new()
 	status_label.text = "COMBAT INITIALIZING..."
@@ -119,7 +119,7 @@ func _create_announce_banner() -> void:
 	style.corner_radius_top_right = 0
 	style.corner_radius_bottom_left = 0
 	style.corner_radius_bottom_right = 0
-	announce_panel.add_theme_stylebox_override("panel", style)
+	announce_panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style))
 
 	announce_label = Label.new()
 	announce_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

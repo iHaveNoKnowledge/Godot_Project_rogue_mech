@@ -4,7 +4,8 @@ extends RefCounted
 ## ---------------------------------------------------------------------------
 ## MONO TACTICAL v2 — the one look of every screen in the game ("style 13").
 ##
-## Cool near-black surfaces, 1px hairlines, chamfered panel corners, skewed
+## Cool near-black see-through panels that fade from a lighter top-left,
+## 1px hairlines, chamfered panel corners, skewed
 ## (parallelogram) buttons that invert to white on hover, Orbitron headings
 ## over Chakra Petch text, faint fading rules.
 ##
@@ -49,6 +50,8 @@ const VALKYRION_TEXT := Color(0.020, 0.031, 0.059, 1.0)  # #05080F
 # ── Shape ──
 const CUT_PANEL := 18       # chamfer on panel top-left / bottom-right ("/", like the buttons)
 const CUT_SMALL := 8
+const PANEL_ALPHA := 0.8    # panels and cards are slightly see-through
+const PANEL_LIFT := 0.06    # top-left of a panel fill is this much lighter
 const BUTTON_SKEW := 0.22   # parallelogram lean of buttons and tabs
 
 # ── Fonts ──
@@ -109,25 +112,23 @@ static func box(bg: Color, border: Color) -> StyleBoxFlat:
 	return s
 
 
-## A panel with chamfered top-left and bottom-right corners (straight cuts).
-## Those cuts run "/" — the same lean as the skewed buttons and tabs, so cards
-## and buttons read as one family.
-static func panel(bg: Color = SURFACE, border: Color = HAIRLINE, cut: int = CUT_PANEL) -> StyleBoxFlat:
-	var s := box(bg, border)
-	s.corner_radius_top_left = cut
-	s.corner_radius_bottom_right = cut
-	s.corner_detail = 1  # 1 segment per corner = a straight chamfer, not a curve
-	s.anti_aliasing = true
-	s.content_margin_left = 16
-	s.content_margin_right = 16
-	s.content_margin_top = 12
-	s.content_margin_bottom = 12
+## A panel: chamfered top-left and bottom-right corners (cuts run "/", the
+## same lean as the skewed buttons), a fill that fades from a lighter top-left
+## to a darker bottom-right, see-through at PANEL_ALPHA, and a hairline.
+static func panel(bg: Color = SURFACE, border: Color = HAIRLINE, cut: int = CUT_PANEL, alpha: float = PANEL_ALPHA) -> MonoPanelStyle:
+	var s := MonoPanelStyle.new()
+	s.fill = Color(bg.r, bg.g, bg.b, alpha)
+	s.lift = PANEL_LIFT
+	s.border_color = border
+	s.border_width = 1
+	s.cut = cut
 	return s
 
 
-## The full-screen modal card (darkest surface, strong hairline).
-static func card(cut: int = 28) -> StyleBoxFlat:
+## The modal card (darkest surface, strong hairline, bigger cut).
+static func card(cut: int = 28) -> MonoPanelStyle:
 	var s := panel(BG, HAIRLINE_STRONG, cut)
+	s.lift = PANEL_LIFT * 1.2
 	s.content_margin_left = 20
 	s.content_margin_right = 20
 	s.content_margin_top = 16
@@ -135,12 +136,34 @@ static func card(cut: int = 28) -> StyleBoxFlat:
 	return s
 
 
-## Valkyrion-grade version of a panel: cyan hairline and the faintest tint.
-static func valkyrion_panel(cut: int = CUT_PANEL) -> StyleBoxFlat:
+## Valkyrion-grade version of a panel: cyan hairline, faint cyan tint, glow.
+static func valkyrion_panel(cut: int = CUT_PANEL) -> MonoPanelStyle:
 	var s := panel(Color(SURFACE.r + 0.01, SURFACE.g + 0.035, SURFACE.b + 0.045, 1.0), VALKYRION_DIM, cut)
-	s.shadow_color = Color(VALKYRION.r, VALKYRION.g, VALKYRION.b, 0.18)
-	s.shadow_size = 8
+	s.glow_color = Color(VALKYRION.r, VALKYRION.g, VALKYRION.b, 0.35)
+	s.glow_size = 8
 	return s
+
+
+## Turns a screen's own StyleBoxFlat into the v2 panel when it is interface
+## chrome (a dark grey surface): keeps its border colour, border width and
+## margins, adds the chamfer and gradient. Any other box — a red warning, a
+## tier-tinted row, a bright fill — comes back unchanged.
+static func to_panel(sb: StyleBox) -> StyleBox:
+	if not (sb is StyleBoxFlat):
+		return sb
+	var f := sb as StyleBoxFlat
+	if not f.draw_center or f.bg_color.a < 0.05:
+		return sb
+	var c := f.bg_color
+	if c.s > 0.35 or c.v > 0.30:
+		return sb
+	var p := panel(Color(c.r, c.g, c.b, 1.0), f.border_color, CUT_PANEL, minf(c.a, PANEL_ALPHA))
+	p.border_width = maxi(maxi(f.border_width_left, f.border_width_right), maxi(f.border_width_top, f.border_width_bottom))
+	p.content_margin_left = f.content_margin_left
+	p.content_margin_right = f.content_margin_right
+	p.content_margin_top = f.content_margin_top
+	p.content_margin_bottom = f.content_margin_bottom
+	return p
 
 
 ## A parallelogram (skewed) box for buttons and tabs.
@@ -368,7 +391,7 @@ static func build_theme() -> Theme:
 	for type_name in ["Panel", "PanelContainer"]:
 		t.set_stylebox("panel", type_name, panel())
 	t.set_stylebox("panel", "PopupPanel", panel(BG, HAIRLINE_STRONG, CUT_SMALL))
-	t.set_stylebox("panel", "TooltipPanel", box(BG, HAIRLINE_STRONG))
+	t.set_stylebox("panel", "TooltipPanel", panel(BG, HAIRLINE_STRONG, CUT_SMALL, 0.95))
 	t.set_color("font_color", "TooltipLabel", TEXT_MAIN)
 	t.set_stylebox("embedded_border", "Window", panel(BG, HAIRLINE_STRONG, CUT_SMALL))
 	t.set_stylebox("embedded_unfocused_border", "Window", panel(BG, HAIRLINE, CUT_SMALL))
@@ -452,7 +475,7 @@ static func build_theme() -> Theme:
 	t.set_color("font_selected_color", "Tree", TEXT_MAIN)
 
 	# Popup menus
-	t.set_stylebox("panel", "PopupMenu", panel(BG, HAIRLINE_STRONG, CUT_SMALL))
+	t.set_stylebox("panel", "PopupMenu", panel(BG, HAIRLINE_STRONG, CUT_SMALL, 0.95))
 	t.set_stylebox("hover", "PopupMenu", box(INVERT, INVERT))
 	t.set_color("font_color", "PopupMenu", TEXT_MAIN)
 	t.set_color("font_hover_color", "PopupMenu", INVERT_TEXT)
@@ -476,7 +499,7 @@ static func build_theme() -> Theme:
 		t.set_font("font", type_name, display_font_medium())
 		t.set_font_size("font_size", type_name, 12)
 		t.set_constant("tab_separation", type_name, 6)
-	t.set_stylebox("panel", "TabContainer", panel(BG, HAIRLINE))
+	t.set_stylebox("panel", "TabContainer", panel(BG, HAIRLINE, CUT_SMALL))
 	t.set_stylebox("tabbar_background", "TabContainer", StyleBoxEmpty.new())
 
 	# Scroll bars: thin hairline track, grey grabber

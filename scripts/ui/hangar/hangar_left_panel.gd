@@ -32,7 +32,7 @@ func build(root: Control) -> void:
 	style_left.content_margin_right = 12
 	style_left.content_margin_top = 12
 	style_left.content_margin_bottom = 12
-	left_panel.add_theme_stylebox_override("panel", style_left)
+	left_panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style_left))
 
 	var left_box = VBoxContainer.new()
 	left_box.add_theme_constant_override("separation", 10)
@@ -63,7 +63,7 @@ func build(root: Control) -> void:
 	eq_box_style.content_margin_right = 10
 	eq_box_style.content_margin_top = 6
 	eq_box_style.content_margin_bottom = 6
-	eq_box_panel.add_theme_stylebox_override("panel", eq_box_style)
+	eq_box_panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(eq_box_style))
 	controller.currently_equipped_box = eq_box_panel
 	left_box.add_child(eq_box_panel)
 

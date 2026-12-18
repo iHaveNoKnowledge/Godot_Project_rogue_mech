@@ -76,7 +76,7 @@ func _create_ui() -> void:
 	menu_style.content_margin_right = 15
 	menu_style.content_margin_top = 15
 	menu_style.content_margin_bottom = 15
-	menu_panel.add_theme_stylebox_override("panel", menu_style)
+	menu_panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(menu_style))
 
 	menu_container = VBoxContainer.new()
 	menu_container.add_theme_constant_override("separation", 8)
@@ -134,7 +134,7 @@ func _create_ui() -> void:
 	info_style.content_margin_right = 15
 	info_style.content_margin_top = 15
 	info_style.content_margin_bottom = 15
-	info_panel.add_theme_stylebox_override("panel", info_style)
+	info_panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(info_style))
 
 	# Inner VBox so label + action buttons stack instead of overlapping.
 	var info_vbox = VBoxContainer.new()
@@ -182,7 +182,7 @@ func _create_ui() -> void:
 	status_style.border_width_top = 1
 	status_style.border_width_bottom = 1
 	status_style.border_color = MonoTacticalStyle.HAIRLINE
-	status_panel.add_theme_stylebox_override("panel", status_style)
+	status_panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(status_style))
 
 	status_label = Label.new()
 	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

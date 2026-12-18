@@ -37,7 +37,7 @@ func _build_ui() -> void:
 	# Outer dark transparent backdrop styling
 	var bg_style := StyleBoxFlat.new()
 	bg_style.bg_color = Color(MonoTacticalStyle.BG, 0.94)
-	add_theme_stylebox_override("panel", bg_style)
+	add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(bg_style))
 
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -60,7 +60,7 @@ func _build_ui() -> void:
 	modal_style.content_margin_right = 18
 	modal_style.content_margin_top = 14
 	modal_style.content_margin_bottom = 14
-	modal_panel.add_theme_stylebox_override("panel", modal_style)
+	modal_panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(modal_style))
 	center.add_child(modal_panel)
 
 	var main_vbox := VBoxContainer.new()
@@ -105,7 +105,7 @@ func _build_ui() -> void:
 	cur_style.content_margin_right = 12
 	cur_style.content_margin_top = 4
 	cur_style.content_margin_bottom = 4
-	cur_panel.add_theme_stylebox_override("panel", cur_style)
+	cur_panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(cur_style))
 	header_hbox.add_child(cur_panel)
 
 	currency_label = RichTextLabel.new()
@@ -167,7 +167,7 @@ func _build_ui() -> void:
 	left_style.content_margin_right = 8
 	left_style.content_margin_top = 8
 	left_style.content_margin_bottom = 8
-	left_panel.add_theme_stylebox_override("panel", left_style)
+	left_panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(left_style))
 	split_hbox.add_child(left_panel)
 
 	var scroll := ScrollContainer.new()
@@ -196,7 +196,7 @@ func _build_ui() -> void:
 	right_style.content_margin_right = 14
 	right_style.content_margin_top = 14
 	right_style.content_margin_bottom = 14
-	right_panel.add_theme_stylebox_override("panel", right_style)
+	right_panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(right_style))
 	split_hbox.add_child(right_panel)
 
 	detail_container = VBoxContainer.new()

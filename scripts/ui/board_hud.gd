@@ -742,7 +742,7 @@ func _make_panel(w: int, h: int) -> PanelContainer:
 	s.border_width_top = 1
 	s.border_width_bottom = 1
 	s.border_color = MonoTacticalStyle.HAIRLINE
-	panel.add_theme_stylebox_override("panel", s)
+	panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(s))
 	return panel
 
 

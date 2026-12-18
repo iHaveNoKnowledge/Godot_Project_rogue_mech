@@ -40,7 +40,7 @@ func _create_ui() -> void:
 	style.content_margin_bottom = 6
 	style.border_color = Color(MonoTacticalStyle.HAIRLINE_STRONG, 0.8)
 	style.set_border_width_all(1)
-	panel.add_theme_stylebox_override("panel", style)
+	panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style))
 
 	label = Label.new()
 	label.add_theme_font_size_override("font_size", 13)

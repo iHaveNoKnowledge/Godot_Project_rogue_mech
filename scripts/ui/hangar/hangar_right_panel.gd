@@ -35,7 +35,7 @@ func build(root: Control) -> void:
 	style_right.content_margin_right = 14
 	style_right.content_margin_top = 14
 	style_right.content_margin_bottom = 14
-	right_panel.add_theme_stylebox_override("panel", style_right)
+	right_panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style_right))
 
 	var right_box = VBoxContainer.new()
 	right_box.add_theme_constant_override("separation", 10)
@@ -79,7 +79,7 @@ func build(root: Control) -> void:
 	tier_style.content_margin_right = 10
 	tier_style.content_margin_top = 8
 	tier_style.content_margin_bottom = 8
-	tier_panel.add_theme_stylebox_override("panel", tier_style)
+	tier_panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(tier_style))
 	right_box.add_child(tier_panel)
 
 	var tier_row = HBoxContainer.new()

@@ -48,7 +48,7 @@ func _build_ui() -> void:
 	p_style.corner_radius_top_right = 0
 	p_style.corner_radius_bottom_left = 0
 	p_style.corner_radius_bottom_right = 0
-	panel.add_theme_stylebox_override("panel", p_style)
+	panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(p_style))
 	center.add_child(panel)
 
 	var margin := MarginContainer.new()
@@ -113,7 +113,7 @@ func _populate_contracts() -> void:
 		box_style.corner_radius_top_right = 0
 		box_style.corner_radius_bottom_left = 0
 		box_style.corner_radius_bottom_right = 0
-		c_box.add_theme_stylebox_override("panel", box_style)
+		c_box.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(box_style))
 		_contract_list.add_child(c_box)
 
 		var m := MarginContainer.new()

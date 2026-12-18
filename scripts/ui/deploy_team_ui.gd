@@ -47,7 +47,7 @@ func _build_ui() -> void:
 	style.border_width_top = 1
 	style.border_width_bottom = 1
 	style.border_color = Color(0.8, 0.3, 0.2, 0.9)
-	_panel.add_theme_stylebox_override("panel", style)
+	_panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style))
 
 	var vbox := VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 10)

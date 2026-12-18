@@ -43,7 +43,7 @@ func _show_resource_overlay() -> void:
 	style.border_width_right = 1
 	style.border_width_bottom = 1
 	style.border_color = Color(MonoTacticalStyle.HAIRLINE_STRONG, 0.9)
-	panel.add_theme_stylebox_override("panel", style)
+	panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style))
 	var hbox = HBoxContainer.new()
 	hbox.add_theme_constant_override("separation", 16)
 	hbox.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -81,7 +81,7 @@ func _toggle_inventory() -> void:
 	style.border_width_right = 1
 	style.border_width_bottom = 1
 	style.border_color = MonoTacticalStyle.HAIRLINE_STRONG
-	panel.add_theme_stylebox_override("panel", style)
+	panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style))
 	var lbl = Label.new()
 	lbl.text = "INVENTORY (I to close) — Phase 1 placeholder\nParts / Modules / Backpack / Weapons"
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

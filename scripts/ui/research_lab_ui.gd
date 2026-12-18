@@ -66,7 +66,7 @@ func _create_ui() -> void:
 	style.border_width_top = 1
 	style.border_width_bottom = 1
 	style.border_color = Color(MonoTacticalStyle.HAIRLINE_STRONG, 0.5)
-	panel.add_theme_stylebox_override("panel", style)
+	panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style))
 
 	var vbox = VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 8)
@@ -358,7 +358,7 @@ func _refresh_tech_discovery_tab() -> void:
 				state_col = Color(0.3, 1.0, 0.4)
 				card_style.border_color = Color(0.2, 0.85, 0.35)
 
-		card.add_theme_stylebox_override("panel", card_style)
+		card.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(card_style))
 		tech_projects_container.add_child(card)
 
 		var c_vbox := VBoxContainer.new()

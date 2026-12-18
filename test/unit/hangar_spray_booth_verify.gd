@@ -88,9 +88,10 @@ func _verify_booth() -> void:
 
 	# Mono Tactical v2 look: chamfered near-black card, skewed mono buttons.
 	var card := booth.booth_panel.find_child("SprayBoothCard", true, false) as PanelContainer
-	var card_sb := card.get_theme_stylebox("panel") as StyleBoxFlat if card else null
-	_check(card_sb != null and card_sb.bg_color.is_equal_approx(MonoTacticalStyle.BG), "card uses MonoTacticalStyle.BG")
-	_check(card_sb != null and card_sb.corner_radius_top_left > 0 and card_sb.corner_radius_bottom_right > 0 and card_sb.corner_radius_top_right == 0 and card_sb.corner_detail == 1, "card corners are chamfered along the button lean (top-left, bottom-right)")
+	var card_sb := card.get_theme_stylebox("panel") as MonoPanelStyle if card else null
+	_check(card_sb != null and Color(card_sb.fill, 1.0).is_equal_approx(MonoTacticalStyle.BG), "card uses MonoTacticalStyle.BG")
+	_check(card_sb != null and card_sb.cut > 0 and card_sb.cut_top_left and card_sb.cut_bottom_right, "card corners are chamfered along the button lean (top-left, bottom-right)")
+	_check(card_sb != null and is_equal_approx(card_sb.fill.a, MonoTacticalStyle.PANEL_ALPHA) and card_sb.lift > 0.0, "card is see-through with a top-to-bottom fade")
 	_check(card_sb != null and card_sb.border_color.is_equal_approx(MonoTacticalStyle.HAIRLINE_STRONG), "card border is a hairline")
 	_check(booth.booth_panel.find_child("ValkyrionTag", true, false) == null, "ordinary part shows no Valkyrion tag")
 	for btn_name in ["SprayButton", "UndoButton", "CloseButton"]:

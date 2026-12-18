@@ -53,7 +53,7 @@ func _build_ui() -> void:
 	panel_style.border_width_top = 1
 	panel_style.border_width_bottom = 1
 	panel_style.border_color = Color(0.95, 0.3, 0.2, 0.9)
-	_panel.add_theme_stylebox_override("panel", panel_style)
+	_panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(panel_style))
 
 	var vbox := VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 10)
@@ -198,7 +198,7 @@ func _build_unit_card(
 	card_style.border_width_top = 1
 	card_style.border_width_bottom = 1
 	card_style.border_color = accent_color * 0.75
-	card.add_theme_stylebox_override("panel", card_style)
+	card.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(card_style))
 
 	var cvbox := VBoxContainer.new()
 	cvbox.add_theme_constant_override("separation", 3)

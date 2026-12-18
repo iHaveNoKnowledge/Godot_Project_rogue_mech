@@ -96,7 +96,7 @@ func build(root: Control) -> void:
 	style_roster.content_margin_right = 14
 	style_roster.content_margin_top = 14
 	style_roster.content_margin_bottom = 14
-	roster_panel.add_theme_stylebox_override("panel", style_roster)
+	roster_panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style_roster))
 
 	var roster_box = VBoxContainer.new()
 	roster_box.add_theme_constant_override("separation", 8)
@@ -533,7 +533,7 @@ func build_pending_register_banner(slot: int) -> void:
 	style.corner_radius_top_right = 0
 	style.corner_radius_bottom_left = 0
 	style.corner_radius_bottom_right = 0
-	modal.add_theme_stylebox_override("panel", style)
+	modal.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style))
 
 	var vbox := VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 6)
@@ -696,7 +696,7 @@ func build_register_dialog(slot: int) -> void:
 	style.corner_radius_top_right = 0
 	style.corner_radius_bottom_left = 0
 	style.corner_radius_bottom_right = 0
-	modal.add_theme_stylebox_override("panel", style)
+	modal.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style))
 
 	var vbox := VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 10)
@@ -876,7 +876,7 @@ func build_rename_dialog(mech: Dictionary) -> void:
 	style.corner_radius_top_right = 0
 	style.corner_radius_bottom_left = 0
 	style.corner_radius_bottom_right = 0
-	modal.add_theme_stylebox_override("panel", style)
+	modal.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style))
 
 	var vbox := VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 10)

@@ -174,11 +174,11 @@ func _build_modal() -> void:
 	card.name = "SprayBoothCard"
 	card.custom_minimum_size = Vector2(540, 0)
 	_valkyrion = PartTierStyle.armor_tier(_current_info) >= 3
-	var card_style: StyleBoxFlat = MonoTacticalStyle.card()
+	var card_style: MonoPanelStyle = MonoTacticalStyle.card()
 	if _valkyrion:
 		card_style.border_color = MonoTacticalStyle.VALKYRION_DIM
-		card_style.shadow_color = Color(MonoTacticalStyle.VALKYRION.r, MonoTacticalStyle.VALKYRION.g, MonoTacticalStyle.VALKYRION.b, 0.16)
-		card_style.shadow_size = 10
+		card_style.glow_color = Color(MonoTacticalStyle.VALKYRION, 0.3)
+		card_style.glow_size = 10
 	card.add_theme_stylebox_override("panel", card_style)
 	center.add_child(card)
 
@@ -211,12 +211,12 @@ func _build_modal() -> void:
 	top_row.add_child(preview_box)
 	preview_box.add_child(_section_label("PREVIEW"))
 	var preview_frame = PanelContainer.new()
-	var pf_style := MonoTacticalStyle.panel(MonoTacticalStyle.SURFACE, MonoTacticalStyle.VALKYRION if _valkyrion else MonoTacticalStyle.HAIRLINE_STRONG, 12)
-	pf_style.corner_radius_top_left = 0  # one "/" cut, bottom-right
-	pf_style.content_margin_left = 0
-	pf_style.content_margin_right = 0
-	pf_style.content_margin_top = 0
-	pf_style.content_margin_bottom = 0
+	# A plain hairline frame: the swatch inside fills it edge to edge.
+	var pf_style := MonoTacticalStyle.box(MonoTacticalStyle.SURFACE, MonoTacticalStyle.VALKYRION if _valkyrion else MonoTacticalStyle.HAIRLINE_STRONG)
+	pf_style.content_margin_left = 1
+	pf_style.content_margin_right = 1
+	pf_style.content_margin_top = 1
+	pf_style.content_margin_bottom = 1
 	preview_frame.add_theme_stylebox_override("panel", pf_style)
 	preview_box.add_child(preview_frame)
 	var inner_rect = ColorRect.new()

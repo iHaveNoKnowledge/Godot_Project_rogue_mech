@@ -31,7 +31,7 @@ func _toggle() -> void:
 	style.border_width_right = 1
 	style.border_width_bottom = 1
 	style.border_color = MonoTacticalStyle.HAIRLINE_STRONG
-	panel.add_theme_stylebox_override("panel", style)
+	panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style))
 	var lbl := Label.new()
 	lbl.text = "INVENTORY (I to close) — Parts / Modules / Backpack / Weapons"
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

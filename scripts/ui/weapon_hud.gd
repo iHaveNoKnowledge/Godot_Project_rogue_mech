@@ -269,7 +269,7 @@ func _create_left_panel() -> void:
 	left_panel.offset_right = 232
 	left_panel.offset_top = -186
 	left_panel.offset_bottom = -36
-	left_panel.add_theme_stylebox_override("panel", _make_panel_style())
+	left_panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(_make_panel_style()))
 	left_panel.visible = true
 	root_control.add_child(left_panel)
 
@@ -340,7 +340,7 @@ func _create_right_panel() -> void:
 	right_panel.offset_right = -32
 	right_panel.offset_top = -186
 	right_panel.offset_bottom = -36
-	right_panel.add_theme_stylebox_override("panel", _make_panel_style())
+	right_panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(_make_panel_style()))
 	right_panel.visible = true
 	root_control.add_child(right_panel)
 
@@ -412,7 +412,7 @@ func _create_left_shoulder_panel() -> void:
 	left_shoulder_panel.offset_right = 232
 	left_shoulder_panel.offset_top = -260
 	left_shoulder_panel.offset_bottom = -194
-	left_shoulder_panel.add_theme_stylebox_override("panel", _make_panel_style())
+	left_shoulder_panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(_make_panel_style()))
 	left_shoulder_panel.visible = false
 	root_control.add_child(left_shoulder_panel)
 
@@ -467,7 +467,7 @@ func _create_right_shoulder_panel() -> void:
 	right_shoulder_panel.offset_right = -32
 	right_shoulder_panel.offset_top = -260
 	right_shoulder_panel.offset_bottom = -194
-	right_shoulder_panel.add_theme_stylebox_override("panel", _make_panel_style())
+	right_shoulder_panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(_make_panel_style()))
 	right_shoulder_panel.visible = false
 	root_control.add_child(right_shoulder_panel)
 
@@ -522,7 +522,7 @@ func _create_carry_ui() -> void:
 	carry_panel.offset_right = 260
 	carry_panel.offset_top = -120
 	carry_panel.offset_bottom = 120
-	carry_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.08, 0.08, 0.12, 0.92)))
+	carry_panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(_make_panel_style(Color(0.08, 0.08, 0.12, 0.92))))
 	carry_panel.visible = false
 	root_control.add_child(carry_panel)
 
@@ -552,7 +552,7 @@ func _create_pickup_ui() -> void:
 	pickup_prompt.offset_right = 170
 	pickup_prompt.offset_top = -130
 	pickup_prompt.offset_bottom = -75
-	pickup_prompt.add_theme_stylebox_override("panel", _make_panel_style(Color(0.08, 0.10, 0.16, 0.92)))
+	pickup_prompt.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(_make_panel_style(Color(0.08, 0.10, 0.16, 0.92))))
 	root_control.add_child(pickup_prompt)
 	pickup_prompt.visible = false
 

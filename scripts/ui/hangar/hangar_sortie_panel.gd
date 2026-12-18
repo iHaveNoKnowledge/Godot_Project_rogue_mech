@@ -43,7 +43,7 @@ func build(root: Control) -> void:
 	style.content_margin_right = 14
 	style.content_margin_top = 14
 	style.content_margin_bottom = 14
-	panel.add_theme_stylebox_override("panel", style)
+	panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style))
 
 	var box = VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)

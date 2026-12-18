@@ -4,7 +4,7 @@ extends RefCounted
 ## Hangar Spray Booth — immersive paint shop for armor parts.
 ## Opens as a modal docked to the right of the hangar so the 3D mech stays visible.
 ## Styled with MonoTacticalStyle v2 (style 13): cool near-black, chamfered card,
-## skewed buttons. Valkyrion-grade parts get the cyan reward glow.
+## skewed buttons. Valkyrion-grade parts get a plain mono note, no glow.
 ## Shows a 16-color military palette, an embedded color wheel (always on screen,
 ## not hidden behind a small popup button), a row of recently sprayed colors,
 ## live preview on the 3D mech, spray can VFX and undo.
@@ -175,10 +175,6 @@ func _build_modal() -> void:
 	card.custom_minimum_size = Vector2(540, 0)
 	_valkyrion = PartTierStyle.armor_tier(_current_info) >= 3
 	var card_style: MonoPanelStyle = MonoTacticalStyle.card()
-	if _valkyrion:
-		card_style.border_color = MonoTacticalStyle.VALKYRION_DIM
-		card_style.glow_color = Color(MonoTacticalStyle.VALKYRION, 0.3)
-		card_style.glow_size = 10
 	card.add_theme_stylebox_override("panel", card_style)
 	center.add_child(card)
 
@@ -190,14 +186,12 @@ func _build_modal() -> void:
 	var part_name = str(_current_info.get("name", _current_info.get("part_name", _current_slot)))
 	var title := _role_label("SPRAY BOOTH", "title")
 	title.name = "BoothTitle"
-	if _valkyrion:
-		title.add_theme_color_override("font_color", MonoTacticalStyle.VALKYRION)
 	vbox.add_child(title)
 	vbox.add_child(_role_label("%s  /  %s" % [part_name.to_upper(), _current_slot.to_upper()], "muted"))
 	if _valkyrion:
-		var tag := _role_label("◆ VALKYRION-GRADE PART — AURA COAT UNLOCKED", "section")
+		# Plain mono note, no colour: the whole UI stays one grey family.
+		var tag := _role_label("◆ VALKYRION-GRADE PART", "section")
 		tag.name = "ValkyrionTag"
-		tag.add_theme_color_override("font_color", MonoTacticalStyle.VALKYRION)
 		vbox.add_child(tag)
 	vbox.add_child(_rule())
 
@@ -212,7 +206,7 @@ func _build_modal() -> void:
 	preview_box.add_child(_section_label("PREVIEW"))
 	var preview_frame = PanelContainer.new()
 	# A plain hairline frame: the swatch inside fills it edge to edge.
-	var pf_style := MonoTacticalStyle.box(MonoTacticalStyle.SURFACE, MonoTacticalStyle.VALKYRION if _valkyrion else MonoTacticalStyle.HAIRLINE_STRONG)
+	var pf_style := MonoTacticalStyle.box(MonoTacticalStyle.SURFACE, MonoTacticalStyle.HAIRLINE_STRONG)
 	pf_style.content_margin_left = 1
 	pf_style.content_margin_right = 1
 	pf_style.content_margin_top = 1
@@ -305,7 +299,7 @@ func _build_modal() -> void:
 	action_row.add_theme_constant_override("separation", 8)
 	vbox.add_child(action_row)
 
-	var spray = _mono_button("SPRAY", "valkyrion" if _valkyrion else "primary")
+	var spray = _mono_button("SPRAY", "primary")
 	spray.name = "SprayButton"
 	spray.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	spray.pressed.connect(_on_spray_pressed)
@@ -343,14 +337,11 @@ func _role_label(text: String, role: String, size: int = -1) -> Label:
 
 
 func _section_label(text: String) -> Label:
-	var lbl := _role_label(text, "section")
-	if _valkyrion:
-		lbl.add_theme_color_override("font_color", Color(MonoTacticalStyle.VALKYRION, 0.8))
-	return lbl
+	return _role_label(text, "section")
 
 
 func _rule() -> Control:
-	return MonoTacticalStyle.fade_rule(MonoTacticalStyle.VALKYRION if _valkyrion else MonoTacticalStyle.HAIRLINE_STRONG)
+	return MonoTacticalStyle.fade_rule(MonoTacticalStyle.HAIRLINE_STRONG)
 
 
 func _mono_button(text: String, kind: String) -> Button:

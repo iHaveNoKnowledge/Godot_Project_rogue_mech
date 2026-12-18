@@ -13,7 +13,8 @@ extends RefCounted
 ##   * Chrome (panels, buttons, text) is grey only — the tokens below.
 ##   * Faction colours are accents only (a block border, a token ring).
 ##   * Meaning colours (DANGER / WARN / OK) are for state, never decoration.
-##   * VALKYRION cyan is a reward: only for Valkyrion-grade parts and mechs.
+##   * No glow or colour for Valkyrion in the chrome: one grey family. The
+##     VALKYRION cyan token is only the T3 tier colour in part lists.
 ##
 ## Single owner of these tokens and of the project theme
 ## (resources/theme/main_theme.tres is generated from build_theme() by
@@ -136,12 +137,11 @@ static func card(cut: int = 14) -> MonoPanelStyle:
 	return s
 
 
-## Valkyrion-grade version of a panel: cyan hairline, faint cyan tint, glow.
+## Valkyrion-grade panel. The UI stays one grey family (no cyan, no glow),
+## so this is the raised panel with a strong hairline. Kept as its own entry
+## so screens that mark Valkyrion parts don't need to change.
 static func valkyrion_panel(cut: int = CUT_PANEL) -> MonoPanelStyle:
-	var s := panel(Color(SURFACE.r + 0.01, SURFACE.g + 0.035, SURFACE.b + 0.045, 1.0), VALKYRION_DIM, cut)
-	s.glow_color = Color(VALKYRION.r, VALKYRION.g, VALKYRION.b, 0.35)
-	s.glow_size = 8
-	return s
+	return panel(SURFACE_RAISED, HAIRLINE_STRONG, cut)
 
 
 ## Turns a screen's own StyleBoxFlat into the v2 panel when it is interface
@@ -243,7 +243,7 @@ static func style_button(btn: Button, kind: String = "normal") -> void:
 static func style_tab(btn: Button, on: bool, valkyrion: bool = false) -> void:
 	var kind := "normal"
 	if on:
-		kind = "valkyrion" if valkyrion else "tab_on"
+		kind = "tab_on"
 	var t := _button_states(kind)
 	for state in t["styles"]:
 		btn.add_theme_stylebox_override(state, t["styles"][state])
@@ -329,11 +329,8 @@ static func _button_states(kind: String) -> Dictionary:
 			hover = skewed(DANGER, DANGER)
 			hover_col = TEXT_MAIN
 		"valkyrion":
-			normal = skewed(VALKYRION, VALKYRION)
-			hover = skewed(Color(0.6, 0.95, 1.0, 1.0), Color(0.6, 0.95, 1.0, 1.0))
-			pressed = hover
-			font_col = VALKYRION_TEXT
-			hover_col = VALKYRION_TEXT
+			# Same as primary: the UI stays one grey family.
+			normal = skewed(SURFACE_RAISED, HAIRLINE_STRONG)
 		"tab_on":
 			normal = skewed(INVERT, INVERT)
 			font_col = INVERT_TEXT
@@ -347,8 +344,8 @@ static func _button_states(kind: String) -> Dictionary:
 		},
 		"colors": {
 			"font_color": font_col, "font_hover_color": hover_col,
-			"font_pressed_color": INVERT_TEXT if kind != "valkyrion" else VALKYRION_TEXT,
-			"font_hover_pressed_color": INVERT_TEXT if kind != "valkyrion" else VALKYRION_TEXT,
+			"font_pressed_color": INVERT_TEXT,
+			"font_hover_pressed_color": INVERT_TEXT,
 			"font_focus_color": font_col, "font_disabled_color": TEXT_DISABLED,
 		},
 	}

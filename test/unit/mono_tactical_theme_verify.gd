@@ -62,7 +62,9 @@ func _verify() -> void:
 		var sb := t.get_stylebox("normal", v) as StyleBoxFlat
 		_check(sb != null and sb.border_color.a > 0.0 and sb.border_width_left > 0 and is_equal_approx(sb.skew.x, MonoTacticalStyle.BUTTON_SKEW), "%s has the shared skewed frame" % v)
 	var vk := t.get_stylebox("normal", "ValkyrionButton") as StyleBoxFlat
-	_check(vk != null and vk.bg_color.is_equal_approx(MonoTacticalStyle.VALKYRION), "ValkyrionButton is cyan")
+	_check(vk != null and not vk.bg_color.is_equal_approx(MonoTacticalStyle.VALKYRION), "ValkyrionButton stays grey (no cyan in the chrome)")
+	var vp := t.get_stylebox("panel", "ValkyrionPanel") as MonoPanelStyle
+	_check(vp != null and vp.glow_size == 0, "ValkyrionPanel has no glow")
 
 	_check(t.get_font("medium", "ChakraPetch") != null, "v1 alias ChakraPetch/medium still resolves")
 	_check(t.get_font("display", "Orbitron") != null, "Orbitron display font is in the theme")

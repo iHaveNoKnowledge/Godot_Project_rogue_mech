@@ -172,16 +172,20 @@ func _verify_booth() -> void:
 	booth.close()
 	_check(g.applied.size() == count_reopen, "closing with nothing previewed does not rebuild the part")
 
-	# Valkyrion-grade part: cyan reward glow on title, tag and SPRAY.
+	# Valkyrion-grade part: a plain mono note, no cyan and no glow anywhere.
 	var vk_info := {"uid": "test-uid-vk", "name": "Valkyrion Shoulder", "type": "Valkyrion", "color": saved, "part_color": saved}
 	booth.open("shoulder_l", vk_info)
 	await get_tree().process_frame
-	_check(booth.booth_panel.find_child("ValkyrionTag", true, false) != null, "Valkyrion part shows the VALKYRION-GRADE tag")
-	var vk_title := booth.booth_panel.find_child("BoothTitle", true, false) as Label
-	_check(vk_title != null and vk_title.get_theme_color("font_color").is_equal_approx(MonoTacticalStyle.VALKYRION), "Valkyrion title glows cyan")
+	_check(booth.booth_panel.find_child("ValkyrionTag", true, false) != null, "Valkyrion part shows the VALKYRION-GRADE note")
+	var vk_card := booth.booth_panel.find_child("SprayBoothCard", true, false).get_theme_stylebox("panel") as MonoPanelStyle
+	_check(vk_card != null and vk_card.glow_size == 0 and vk_card.border_color.is_equal_approx(MonoTacticalStyle.HAIRLINE_STRONG), "Valkyrion card has no glow and a grey hairline")
 	var vk_spray := booth.booth_panel.find_child("SprayButton", true, false) as Button
 	var vk_normal := vk_spray.get_theme_stylebox("normal") as StyleBoxFlat
-	_check(vk_normal.bg_color.is_equal_approx(MonoTacticalStyle.VALKYRION), "Valkyrion SPRAY button is cyan")
+	_check(not vk_normal.bg_color.is_equal_approx(MonoTacticalStyle.VALKYRION), "Valkyrion SPRAY button stays grey")
+	for lbl in booth.booth_panel.find_children("*", "Label", true, false):
+		var c: Color = lbl.get_theme_color("font_color")
+		if not (c.is_equal_approx(MonoTacticalStyle.TEXT_MAIN) or c.is_equal_approx(MonoTacticalStyle.TEXT_MUTED)):
+			_check(false, "Valkyrion booth label '%s' stays grey" % lbl.text)
 	booth.close()
 
 	ctrl.queue_free()

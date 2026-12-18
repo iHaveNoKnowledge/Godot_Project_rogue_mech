@@ -1160,28 +1160,41 @@ content_margin_left = 18.0
 content_margin_top = 9.0
 content_margin_right = 18.0
 content_margin_bottom = 9.0
-bg_color = Color(0.6, 0.95, 1, 1)
+bg_color = Color(0.906, 0.918, 0.933, 1)
 skew = Vector2(0.22, 0)
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
-border_color = Color(0.6, 0.95, 1, 1)
+border_color = Color(0.906, 0.918, 0.933, 1)
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_qf8lp"]
 content_margin_left = 18.0
 content_margin_top = 9.0
 content_margin_right = 18.0
 content_margin_bottom = 9.0
-bg_color = Color(0.369, 0.906, 1, 1)
+bg_color = Color(0.78, 0.8, 0.82, 1)
 skew = Vector2(0.22, 0)
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
-border_color = Color(0.369, 0.906, 1, 1)
+border_color = Color(0.78, 0.8, 0.82, 1)
 
-[sub_resource type="StyleBox" id="StyleBox_le2om"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_le2om"]
+content_margin_left = 18.0
+content_margin_top = 9.0
+content_margin_right = 18.0
+content_margin_bottom = 9.0
+bg_color = Color(0.114, 0.125, 0.141, 1)
+skew = Vector2(0.22, 0)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.42, 0.443, 0.471, 1)
+
+[sub_resource type="StyleBox" id="StyleBox_6phlx"]
 resource_local_to_scene = false
 resource_name = ""
 content_margin_left = 16.0
@@ -1189,12 +1202,10 @@ content_margin_top = 12.0
 content_margin_right = 16.0
 content_margin_bottom = 12.0
 script = ExtResource("1_ls74w")
-fill = Color(0.092, 0.125, 0.147, 0.8)
-border_color = Color(0.369, 0.906, 1, 0.55)
-glow_color = Color(0.369, 0.906, 1, 0.35)
-glow_size = 8
+fill = Color(0.114, 0.125, 0.141, 0.8)
+border_color = Color(0.42, 0.443, 0.471, 1)
 
-[sub_resource type="StyleBox" id="StyleBox_6phlx"]
+[sub_resource type="StyleBox" id="StyleBox_i53mj"]
 resource_local_to_scene = false
 resource_name = ""
 content_margin_left = 16.0
@@ -1206,7 +1217,7 @@ fill = Color(0.051, 0.055, 0.063, 0.8)
 border_color = Color(0.42, 0.443, 0.471, 1)
 cut = 6
 
-[sub_resource type="StyleBox" id="StyleBox_i53mj"]
+[sub_resource type="StyleBox" id="StyleBox_ugkio"]
 resource_local_to_scene = false
 resource_name = ""
 content_margin_left = 16.0
@@ -1490,25 +1501,25 @@ VSlider/styles/grabber_area = SubResource("StyleBoxFlat_lj7y1")
 VSlider/styles/grabber_area_highlight = SubResource("StyleBoxFlat_10fp4")
 VSlider/styles/slider = SubResource("StyleBoxFlat_je0u4")
 ValkyrionButton/base_type = &"Button"
-ValkyrionButton/colors/font_color = Color(0.02, 0.031, 0.059, 1)
+ValkyrionButton/colors/font_color = Color(0.906, 0.918, 0.933, 1)
 ValkyrionButton/colors/font_disabled_color = Color(0.32, 0.34, 0.37, 1)
-ValkyrionButton/colors/font_focus_color = Color(0.02, 0.031, 0.059, 1)
-ValkyrionButton/colors/font_hover_color = Color(0.02, 0.031, 0.059, 1)
-ValkyrionButton/colors/font_hover_pressed_color = Color(0.02, 0.031, 0.059, 1)
-ValkyrionButton/colors/font_pressed_color = Color(0.02, 0.031, 0.059, 1)
+ValkyrionButton/colors/font_focus_color = Color(0.906, 0.918, 0.933, 1)
+ValkyrionButton/colors/font_hover_color = Color(0.051, 0.055, 0.063, 1)
+ValkyrionButton/colors/font_hover_pressed_color = Color(0.051, 0.055, 0.063, 1)
+ValkyrionButton/colors/font_pressed_color = Color(0.051, 0.055, 0.063, 1)
 ValkyrionButton/styles/disabled = SubResource("StyleBoxFlat_abybn")
 ValkyrionButton/styles/focus = SubResource("StyleBoxFlat_oib07")
 ValkyrionButton/styles/hover = SubResource("StyleBoxFlat_sq54s")
-ValkyrionButton/styles/hover_pressed = SubResource("StyleBoxFlat_sq54s")
-ValkyrionButton/styles/normal = SubResource("StyleBoxFlat_qf8lp")
-ValkyrionButton/styles/pressed = SubResource("StyleBoxFlat_sq54s")
+ValkyrionButton/styles/hover_pressed = SubResource("StyleBoxFlat_qf8lp")
+ValkyrionButton/styles/normal = SubResource("StyleBoxFlat_le2om")
+ValkyrionButton/styles/pressed = SubResource("StyleBoxFlat_qf8lp")
 ValkyrionPanel/base_type = &"PanelContainer"
-ValkyrionPanel/styles/panel = SubResource("StyleBox_le2om")
+ValkyrionPanel/styles/panel = SubResource("StyleBox_6phlx")
 ValueLabel/base_type = &"Label"
 ValueLabel/colors/font_color = Color(0.906, 0.918, 0.933, 1)
 ValueLabel/font_sizes/font_size = 15
 ValueLabel/fonts/font = ExtResource("3_semibold")
 Window/colors/title_color = Color(0.906, 0.918, 0.933, 1)
 Window/fonts/title_font = SubResource("FontVariation_h0e8e")
-Window/styles/embedded_border = SubResource("StyleBox_6phlx")
-Window/styles/embedded_unfocused_border = SubResource("StyleBox_i53mj")
+Window/styles/embedded_border = SubResource("StyleBox_i53mj")
+Window/styles/embedded_unfocused_border = SubResource("StyleBox_ugkio")

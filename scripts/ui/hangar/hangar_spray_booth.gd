@@ -3,8 +3,8 @@ extends RefCounted
 
 ## Hangar Spray Booth — immersive paint shop for armor parts.
 ## Opens as a modal docked to the right of the hangar so the 3D mech stays visible.
-## Styled with MonoTacticalStyle (the project's Mono Tactical look): near-black
-## surfaces, 1px hairlines, square corners, buttons that invert to white.
+## Styled with MonoTacticalStyle v2 (style 13): cool near-black, chamfered card,
+## skewed buttons. Valkyrion-grade parts get the cyan reward glow.
 ## Shows a 16-color military palette, an embedded color wheel (always on screen,
 ## not hidden behind a small popup button), a row of recently sprayed colors,
 ## live preview on the 3D mech, spray can VFX and undo.
@@ -40,9 +40,6 @@ const PALETTE: Array[Color] = [
 	Color(0.05, 0.05, 0.08), # Jet Black
 ]
 
-const FONT_REGULAR: Font = preload("res://resources/fonts/ChakraPetch-Regular.ttf")
-const FONT_MEDIUM: Font = preload("res://resources/fonts/ChakraPetch-Medium.ttf")
-const FONT_SEMIBOLD: Font = preload("res://resources/fonts/ChakraPetch-SemiBold.ttf")
 
 ## Most recently sprayed colors, newest first. Static so the row survives
 ## closing and reopening the booth during a session.
@@ -60,6 +57,7 @@ var _custom_picker: ColorPicker = null
 var _advanced_toggle: CheckButton = null
 var _recent_row: HBoxContainer = null
 var _preview_pending: bool = false
+var _valkyrion: bool = false
 var _preview_dirty: bool = false
 
 
@@ -175,11 +173,12 @@ func _build_modal() -> void:
 	var card = PanelContainer.new()
 	card.name = "SprayBoothCard"
 	card.custom_minimum_size = Vector2(540, 0)
-	var card_style := MonoTacticalStyle.box(MonoTacticalStyle.BG, MonoTacticalStyle.HAIRLINE_STRONG)
-	card_style.content_margin_left = 20
-	card_style.content_margin_right = 20
-	card_style.content_margin_top = 16
-	card_style.content_margin_bottom = 16
+	_valkyrion = PartTierStyle.armor_tier(_current_info) >= 3
+	var card_style: StyleBoxFlat = MonoTacticalStyle.card()
+	if _valkyrion:
+		card_style.border_color = MonoTacticalStyle.VALKYRION_DIM
+		card_style.shadow_color = Color(MonoTacticalStyle.VALKYRION.r, MonoTacticalStyle.VALKYRION.g, MonoTacticalStyle.VALKYRION.b, 0.16)
+		card_style.shadow_size = 10
 	card.add_theme_stylebox_override("panel", card_style)
 	center.add_child(card)
 
@@ -189,8 +188,17 @@ func _build_modal() -> void:
 
 	# ── Header ──
 	var part_name = str(_current_info.get("name", _current_info.get("part_name", _current_slot)))
-	vbox.add_child(_mono_label("SPRAY BOOTH", FONT_SEMIBOLD, 18, MonoTacticalStyle.TEXT_MAIN))
-	vbox.add_child(_mono_label("%s  /  %s" % [part_name.to_upper(), _current_slot.to_upper()], FONT_MEDIUM, 11, MonoTacticalStyle.TEXT_MUTED))
+	var title := _role_label("SPRAY BOOTH", "title")
+	title.name = "BoothTitle"
+	if _valkyrion:
+		title.add_theme_color_override("font_color", MonoTacticalStyle.VALKYRION)
+	vbox.add_child(title)
+	vbox.add_child(_role_label("%s  /  %s" % [part_name.to_upper(), _current_slot.to_upper()], "muted"))
+	if _valkyrion:
+		var tag := _role_label("◆ VALKYRION-GRADE PART — AURA COAT UNLOCKED", "section")
+		tag.name = "ValkyrionTag"
+		tag.add_theme_color_override("font_color", MonoTacticalStyle.VALKYRION)
+		vbox.add_child(tag)
 	vbox.add_child(_rule())
 
 	# ── Preview swatch + hex ──
@@ -203,7 +211,8 @@ func _build_modal() -> void:
 	top_row.add_child(preview_box)
 	preview_box.add_child(_section_label("PREVIEW"))
 	var preview_frame = PanelContainer.new()
-	var pf_style := MonoTacticalStyle.box(MonoTacticalStyle.SURFACE, MonoTacticalStyle.HAIRLINE_STRONG)
+	var pf_style := MonoTacticalStyle.panel(MonoTacticalStyle.SURFACE, MonoTacticalStyle.VALKYRION if _valkyrion else MonoTacticalStyle.HAIRLINE_STRONG, 12)
+	pf_style.corner_radius_top_right = 0
 	pf_style.content_margin_left = 0
 	pf_style.content_margin_right = 0
 	pf_style.content_margin_top = 0
@@ -215,7 +224,7 @@ func _build_modal() -> void:
 	inner_rect.custom_minimum_size = Vector2(160, 90)
 	preview_frame.add_child(inner_rect)
 	_preview_rect = inner_rect
-	var hex_lbl = _mono_label("#" + _selected_color.to_html(false).to_upper(), FONT_MEDIUM, 11, MonoTacticalStyle.TEXT_MUTED)
+	var hex_lbl = _role_label("#" + _selected_color.to_html(false).to_upper(), "muted")
 	hex_lbl.set_meta("is_hex_label", true)
 	preview_box.add_child(hex_lbl)
 
@@ -224,10 +233,10 @@ func _build_modal() -> void:
 	info_box.add_theme_constant_override("separation", 4)
 	top_row.add_child(info_box)
 	info_box.add_child(_section_label("HOW TO"))
-	var desc = _mono_label("เลือกสีจากแผง สีล่าสุด หรือวงล้อ สีจะขึ้นบนหุ่นทันที\nกด SPRAY เพื่อพ่นจริง  •  ปิดโดยไม่พ่น สีจะกลับเป็นเดิม", FONT_REGULAR, 11, MonoTacticalStyle.TEXT_MAIN)
+	var desc = _role_label("เลือกสีจากแผง สีล่าสุด หรือวงล้อ สีจะขึ้นบนหุ่นทันที\nกด SPRAY เพื่อพ่นจริง  •  ปิดโดยไม่พ่น สีจะกลับเป็นเดิม", "body", 12)
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info_box.add_child(desc)
-	info_box.add_child(_mono_label("COST: FREE IN HANGAR  •  UNDO ×%d" % 8, FONT_MEDIUM, 10, MonoTacticalStyle.TEXT_MUTED))
+	info_box.add_child(_role_label("COST: FREE IN HANGAR  •  UNDO ×%d" % 8, "muted", 11))
 
 	vbox.add_child(_rule())
 
@@ -262,7 +271,6 @@ func _build_modal() -> void:
 	vbox.add_child(_section_label("CUSTOM COLOR"))
 	var picker = ColorPicker.new()
 	picker.name = "SprayColorPicker"
-	picker.theme = _mono_subtheme()
 	picker.edit_alpha = false
 	picker.picker_shape = ColorPicker.SHAPE_OKHSL_CIRCLE
 	picker.sliders_visible = false
@@ -280,8 +288,7 @@ func _build_modal() -> void:
 	var adv = CheckButton.new()
 	adv.name = "AdvancedSliders"
 	adv.text = "ADVANCED  —  RGB / HSV"
-	adv.theme = _mono_subtheme()
-	adv.add_theme_font_override("font", FONT_MEDIUM)
+	adv.add_theme_font_override("font", MonoTacticalStyle.display_font_medium())
 	adv.add_theme_font_size_override("font_size", 11)
 	adv.toggled.connect(func(on: bool):
 		if _custom_picker:
@@ -298,7 +305,7 @@ func _build_modal() -> void:
 	action_row.add_theme_constant_override("separation", 8)
 	vbox.add_child(action_row)
 
-	var spray = _mono_button("SPRAY", "primary")
+	var spray = _mono_button("SPRAY", "valkyrion" if _valkyrion else "primary")
 	spray.name = "SprayButton"
 	spray.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	spray.pressed.connect(_on_spray_pressed)
@@ -326,86 +333,45 @@ func _build_modal() -> void:
 	)
 
 
-# ── Mono Tactical helpers (tokens come from MonoTacticalStyle only) ──
+# ── Mono Tactical helpers (look owned by MonoTacticalStyle) ──
 
-func _mono_label(text: String, font: Font, size: int, col: Color) -> Label:
+func _role_label(text: String, role: String, size: int = -1) -> Label:
 	var lbl := Label.new()
 	lbl.text = text
-	lbl.add_theme_font_override("font", font)
-	lbl.add_theme_font_size_override("font_size", size)
-	lbl.add_theme_color_override("font_color", col)
+	MonoTacticalStyle.style_label(lbl, role, size)
 	return lbl
 
 
 func _section_label(text: String) -> Label:
-	return _mono_label(text, FONT_MEDIUM, 10, MonoTacticalStyle.TEXT_MUTED)
+	var lbl := _role_label(text, "section")
+	if _valkyrion:
+		lbl.add_theme_color_override("font_color", Color(MonoTacticalStyle.VALKYRION, 0.8))
+	return lbl
 
 
-func _rule() -> ColorRect:
-	var r := ColorRect.new()
-	r.color = MonoTacticalStyle.HAIRLINE
-	r.custom_minimum_size = Vector2(0, 1)
-	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return r
+func _rule() -> Control:
+	return MonoTacticalStyle.fade_rule(MonoTacticalStyle.VALKYRION if _valkyrion else MonoTacticalStyle.HAIRLINE_STRONG)
 
 
 func _mono_button(text: String, kind: String) -> Button:
 	var btn := Button.new()
 	btn.text = text
 	btn.custom_minimum_size = Vector2(0, 40)
-	btn.add_theme_font_override("font", FONT_SEMIBOLD)
-	btn.add_theme_font_size_override("font_size", 13)
 	MonoTacticalStyle.style_button(btn, kind)
 	return btn
 
 
 ## A swatch is the only place colour fills a surface: the paint itself.
-## Frame is a hairline; the active one and hover use the INVERT white.
+## Parallelogram like the buttons; the active one is framed in INVERT white.
 func _style_swatch(btn: Button, col: Color, active: bool) -> void:
-	var normal := MonoTacticalStyle.box(col, MonoTacticalStyle.INVERT if active else MonoTacticalStyle.HAIRLINE)
+	var normal := MonoTacticalStyle.skewed(col, MonoTacticalStyle.INVERT if active else MonoTacticalStyle.HAIRLINE)
 	if active:
 		normal.set_border_width_all(2)
-	var hover := MonoTacticalStyle.box(col, MonoTacticalStyle.INVERT)
+	var hover := MonoTacticalStyle.skewed(col, MonoTacticalStyle.INVERT)
 	btn.add_theme_stylebox_override("normal", normal)
 	btn.add_theme_stylebox_override("hover", hover)
 	btn.add_theme_stylebox_override("pressed", hover)
 	btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-
-
-## Theme for the ColorPicker's and CheckButton's own internals (hex field,
-## mode buttons, slider labels), so they match the mono look too.
-func _mono_subtheme() -> Theme:
-	var t := Theme.new()
-	t.default_font = FONT_MEDIUM
-	t.default_font_size = 12
-	var field := MonoTacticalStyle.box(MonoTacticalStyle.SURFACE, MonoTacticalStyle.HAIRLINE)
-	var field_focus := MonoTacticalStyle.box(MonoTacticalStyle.SURFACE, MonoTacticalStyle.HAIRLINE_STRONG)
-	t.set_stylebox("normal", "LineEdit", field)
-	t.set_stylebox("focus", "LineEdit", field_focus)
-	t.set_stylebox("read_only", "LineEdit", field)
-	t.set_color("font_color", "LineEdit", MonoTacticalStyle.TEXT_MAIN)
-	t.set_color("caret_color", "LineEdit", MonoTacticalStyle.TEXT_MAIN)
-	t.set_color("selection_color", "LineEdit", MonoTacticalStyle.HAIRLINE_STRONG)
-	t.set_color("font_color", "Label", MonoTacticalStyle.TEXT_MUTED)
-	var btn_normal := MonoTacticalStyle.box(MonoTacticalStyle.SURFACE, MonoTacticalStyle.HAIRLINE)
-	var btn_hover := MonoTacticalStyle.box(MonoTacticalStyle.INVERT, MonoTacticalStyle.INVERT)
-	for type_name in ["Button", "OptionButton", "MenuButton"]:
-		t.set_stylebox("normal", type_name, btn_normal)
-		t.set_stylebox("hover", type_name, btn_hover)
-		t.set_stylebox("pressed", type_name, btn_hover)
-		t.set_stylebox("focus", type_name, StyleBoxEmpty.new())
-		t.set_color("font_color", type_name, MonoTacticalStyle.TEXT_MAIN)
-		t.set_color("font_hover_color", type_name, MonoTacticalStyle.INVERT_TEXT)
-		t.set_color("font_pressed_color", type_name, MonoTacticalStyle.INVERT_TEXT)
-	var empty := StyleBoxEmpty.new()
-	for state in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
-		t.set_stylebox(state, "CheckButton", empty)
-	t.set_color("font_color", "CheckButton", MonoTacticalStyle.TEXT_MUTED)
-	t.set_color("font_hover_color", "CheckButton", MonoTacticalStyle.TEXT_MAIN)
-	t.set_color("font_pressed_color", "CheckButton", MonoTacticalStyle.TEXT_MAIN)
-	t.set_color("font_hover_pressed_color", "CheckButton", MonoTacticalStyle.TEXT_MAIN)
-	t.set_color("font_focus_color", "CheckButton", MonoTacticalStyle.TEXT_MAIN)
-	return t
 
 
 func _on_palette_pressed(col: Color, _btn: Button) -> void:
@@ -425,7 +391,7 @@ func _rebuild_recent_row() -> void:
 		_recent_row.remove_child(child)
 		child.queue_free()
 	if _recent_colors.is_empty():
-		_recent_row.add_child(_mono_label("—  NO SPRAYS YET", FONT_MEDIUM, 10, MonoTacticalStyle.TEXT_MUTED))
+		_recent_row.add_child(_role_label("—  NO SPRAYS YET", "muted", 11))
 		return
 	for col in _recent_colors:
 		var btn = Button.new()

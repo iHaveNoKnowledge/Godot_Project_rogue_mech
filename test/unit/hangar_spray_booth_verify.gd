@@ -86,16 +86,17 @@ func _verify_booth() -> void:
 		_check(not picker.edit_alpha, "alpha cannot be edited (paint is opaque)")
 		_check(picker.color.is_equal_approx(saved), "picker starts on the part's saved color")
 
-	# Mono Tactical look: square near-black card, mono buttons.
+	# Mono Tactical v2 look: chamfered near-black card, skewed mono buttons.
 	var card := booth.booth_panel.find_child("SprayBoothCard", true, false) as PanelContainer
 	var card_sb := card.get_theme_stylebox("panel") as StyleBoxFlat if card else null
 	_check(card_sb != null and card_sb.bg_color.is_equal_approx(MonoTacticalStyle.BG), "card uses MonoTacticalStyle.BG")
-	_check(card_sb != null and card_sb.corner_radius_top_left == 0, "card corners are square")
+	_check(card_sb != null and card_sb.corner_radius_top_right > 0 and card_sb.corner_detail == 1, "card corners are chamfered (straight cuts)")
 	_check(card_sb != null and card_sb.border_color.is_equal_approx(MonoTacticalStyle.HAIRLINE_STRONG), "card border is a hairline")
+	_check(booth.booth_panel.find_child("ValkyrionTag", true, false) == null, "ordinary part shows no Valkyrion tag")
 	for btn_name in ["SprayButton", "UndoButton", "CloseButton"]:
 		var b := booth.booth_panel.find_child(btn_name, true, false) as Button
 		var hover := b.get_theme_stylebox("hover") as StyleBoxFlat if b else null
-		_check(hover != null and hover.corner_radius_top_left == 0, "%s has square mono style" % btn_name)
+		_check(hover != null and hover.skew.x > 0.0, "%s is a skewed mono button" % btn_name)
 	var spray_btn := booth.booth_panel.find_child("SprayButton", true, false) as Button
 	var spray_hover := spray_btn.get_theme_stylebox("hover") as StyleBoxFlat
 	_check(spray_hover.bg_color.is_equal_approx(MonoTacticalStyle.INVERT), "SPRAY inverts to white on hover")
@@ -169,5 +170,17 @@ func _verify_booth() -> void:
 	var count_reopen := g.applied.size()
 	booth.close()
 	_check(g.applied.size() == count_reopen, "closing with nothing previewed does not rebuild the part")
+
+	# Valkyrion-grade part: cyan reward glow on title, tag and SPRAY.
+	var vk_info := {"uid": "test-uid-vk", "name": "Valkyrion Shoulder", "type": "Valkyrion", "color": saved, "part_color": saved}
+	booth.open("shoulder_l", vk_info)
+	await get_tree().process_frame
+	_check(booth.booth_panel.find_child("ValkyrionTag", true, false) != null, "Valkyrion part shows the VALKYRION-GRADE tag")
+	var vk_title := booth.booth_panel.find_child("BoothTitle", true, false) as Label
+	_check(vk_title != null and vk_title.get_theme_color("font_color").is_equal_approx(MonoTacticalStyle.VALKYRION), "Valkyrion title glows cyan")
+	var vk_spray := booth.booth_panel.find_child("SprayButton", true, false) as Button
+	var vk_normal := vk_spray.get_theme_stylebox("normal") as StyleBoxFlat
+	_check(vk_normal.bg_color.is_equal_approx(MonoTacticalStyle.VALKYRION), "Valkyrion SPRAY button is cyan")
+	booth.close()
 
 	ctrl.queue_free()

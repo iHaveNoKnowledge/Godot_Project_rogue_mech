@@ -211,7 +211,7 @@ func _populate_loot_picker() -> void:
 
 func _add_loot_row(list: VBoxContainer, entry: Dictionary, in_right: bool) -> void:
 	var btn := Button.new()
-	btn.text = "%s %s" % [PartTierStyle.tier_tag(PartTierStyle.loot_entry_tier(entry)), _loot_entry_label(entry)]
+	btn.text = _loot_entry_label(entry)  # tier shows as the row's bar + code
 	btn.custom_minimum_size = Vector2(0, 34)
 	btn.focus_mode = Control.FOCUS_NONE
 	btn.tooltip_text = "Click to move to the other column."

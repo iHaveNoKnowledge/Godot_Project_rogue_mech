@@ -68,7 +68,7 @@ func _refresh_list() -> void:
 	for weapon in current_weapons:
 		var tagged = " [TAGGED]" if _get_salvage().is_tagged(weapon) else ""
 		var tier := clampi(int(weapon.rarity), 0, 3)
-		weapon_list.add_item("%s %s - %s%s" % [PartTierStyle.tier_tag(tier), weapon.weapon_name, weapon.description, tagged])
+		weapon_list.add_item("%s - %s%s" % [weapon.weapon_name, weapon.description, tagged])
 		PartTierStyle.apply_itemlist_row(weapon_list, weapon_list.item_count - 1, tier)
 	salvage_count_label.text = "Tagged: %d" % _get_salvage().get_salvaged_count()
 

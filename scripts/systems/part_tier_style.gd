@@ -12,9 +12,12 @@ extends RefCounted
 ##       T1 uncommon  = Heavy (incl. Super Heavy)
 ##       T0 common    = everything else (Standard / Light Armor ...)
 ##
-## ItemList has no per-row border support, so rows get a tier-tinted background
-## plus a solid tier-color stripe icon (reads as a left border). Buttons
-## (loot picker, safehouse) get a real StyleBoxFlat border via style_button().
+## Rows look the same everywhere (style "B09", TierRowStyle): the name stays in
+## the normal text colour, the tier colour fades in from the left, and a short
+## bar plus the tier code ("T3") sit in front of the name. The code keeps working
+## when more tiers are added; add their colours to TIER_COLORS.
+##   * ItemList rows: apply_itemlist_row() (drawn behind the text by TierListDecor)
+##   * Button rows (loot picker, safehouse): style_button()
 
 const TIER_NAMES: Array[String] = ["COMMON", "UNCOMMON", "RARE", "LEGENDARY"]
 
@@ -25,25 +28,26 @@ const TIER_COLORS: Array[Color] = [
 	MonoTacticalStyle.VALKYRION,  # T3 legendary (Valkyrion) — the theme's reward cyan
 ]
 
-static var _stripe_cache: Dictionary = {}
+
+
+static var _spacer_cache: Dictionary = {}
+static var _row_style_cache: Dictionary = {}
 
 
 static func tier_name(tier: int) -> String:
-	return TIER_NAMES[clampi(tier, 0, 3)]
+	return TIER_NAMES[clampi(tier, 0, TIER_NAMES.size() - 1)]
 
 
+## Colour of a tier. Tiers past the palette reuse its last colour until they
+## get their own; the row's tier code still tells them apart.
 static func tier_color(tier: int) -> Color:
-	return TIER_COLORS[clampi(tier, 0, 3)]
+	return TIER_COLORS[clampi(tier, 0, TIER_COLORS.size() - 1)]
 
 
-## Dark tinted row background so white text stays readable on every tier.
-static func tier_bg_color(tier: int) -> Color:
-	var c := tier_color(tier)
-	return Color(c.r * 0.22 + 0.07, c.g * 0.22 + 0.07, c.b * 0.22 + 0.08, 1.0)
-
-
+## Text form of a tier for logs and plain text ("[T3 LEGENDARY]"). Rows show
+## the tier with TierRowStyle instead.
 static func tier_tag(tier: int) -> String:
-	return "[T%d %s]" % [clampi(tier, 0, 3), tier_name(tier)]
+	return "[T%d %s]" % [maxi(tier, 0), tier_name(tier)]
 
 
 # --- tier resolution -------------------------------------------------------
@@ -117,47 +121,58 @@ static func loot_entry_tier(entry: Dictionary) -> int:
 
 # --- styling ---------------------------------------------------------------
 
-## Solid-color stripe used as the ItemList row icon (left-border look).
-static func tier_stripe(tier: int) -> Texture2D:
-	tier = clampi(tier, 0, 3)
-	if _stripe_cache.has(tier):
-		return _stripe_cache[tier]
-	var img := Image.create(6, 24, false, Image.FORMAT_RGBA8)
-	img.fill(tier_color(tier))
-	var tex := ImageTexture.create_from_image(img)
-	_stripe_cache[tier] = tex
-	return tex
+## The shared row style for a tier and state (cached).
+static func row_style(tier: int, state: int = TierRowStyle.State.NORMAL) -> TierRowStyle:
+	tier = maxi(tier, 0)
+	var key := tier * 10 + state
+	if not _row_style_cache.has(key):
+		var st := TierRowStyle.new()
+		st.tier = tier
+		st.state = state
+		_row_style_cache[key] = st
+	return _row_style_cache[key]
 
 
-## Applies tier colors to one ItemList row: tinted bg + stripe icon.
-## Text color is left alone so rows stay readable in every theme.
+## Transparent icon that makes room for the bar and code in an ItemList row.
+## One texture per tier, so the row's tier can be read back from its icon.
+static func tier_spacer(tier: int) -> Texture2D:
+	tier = maxi(tier, 0)
+	if not _spacer_cache.has(tier):
+		var img := Image.create(int(TierRowStyle.BADGE_WIDTH), 16, false, Image.FORMAT_RGBA8)
+		img.fill(Color(0, 0, 0, 0))
+		var tex := ImageTexture.create_from_image(img)
+		tex.set_meta(&"tier", tier)
+		_spacer_cache[tier] = tex
+	return _spacer_cache[tier]
+
+
+## Tier of a row whose icon is a tier_spacer, else -1.
+static func tier_of_spacer(icon: Texture2D) -> int:
+	if icon == null or not icon.has_meta(&"tier"):
+		return -1
+	return int(icon.get_meta(&"tier"))
+
+
+## Styles one ItemList row as a tier row (fade, bar, code; name stays white).
 static func apply_itemlist_row(list: ItemList, row: int, tier: int) -> void:
 	if list == null or row < 0 or row >= list.item_count:
 		return
-	tier = clampi(tier, 0, 3)
-	list.set_item_custom_bg_color(row, tier_bg_color(tier))
-	list.set_item_icon(row, tier_stripe(tier))
+	list.set_item_icon(row, tier_spacer(tier))
+	TierListDecor.attach(list)
 
 
-## Real border for Button rows (loot picker, safehouse repair list).
+## Styles a Button as a tier row.
 static func style_button(btn: Button, tier: int) -> void:
 	if btn == null:
 		return
-	tier = clampi(tier, 0, 3)
-	var edge := tier_color(tier)
-	var bg := tier_bg_color(tier)
-	bg.a = 0.95
-	for state in ["normal", "hover", "pressed", "disabled"]:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = bg.lightened(0.12) if state == "hover" else bg
-		sb.border_width_left = 3
-		sb.border_width_right = 1
-		sb.border_width_top = 1
-		sb.border_width_bottom = 1
-		sb.border_color = edge
-		sb.content_margin_left = 8
-		sb.content_margin_right = 8
-		sb.content_margin_top = 4
-		sb.content_margin_bottom = 4
-		btn.add_theme_stylebox_override(state, sb)
-	btn.add_theme_color_override("font_color", Color(0.95, 0.96, 0.98))
+	btn.add_theme_stylebox_override("normal", row_style(tier, TierRowStyle.State.NORMAL))
+	btn.add_theme_stylebox_override("hover", row_style(tier, TierRowStyle.State.HOVER))
+	btn.add_theme_stylebox_override("pressed", row_style(tier, TierRowStyle.State.SELECTED))
+	btn.add_theme_stylebox_override("hover_pressed", row_style(tier, TierRowStyle.State.SELECTED))
+	btn.add_theme_stylebox_override("disabled", row_style(tier, TierRowStyle.State.DISABLED))
+	btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	btn.add_theme_font_override("font", MonoTacticalStyle.FONT_MEDIUM)
+	for key in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
+		btn.add_theme_color_override(key, MonoTacticalStyle.TEXT_MAIN)
+	btn.add_theme_color_override("font_disabled_color", MonoTacticalStyle.TEXT_DISABLED)

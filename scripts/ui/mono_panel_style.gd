@@ -33,6 +33,10 @@ extends StyleBox
 	set(v): cut_top_left = v; emit_changed()
 @export var cut_bottom_right: bool = true:
 	set(v): cut_bottom_right = v; emit_changed()
+## Blur what is behind the panel (frosted glass) while it is see-through.
+## Added by the MonoFrost autoload; set false to keep a panel plain.
+@export var frost: bool = true:
+	set(v): frost = v; emit_changed()
 @export var glow_color: Color = Color(0, 0, 0, 0):
 	set(v): glow_color = v; emit_changed()
 @export_range(0, 32) var glow_size: int = 0:

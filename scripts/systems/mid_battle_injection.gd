@@ -54,7 +54,7 @@ func trigger_reinforcements(delay: float = 20.0) -> void:
 	GlobalData.board.mid_battle_reinforcements_timer = delay
 	# Announce to the player.
 	EventBus.event_triggered.emit({
-		"name": "⚠ REINFORCEMENTS INBOUND",
+		"name": "▲ REINFORCEMENTS INBOUND",
 		"effect": "none",
 		"amount": 0,
 		"desc": "Third-party hostiles approaching! ETA %ds." % int(delay),
@@ -68,7 +68,7 @@ func trigger_countdown_extraction(time_limit: float = 45.0) -> void:
 	GlobalData.board.mid_battle_countdown_max = time_limit
 	countdown_extraction_started.emit(time_limit)
 	EventBus.event_triggered.emit({
-		"name": "☢ EXTRACTION COUNTDOWN",
+		"name": "▲ EXTRACTION COUNTDOWN",
 		"effect": "none",
 		"amount": 0,
 		"desc": "Area bombing imminent! Reach the escape zone within %ds or be destroyed!" % int(time_limit),
@@ -123,7 +123,7 @@ func _spawn_reinforcements() -> void:
 
 	# Announce the arrival.
 	EventBus.event_triggered.emit({
-		"name": "🔴 REINFORCEMENTS ARRIVED",
+		"name": "■ REINFORCEMENTS ARRIVED",
 		"effect": "none",
 		"amount": 0,
 		"desc": "Third-party hostiles have entered the battlefield!",
@@ -137,7 +137,7 @@ func _countdown_expired() -> void:
 		mecha.take_damage(80.0, "explosive")
 		countdown_extraction_expired.emit()
 		EventBus.event_triggered.emit({
-			"name": "☢ BOMBARDMENT HIT",
+			"name": "▲ BOMBARDMENT HIT",
 			"effect": "none",
 			"amount": 0,
 			"desc": "The bombardment struck! Critical damage sustained.",

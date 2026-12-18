@@ -209,9 +209,9 @@ func _verify_main_driver() -> void:
 	# The current driver's row shows a read-only star badge, not an action.
 	var you_row := _row_with_text(pp.pilot_list, "YOU (driver)")
 	_check(you_row != null, "the driver row is present")
-	var you_badge: Button = _find_button_by_text(you_row, "★ DRIVER") if you_row else null
-	_check(you_badge != null, "current main driver row shows the ★ DRIVER badge")
-	_check(you_badge != null and you_badge.disabled, "★ DRIVER badge is read-only")
+	var you_badge: Button = _find_button_by_text(you_row, "◆ DRIVER") if you_row else null
+	_check(you_badge != null, "current main driver row shows the ◆ DRIVER badge")
+	_check(you_badge != null and you_badge.disabled, "◆ DRIVER badge is read-only")
 
 	# A healthy fleet pilot gets an enabled MAIN DRIVER button; pressing it
 	# seats them in the active mech (the same assign call the roster uses).
@@ -226,7 +226,7 @@ func _verify_main_driver() -> void:
 		mia_btn.pressed.emit()
 		await get_tree().process_frame
 	_check(str(HangarManager.get_active_mech().get("pilot", "")) == "fleet_t_md", "pressing MAIN DRIVER seats the pilot in the active mech")
-	_check(_find_button_by_text(pp.pilot_list, "★ DRIVER") != null, "the star badge moves to the new driver")
+	_check(_find_button_by_text(pp.pilot_list, "◆ DRIVER") != null, "the star badge moves to the new driver")
 	# Rows were rebuilt by refresh(): re-capture the player row before poking it.
 	you_row = _row_with_text(pp.pilot_list, "YOU (driver)")
 	_check(you_row != null, "the player row survives the refresh")

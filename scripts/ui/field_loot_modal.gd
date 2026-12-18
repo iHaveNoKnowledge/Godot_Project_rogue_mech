@@ -36,14 +36,14 @@ var _drag_ghost: PanelContainer = null
 var _hovered_drop_target: String = "" # "ground", "hand_left", "hand_right", "carrier"
 var _carrier_hover_idx: int = -1
 
-# Color Palette (Cyberpunk Tactical Glass)
-const BG_GLASS = Color(0.04, 0.07, 0.12, 0.88)
-const ACCENT_CYAN = Color(0.18, 0.84, 0.95)
-const ACCENT_AMBER = Color(1.0, 0.72, 0.15)
+# Color Palette (Mono Tactical v2; names kept from the old palette)
+const BG_GLASS = Color(MonoTacticalStyle.BG, 0.88)
+const ACCENT_CYAN = MonoTacticalStyle.TEXT_MAIN
+const ACCENT_AMBER = MonoTacticalStyle.TEXT_MUTED  # was amber: ground-salvage frame and untagged state
 const ACCENT_GREEN = Color(0.25, 0.90, 0.40)
 const ACCENT_RED = Color(0.95, 0.28, 0.25)
-const CARD_BG = Color(0.08, 0.13, 0.20, 0.92)
-const CARD_BG_HOVER = Color(0.12, 0.20, 0.30, 0.95)
+const CARD_BG = Color(MonoTacticalStyle.SURFACE_RAISED, 0.92)
+const CARD_BG_HOVER = Color(0.16, 0.175, 0.20, 0.95)
 
 
 func _ready() -> void:
@@ -100,7 +100,7 @@ func _create_ui() -> void:
 	# Main Backdrop Dimmer (subtle dark vignette)
 	var backdrop = ColorRect.new()
 	backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
-	backdrop.color = Color(0.0, 0.02, 0.05, 0.65)
+	backdrop.color = Color(0.0, 0.0, 0.0, 0.65)
 	backdrop.mouse_filter = Control.MOUSE_FILTER_PASS
 	root_control.add_child(backdrop)
 
@@ -128,7 +128,7 @@ func _create_ui() -> void:
 	var sub_lbl = Label.new()
 	sub_lbl.text = "  [Hardcore Real-Time Mode]"
 	sub_lbl.add_theme_font_size_override("font_size", 13)
-	sub_lbl.add_theme_color_override("font_color", Color(0.6, 0.7, 0.8))
+	sub_lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 	header_bar.add_child(sub_lbl)
 
 	var spacer = Control.new()
@@ -190,7 +190,7 @@ func _create_ui() -> void:
 	var hands_sec_lbl = Label.new()
 	hands_sec_lbl.text = "EQUIPPED HANDS (อาวุธที่กำลังถือในมือ)"
 	hands_sec_lbl.add_theme_font_size_override("font_size", 13)
-	hands_sec_lbl.add_theme_color_override("font_color", Color(0.7, 0.85, 0.95))
+	hands_sec_lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	right_content_box.add_child(hands_sec_lbl)
 
 	var hands_hbox = HBoxContainer.new()
@@ -218,17 +218,17 @@ func _create_ui() -> void:
 	# --- AMMO RESERVES SECTION (INVENTORY POOL) ---
 	var ammo_panel = PanelContainer.new()
 	var ap_style = StyleBoxFlat.new()
-	ap_style.bg_color = Color(0.06, 0.10, 0.16, 0.9)
+	ap_style.bg_color = Color(MonoTacticalStyle.SURFACE, 0.9)
 	ap_style.border_width_left = 1
 	ap_style.border_width_right = 1
 	ap_style.border_width_top = 1
 	ap_style.border_width_bottom = 1
 	ap_style.border_color = ACCENT_CYAN.lerp(Color.BLACK, 0.6)
-	ap_style.corner_radius_top_left = 4
-	ap_style.corner_radius_top_right = 4
-	ap_style.corner_radius_bottom_left = 4
-	ap_style.corner_radius_bottom_right = 4
-	ammo_panel.add_theme_stylebox_override("panel", ap_style)
+	ap_style.corner_radius_top_left = 0
+	ap_style.corner_radius_top_right = 0
+	ap_style.corner_radius_bottom_left = 0
+	ap_style.corner_radius_bottom_right = 0
+	ammo_panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(ap_style))
 
 	var ap_margin = MarginContainer.new()
 	ap_margin.add_theme_constant_override("margin_left", 8)
@@ -251,7 +251,7 @@ func _create_ui() -> void:
 	var carrier_lbl = Label.new()
 	carrier_lbl.text = "FIELD PACK CARRIER (สัมภาระสะพายหลัง)"
 	carrier_lbl.add_theme_font_size_override("font_size", 13)
-	carrier_lbl.add_theme_color_override("font_color", Color(0.7, 0.85, 0.95))
+	carrier_lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	carrier_header.add_child(carrier_lbl)
 
 	var c_spacer = Control.new()
@@ -271,10 +271,10 @@ func _create_ui() -> void:
 	weight_bar.show_percentage = false
 	var wb_style = StyleBoxFlat.new()
 	wb_style.bg_color = ACCENT_CYAN
-	wb_style.corner_radius_top_left = 3
-	wb_style.corner_radius_top_right = 3
-	wb_style.corner_radius_bottom_left = 3
-	wb_style.corner_radius_bottom_right = 3
+	wb_style.corner_radius_top_left = 0
+	wb_style.corner_radius_top_right = 0
+	wb_style.corner_radius_bottom_left = 0
+	wb_style.corner_radius_bottom_right = 0
 	weight_bar.add_theme_stylebox_override("fill", wb_style)
 	right_content_box.add_child(weight_bar)
 
@@ -301,11 +301,11 @@ func _build_panel_frame(title: String, border_color: Color) -> Dictionary:
 	style.border_width_top = 2
 	style.border_width_bottom = 2
 	style.border_color = border_color.lerp(Color.BLACK, 0.4)
-	style.corner_radius_top_left = 8
-	style.corner_radius_top_right = 8
-	style.corner_radius_bottom_left = 8
-	style.corner_radius_bottom_right = 8
-	p.add_theme_stylebox_override("panel", style)
+	style.corner_radius_top_left = 0
+	style.corner_radius_top_right = 0
+	style.corner_radius_bottom_left = 0
+	style.corner_radius_bottom_right = 0
+	p.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style))
 
 	var m = MarginContainer.new()
 	m.add_theme_constant_override("margin_left", 14)
@@ -341,11 +341,11 @@ func _build_hand_slot_card(slot_name: String) -> PanelContainer:
 	style.border_width_top = 1
 	style.border_width_bottom = 1
 	style.border_color = ACCENT_CYAN.lerp(Color.BLACK, 0.6)
-	style.corner_radius_top_left = 6
-	style.corner_radius_top_right = 6
-	style.corner_radius_bottom_left = 6
-	style.corner_radius_bottom_right = 6
-	p.add_theme_stylebox_override("panel", style)
+	style.corner_radius_top_left = 0
+	style.corner_radius_top_right = 0
+	style.corner_radius_bottom_left = 0
+	style.corner_radius_bottom_right = 0
+	p.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style))
 
 	var m = MarginContainer.new()
 	m.add_theme_constant_override("margin_left", 10)
@@ -363,21 +363,21 @@ func _build_hand_slot_card(slot_name: String) -> PanelContainer:
 	slot_lbl.name = "SlotHeader"
 	slot_lbl.text = slot_name
 	slot_lbl.add_theme_font_size_override("font_size", 11)
-	slot_lbl.add_theme_color_override("font_color", Color(0.6, 0.75, 0.85))
+	slot_lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 	vb.add_child(slot_lbl)
 
 	var item_lbl = Label.new()
 	item_lbl.name = "ItemName"
 	item_lbl.text = "[EMPTY / มือเปล่า]"
 	item_lbl.add_theme_font_size_override("font_size", 14)
-	item_lbl.add_theme_color_override("font_color", Color(0.5, 0.55, 0.65))
+	item_lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 	vb.add_child(item_lbl)
 
 	var sub_lbl = Label.new()
 	sub_lbl.name = "ItemSub"
 	sub_lbl.text = "Drag weapon here to equip"
 	sub_lbl.add_theme_font_size_override("font_size", 11)
-	sub_lbl.add_theme_color_override("font_color", Color(0.4, 0.45, 0.55))
+	sub_lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 	vb.add_child(sub_lbl)
 
 	p.set_meta("header_lbl", slot_lbl)
@@ -409,7 +409,7 @@ func _refresh_ammo_display() -> void:
 	var title_lbl = Label.new()
 	title_lbl.text = "AMMO RESERVES:"
 	title_lbl.add_theme_font_size_override("font_size", 11)
-	title_lbl.add_theme_color_override("font_color", Color(0.65, 0.75, 0.85))
+	title_lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 	ammo_hbox.add_child(title_lbl)
 
 	for at in ammo_types:
@@ -447,7 +447,7 @@ func _refresh_ground_panel() -> void:
 		var empty_lbl = Label.new()
 		empty_lbl.text = "No weapons on nearby ground.\n(ไม่มีซากอาวุธในระยะใกล้ตัว)"
 		empty_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		empty_lbl.add_theme_color_override("font_color", Color(0.45, 0.5, 0.6))
+		empty_lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 		ground_list_container.add_child(empty_lbl)
 		return
 
@@ -465,11 +465,11 @@ func _build_ground_item_card(pickup: Node3D) -> PanelContainer:
 	style.border_width_top = 1
 	style.border_width_bottom = 1
 	style.border_color = ACCENT_AMBER.lerp(Color.BLACK, 0.5)
-	style.corner_radius_top_left = 6
-	style.corner_radius_top_right = 6
-	style.corner_radius_bottom_left = 6
-	style.corner_radius_bottom_right = 6
-	p.add_theme_stylebox_override("panel", style)
+	style.corner_radius_top_left = 0
+	style.corner_radius_top_right = 0
+	style.corner_radius_bottom_left = 0
+	style.corner_radius_bottom_right = 0
+	p.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style))
 
 	var w: WeaponPart = pickup.get("weapon_resource")
 	var wname := w.weapon_name if w else "Weapon Wreckage"
@@ -494,7 +494,7 @@ func _build_ground_item_card(pickup: Node3D) -> PanelContainer:
 	var name_lbl = Label.new()
 	name_lbl.text = wname
 	name_lbl.add_theme_font_size_override("font_size", 14)
-	name_lbl.add_theme_color_override("font_color", Color(0.95, 0.95, 0.95))
+	name_lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	top_row.add_child(name_lbl)
 
 	var sp = Control.new()
@@ -515,7 +515,7 @@ func _build_ground_item_card(pickup: Node3D) -> PanelContainer:
 	var stats_lbl = Label.new()
 	stats_lbl.text = "TYPE: %s  |  WEIGHT: %.1f kg  |  AMMO: %d" % [wtype.to_upper(), wweight, cur_ammo]
 	stats_lbl.add_theme_font_size_override("font_size", 12)
-	stats_lbl.add_theme_color_override("font_color", Color(0.7, 0.75, 0.85))
+	stats_lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 	vb.add_child(stats_lbl)
 
 	# Row 3: Action Buttons (Quick Stash, Equip Left, Equip Right, Unload Ammo, Tag Convoy)
@@ -523,7 +523,7 @@ func _build_ground_item_card(pickup: Node3D) -> PanelContainer:
 	actions_row.add_theme_constant_override("separation", 6)
 
 	var stash_btn = Button.new()
-	stash_btn.text = "🎒 เก็บใส่เป้"
+	stash_btn.text = "เก็บใส่เป้"
 	stash_btn.add_theme_font_size_override("font_size", 11)
 	_style_cyber_button(stash_btn, ACCENT_GREEN)
 	stash_btn.pressed.connect(func():
@@ -532,7 +532,7 @@ func _build_ground_item_card(pickup: Node3D) -> PanelContainer:
 	actions_row.add_child(stash_btn)
 
 	var equip_l_btn = Button.new()
-	equip_l_btn.text = "✋ มือซ้าย"
+	equip_l_btn.text = "มือซ้าย"
 	equip_l_btn.add_theme_font_size_override("font_size", 11)
 	_style_cyber_button(equip_l_btn, ACCENT_CYAN)
 	equip_l_btn.pressed.connect(func():
@@ -541,7 +541,7 @@ func _build_ground_item_card(pickup: Node3D) -> PanelContainer:
 	actions_row.add_child(equip_l_btn)
 
 	var equip_r_btn = Button.new()
-	equip_r_btn.text = "✋ มือขวา"
+	equip_r_btn.text = "มือขวา"
 	equip_r_btn.add_theme_font_size_override("font_size", 11)
 	_style_cyber_button(equip_r_btn, ACCENT_CYAN)
 	equip_r_btn.pressed.connect(func():
@@ -550,7 +550,7 @@ func _build_ground_item_card(pickup: Node3D) -> PanelContainer:
 	actions_row.add_child(equip_r_btn)
 
 	var unload_btn = Button.new()
-	unload_btn.text = "⚡ ปลดกระสุน (%d)" % cur_ammo
+	unload_btn.text = "ปลดกระสุน (%d)" % cur_ammo
 	unload_btn.disabled = (cur_ammo <= 0)
 	unload_btn.add_theme_font_size_override("font_size", 11)
 	_style_cyber_button(unload_btn, ACCENT_CYAN.lerp(Color.WHITE, 0.2))
@@ -564,7 +564,7 @@ func _build_ground_item_card(pickup: Node3D) -> PanelContainer:
 	actions_row.add_child(unload_btn)
 
 	var tag_btn = Button.new()
-	tag_btn.text = "▲ Tag กู้" if not is_tagged else "✓ ปลด Tag"
+	tag_btn.text = "▲ Tag กู้" if not is_tagged else "■ ปลด Tag"
 	tag_btn.add_theme_font_size_override("font_size", 11)
 	_style_cyber_button(tag_btn, ACCENT_AMBER if not is_tagged else ACCENT_GREEN)
 	tag_btn.pressed.connect(func():
@@ -617,22 +617,23 @@ func _update_hand_slot_card(card: PanelContainer, slot_title: String, w: WeaponP
 
 	header_lbl.text = slot_title
 
-	var style: StyleBoxFlat = card.get_theme_stylebox("panel")
+	# Either a StyleBoxFlat or a MonoPanelStyle (see MonoTacticalStyle.to_panel).
+	var style = card.get_theme_stylebox("panel")
 
 	if w != null:
 		name_lbl.text = w.weapon_name
 		name_lbl.add_theme_color_override("font_color", ACCENT_CYAN)
 		sub_lbl.text = "DMG: %d  |  WT: %.1f kg  |  AMMO: %d/%d" % [w.damage, w.weight, w.max_ammo, w.max_ammo]
-		sub_lbl.add_theme_color_override("font_color", Color(0.75, 0.85, 0.95))
+		sub_lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 		style.border_color = ACCENT_CYAN
-		style.bg_color = CARD_BG_HOVER
+		_set_card_fill(style, CARD_BG_HOVER)
 	else:
 		name_lbl.text = "[EMPTY / มือเปล่า]"
-		name_lbl.add_theme_color_override("font_color", Color(0.45, 0.5, 0.6))
+		name_lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 		sub_lbl.text = "Drag weapon here to equip"
-		sub_lbl.add_theme_color_override("font_color", Color(0.35, 0.4, 0.5))
-		style.border_color = Color(0.25, 0.35, 0.45)
-		style.bg_color = CARD_BG
+		sub_lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
+		style.border_color = MonoTacticalStyle.HAIRLINE_STRONG
+		_set_card_fill(style, CARD_BG)
 
 	# Drag & drop on hand slot
 	card.gui_input.connect(func(ev: InputEvent):
@@ -661,7 +662,7 @@ func _refresh_carrier_panel() -> void:
 		var empty_lbl = Label.new()
 		empty_lbl.text = "Carrier backpack is empty.\n(กระเป๋าสะพายหลังว่างเปล่า - ลากอาวุธมาเก็บที่นี่ได้)"
 		empty_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		empty_lbl.add_theme_color_override("font_color", Color(0.45, 0.5, 0.6))
+		empty_lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 		carrier_list_container.add_child(empty_lbl)
 		return
 
@@ -681,11 +682,11 @@ func _build_carrier_item_card(w: WeaponPart, index: int) -> PanelContainer:
 	style.border_width_top = 1
 	style.border_width_bottom = 1
 	style.border_color = ACCENT_CYAN.lerp(Color.BLACK, 0.6)
-	style.corner_radius_top_left = 6
-	style.corner_radius_top_right = 6
-	style.corner_radius_bottom_left = 6
-	style.corner_radius_bottom_right = 6
-	p.add_theme_stylebox_override("panel", style)
+	style.corner_radius_top_left = 0
+	style.corner_radius_top_right = 0
+	style.corner_radius_bottom_left = 0
+	style.corner_radius_bottom_right = 0
+	p.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style))
 
 	var m = MarginContainer.new()
 	m.add_theme_constant_override("margin_left", 10)
@@ -701,7 +702,7 @@ func _build_carrier_item_card(w: WeaponPart, index: int) -> PanelContainer:
 	var num_lbl = Label.new()
 	num_lbl.text = "#%d" % (index + 1)
 	num_lbl.add_theme_font_size_override("font_size", 12)
-	num_lbl.add_theme_color_override("font_color", Color(0.5, 0.65, 0.8))
+	num_lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 	hb.add_child(num_lbl)
 
 	var vb = VBoxContainer.new()
@@ -711,13 +712,13 @@ func _build_carrier_item_card(w: WeaponPart, index: int) -> PanelContainer:
 	var name_lbl = Label.new()
 	name_lbl.text = w.weapon_name
 	name_lbl.add_theme_font_size_override("font_size", 13)
-	name_lbl.add_theme_color_override("font_color", Color(0.9, 0.95, 1.0))
+	name_lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	vb.add_child(name_lbl)
 
 	var stat_lbl = Label.new()
 	stat_lbl.text = "WT: %.1f kg  |  DMG: %d  |  AMMO: %d" % [w.weight, w.damage, w.max_ammo]
 	stat_lbl.add_theme_font_size_override("font_size", 11)
-	stat_lbl.add_theme_color_override("font_color", Color(0.65, 0.75, 0.85))
+	stat_lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 	vb.add_child(stat_lbl)
 
 	p.gui_input.connect(func(ev: InputEvent):
@@ -793,17 +794,17 @@ func _create_drag_ghost(w: WeaponPart) -> void:
 	_drag_ghost.z_index = 200
 
 	var style = StyleBoxFlat.new()
-	style.bg_color = Color(0.12, 0.22, 0.35, 0.95)
+	style.bg_color = Color(MonoTacticalStyle.SURFACE_RAISED, 0.95)
 	style.border_width_left = 2
 	style.border_width_right = 2
 	style.border_width_top = 2
 	style.border_width_bottom = 2
 	style.border_color = ACCENT_CYAN
-	style.corner_radius_top_left = 6
-	style.corner_radius_top_right = 6
-	style.corner_radius_bottom_left = 6
-	style.corner_radius_bottom_right = 6
-	_drag_ghost.add_theme_stylebox_override("panel", style)
+	style.corner_radius_top_left = 0
+	style.corner_radius_top_right = 0
+	style.corner_radius_bottom_left = 0
+	style.corner_radius_bottom_right = 0
+	_drag_ghost.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style))
 
 	var m = MarginContainer.new()
 	m.add_theme_constant_override("margin_left", 12)
@@ -813,7 +814,7 @@ func _create_drag_ghost(w: WeaponPart) -> void:
 	_drag_ghost.add_child(m)
 
 	var lbl = Label.new()
-	lbl.text = "✦ %s (%.1f kg)" % [w.weapon_name if w else "Item", w.weight if w else 0.0]
+	lbl.text = "◆ %s (%.1f kg)" % [w.weapon_name if w else "Item", w.weight if w else 0.0]
 	lbl.add_theme_font_size_override("font_size", 13)
 	lbl.add_theme_color_override("font_color", Color.WHITE)
 	m.add_child(lbl)
@@ -1046,19 +1047,27 @@ func _show_weight_overload_toast(attempted_weight: float = 0.0) -> void:
 
 func _style_cyber_button(btn: Button, border_color: Color) -> void:
 	var normal = StyleBoxFlat.new()
-	normal.bg_color = Color(0.08, 0.14, 0.22, 0.90)
+	normal.bg_color = Color(MonoTacticalStyle.SURFACE_RAISED, 0.90)
 	normal.border_width_left = 1
 	normal.border_width_right = 1
 	normal.border_width_top = 1
 	normal.border_width_bottom = 1
 	normal.border_color = border_color
-	normal.corner_radius_top_left = 4
-	normal.corner_radius_top_right = 4
-	normal.corner_radius_bottom_left = 4
-	normal.corner_radius_bottom_right = 4
+	normal.corner_radius_top_left = 0
+	normal.corner_radius_top_right = 0
+	normal.corner_radius_bottom_left = 0
+	normal.corner_radius_bottom_right = 0
 	btn.add_theme_stylebox_override("normal", normal)
 
 	var hover = normal.duplicate()
 	hover.bg_color = border_color.lerp(Color.BLACK, 0.7)
 	hover.border_color = border_color.lightened(0.3)
 	btn.add_theme_stylebox_override("hover", hover)
+
+
+
+func _set_card_fill(style: StyleBox, col: Color) -> void:
+	if style is MonoPanelStyle:
+		(style as MonoPanelStyle).fill = Color(col.r, col.g, col.b, minf(col.a, MonoTacticalStyle.PANEL_ALPHA))
+	elif style is StyleBoxFlat:
+		(style as StyleBoxFlat).bg_color = col

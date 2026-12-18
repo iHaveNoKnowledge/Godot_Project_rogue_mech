@@ -33,17 +33,18 @@ func build(root: Control) -> void:
 	panel.custom_minimum_size = Vector2(540, 0)
 	panel.visible = false
 	sortie_panel = panel
+	panel.add_to_group(HangarHeaderPanel.BELOW_HEADER_GROUP)
 	root.add_child(panel)
 
 	var style = StyleBoxFlat.new()
-	style.bg_color = Color(0.09, 0.09, 0.09, 0.96)
+	style.bg_color = Color(MonoTacticalStyle.SURFACE, 0.96)
 	style.corner_radius_top_left = 0
 	style.corner_radius_bottom_left = 0
 	style.content_margin_left = 14
 	style.content_margin_right = 14
 	style.content_margin_top = 14
 	style.content_margin_bottom = 14
-	panel.add_theme_stylebox_override("panel", style)
+	panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style))
 
 	var box = VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
@@ -52,7 +53,7 @@ func build(root: Control) -> void:
 	var title = Label.new()
 	title.text = "SORTIE (เลือกคนลงสนาม)"
 	title.add_theme_font_size_override("font_size", 16)
-	title.add_theme_color_override("font_color", Color(1.0, 0.8, 0.2))
+	title.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	box.add_child(title)
 
 	var desc = Label.new()
@@ -151,11 +152,11 @@ func _build_row(mech: Dictionary, pilot_id: String, is_active: bool, fielded: bo
 
 	var marker := ""
 	if is_active:
-		marker = "★ "
+		marker = "◆ "
 	elif destroyed:
-		marker = "⛔ "
+		marker = "▲ "
 	elif wounded:
-		marker = "⚠ "
+		marker = "▲ "
 
 	var name_lbl := Label.new()
 	name_lbl.text = "%s%s · %s [%s] %s" % [
@@ -177,7 +178,7 @@ func _build_row(mech: Dictionary, pilot_id: String, is_active: bool, fielded: bo
 	# as a read-only badge, no toggle.
 	if is_active:
 		var badge := Button.new()
-		badge.text = "★ PILOTED"
+		badge.text = "◆ PILOTED"
 		badge.disabled = true
 		badge.custom_minimum_size = Vector2(110, 28)
 		badge.focus_mode = Control.FOCUS_NONE

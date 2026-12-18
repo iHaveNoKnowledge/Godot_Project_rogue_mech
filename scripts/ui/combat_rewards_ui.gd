@@ -90,7 +90,7 @@ func _create_ui() -> void:
 	root_control.add_child(panel)
 
 	var style = StyleBoxFlat.new()
-	style.bg_color = Color(0.1, 0.15, 0.2, 0.95)
+	style.bg_color = Color(MonoTacticalStyle.SURFACE_RAISED, 0.95)
 	style.corner_radius_top_left = 0
 	style.corner_radius_top_right = 0
 	style.corner_radius_bottom_left = 0
@@ -99,7 +99,7 @@ func _create_ui() -> void:
 	style.content_margin_right = 25
 	style.content_margin_top = 20
 	style.content_margin_bottom = 20
-	panel.add_theme_stylebox_override("panel", style)
+	panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style))
 
 	var vbox = VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 10)
@@ -154,7 +154,7 @@ func _column_frame(header: String, list: VBoxContainer, with_take_all: bool = fa
 	frame.custom_minimum_size = Vector2(310, 0)
 	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var frame_style := StyleBoxFlat.new()
-	frame_style.bg_color = Color(0.05, 0.07, 0.1, 0.6)
+	frame_style.bg_color = Color(MonoTacticalStyle.SURFACE, 0.6)
 	frame_style.corner_radius_top_left = 0
 	frame_style.corner_radius_top_right = 0
 	frame_style.corner_radius_bottom_left = 0
@@ -163,7 +163,7 @@ func _column_frame(header: String, list: VBoxContainer, with_take_all: bool = fa
 	frame_style.content_margin_right = 12
 	frame_style.content_margin_top = 10
 	frame_style.content_margin_bottom = 10
-	frame.add_theme_stylebox_override("panel", frame_style)
+	frame.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(frame_style))
 
 	var column_vbox := VBoxContainer.new()
 	column_vbox.add_theme_constant_override("separation", 8)
@@ -211,7 +211,7 @@ func _populate_loot_picker() -> void:
 
 func _add_loot_row(list: VBoxContainer, entry: Dictionary, in_right: bool) -> void:
 	var btn := Button.new()
-	btn.text = "%s %s" % [PartTierStyle.tier_tag(PartTierStyle.loot_entry_tier(entry)), _loot_entry_label(entry)]
+	btn.text = _loot_entry_label(entry)  # tier shows as the row's bar + code
 	btn.custom_minimum_size = Vector2(0, 34)
 	btn.focus_mode = Control.FOCUS_NONE
 	btn.tooltip_text = "Click to move to the other column."

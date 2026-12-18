@@ -257,22 +257,22 @@ static func active_penalties() -> Array[String]:
 	var penalties: Array[String] = []
 	# Head
 	if combined_damage("body") >= THRESHOLD_MILD:
-		penalties.append("⚠ HEAD: HUD glitching, slow lock-on")
+		penalties.append("▲ HEAD: HUD glitching, slow lock-on")
 	# Arms
 	var arm_dmg := worst_arm_damage()
 	if arm_dmg >= THRESHOLD_MILD:
-		penalties.append("⚠ ARMS: High recoil, slow melee")
+		penalties.append("▲ ARMS: High recoil, slow melee")
 	if arm_dmg >= ARM_HEAVY_THRESHOLD:
-		penalties.append("✖ ARMS: Cannot equip heavy weapons")
+		penalties.append("× ARMS: Cannot equip heavy weapons")
 	# Legs
 	var leg_dmg := worst_leg_damage()
 	if leg_dmg >= THRESHOLD_MILD:
-		penalties.append("⚠ LEGS: Reduced speed")
+		penalties.append("▲ LEGS: Reduced speed")
 	if leg_dmg >= THRESHOLD_MODERATE:
-		penalties.append("⚠ LEGS: Dash malfunction")
+		penalties.append("▲ LEGS: Dash malfunction")
 	# Torso
 	if combined_damage("body") >= THRESHOLD_MILD:
-		penalties.append("⚠ TORSO: Reduced energy, faster overheat")
+		penalties.append("▲ TORSO: Reduced energy, faster overheat")
 	return penalties
 
 
@@ -340,4 +340,4 @@ static func get_detailed_penalty_report() -> String:
 
 	if lines.is_empty():
 		return ""
-	return "⚠ ACTIVE PART PENALTIES & DEGRADATION:\n" + "\n".join(lines)
+	return "▲ ACTIVE PART PENALTIES & DEGRADATION:\n" + "\n".join(lines)

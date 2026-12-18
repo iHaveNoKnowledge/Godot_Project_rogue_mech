@@ -309,15 +309,15 @@ func get_special_interaction_text() -> String:
 	match current_weather:
 		RAIN:
 			if is_night:
-				return "⚠ RAIN + NIGHT: Wet surfaces reflect light — stealth reduced by 20%%"
+				return "▲ RAIN + NIGHT: Wet surfaces reflect light — stealth reduced by 20%%"
 			return ""
 		FOG:
 			if is_night:
-				return "✓ FOG + NIGHT: Thick darkness — super stealth (+40%%)"
+				return "■ FOG + NIGHT: Thick darkness — super stealth (+40%%)"
 			return ""
 		SANDSTORM:
 			if is_night:
-				return "✓ SANDSTORM + NIGHT: Zero visibility — extreme stealth (+30%%)"
+				return "■ SANDSTORM + NIGHT: Zero visibility — extreme stealth (+30%%)"
 			return ""
 	return ""
 
@@ -488,11 +488,11 @@ func _weather_name(id: String) -> String:
 
 func _weather_icon(id: String) -> String:
 	match id:
-		RAIN: return "🌧️"
-		SANDSTORM: return "🏜️"
-		FOG: return "🌫️"
-		DUST_STORM: return "💨"
-		_: return "☀️"
+		RAIN: return ""
+		SANDSTORM: return ""
+		FOG: return ""
+		DUST_STORM: return ""
+		_: return ""
 
 
 # --- Day / Night helpers (inline to avoid DayNightSystem class_name cascade) ---

@@ -28,7 +28,7 @@ func _build_minimap() -> void:
 	style.border_width_right = 1
 	style.border_width_bottom = 1
 	style.border_color = Color(0.3, 0.6, 1.0, 0.8)
-	panel.add_theme_stylebox_override("panel", style)
+	panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style))
 	var map_rect = ColorRect.new()
 	map_rect.custom_minimum_size = Vector2(200, 200)
 	map_rect.color = Color(0.12, 0.14, 0.12)

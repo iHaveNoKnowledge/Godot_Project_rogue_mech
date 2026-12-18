@@ -125,8 +125,8 @@ func deserialize(data: Dictionary) -> void:
 ## Returns a display string for the HUD.
 func status_display() -> String:
 	if is_active:
-		return "🧥 CLOAK: ON (%.0f%%)" % charge_percent()
-	return "🧥 CLOAK: OFF (%.0f%%)" % charge_percent()
+		return "CLOAK: ON (%.0f%%)" % charge_percent()
+	return "CLOAK: OFF (%.0f%%)" % charge_percent()
 
 
 ## Returns a compact status for the board HUD.

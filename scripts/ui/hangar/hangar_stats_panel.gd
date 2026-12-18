@@ -67,7 +67,7 @@ func update() -> void:
 		controller.weight_bar.value = total_weight
 
 	if "currency_label" in controller and controller.currency_label:
-		controller.currency_label.text = "[color=#ffd700]💰 %d CR[/color]  |  [color=#00e5ff]🔩 %d SCRAP[/color]" % [GlobalData.currency.credits, GlobalData.currency.scrap]
+		controller.currency_label.text = "[color=#e7eaee]%d CR[/color]   [color=#3a3f46]|[/color]   [color=#e7eaee]%d SCRAP[/color]" % [GlobalData.currency.credits, GlobalData.currency.scrap]
 
 	var penalty_text := ""
 	var active_penalties := PartPenaltySystem.active_penalties()
@@ -101,10 +101,10 @@ func update() -> void:
 
 	if "diagnostic_button" in controller and controller.diagnostic_button:
 		if not active_penalties.is_empty():
-			controller.diagnostic_button.text = "⚠️ %d DEBUFFS [DIAGNOSE]" % active_penalties.size()
+			controller.diagnostic_button.text = "▲ %d DEBUFFS [DIAGNOSE]" % active_penalties.size()
 			controller.diagnostic_button.add_theme_color_override("font_color", Color(1.0, 0.35, 0.35))
 		else:
-			controller.diagnostic_button.text = "🔍 DIAGNOSE (OPTIMAL)"
+			controller.diagnostic_button.text = "DIAGNOSE (OPTIMAL)"
 			controller.diagnostic_button.add_theme_color_override("font_color", Color(0.4, 0.9, 0.6))
 
 	if "header_panel" in controller and controller.header_panel and controller.header_panel.has_method("update_slot_indicators"):
@@ -115,7 +115,7 @@ func update() -> void:
 		if total_weight > max_weight:
 			controller.weight_label.add_theme_color_override("font_color", Color(1.0, 0.35, 0.35))
 		else:
-			controller.weight_label.add_theme_color_override("font_color", Color(0.75, 0.85, 0.95))
+			controller.weight_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 
 	if "total_stats_label" in controller and controller.total_stats_label:
 		var total_penalties := ""
@@ -135,7 +135,7 @@ func update() -> void:
 					var tier_strs: Array[String] = []
 					for t in tiers:
 						tier_strs.append("%dP" % t)
-					set_tags.append("[color=#00e5ff]%s (%d/6: %s)[/color]" % [sname, counts[sid], "+".join(tier_strs)])
+					set_tags.append("[color=#e7eaee]%s (%d/6: %s)[/color]" % [sname, counts[sid], "+".join(tier_strs)])
 			if not set_tags.is_empty():
 				set_summary = "\nFRAME SETS: " + ", ".join(set_tags)
 

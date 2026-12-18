@@ -33,7 +33,7 @@ func _build_ui() -> void:
 	add_child(_panel)
 
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.06, 0.08, 0.13, 0.97)
+	style.bg_color = Color(MonoTacticalStyle.SURFACE, 0.97)
 	style.corner_radius_top_left = 0
 	style.corner_radius_top_right = 0
 	style.corner_radius_bottom_left = 0
@@ -47,7 +47,7 @@ func _build_ui() -> void:
 	style.border_width_top = 1
 	style.border_width_bottom = 1
 	style.border_color = Color(0.8, 0.3, 0.2, 0.9)
-	_panel.add_theme_stylebox_override("panel", style)
+	_panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style))
 
 	var vbox := VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 10)
@@ -57,7 +57,8 @@ func _build_ui() -> void:
 	_title_label.text = "DEPLOY SQUAD"
 	_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title_label.add_theme_font_size_override("font_size", 22)
-	_title_label.add_theme_color_override("font_color", Color(1.0, 0.75, 0.3))
+	_title_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
+	_title_label.add_theme_font_override("font", MonoTacticalStyle.display_font_medium())
 	vbox.add_child(_title_label)
 
 	var desc := Label.new()
@@ -65,7 +66,7 @@ func _build_ui() -> void:
 	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.add_theme_font_size_override("font_size", 12)
-	desc.add_theme_color_override("font_color", Color(0.75, 0.8, 0.9))
+	desc.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	vbox.add_child(desc)
 
 	var sep := HSeparator.new()
@@ -79,7 +80,7 @@ func _build_ui() -> void:
 	_status_label = Label.new()
 	_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status_label.add_theme_font_size_override("font_size", 12)
-	_status_label.add_theme_color_override("font_color", Color(0.85, 0.9, 0.95))
+	_status_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	vbox.add_child(_status_label)
 
 	var btn_row := HBoxContainer.new()
@@ -158,10 +159,10 @@ func _repopulate_roster() -> void:
 		row.add_child(info_label)
 
 		if mech_id == active_id:
-			name_label.text = "★ %s" % mech_name
-			name_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.4))
+			name_label.text = "◆ %s" % mech_name
+			name_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 			info_label.text = "YOU — piloted mech (always fights)"
-			info_label.add_theme_color_override("font_color", Color(0.9, 0.9, 0.7))
+			info_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 			continue
 
 		var pilot_name := HangarManager.get_pilot_name(pilot_id)
@@ -172,9 +173,9 @@ func _repopulate_roster() -> void:
 
 		if pilot_id == "":
 			name_label.text = mech_name
-			name_label.add_theme_color_override("font_color", Color(0.45, 0.5, 0.6))
+			name_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 			info_label.text = "NO PILOT — assign one in the hangar to field this mech"
-			info_label.add_theme_color_override("font_color", Color(0.5, 0.55, 0.65))
+			info_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 			continue
 
 		# Fleet pilots map to a fleet unit (fielded/wounded/destroyed live there).
@@ -202,7 +203,7 @@ func _repopulate_roster() -> void:
 		row.add_child(check)
 
 		name_label.text = mech_name
-		name_label.add_theme_color_override("font_color", Color(0.85, 0.9, 0.95))
+		name_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 		var note := ""
 		if not can_field:
 			note = " — cannot field"

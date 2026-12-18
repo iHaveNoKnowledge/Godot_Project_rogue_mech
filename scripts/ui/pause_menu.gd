@@ -5,13 +5,13 @@ var root_control: Control
 var overlay: ColorRect
 var panel: PanelContainer
 
-var _bg_color: Color = Color(0.05, 0.05, 0.08, 0.92)
-var _panel_color: Color = Color(0.1, 0.12, 0.18, 0.95)
-var _accent_color: Color = Color(0.3, 0.6, 1.0, 1)
+var _bg_color: Color = Color(MonoTacticalStyle.BG, 0.92)
+var _panel_color: Color = Color(MonoTacticalStyle.SURFACE_RAISED, 0.95)
+var _accent_color: Color = MonoTacticalStyle.TEXT_MAIN
 var _hover_color: Color = Color(0.4, 0.7, 1.0, 1)
 var _danger_color: Color = Color(0.9, 0.3, 0.3, 1)
 var _dim_color: Color = Color(0.5, 0.5, 0.5, 1)
-var _text_color: Color = Color(0.85, 0.85, 0.85, 1)
+var _text_color: Color = MonoTacticalStyle.TEXT_MAIN
 
 # Control hints live in the pause screen instead of cluttering the combat HUD.
 const KEYBINDS: Array = [
@@ -95,8 +95,8 @@ func _create_ui() -> void:
 	style.border_width_right = 1
 	style.border_width_top = 1
 	style.border_width_bottom = 1
-	style.border_color = Color(0.3, 0.4, 0.6, 0.6)
-	panel.add_theme_stylebox_override("panel", style)
+	style.border_color = Color(MonoTacticalStyle.HAIRLINE_STRONG, 0.6)
+	panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style))
 	root_control.add_child(panel)
 
 	var columns = HBoxContainer.new()
@@ -150,7 +150,8 @@ func _create_ui() -> void:
 	controls_title.text = "CONTROLS"
 	controls_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	controls_title.add_theme_font_size_override("font_size", 16)
-	controls_title.add_theme_color_override("font_color", Color(1.0, 0.9, 0.3, 1))
+	controls_title.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
+	controls_title.add_theme_font_override("font", MonoTacticalStyle.display_font_medium())
 	controls.add_child(controls_title)
 
 	var controls_sep = HSeparator.new()
@@ -182,7 +183,7 @@ func _create_button(text: String, accent: Color) -> Button:
 	btn.custom_minimum_size = Vector2(260, 40)
 
 	var normal_style = StyleBoxFlat.new()
-	normal_style.bg_color = Color(0.15, 0.18, 0.25, 0.9)
+	normal_style.bg_color = Color(MonoTacticalStyle.SURFACE_RAISED, 0.9)
 	normal_style.corner_radius_top_left = 0
 	normal_style.corner_radius_top_right = 0
 	normal_style.corner_radius_bottom_left = 0

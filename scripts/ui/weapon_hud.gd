@@ -44,9 +44,9 @@ var field_loot_modal: CanvasLayer = null
 var _reload_flash_rect: ColorRect = null
 var _reload_flash_tween: Tween = null
 
-var _bg_color: Color = Color(0.08, 0.08, 0.12, 0.85)
-var _accent_color: Color = Color(0.3, 0.6, 1.0, 1)
-var _highlight_color: Color = Color(1.0, 0.9, 0.3, 1)
+var _bg_color: Color = Color(MonoTacticalStyle.SURFACE, 0.85)
+var _accent_color: Color = MonoTacticalStyle.TEXT_MAIN
+var _highlight_color: Color = MonoTacticalStyle.TEXT_MAIN
 var _dim_color: Color = Color(0.5, 0.5, 0.5, 1)
 
 # Bare-fist punch cadence readout: the shared fist WeaponCore sets a cooldown
@@ -245,7 +245,7 @@ func _make_panel_style(bg_color: Color = _bg_color, corner: int = 8) -> StyleBox
 	style.border_width_right = 1
 	style.border_width_top = 1
 	style.border_width_bottom = 1
-	style.border_color = Color(0.3, 0.4, 0.6, 0.4)
+	style.border_color = Color(MonoTacticalStyle.HAIRLINE_STRONG, 0.4)
 	return style
 
 
@@ -269,7 +269,7 @@ func _create_left_panel() -> void:
 	left_panel.offset_right = 232
 	left_panel.offset_top = -186
 	left_panel.offset_bottom = -36
-	left_panel.add_theme_stylebox_override("panel", _make_panel_style())
+	left_panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(_make_panel_style()))
 	left_panel.visible = true
 	root_control.add_child(left_panel)
 
@@ -315,7 +315,7 @@ func _create_left_panel() -> void:
 	heat_style.corner_radius_bottom_left = 0
 	heat_style.corner_radius_bottom_right = 0
 	var bg_style = StyleBoxFlat.new()
-	bg_style.bg_color = Color(0.15, 0.15, 0.2, 0.8)
+	bg_style.bg_color = Color(MonoTacticalStyle.SURFACE_RAISED, 0.8)
 	bg_style.corner_radius_top_left = 0
 	bg_style.corner_radius_top_right = 0
 	bg_style.corner_radius_bottom_left = 0
@@ -340,7 +340,7 @@ func _create_right_panel() -> void:
 	right_panel.offset_right = -32
 	right_panel.offset_top = -186
 	right_panel.offset_bottom = -36
-	right_panel.add_theme_stylebox_override("panel", _make_panel_style())
+	right_panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(_make_panel_style()))
 	right_panel.visible = true
 	root_control.add_child(right_panel)
 
@@ -386,7 +386,7 @@ func _create_right_panel() -> void:
 	rheat_style.corner_radius_bottom_left = 0
 	rheat_style.corner_radius_bottom_right = 0
 	var rbg_style = StyleBoxFlat.new()
-	rbg_style.bg_color = Color(0.15, 0.15, 0.2, 0.8)
+	rbg_style.bg_color = Color(MonoTacticalStyle.SURFACE_RAISED, 0.8)
 	rbg_style.corner_radius_top_left = 0
 	rbg_style.corner_radius_top_right = 0
 	rbg_style.corner_radius_bottom_left = 0
@@ -412,7 +412,7 @@ func _create_left_shoulder_panel() -> void:
 	left_shoulder_panel.offset_right = 232
 	left_shoulder_panel.offset_top = -260
 	left_shoulder_panel.offset_bottom = -194
-	left_shoulder_panel.add_theme_stylebox_override("panel", _make_panel_style())
+	left_shoulder_panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(_make_panel_style()))
 	left_shoulder_panel.visible = false
 	root_control.add_child(left_shoulder_panel)
 
@@ -432,7 +432,7 @@ func _create_left_shoulder_panel() -> void:
 	left_shoulder_ammo_label = Label.new()
 	left_shoulder_ammo_label.text = ""
 	left_shoulder_ammo_label.add_theme_font_size_override("font_size", 11)
-	left_shoulder_ammo_label.add_theme_color_override("font_color", Color(0.9, 0.95, 1.0))
+	left_shoulder_ammo_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	left_shoulder_ammo_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	left_shoulder_ammo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	row.add_child(left_shoulder_ammo_label)
@@ -451,7 +451,7 @@ func _create_left_shoulder_panel() -> void:
 	left_shoulder_heat_bar.show_percentage = false
 	left_shoulder_heat_bar.visible = false
 	var bg_style = StyleBoxFlat.new()
-	bg_style.bg_color = Color(0.15, 0.15, 0.2, 0.8)
+	bg_style.bg_color = Color(MonoTacticalStyle.SURFACE_RAISED, 0.8)
 	left_shoulder_heat_bar.add_theme_stylebox_override("fill", _make_heat_style())
 	left_shoulder_heat_bar.add_theme_stylebox_override("background", bg_style)
 	vbox.add_child(left_shoulder_heat_bar)
@@ -467,7 +467,7 @@ func _create_right_shoulder_panel() -> void:
 	right_shoulder_panel.offset_right = -32
 	right_shoulder_panel.offset_top = -260
 	right_shoulder_panel.offset_bottom = -194
-	right_shoulder_panel.add_theme_stylebox_override("panel", _make_panel_style())
+	right_shoulder_panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(_make_panel_style()))
 	right_shoulder_panel.visible = false
 	root_control.add_child(right_shoulder_panel)
 
@@ -487,7 +487,7 @@ func _create_right_shoulder_panel() -> void:
 	right_shoulder_ammo_label = Label.new()
 	right_shoulder_ammo_label.text = ""
 	right_shoulder_ammo_label.add_theme_font_size_override("font_size", 11)
-	right_shoulder_ammo_label.add_theme_color_override("font_color", Color(0.9, 0.95, 1.0))
+	right_shoulder_ammo_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	right_shoulder_ammo_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right_shoulder_ammo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	row.add_child(right_shoulder_ammo_label)
@@ -506,7 +506,7 @@ func _create_right_shoulder_panel() -> void:
 	right_shoulder_heat_bar.show_percentage = false
 	right_shoulder_heat_bar.visible = false
 	var bg_style = StyleBoxFlat.new()
-	bg_style.bg_color = Color(0.15, 0.15, 0.2, 0.8)
+	bg_style.bg_color = Color(MonoTacticalStyle.SURFACE_RAISED, 0.8)
 	right_shoulder_heat_bar.add_theme_stylebox_override("fill", _make_heat_style())
 	right_shoulder_heat_bar.add_theme_stylebox_override("background", bg_style)
 	vbox.add_child(right_shoulder_heat_bar)
@@ -522,7 +522,7 @@ func _create_carry_ui() -> void:
 	carry_panel.offset_right = 260
 	carry_panel.offset_top = -120
 	carry_panel.offset_bottom = 120
-	carry_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.08, 0.08, 0.12, 0.92)))
+	carry_panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(_make_panel_style(Color(0.08, 0.08, 0.12, 0.92))))
 	carry_panel.visible = false
 	root_control.add_child(carry_panel)
 
@@ -552,7 +552,7 @@ func _create_pickup_ui() -> void:
 	pickup_prompt.offset_right = 170
 	pickup_prompt.offset_top = -130
 	pickup_prompt.offset_bottom = -75
-	pickup_prompt.add_theme_stylebox_override("panel", _make_panel_style(Color(0.08, 0.10, 0.16, 0.92)))
+	pickup_prompt.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(_make_panel_style(Color(0.08, 0.10, 0.16, 0.92))))
 	root_control.add_child(pickup_prompt)
 	pickup_prompt.visible = false
 
@@ -571,7 +571,7 @@ func _create_pickup_ui() -> void:
 	hint.text = "Press [F] to inspect loot, equip, or stash into Field Pack"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.add_theme_font_size_override("font_size", 12)
-	hint.add_theme_color_override("font_color", Color(0.75, 0.85, 0.75))
+	hint.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	vbox.add_child(hint)
 
 
@@ -731,7 +731,7 @@ func _update_carry_display(hand: String) -> void:
 			hint.text = "[X] DROP"
 			hint.add_theme_font_size_override("font_size", 10)
 			hint.add_theme_color_override("font_color", Color(1.0, 0.75, 0.25))
-			hint.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+			hint.add_theme_color_override("font_shadow_color", Color(MonoTacticalStyle.INVERT_TEXT, 0.9))
 			hint.add_theme_constant_override("shadow_offset_x", 1)
 			hint.add_theme_constant_override("shadow_offset_y", 1)
 			row.add_child(hint)

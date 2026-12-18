@@ -164,3 +164,7 @@ fi
 "$GODOT_EXE" --headless "res://test/unit/ps2_look_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/rocket_single_blast_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/wanzer_armor_sets_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/hangar_spray_booth_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/mono_tactical_theme_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/mono_frost_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/hangar_header_reflow_verify.tscn"

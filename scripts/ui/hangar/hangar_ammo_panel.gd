@@ -21,7 +21,7 @@ func build(parent_box: VBoxContainer) -> void:
 	var title = Label.new()
 	title.text = "AMMO TO CARRY (กระสุนที่แบกไป)"
 	title.add_theme_font_size_override("font_size", 12)
-	title.add_theme_color_override("font_color", Color(1.0, 0.8, 0.2))
+	title.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	ammo_loadout_box.add_child(title)
 
 	var ammo_types := AmmoSystem.ORDER
@@ -61,7 +61,7 @@ func build(parent_box: VBoxContainer) -> void:
 		stash_lbl.custom_minimum_size = Vector2(0, 0)
 		stash_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		stash_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		stash_lbl.add_theme_color_override("font_color", Color(0.5, 0.6, 0.7))
+		stash_lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 		stash_lbl.add_theme_font_size_override("font_size", 10)
 		row.add_child(stash_lbl)
 

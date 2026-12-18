@@ -25,26 +25,41 @@ func build(root: Control) -> void:
 	right_panel.offset_left = -370
 	right_panel.custom_minimum_size = Vector2(350, 0)
 	controller.right_panel = right_panel
+	right_panel.add_to_group(HangarHeaderPanel.BELOW_HEADER_GROUP)
 	root.add_child(right_panel)
 
 	var style_right = StyleBoxFlat.new()
-	style_right.bg_color = Color(0.09, 0.09, 0.09, 0.96)
+	style_right.bg_color = Color(MonoTacticalStyle.SURFACE, 0.96)
 	style_right.corner_radius_top_right = 0
 	style_right.corner_radius_bottom_right = 0
 	style_right.content_margin_left = 14
 	style_right.content_margin_right = 14
 	style_right.content_margin_top = 14
 	style_right.content_margin_bottom = 14
-	right_panel.add_theme_stylebox_override("panel", style_right)
+	right_panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style_right))
+
+	# Scrolls when the selected part's specs are taller than the screen.
+	var right_scroll := ScrollContainer.new()
+	right_scroll.name = "RightScroll"
+	right_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	right_panel.add_child(right_scroll)
+
+	# Keeps text clear of the scrollbar.
+	var right_pad := MarginContainer.new()
+	right_pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_pad.add_theme_constant_override("margin_right", MonoTacticalStyle.GAP + 4)
+	right_scroll.add_child(right_pad)
 
 	var right_box = VBoxContainer.new()
+	right_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right_box.add_theme_constant_override("separation", 10)
-	right_panel.add_child(right_box)
+	right_pad.add_child(right_box)
 
 	var stats_title = Label.new()
 	stats_title.text = "PART SPECIFICATIONS & INTEGRITY"
 	stats_title.add_theme_font_size_override("font_size", 14)
-	stats_title.add_theme_color_override("font_color", Color(1.0, 0.8, 0.2))
+	stats_title.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
+	stats_title.add_theme_font_override("font", MonoTacticalStyle.display_font_medium())
 	right_box.add_child(stats_title)
 
 	var rtl_stats := RichTextLabel.new()
@@ -64,12 +79,12 @@ func build(root: Control) -> void:
 	# ladder with four progress pips (filled toward the next whole tier).
 	var tier_panel = PanelContainer.new()
 	var tier_style = StyleBoxFlat.new()
-	tier_style.bg_color = Color(0.09, 0.09, 0.09, 0.96)
+	tier_style.bg_color = Color(MonoTacticalStyle.SURFACE, 0.96)
 	tier_style.border_width_left = 1
 	tier_style.border_width_top = 1
 	tier_style.border_width_right = 1
 	tier_style.border_width_bottom = 1
-	tier_style.border_color = Color(0.4, 0.55, 0.75, 0.8)
+	tier_style.border_color = Color(MonoTacticalStyle.HAIRLINE_STRONG, 0.8)
 	tier_style.corner_radius_top_left = 0
 	tier_style.corner_radius_top_right = 0
 	tier_style.corner_radius_bottom_left = 0
@@ -78,7 +93,7 @@ func build(root: Control) -> void:
 	tier_style.content_margin_right = 10
 	tier_style.content_margin_top = 8
 	tier_style.content_margin_bottom = 8
-	tier_panel.add_theme_stylebox_override("panel", tier_style)
+	tier_panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(tier_style))
 	right_box.add_child(tier_panel)
 
 	var tier_row = HBoxContainer.new()
@@ -91,19 +106,19 @@ func build(root: Control) -> void:
 	var tier_caption = Label.new()
 	tier_caption.text = "TIER"
 	tier_caption.add_theme_font_size_override("font_size", 10)
-	tier_caption.add_theme_color_override("font_color", Color(0.6, 0.7, 0.85))
+	tier_caption.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 	tier_left.add_child(tier_caption)
 
 	controller.tier_label = Label.new()
 	controller.tier_label.text = "—"
 	controller.tier_label.add_theme_font_size_override("font_size", 24)
-	controller.tier_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.4))
+	controller.tier_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	tier_left.add_child(controller.tier_label)
 
 	controller.tier_pips_label = Label.new()
 	controller.tier_pips_label.text = "○○○○"
 	controller.tier_pips_label.add_theme_font_size_override("font_size", 15)
-	controller.tier_pips_label.add_theme_color_override("font_color", Color(0.75, 0.82, 0.95))
+	controller.tier_pips_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	tier_left.add_child(controller.tier_pips_label)
 
 	controller.tier_effect_label = Label.new()
@@ -111,7 +126,7 @@ func build(root: Control) -> void:
 	controller.tier_effect_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	controller.tier_effect_label.custom_minimum_size = Vector2(90, 0)
 	controller.tier_effect_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	controller.tier_effect_label.add_theme_color_override("font_color", Color(0.75, 0.8, 0.9))
+	controller.tier_effect_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	controller.tier_effect_label.add_theme_font_size_override("font_size", 11)
 	tier_row.add_child(controller.tier_effect_label)
 
@@ -125,7 +140,7 @@ func build(root: Control) -> void:
 	var actions_title = Label.new()
 	actions_title.text = "SLOT MAINTENANCE & ACTIONS"
 	actions_title.add_theme_font_size_override("font_size", 12)
-	actions_title.add_theme_color_override("font_color", Color(0.6, 0.75, 0.9))
+	actions_title.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 	right_box.add_child(actions_title)
 
 	var actions_grid = GridContainer.new()
@@ -135,15 +150,15 @@ func build(root: Control) -> void:
 	right_box.add_child(actions_grid)
 
 	controller.repair_part_button = Button.new()
-	controller.repair_part_button.text = "🔧 Repair Slot"
+	controller.repair_part_button.text = "Repair Slot"
 	controller.repair_part_button.custom_minimum_size = Vector2(150, 32)
 	controller.repair_part_button.pressed.connect(func(): if controller.repair_panel: controller.repair_panel.repair_part())
 	actions_grid.add_child(controller.repair_part_button)
 
 	controller.overhaul_part_button = Button.new()
-	controller.overhaul_part_button.text = "⚡ Overhaul Slot"
+	controller.overhaul_part_button.text = "Overhaul Slot"
 	controller.overhaul_part_button.custom_minimum_size = Vector2(150, 32)
-	controller.overhaul_part_button.add_theme_color_override("font_color", Color(0.3, 0.85, 1.0))
+	controller.overhaul_part_button.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	controller.overhaul_part_button.pressed.connect(func():
 		var slot: String = controller.selected_slot
 		if slot != "":
@@ -191,9 +206,9 @@ func build(root: Control) -> void:
 	actions_grid.add_child(controller.overhaul_part_button)
 
 	var hatch_btn = Button.new()
-	hatch_btn.text = "🚪 Cockpit Hatch"
+	hatch_btn.text = "Cockpit Hatch"
 	hatch_btn.custom_minimum_size = Vector2(150, 32)
-	hatch_btn.add_theme_color_override("font_color", Color(0.95, 0.85, 0.4))
+	hatch_btn.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	hatch_btn.pressed.connect(func():
 		var pmm = controller.garage_panel.get_part_mesh_manager() if controller.garage_panel else null
 		if pmm and pmm.has_method("set_cockpit_open"):
@@ -204,9 +219,9 @@ func build(root: Control) -> void:
 	actions_grid.add_child(hatch_btn)
 
 	var pilot_btn = Button.new()
-	pilot_btn.text = "👤 Pilot Seated"
+	pilot_btn.text = "Pilot Seated"
 	pilot_btn.custom_minimum_size = Vector2(150, 32)
-	pilot_btn.add_theme_color_override("font_color", Color(0.6, 0.85, 1.0))
+	pilot_btn.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	pilot_btn.pressed.connect(func():
 		var pmm = controller.garage_panel.get_part_mesh_manager() if controller.garage_panel else null
 		if pmm and pmm.has_method("set_cockpit_pilot_seated"):
@@ -219,7 +234,7 @@ func build(root: Control) -> void:
 	var stance_btn = Button.new()
 	var cur_mode: String = GlobalData.selected_stance_mode if "selected_stance_mode" in GlobalData else "combat_crouch"
 	var label_map := {"combat_crouch": "Crouch", "upright_formal": "Upright", "wide_squat": "Wide Squat"}
-	stance_btn.text = "🥋 Stance: %s" % label_map.get(cur_mode, "Crouch")
+	stance_btn.text = "Stance: %s" % label_map.get(cur_mode, "Crouch")
 	stance_btn.custom_minimum_size = Vector2(150, 32)
 	stance_btn.add_theme_color_override("font_color", Color(0.95, 0.65, 1.0))
 	stance_btn.pressed.connect(func():
@@ -231,13 +246,13 @@ func build(root: Control) -> void:
 		GlobalData.selected_stance_mode = next_mode
 		if anim and anim.has_method("set_stance_mode"):
 			anim.set_stance_mode(next_mode)
-		stance_btn.text = "🥋 Stance: %s" % label_map.get(next_mode, next_mode)
-		controller.show_toast("🥋 Stance Mode: %s" % label_map.get(next_mode, next_mode), false)
+		stance_btn.text = "Stance: %s" % label_map.get(next_mode, next_mode)
+		controller.show_toast("Stance Mode: %s" % label_map.get(next_mode, next_mode), false)
 	)
 	actions_grid.add_child(stance_btn)
 
 	controller.full_repair_button = Button.new()
-	controller.full_repair_button.text = "🛠️ Full Fleet Repair"
+	controller.full_repair_button.text = "Full Fleet Repair"
 	controller.full_repair_button.custom_minimum_size = Vector2(0, 32)
 	controller.full_repair_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	controller.full_repair_button.pressed.connect(func(): if controller.repair_panel: controller.repair_panel.full_repair())

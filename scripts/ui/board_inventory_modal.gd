@@ -36,8 +36,8 @@ func _ready() -> void:
 func _build_ui() -> void:
 	# Outer dark transparent backdrop styling
 	var bg_style := StyleBoxFlat.new()
-	bg_style.bg_color = Color(0.04, 0.05, 0.07, 0.94)
-	add_theme_stylebox_override("panel", bg_style)
+	bg_style.bg_color = Color(MonoTacticalStyle.BG, 0.94)
+	add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(bg_style))
 
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -46,21 +46,21 @@ func _build_ui() -> void:
 	var modal_panel := PanelContainer.new()
 	modal_panel.custom_minimum_size = Vector2(960, 620)
 	var modal_style := StyleBoxFlat.new()
-	modal_style.bg_color = Color(0.08, 0.10, 0.13, 0.98)
+	modal_style.bg_color = Color(MonoTacticalStyle.SURFACE, 0.98)
 	modal_style.border_width_left = 2
 	modal_style.border_width_top = 2
 	modal_style.border_width_right = 2
 	modal_style.border_width_bottom = 2
-	modal_style.border_color = Color(0.25, 0.55, 0.85, 0.8)
-	modal_style.corner_radius_top_left = 6
-	modal_style.corner_radius_top_right = 6
-	modal_style.corner_radius_bottom_left = 6
-	modal_style.corner_radius_bottom_right = 6
+	modal_style.border_color = Color(MonoTacticalStyle.HAIRLINE_STRONG, 0.8)
+	modal_style.corner_radius_top_left = 0
+	modal_style.corner_radius_top_right = 0
+	modal_style.corner_radius_bottom_left = 0
+	modal_style.corner_radius_bottom_right = 0
 	modal_style.content_margin_left = 18
 	modal_style.content_margin_right = 18
 	modal_style.content_margin_top = 14
 	modal_style.content_margin_bottom = 14
-	modal_panel.add_theme_stylebox_override("panel", modal_style)
+	modal_panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(modal_style))
 	center.add_child(modal_panel)
 
 	var main_vbox := VBoxContainer.new()
@@ -77,35 +77,35 @@ func _build_ui() -> void:
 	header_hbox.add_child(title_box)
 
 	var title_lbl := Label.new()
-	title_lbl.text = "📦 CONVOY CARGO & INVENTORY"
+	title_lbl.text = "CONVOY CARGO & INVENTORY"
 	title_lbl.add_theme_font_size_override("font_size", 17)
-	title_lbl.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+	title_lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	title_box.add_child(title_lbl)
 
 	var sub_lbl := Label.new()
 	sub_lbl.text = "Field logistics, fuel canisters, medical supplies, rations, and spare parts."
 	sub_lbl.add_theme_font_size_override("font_size", 11)
-	sub_lbl.add_theme_color_override("font_color", Color(0.65, 0.75, 0.85))
+	sub_lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 	title_box.add_child(sub_lbl)
 
 	# Currency & Fuel Overview Badge
 	var cur_panel := PanelContainer.new()
 	var cur_style := StyleBoxFlat.new()
-	cur_style.bg_color = Color(0.12, 0.14, 0.18, 0.95)
+	cur_style.bg_color = Color(MonoTacticalStyle.SURFACE_RAISED, 0.95)
 	cur_style.border_width_left = 1
 	cur_style.border_width_top = 1
 	cur_style.border_width_right = 1
 	cur_style.border_width_bottom = 1
-	cur_style.border_color = Color(0.35, 0.45, 0.55, 0.8)
-	cur_style.corner_radius_top_left = 3
-	cur_style.corner_radius_top_right = 3
-	cur_style.corner_radius_bottom_left = 3
-	cur_style.corner_radius_bottom_right = 3
+	cur_style.border_color = Color(MonoTacticalStyle.HAIRLINE_STRONG, 0.8)
+	cur_style.corner_radius_top_left = 0
+	cur_style.corner_radius_top_right = 0
+	cur_style.corner_radius_bottom_left = 0
+	cur_style.corner_radius_bottom_right = 0
 	cur_style.content_margin_left = 12
 	cur_style.content_margin_right = 12
 	cur_style.content_margin_top = 4
 	cur_style.content_margin_bottom = 4
-	cur_panel.add_theme_stylebox_override("panel", cur_style)
+	cur_panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(cur_style))
 	header_hbox.add_child(cur_panel)
 
 	currency_label = RichTextLabel.new()
@@ -116,7 +116,7 @@ func _build_ui() -> void:
 	cur_panel.add_child(currency_label)
 
 	var close_btn := Button.new()
-	close_btn.text = "✕ CLOSE (ESC)"
+	close_btn.text = "× CLOSE (ESC)"
 	close_btn.custom_minimum_size = Vector2(120, 32)
 	close_btn.pressed.connect(close)
 	header_hbox.add_child(close_btn)
@@ -127,10 +127,10 @@ func _build_ui() -> void:
 	main_vbox.add_child(tabs_hbox)
 
 	var categories = [
-		{"id": "fuel", "label": "⚡ ENERGY & FUEL", "col": Color(0.2, 0.85, 1.0)},
-		{"id": "medical", "label": "💊 MEDICAL & RATIONS", "col": Color(0.3, 0.95, 0.6)},
-		{"id": "parts", "label": "🛡️ SPARE PARTS & ARMS", "col": Color(1.0, 0.8, 0.3)},
-		{"id": "ammo", "label": "📦 AMMO RESERVES", "col": Color(0.9, 0.5, 1.0)}
+		{"id": "fuel", "label": "ENERGY & FUEL", "col": Color(0.2, 0.85, 1.0)},
+		{"id": "medical", "label": "MEDICAL & RATIONS", "col": Color(0.3, 0.95, 0.6)},
+		{"id": "parts", "label": "SPARE PARTS & ARMS", "col": Color(1.0, 0.8, 0.3)},
+		{"id": "ammo", "label": "AMMO RESERVES", "col": Color(0.9, 0.5, 1.0)}
 	]
 
 	for cat in categories:
@@ -157,17 +157,17 @@ func _build_ui() -> void:
 	left_panel.custom_minimum_size = Vector2(440, 0)
 	left_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var left_style := StyleBoxFlat.new()
-	left_style.bg_color = Color(0.06, 0.07, 0.09, 0.95)
+	left_style.bg_color = Color(MonoTacticalStyle.SURFACE, 0.95)
 	left_style.border_width_left = 1
 	left_style.border_width_top = 1
 	left_style.border_width_right = 1
 	left_style.border_width_bottom = 1
-	left_style.border_color = Color(0.25, 0.32, 0.4, 0.6)
+	left_style.border_color = Color(MonoTacticalStyle.HAIRLINE, 0.6)
 	left_style.content_margin_left = 8
 	left_style.content_margin_right = 8
 	left_style.content_margin_top = 8
 	left_style.content_margin_bottom = 8
-	left_panel.add_theme_stylebox_override("panel", left_style)
+	left_panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(left_style))
 	split_hbox.add_child(left_panel)
 
 	var scroll := ScrollContainer.new()
@@ -186,17 +186,17 @@ func _build_ui() -> void:
 	right_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var right_style := StyleBoxFlat.new()
-	right_style.bg_color = Color(0.07, 0.08, 0.11, 0.95)
+	right_style.bg_color = Color(MonoTacticalStyle.SURFACE, 0.95)
 	right_style.border_width_left = 1
 	right_style.border_width_top = 1
 	right_style.border_width_right = 1
 	right_style.border_width_bottom = 1
-	right_style.border_color = Color(0.25, 0.45, 0.7, 0.6)
+	right_style.border_color = Color(MonoTacticalStyle.HAIRLINE_STRONG, 0.6)
 	right_style.content_margin_left = 14
 	right_style.content_margin_right = 14
 	right_style.content_margin_top = 14
 	right_style.content_margin_bottom = 14
-	right_panel.add_theme_stylebox_override("panel", right_style)
+	right_panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(right_style))
 	split_hbox.add_child(right_panel)
 
 	detail_container = VBoxContainer.new()
@@ -222,7 +222,7 @@ func _process(delta: float) -> void:
 
 func show_toast(msg: String, is_warning: bool = false, duration: float = 3.0) -> void:
 	if toast_label:
-		toast_label.text = ("⚠️ " if is_warning else "✅ ") + msg
+		toast_label.text = ("▲ " if is_warning else "■ ") + msg
 		toast_label.add_theme_color_override("font_color", Color(1.0, 0.35, 0.35) if is_warning else Color(0.35, 0.95, 0.6))
 		toast_timer = duration
 
@@ -230,7 +230,7 @@ func _refresh_currency_badge() -> void:
 	if currency_label:
 		var c_fuel := GlobalData.fuel.convoy_fuel if GlobalData.fuel else 0.0
 		var c_max := GlobalData.fuel.convoy_max_fuel if GlobalData.fuel else 500.0
-		currency_label.text = "[color=#ffd700]💰 %d CR[/color]  |  [color=#00e5ff]🔩 %d SC[/color]  |  [color=#ffaa33]🚚 FUEL: %.0f/%.0f[/color]" % [
+		currency_label.text = "[color=#e7eaee]%d CR[/color]   [color=#3a3f46]|[/color]   [color=#e7eaee]%d SC[/color]   [color=#3a3f46]|[/color]   [color=#8d939b]FUEL[/color] [color=#e7eaee]%.0f/%.0f[/color]" % [
 			GlobalData.currency.credits, GlobalData.currency.scrap, c_fuel, c_max
 		]
 
@@ -239,16 +239,16 @@ func switch_category(cat: String) -> void:
 	for cid in tab_buttons:
 		var btn: Button = tab_buttons[cid]
 		if cid == cat:
-			btn.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0))
+			btn.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 			var st := StyleBoxFlat.new()
 			st.bg_color = Color(0.18, 0.28, 0.42, 0.95)
 			st.border_width_bottom = 3
-			st.border_color = Color(0.3, 0.85, 1.0)
+			st.border_color = MonoTacticalStyle.HAIRLINE_STRONG
 			btn.add_theme_stylebox_override("normal", st)
 		else:
-			btn.add_theme_color_override("font_color", Color(0.65, 0.7, 0.78))
+			btn.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 			var st := StyleBoxFlat.new()
-			st.bg_color = Color(0.10, 0.12, 0.15, 0.9)
+			st.bg_color = Color(MonoTacticalStyle.SURFACE_RAISED, 0.9)
 			btn.add_theme_stylebox_override("normal", st)
 
 	_populate_category_items()
@@ -278,7 +278,7 @@ func _populate_fuel_items() -> void:
 	for entry in entries:
 		var item_id: String = str(entry.get("id", ""))
 		var count: int = GlobalData.get_fuel_item_count(item_id)
-		var btn := _create_item_row(entry.get("name", "Fuel Item"), count, "⚡ FUEL", Color(0.2, 0.85, 1.0), count > 0)
+		var btn := _create_item_row(entry.get("name", "Fuel Item"), count, "FUEL", Color(0.2, 0.85, 1.0), count > 0)
 		btn.pressed.connect(func(): _select_fuel_item(entry, count))
 		item_list_container.add_child(btn)
 		if count > 0:
@@ -296,7 +296,7 @@ func _populate_medical_items() -> void:
 		var item_id: String = str(entry.get("id", ""))
 		var count: int = PilotSystem.get_item_count(item_id)
 		var is_food: bool = int(entry.get("stamina", 0)) > 0
-		var tag := "🍱 RATION" if is_food else "💊 MEDKIT"
+		var tag := "RATION" if is_food else "MEDKIT"
 		var tag_col := Color(0.4, 0.9, 0.4) if is_food else Color(0.3, 0.85, 1.0)
 		var btn := _create_item_row(entry.get("name", "Medical Item"), count, tag, tag_col, count > 0)
 		btn.pressed.connect(func(): _select_medical_item(entry, count))
@@ -321,7 +321,7 @@ func _populate_parts_items() -> void:
 		if w is Dictionary:
 			var wname = str(w.get("name", "Weapon"))
 			var dur = GlobalData.get_durability_ratio(w) * 100.0
-			var btn := _create_item_row(wname, 1, "🔫 WEAPON", Color(1.0, 0.7, 0.3), true, "Dur: %.0f%%" % dur)
+			var btn := _create_item_row(wname, 1, "WEAPON", Color(1.0, 0.7, 0.3), true, "Dur: %.0f%%" % dur)
 			btn.pressed.connect(func(): _select_weapon_part(w))
 			item_list_container.add_child(btn)
 			if selected_item_id == "":
@@ -332,7 +332,7 @@ func _populate_parts_items() -> void:
 			var aname = str(a.get("name", "Armor Plate"))
 			var dur = GlobalData.get_durability_ratio(a) * 100.0
 			var slot = str(a.get("slot", "body")).to_upper()
-			var btn := _create_item_row(aname, 1, "🛡️ " + slot, Color(0.3, 0.85, 1.0), true, "Dur: %.0f%%" % dur)
+			var btn := _create_item_row(aname, 1, "" + slot, Color(0.3, 0.85, 1.0), true, "Dur: %.0f%%" % dur)
 			btn.pressed.connect(func(): _select_armor_part(a))
 			item_list_container.add_child(btn)
 			if selected_item_id == "":
@@ -342,7 +342,7 @@ func _populate_ammo_items() -> void:
 	for ammo_id in AmmoSystem.ORDER:
 		var a := {"id": ammo_id, "name": AmmoSystem.display_name(ammo_id), "desc": str(AmmoSystem.DESCS.get(ammo_id, ""))}
 		var count := LoadoutSystem.get_reserve_ammo(a["id"])
-		var btn := _create_item_row(a["name"], count, "📦 AMMO", Color(0.85, 0.45, 1.0), count > 0)
+		var btn := _create_item_row(a["name"], count, "AMMO", Color(0.85, 0.45, 1.0), count > 0)
 		btn.pressed.connect(func(): _select_ammo_item(a, count))
 		item_list_container.add_child(btn)
 		if selected_item_id == "":
@@ -365,27 +365,27 @@ func _create_item_row(item_name: String, count: int, tag: String, tag_color: Col
 	var tag_lbl := Label.new()
 	tag_lbl.text = "[ %s ]" % tag
 	tag_lbl.add_theme_font_size_override("font_size", 10)
-	tag_lbl.add_theme_color_override("font_color", tag_color if is_available else Color(0.5, 0.5, 0.5))
+	tag_lbl.add_theme_color_override("font_color", tag_color if is_available else MonoTacticalStyle.TEXT_MUTED)
 	hbox.add_child(tag_lbl)
 
 	var name_lbl := Label.new()
 	name_lbl.text = item_name
 	name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_lbl.add_theme_font_size_override("font_size", 12)
-	name_lbl.add_theme_color_override("font_color", Color(0.95, 0.95, 0.95) if is_available else Color(0.5, 0.5, 0.5))
+	name_lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN if is_available else MonoTacticalStyle.TEXT_MUTED)
 	hbox.add_child(name_lbl)
 
 	if sub_text != "":
 		var sub := Label.new()
 		sub.text = sub_text
 		sub.add_theme_font_size_override("font_size", 11)
-		sub.add_theme_color_override("font_color", Color(0.4, 0.85, 1.0))
+		sub.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 		hbox.add_child(sub)
 
 	var count_lbl := Label.new()
 	count_lbl.text = "x%d" % count
 	count_lbl.add_theme_font_size_override("font_size", 12)
-	count_lbl.add_theme_color_override("font_color", Color(1.0, 0.85, 0.4) if count > 0 else Color(0.4, 0.4, 0.4))
+	count_lbl.add_theme_color_override("font_color", Color(1.0, 0.85, 0.4) if count > 0 else MonoTacticalStyle.TEXT_MUTED)
 	hbox.add_child(count_lbl)
 
 	var rmargin := Control.new()
@@ -404,7 +404,7 @@ func _render_empty_detail(msg: String) -> void:
 	var lbl := Label.new()
 	lbl.text = msg
 	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	lbl.add_theme_color_override("font_color", Color(0.6, 0.7, 0.8))
+	lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 	detail_container.add_child(lbl)
 
 # --- Detail View Handlers ---
@@ -415,16 +415,16 @@ func _select_fuel_item(entry: Dictionary, count: int) -> void:
 	_clear_detail()
 
 	var title := Label.new()
-	title.text = "⚡ %s (Stock: x%d)" % [entry.get("name", "Fuel Item"), count]
+	title.text = "%s (Stock: x%d)" % [entry.get("name", "Fuel Item"), count]
 	title.add_theme_font_size_override("font_size", 15)
-	title.add_theme_color_override("font_color", Color(0.25, 0.9, 1.0))
+	title.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	detail_container.add_child(title)
 
 	var desc := Label.new()
 	desc.text = str(entry.get("desc", ""))
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.add_theme_font_size_override("font_size", 12)
-	desc.add_theme_color_override("font_color", Color(0.8, 0.85, 0.9))
+	desc.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	detail_container.add_child(desc)
 
 	var sep := HSeparator.new()
@@ -434,7 +434,8 @@ func _select_fuel_item(entry: Dictionary, count: int) -> void:
 	var status_hdr := Label.new()
 	status_hdr.text = "CURRENT ENERGY & FUEL LEVELS:"
 	status_hdr.add_theme_font_size_override("font_size", 12)
-	status_hdr.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+	status_hdr.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
+	status_hdr.add_theme_font_override("font", MonoTacticalStyle.display_font_medium())
 	detail_container.add_child(status_hdr)
 
 	var c_fuel := GlobalData.fuel.convoy_fuel if GlobalData.fuel else 0.0
@@ -460,14 +461,14 @@ func _select_fuel_item(entry: Dictionary, count: int) -> void:
 	detail_container.add_child(btn_box)
 
 	var refuel_convoy_btn := Button.new()
-	refuel_convoy_btn.text = "🚚 Refuel Convoy (+%.0f Fuel)" % c_gain
+	refuel_convoy_btn.text = "Refuel Convoy (+%.0f Fuel)" % c_gain
 	refuel_convoy_btn.custom_minimum_size = Vector2(210, 38)
 	refuel_convoy_btn.disabled = (count <= 0)
 	refuel_convoy_btn.pressed.connect(func(): _use_fuel_on_target(entry, "convoy"))
 	btn_box.add_child(refuel_convoy_btn)
 
 	var recharge_mech_btn := Button.new()
-	recharge_mech_btn.text = "🤖 Recharge Mech (+%.0f Energy)" % m_gain
+	recharge_mech_btn.text = "Recharge Mech (+%.0f Energy)" % m_gain
 	recharge_mech_btn.custom_minimum_size = Vector2(210, 38)
 	recharge_mech_btn.disabled = (count <= 0)
 	recharge_mech_btn.pressed.connect(func(): _use_fuel_on_target(entry, "mecha"))
@@ -498,7 +499,7 @@ func _select_medical_item(entry: Dictionary, count: int) -> void:
 
 	var is_food: bool = int(entry.get("stamina", 0)) > 0
 	var title := Label.new()
-	title.text = "%s %s (Stock: x%d)" % ["🍱" if is_food else "💊", entry.get("name", "Medical Item"), count]
+	title.text = "%s %s (Stock: x%d)" % ["" if is_food else "", entry.get("name", "Medical Item"), count]
 	title.add_theme_font_size_override("font_size", 15)
 	title.add_theme_color_override("font_color", Color(0.3, 0.95, 0.6))
 	detail_container.add_child(title)
@@ -507,7 +508,7 @@ func _select_medical_item(entry: Dictionary, count: int) -> void:
 	desc.text = str(entry.get("desc", ""))
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.add_theme_font_size_override("font_size", 12)
-	desc.add_theme_color_override("font_color", Color(0.8, 0.85, 0.9))
+	desc.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	detail_container.add_child(desc)
 
 	var sep := HSeparator.new()
@@ -517,7 +518,8 @@ func _select_medical_item(entry: Dictionary, count: int) -> void:
 	var pilot_hdr := Label.new()
 	pilot_hdr.text = "SELECT PILOT TO ADMINISTER:"
 	pilot_hdr.add_theme_font_size_override("font_size", 12)
-	pilot_hdr.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+	pilot_hdr.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
+	pilot_hdr.add_theme_font_override("font", MonoTacticalStyle.display_font_medium())
 	detail_container.add_child(pilot_hdr)
 
 	var p_hp := PilotSystem.get_hp()
@@ -539,11 +541,11 @@ func _select_medical_item(entry: Dictionary, count: int) -> void:
 
 	var use_btn := Button.new()
 	if is_food:
-		use_btn.text = "🍱 Consume Ration (+%d Stamina, +%d HP)" % [stam_val, heal_val]
+		use_btn.text = "Consume Ration (+%d Stamina, +%d HP)" % [stam_val, heal_val]
 	elif heal_val == 0:
-		use_btn.text = "💉 Use Surgical Kit (Restore 100% HP)"
+		use_btn.text = "Use Surgical Kit (Restore 100% HP)"
 	else:
-		use_btn.text = "💉 Use Medkit (+%d HP)" % heal_val
+		use_btn.text = "Use Medkit (+%d HP)" % heal_val
 	use_btn.custom_minimum_size = Vector2(280, 38)
 	use_btn.disabled = (count <= 0)
 	use_btn.pressed.connect(func(): _use_medical_on_player(entry))
@@ -594,9 +596,9 @@ func _use_medical_on_player(entry: Dictionary) -> void:
 func _select_weapon_part(w: Dictionary) -> void:
 	_clear_detail()
 	var title := Label.new()
-	title.text = "🔫 %s" % str(w.get("name", "Weapon"))
+	title.text = "%s" % str(w.get("name", "Weapon"))
 	title.add_theme_font_size_override("font_size", 15)
-	title.add_theme_color_override("font_color", Color(1.0, 0.8, 0.3))
+	title.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	detail_container.add_child(title)
 
 	var dur := GlobalData.get_durability_ratio(w) * 100.0
@@ -607,15 +609,15 @@ func _select_weapon_part(w: Dictionary) -> void:
 	info_lbl.text = "SPARE WEAPON IN STORAGE\nTo equip this weapon to your active loadout, visit the 3D Hangar from the main menu."
 	info_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info_lbl.add_theme_font_size_override("font_size", 12)
-	info_lbl.add_theme_color_override("font_color", Color(0.8, 0.85, 0.9))
+	info_lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	detail_container.add_child(info_lbl)
 
 func _select_armor_part(a: Dictionary) -> void:
 	_clear_detail()
 	var title := Label.new()
-	title.text = "🛡️ %s" % str(a.get("name", "Armor Plate"))
+	title.text = "%s" % str(a.get("name", "Armor Plate"))
 	title.add_theme_font_size_override("font_size", 15)
-	title.add_theme_color_override("font_color", Color(0.3, 0.85, 1.0))
+	title.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	detail_container.add_child(title)
 
 	var dur := GlobalData.get_durability_ratio(a) * 100.0
@@ -630,13 +632,13 @@ func _select_armor_part(a: Dictionary) -> void:
 	]
 	info_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info_lbl.add_theme_font_size_override("font_size", 12)
-	info_lbl.add_theme_color_override("font_color", Color(0.8, 0.85, 0.9))
+	info_lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	detail_container.add_child(info_lbl)
 
 func _select_ammo_item(a: Dictionary, count: int) -> void:
 	_clear_detail()
 	var title := Label.new()
-	title.text = "📦 %s (Reserve: %d)" % [a["name"], count]
+	title.text = "%s (Reserve: %d)" % [a["name"], count]
 	title.add_theme_font_size_override("font_size", 15)
 	title.add_theme_color_override("font_color", Color(0.85, 0.5, 1.0))
 	detail_container.add_child(title)
@@ -645,7 +647,7 @@ func _select_ammo_item(a: Dictionary, count: int) -> void:
 	desc.text = "%s\n\nAmmo reserves automatically reload equipped weapons during missions." % a["desc"]
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.add_theme_font_size_override("font_size", 12)
-	desc.add_theme_color_override("font_color", Color(0.8, 0.85, 0.9))
+	desc.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	detail_container.add_child(desc)
 
 func close() -> void:

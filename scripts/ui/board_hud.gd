@@ -181,7 +181,7 @@ func _build_path_line() -> void:
 	_path_energy_label = Label.new()
 	_path_energy_label.text = ""
 	_path_energy_label.add_theme_font_size_override("font_size", 12)
-	_path_energy_label.add_theme_color_override("font_color", Color(0.3, 0.85, 1.0, 0.9))
+	_path_energy_label.add_theme_color_override("font_color", Color(MonoTacticalStyle.TEXT_MAIN, 0.9))
 	_path_energy_label.add_theme_font_override("font", preload("res://resources/fonts/ChakraPetch-Medium.ttf"))
 	_path_energy_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_path_energy_label.visible = false
@@ -249,7 +249,7 @@ func _update_path_line() -> void:
 	_path_time_label.position = mid_screen + Vector2(-50, -25)
 	_path_time_label.visible = true
 
-	_path_energy_label.text = "⛽ %.0f" % total_energy
+	_path_energy_label.text = "%.0f" % total_energy
 	_path_energy_label.position = mid_screen + Vector2(-50, 5)
 	_path_energy_label.visible = true
 
@@ -286,7 +286,7 @@ func _build_top_bar() -> void:
 	_energy_label = Label.new()
 	_energy_label.text = "ENERGY: 1000/1000"
 	_energy_label.add_theme_font_size_override("font_size", 14)
-	_energy_label.add_theme_color_override("font_color", Color(0.92, 0.92, 0.92, 1.0))
+	_energy_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	_energy_label.add_theme_font_override("font", preload("res://resources/fonts/ChakraPetch-Medium.ttf"))
 	_energy_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	e_header.add_child(_energy_label)
@@ -313,7 +313,7 @@ func _build_top_bar() -> void:
 	e_fill.corner_radius_bottom_right = 0
 	_energy_bar.add_theme_stylebox_override("fill", e_fill)
 	var e_bg := StyleBoxFlat.new()
-	e_bg.bg_color = Color(0.18, 0.18, 0.18, 1.0)
+	e_bg.bg_color = MonoTacticalStyle.SURFACE_RAISED
 	e_bg.corner_radius_top_left = 0
 	e_bg.corner_radius_top_right = 0
 	e_bg.corner_radius_bottom_left = 0
@@ -325,7 +325,7 @@ func _build_top_bar() -> void:
 	_fuel_inv_label = Label.new()
 	_fuel_inv_label.text = ""
 	_fuel_inv_label.add_theme_font_size_override("font_size", 10)
-	_fuel_inv_label.add_theme_color_override("font_color", Color(0.70, 0.78, 0.60, 1.0))
+	_fuel_inv_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 	_fuel_inv_label.add_theme_font_override("font", preload("res://resources/fonts/ChakraPetch-Regular.ttf"))
 	e_vbox.add_child(_fuel_inv_label)
 
@@ -341,7 +341,7 @@ func _build_top_bar() -> void:
 	_convoy_hp_label = Label.new()
 	_convoy_hp_label.text = "CONVOY: 100 HP"
 	_convoy_hp_label.add_theme_font_size_override("font_size", 14)
-	_convoy_hp_label.add_theme_color_override("font_color", Color(0.92, 0.92, 0.92, 1.0))
+	_convoy_hp_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	_convoy_hp_label.add_theme_font_override("font", preload("res://resources/fonts/ChakraPetch-Medium.ttf"))
 	_convoy_hp_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	c_header.add_child(_convoy_hp_label)
@@ -349,7 +349,7 @@ func _build_top_bar() -> void:
 	_backup_count_label = Label.new()
 	_backup_count_label.text = "RESERVE: 1"
 	_backup_count_label.add_theme_font_size_override("font_size", 12)
-	_backup_count_label.add_theme_color_override("font_color", Color(0.65, 0.65, 0.65, 1.0))
+	_backup_count_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 	_backup_count_label.add_theme_font_override("font", preload("res://resources/fonts/ChakraPetch-Regular.ttf"))
 	c_header.add_child(_backup_count_label)
 	c_vbox.add_child(c_header)
@@ -368,7 +368,7 @@ func _build_top_bar() -> void:
 	c_fill.corner_radius_bottom_right = 0
 	_convoy_hp_bar.add_theme_stylebox_override("fill", c_fill)
 	var c_bg := StyleBoxFlat.new()
-	c_bg.bg_color = Color(0.18, 0.18, 0.18, 1.0)
+	c_bg.bg_color = MonoTacticalStyle.SURFACE_RAISED
 	c_bg.corner_radius_top_left = 0
 	c_bg.corner_radius_top_right = 0
 	c_bg.corner_radius_bottom_left = 0
@@ -379,7 +379,7 @@ func _build_top_bar() -> void:
 	_convoy_reserve_label = Label.new()
 	_convoy_reserve_label.text = "Fuel Reserve: 100 / 200"
 	_convoy_reserve_label.add_theme_font_size_override("font_size", 11)
-	_convoy_reserve_label.add_theme_color_override("font_color", Color(0.60, 0.60, 0.60, 1.0))
+	_convoy_reserve_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 	_convoy_reserve_label.add_theme_font_override("font", preload("res://resources/fonts/ChakraPetch-Regular.ttf"))
 	c_vbox.add_child(_convoy_reserve_label)
 	_top_bar.add_child(convoy_panel)
@@ -394,15 +394,15 @@ func _build_top_bar() -> void:
 	_credits_label = Label.new()
 	_credits_label.text = "¢ 0"
 	_credits_label.add_theme_font_size_override("font_size", 14)
-	_credits_label.add_theme_color_override("font_color", Color(0.88, 0.88, 0.88, 1.0))
+	_credits_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	_credits_label.add_theme_font_override("font", preload("res://resources/fonts/ChakraPetch-Medium.ttf"))
 	_credits_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	r_header.add_child(_credits_label)
 
 	_scrap_label = Label.new()
-	_scrap_label.text = "⚙ 0"
+	_scrap_label.text = "0"
 	_scrap_label.add_theme_font_size_override("font_size", 14)
-	_scrap_label.add_theme_color_override("font_color", Color(0.70, 0.70, 0.70, 1.0))
+	_scrap_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 	_scrap_label.add_theme_font_override("font", preload("res://resources/fonts/ChakraPetch-Medium.ttf"))
 	r_header.add_child(_scrap_label)
 	r_vbox.add_child(r_header)
@@ -410,7 +410,7 @@ func _build_top_bar() -> void:
 	_cores_label = Label.new()
 	_cores_label.text = "DATA CORES: 0"
 	_cores_label.add_theme_font_size_override("font_size", 11)
-	_cores_label.add_theme_color_override("font_color", Color(0.60, 0.60, 0.60, 1.0))
+	_cores_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 	_cores_label.add_theme_font_override("font", preload("res://resources/fonts/ChakraPetch-Regular.ttf"))
 	r_vbox.add_child(_cores_label)
 	_top_bar.add_child(res_panel)
@@ -453,7 +453,7 @@ func _build_threat_radar() -> void:
 	_day_label = Label.new()
 	_day_label.text = "DAY 1 — SUBURB"
 	_day_label.add_theme_font_size_override("font_size", 14)
-	_day_label.add_theme_color_override("font_color", Color(0.92, 0.92, 0.92, 1.0))
+	_day_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	_day_label.add_theme_font_override("font", preload("res://resources/fonts/ChakraPetch-Medium.ttf"))
 	_day_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mp_header.add_child(_day_label)
@@ -461,7 +461,7 @@ func _build_threat_radar() -> void:
 	_mp_label = Label.new()
 	_mp_label.text = "MP 8/8"
 	_mp_label.add_theme_font_size_override("font_size", 14)
-	_mp_label.add_theme_color_override("font_color", Color(0.92, 0.92, 0.92, 1.0))
+	_mp_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	_mp_label.add_theme_font_override("font", preload("res://resources/fonts/ChakraPetch-Medium.ttf"))
 	mp_header.add_child(_mp_label)
 	mp_vbox.add_child(mp_header)
@@ -480,7 +480,7 @@ func _build_threat_radar() -> void:
 	mp_fill.corner_radius_bottom_right = 0
 	_mp_bar.add_theme_stylebox_override("fill", mp_fill)
 	var mp_bg := StyleBoxFlat.new()
-	mp_bg.bg_color = Color(0.18, 0.18, 0.18, 1.0)
+	mp_bg.bg_color = MonoTacticalStyle.SURFACE_RAISED
 	mp_bg.corner_radius_top_left = 0
 	mp_bg.corner_radius_top_right = 0
 	mp_bg.corner_radius_bottom_left = 0
@@ -490,9 +490,9 @@ func _build_threat_radar() -> void:
 
 	# GDD §3.1: Clock / Time display with day/night phase
 	_clock_label = Label.new()
-	_clock_label.text = "08:00 — DAY 1 ☀"
+	_clock_label.text = "08:00 — DAY 1 "
 	_clock_label.add_theme_font_size_override("font_size", 12)
-	_clock_label.add_theme_color_override("font_color", Color(0.85, 0.85, 0.85, 1.0))
+	_clock_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	_clock_label.add_theme_font_override("font", preload("res://resources/fonts/ChakraPetch-Regular.ttf"))
 	mp_vbox.add_child(_clock_label)
 
@@ -507,7 +507,7 @@ func _build_threat_radar() -> void:
 	_alert_label = Label.new()
 	_alert_label.text = "ALERT LEVEL: 0 (TIER 1)"
 	_alert_label.add_theme_font_size_override("font_size", 13)
-	_alert_label.add_theme_color_override("font_color", Color(0.92, 0.92, 0.92, 1.0))
+	_alert_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	_alert_label.add_theme_font_override("font", preload("res://resources/fonts/ChakraPetch-Medium.ttf"))
 	a_vbox.add_child(_alert_label)
 
@@ -525,7 +525,7 @@ func _build_threat_radar() -> void:
 	a_fill.corner_radius_bottom_right = 0
 	_alert_bar.add_theme_stylebox_override("fill", a_fill)
 	var a_bg := StyleBoxFlat.new()
-	a_bg.bg_color = Color(0.18, 0.18, 0.18, 1.0)
+	a_bg.bg_color = MonoTacticalStyle.SURFACE_RAISED
 	a_bg.corner_radius_top_left = 0
 	a_bg.corner_radius_top_right = 0
 	a_bg.corner_radius_bottom_left = 0
@@ -540,7 +540,7 @@ func _build_threat_radar() -> void:
 	_objective_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_objective_label.add_theme_font_size_override("font_size", 13)
 	_objective_label.add_theme_font_override("font", preload("res://resources/fonts/ChakraPetch-Regular.ttf"))
-	_objective_label.add_theme_color_override("font_color", Color(0.85, 0.85, 0.85, 1.0))
+	_objective_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	_objective_panel.add_child(_objective_label)
 	_threat_radar.add_child(_objective_panel)
 
@@ -549,7 +549,7 @@ func _build_threat_radar() -> void:
 	_ceasefire_label = Label.new()
 	_ceasefire_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_ceasefire_label.add_theme_font_size_override("font_size", 12)
-	_ceasefire_label.add_theme_color_override("font_color", Color(0.65, 0.65, 0.65, 1.0))
+	_ceasefire_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 	_ceasefire_label.add_theme_font_override("font", preload("res://resources/fonts/ChakraPetch-Regular.ttf"))
 	_ceasefire_panel.add_child(_ceasefire_label)
 	_threat_radar.add_child(_ceasefire_panel)
@@ -570,7 +570,7 @@ func _build_threat_radar() -> void:
 	_cloak_warn_label = Label.new()
 	_cloak_warn_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_cloak_warn_label.add_theme_font_size_override("font_size", 11)
-	_cloak_warn_label.add_theme_color_override("font_color", Color(0.4, 0.8, 1.0))
+	_cloak_warn_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	_cloak_warn_label.visible = false
 	_threat_radar.add_child(_cloak_warn_label)
 
@@ -578,8 +578,8 @@ func _build_threat_radar() -> void:
 	_cloak_toggle_btn = Button.new()
 	_cloak_toggle_btn.text = "◈ CLOAK: OFF"
 	_cloak_toggle_btn.add_theme_font_size_override("font_size", 11)
-	_cloak_toggle_btn.add_theme_color_override("font_color", Color(0.5, 0.5, 0.5))
-	_cloak_toggle_btn.add_theme_color_override("font_hover_color", Color(0.8, 0.8, 0.8))
+	_cloak_toggle_btn.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
+	_cloak_toggle_btn.add_theme_color_override("font_hover_color", MonoTacticalStyle.TEXT_MAIN)
 	_cloak_toggle_btn.add_theme_stylebox_override("normal", _make_transparent_style(Color(0.15, 0.2, 0.25, 0.6)))
 	_cloak_toggle_btn.add_theme_stylebox_override("hover", _make_transparent_style(Color(0.2, 0.3, 0.35, 0.8)))
 	_cloak_toggle_btn.add_theme_stylebox_override("pressed", _make_transparent_style(Color(0.1, 0.15, 0.2, 0.7)))
@@ -592,7 +592,7 @@ func _build_threat_radar() -> void:
 	_ewar_label = Label.new()
 	_ewar_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_ewar_label.add_theme_font_size_override("font_size", 11)
-	_ewar_label.add_theme_color_override("font_color", Color(0.3, 0.9, 1.0))
+	_ewar_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	_ewar_label.visible = false
 	_threat_radar.add_child(_ewar_label)
 
@@ -600,7 +600,7 @@ func _build_threat_radar() -> void:
 	_weather_forecast_label = Label.new()
 	_weather_forecast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_weather_forecast_label.add_theme_font_size_override("font_size", 11)
-	_weather_forecast_label.add_theme_color_override("font_color", Color(0.6, 0.8, 0.9))
+	_weather_forecast_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	_weather_forecast_label.visible = false
 	_threat_radar.add_child(_weather_forecast_label)
 
@@ -616,7 +616,7 @@ func _build_threat_radar() -> void:
 	_visibility_label = Label.new()
 	_visibility_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_visibility_label.add_theme_font_size_override("font_size", 11)
-	_visibility_label.add_theme_color_override("font_color", Color(0.5, 0.7, 0.9))
+	_visibility_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 	_visibility_label.visible = false
 	_threat_radar.add_child(_visibility_label)
 
@@ -640,7 +640,7 @@ func _build_unit_status() -> void:
 	var title = Label.new()
 	title.text = "MECH SYSTEM INTEGRITY"
 	title.add_theme_font_size_override("font_size", 14)
-	title.add_theme_color_override("font_color", Color(0.92, 0.92, 0.92, 1.0))
+	title.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	title.add_theme_font_override("font", preload("res://resources/fonts/ChakraPetch-Medium.ttf"))
 	vbox.add_child(title)
 
@@ -671,7 +671,7 @@ func _build_unit_status() -> void:
 	_dirt_label = Label.new()
 	_dirt_label.text = "Engine Dirt: 0%"
 	_dirt_label.add_theme_font_size_override("font_size", 13)
-	_dirt_label.add_theme_color_override("font_color", Color(0.68, 0.68, 0.68, 1.0))
+	_dirt_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 	_dirt_label.add_theme_font_override("font", preload("res://resources/fonts/ChakraPetch-Regular.ttf"))
 	vbox.add_child(_dirt_label)
 
@@ -695,21 +695,22 @@ func _build_tile_inspector() -> void:
 	_inspector_title = Label.new()
 	_inspector_title.text = "TILE RECON"
 	_inspector_title.add_theme_font_size_override("font_size", 15)
-	_inspector_title.add_theme_color_override("font_color", Color(0.92, 0.92, 0.92, 1.0))
+	_inspector_title.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
+	_inspector_title.add_theme_font_override("font", MonoTacticalStyle.display_font_medium())
 	_inspector_title.add_theme_font_override("font", preload("res://resources/fonts/ChakraPetch-Medium.ttf"))
 	vbox.add_child(_inspector_title)
 
 	_inspector_costs = Label.new()
 	_inspector_costs.text = "Move Cost: 1 MP | -10 Energy\nTerrain: Plain"
 	_inspector_costs.add_theme_font_size_override("font_size", 13)
-	_inspector_costs.add_theme_color_override("font_color", Color(0.78, 0.78, 0.78, 1.0))
+	_inspector_costs.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	_inspector_costs.add_theme_font_override("font", preload("res://resources/fonts/ChakraPetch-Regular.ttf"))
 	vbox.add_child(_inspector_costs)
 
 	_inspector_fleet = Label.new()
 	_inspector_fleet.text = ""
 	_inspector_fleet.add_theme_font_size_override("font_size", 13)
-	_inspector_fleet.add_theme_color_override("font_color", Color(0.85, 0.85, 0.85, 1.0))
+	_inspector_fleet.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	_inspector_fleet.add_theme_font_override("font", preload("res://resources/fonts/ChakraPetch-Regular.ttf"))
 	_inspector_fleet.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vbox.add_child(_inspector_fleet)
@@ -727,7 +728,7 @@ func _make_panel(w: int, h: int) -> PanelContainer:
 	var panel = PanelContainer.new()
 	panel.custom_minimum_size = Vector2(w, h)
 	var s := StyleBoxFlat.new()
-	s.bg_color = Color(0.09, 0.09, 0.09, 0.96)
+	s.bg_color = Color(MonoTacticalStyle.SURFACE, 0.96)
 	s.corner_radius_top_left = 0
 	s.corner_radius_top_right = 0
 	s.corner_radius_bottom_left = 0
@@ -740,8 +741,8 @@ func _make_panel(w: int, h: int) -> PanelContainer:
 	s.border_width_right = 1
 	s.border_width_top = 1
 	s.border_width_bottom = 1
-	s.border_color = Color(0.22, 0.22, 0.22, 1.0)
-	panel.add_theme_stylebox_override("panel", s)
+	s.border_color = MonoTacticalStyle.HAIRLINE
+	panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(s))
 	return panel
 
 
@@ -799,7 +800,7 @@ func _refresh() -> void:
 		"mecha":
 			var cur_e := GlobalData.fuel.mech_energy
 			var max_e := GlobalData.fuel.mech_max_energy
-			_energy_label.text = "🤖 MECHA BATTERY: %d / %d" % [int(cur_e), int(max_e)]
+			_energy_label.text = "MECHA BATTERY: %d / %d" % [int(cur_e), int(max_e)]
 			_energy_bar.max_value = max_e
 			_energy_bar.value = cur_e
 			_energy_bar.modulate = Color(0.3, 0.85, 1.0)
@@ -807,7 +808,7 @@ func _refresh() -> void:
 		"pilot":
 			var cur_s := GlobalData.fuel.pilot_stamina
 			var max_s := GlobalData.fuel.pilot_max_stamina
-			_energy_label.text = "🏃 PILOT STAMINA: %d / %d" % [int(cur_s), int(max_s)]
+			_energy_label.text = "PILOT STAMINA: %d / %d" % [int(cur_s), int(max_s)]
 			_energy_bar.max_value = max_s
 			_energy_bar.value = cur_s
 			_energy_bar.modulate = Color(0.4, 1.0, 0.4)
@@ -815,7 +816,7 @@ func _refresh() -> void:
 		_: # "convoy"
 			var cur_f := GlobalData.fuel.convoy_fuel
 			var max_f := GlobalData.fuel.convoy_max_fuel
-			_energy_label.text = "🚚 CONVOY FUEL: %d / %d" % [int(cur_f), int(max_f)]
+			_energy_label.text = "CONVOY FUEL: %d / %d" % [int(cur_f), int(max_f)]
 			_energy_bar.max_value = max_f
 			_energy_bar.value = cur_f
 			_energy_bar.modulate = Color(1.0, 0.88, 0.2)
@@ -832,7 +833,7 @@ func _refresh() -> void:
 			_:
 				inv_display = ""
 		if inv_display != "" and inv_display != "EMPTY":
-			_fuel_inv_label.text = "📦 %s" % inv_display
+			_fuel_inv_label.text = "%s" % inv_display
 			_fuel_inv_label.visible = true
 		else:
 			_fuel_inv_label.visible = false
@@ -856,9 +857,9 @@ func _refresh() -> void:
 	if _credits_label:
 		_credits_label.text = "¢ %s CREDITS" % str(GlobalData.currency.credits)
 	if _scrap_label:
-		_scrap_label.text = "⚙ %s SCRAP" % str(GlobalData.currency.scrap)
+		_scrap_label.text = "%s SCRAP" % str(GlobalData.currency.scrap)
 	if _cores_label:
-		_cores_label.text = "💾 DATA CORES: %s" % str(GlobalData.currency.data_cores)
+		_cores_label.text = "DATA CORES: %s" % str(GlobalData.currency.data_cores)
 
 	# MP & Threat Radar
 	var mp := maxi(GlobalData.board.board_mp, 0)
@@ -868,7 +869,7 @@ func _refresh() -> void:
 	var dns_time := _DNS.time_string()
 	var dns_day := _DNS.current_day()
 	var dns_phase := _DNS.phase_name()
-	var phase_icon := "☀" if _DNS.is_daytime() else "☽"
+	var phase_icon := "" if _DNS.is_daytime() else ""
 	var phase_color := Color(0.95, 0.85, 0.3) if _DNS.is_daytime() else Color(0.45, 0.55, 0.85)
 	if _clock_label:
 		_clock_label.text = "%s — Day %d %s (%s)" % [dns_time, dns_day, phase_icon, dns_phase]
@@ -882,8 +883,8 @@ func _refresh() -> void:
 	var wanted := GlobalData.board.wanted_level
 	var stars := ""
 	for s in range(5):
-		stars += "★" if s < wanted else "☆"
-	_alert_label.text = "THREAT [%s] %d★ (Alert %d)" % [stars, wanted, alert]
+		stars += "◆" if s < wanted else "–"
+	_alert_label.text = "THREAT [%s] %d◆ (Alert %d)" % [stars, wanted, alert]
 	_alert_bar.max_value = 5.0
 	_alert_bar.value = float(wanted)
 
@@ -892,8 +893,8 @@ func _refresh() -> void:
 		var c_name = str(contract.get("name", "Extraction Run"))
 		var primary_obj = contract.get("primary_objective", {})
 		var p_desc = str(primary_obj.get("desc", "Complete primary objective"))
-		var p_status = "✅" if GlobalData.board.primary_objective_done else "❌"
-		var ex_status = "🟢 LZ UNLOCKED" if GlobalData.board.extraction_unlocked else "🔒 LZ LOCKED"
+		var p_status = "■" if GlobalData.board.primary_objective_done else "×"
+		var ex_status = "■ LZ UNLOCKED" if GlobalData.board.extraction_unlocked else "LZ LOCKED"
 
 		_objective_label.text = "CONTRACT: %s\n%s [PRI] %s\n• %s (Reach Extraction LZ)" % [
 			c_name, p_status, p_desc, ex_status
@@ -956,13 +957,13 @@ func _refresh() -> void:
 			var vis_pct: int = int(vis_mod * 100)
 			_visibility_label.visible = true
 			if vis_mod <= 0.45:
-				_visibility_label.text = "👁 VISIBILITY: %d%% — SEVERELY REDUCED" % vis_pct
+				_visibility_label.text = "VISIBILITY: %d%% — SEVERELY REDUCED" % vis_pct
 				_visibility_label.add_theme_color_override("font_color", Color(0.9, 0.2, 0.2))
 			elif vis_mod <= 0.70:
-				_visibility_label.text = "👁 VISIBILITY: %d%% — REDUCED" % vis_pct
+				_visibility_label.text = "VISIBILITY: %d%% — REDUCED" % vis_pct
 				_visibility_label.add_theme_color_override("font_color", Color(0.9, 0.6, 0.2))
 			else:
-				_visibility_label.text = "👁 VISIBILITY: %d%% — SLIGHTLY REDUCED" % vis_pct
+				_visibility_label.text = "VISIBILITY: %d%% — SLIGHTLY REDUCED" % vis_pct
 				_visibility_label.add_theme_color_override("font_color", Color(0.7, 0.8, 0.5))
 		else:
 			_visibility_label.visible = false
@@ -999,11 +1000,11 @@ func _refresh() -> void:
 			elif chg <= 30.0:
 				_cloak_toggle_btn.add_theme_color_override("font_color", Color(1.0, 0.65, 0.15))
 			else:
-				_cloak_toggle_btn.add_theme_color_override("font_color", Color(0.4, 0.85, 1.0))
+				_cloak_toggle_btn.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 		else:
 			_cloak_toggle_btn.button_pressed = false
 			_cloak_toggle_btn.text = "◈ CLOAK: OFF (%d%%)" % int(chg)
-			_cloak_toggle_btn.add_theme_color_override("font_color", Color(0.5, 0.5, 0.5))
+			_cloak_toggle_btn.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 	else:
 		_cloak_toggle_btn.visible = false
 
@@ -1015,7 +1016,7 @@ func _refresh() -> void:
 				if not ewar_active:
 					_ewar_label.visible = true
 					ewar_active = true
-				_ewar_label.text = "⚡ EWAR: " + GlobalData.ewar.ability_name(ab) + " (%.0fs)" % GlobalData.ewar.get_active_duration(ab)
+				_ewar_label.text = "EWAR: " + GlobalData.ewar.ability_name(ab) + " (%.0fs)" % GlobalData.ewar.get_active_duration(ab)
 				_ewar_label.modulate = Color(0.3, 0.9, 1.0)
 				break
 		if not ewar_active:
@@ -1035,13 +1036,13 @@ func _refresh() -> void:
 		var icon: Label = _part_penalty_icons.get(slot)
 		if icon:
 			if dmg >= 0.80:
-				icon.text = "⚠⚠⚠"
+				icon.text = "▲▲▲"
 				icon.modulate = Color(1.0, 0.25, 0.2)
 			elif dmg >= 0.60:
-				icon.text = "⚠⚠"
+				icon.text = "▲▲"
 				icon.modulate = Color(1.0, 0.55, 0.2)
 			elif dmg >= 0.40:
-				icon.text = "⚠"
+				icon.text = "▲"
 				icon.modulate = Color(1.0, 0.85, 0.4)
 			else:
 				icon.text = ""
@@ -1161,10 +1162,10 @@ func _on_cloak_toggle() -> void:
 	var now_active: bool = GlobalData.thermal_cloak.is_cloak_active()
 	if now_active and not was_active:
 		_cloak_toggle_btn.text = "◈ CLOAK: ON"
-		_cloak_toggle_btn.add_theme_color_override("font_color", Color(0.4, 0.85, 1.0))
+		_cloak_toggle_btn.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	elif not now_active:
 		_cloak_toggle_btn.text = "◈ CLOAK: OFF"
-		_cloak_toggle_btn.add_theme_color_override("font_color", Color(0.5, 0.5, 0.5))
+		_cloak_toggle_btn.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 
 
 # Called by board_manager on tile hover/inspect

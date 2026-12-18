@@ -54,7 +54,7 @@ func _create_ui() -> void:
 	root.add_child(panel)
 
 	var style = StyleBoxFlat.new()
-	style.bg_color = Color(0.08, 0.1, 0.16, 0.85)
+	style.bg_color = Color(MonoTacticalStyle.SURFACE, 0.85)
 	style.corner_radius_top_left = 0
 	style.corner_radius_top_right = 0
 	style.corner_radius_bottom_left = 0
@@ -63,12 +63,12 @@ func _create_ui() -> void:
 	style.border_width_right = 1
 	style.border_width_top = 1
 	style.border_width_bottom = 1
-	style.border_color = Color(0.3, 0.75, 1.0, 0.5)
+	style.border_color = Color(MonoTacticalStyle.HAIRLINE_STRONG, 0.5)
 	style.content_margin_left = 10
 	style.content_margin_right = 10
 	style.content_margin_top = 8
 	style.content_margin_bottom = 8
-	panel.add_theme_stylebox_override("panel", style)
+	panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style))
 
 	var vbox = VBoxContainer.new()
 	vbox.name = "AllyRows"
@@ -78,7 +78,7 @@ func _create_ui() -> void:
 	var title = Label.new()
 	title.text = "SQUAD"
 	title.add_theme_font_size_override("font_size", 13)
-	title.add_theme_color_override("font_color", Color(0.45, 0.85, 1.0))
+	title.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	vbox.add_child(title)
 
 
@@ -149,8 +149,8 @@ func _build_row(vbox: VBoxContainer, ally: Node3D, display_name: String) -> Dict
 	label.text = display_name
 	label.custom_minimum_size = Vector2(150, 0)
 	label.add_theme_font_size_override("font_size", 13)
-	label.add_theme_color_override("font_color", Color(0.85, 0.95, 1.0))
-	label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
+	label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
+	label.add_theme_color_override("font_shadow_color", Color(MonoTacticalStyle.INVERT_TEXT, 0.8))
 	label.add_theme_constant_override("shadow_offset_x", 1)
 	label.add_theme_constant_override("shadow_offset_y", 1)
 	row.add_child(label)

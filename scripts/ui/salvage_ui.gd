@@ -26,13 +26,25 @@ func _create_ui() -> void:
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 
+	# Mono Tactical card around the whole screen (it used to float bare).
+	var card = PanelContainer.new()
+	card.name = "SalvageCard"
+	MonoTacticalStyle.style_panel(card, "card")
+	center.add_child(card)
+
 	var vbox = VBoxContainer.new()
 	vbox.custom_minimum_size = Vector2(500, 400)
-	center.add_child(vbox)
+	vbox.add_theme_constant_override("separation", 12)
+	card.add_child(vbox)
 
 	var title = Label.new()
-	title.text = "Salvage — Tag weapons to keep"
+	title.text = "SALVAGE"
+	MonoTacticalStyle.style_label(title, "title", 22)
 	vbox.add_child(title)
+	var sub = Label.new()
+	sub.text = "Tag the weapons to keep; the rest are broken down for scrap."
+	MonoTacticalStyle.style_label(sub, "muted")
+	vbox.add_child(sub)
 
 	weapon_list = ItemList.new()
 	weapon_list.custom_minimum_size = Vector2(480, 300)
@@ -40,6 +52,7 @@ func _create_ui() -> void:
 	vbox.add_child(weapon_list)
 
 	var hbox = HBoxContainer.new()
+	hbox.add_theme_constant_override("separation", 12)
 	vbox.add_child(hbox)
 
 	tag_button = Button.new()
@@ -49,11 +62,15 @@ func _create_ui() -> void:
 
 	salvage_count_label = Label.new()
 	salvage_count_label.text = "Tagged: 0"
+	salvage_count_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	salvage_count_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	MonoTacticalStyle.style_label(salvage_count_label, "muted")
 	hbox.add_child(salvage_count_label)
 
 	var confirm_button = Button.new()
 	confirm_button.text = "Confirm Salvage"
 	confirm_button.pressed.connect(_on_confirm)
+	MonoTacticalStyle.style_button(confirm_button, "primary")
 	hbox.add_child(confirm_button)
 
 
@@ -68,7 +85,7 @@ func _refresh_list() -> void:
 	for weapon in current_weapons:
 		var tagged = " [TAGGED]" if _get_salvage().is_tagged(weapon) else ""
 		var tier := clampi(int(weapon.rarity), 0, 3)
-		weapon_list.add_item("%s %s - %s%s" % [PartTierStyle.tier_tag(tier), weapon.weapon_name, weapon.description, tagged])
+		weapon_list.add_item("%s - %s%s" % [weapon.weapon_name, weapon.description, tagged])
 		PartTierStyle.apply_itemlist_row(weapon_list, weapon_list.item_count - 1, tier)
 	salvage_count_label.text = "Tagged: %d" % _get_salvage().get_salvaged_count()
 

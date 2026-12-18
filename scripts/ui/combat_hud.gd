@@ -52,7 +52,7 @@ func _create_ui() -> void:
 	root.add_child(panel)
 
 	var style = StyleBoxFlat.new()
-	style.bg_color = Color(0.08, 0.1, 0.16, 0.85)
+	style.bg_color = Color(MonoTacticalStyle.SURFACE, 0.85)
 	style.corner_radius_top_left = 0
 	style.corner_radius_top_right = 0
 	style.corner_radius_bottom_left = 0
@@ -61,18 +61,18 @@ func _create_ui() -> void:
 	style.border_width_right = 1
 	style.border_width_top = 1
 	style.border_width_bottom = 1
-	style.border_color = Color(0.22, 0.22, 0.22, 1.0)
+	style.border_color = MonoTacticalStyle.HAIRLINE
 	style.content_margin_left = 15
 	style.content_margin_right = 15
 	style.content_margin_top = 6
 	style.content_margin_bottom = 6
-	panel.add_theme_stylebox_override("panel", style)
+	panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style))
 
 	status_label = Label.new()
 	status_label.text = "COMBAT INITIALIZING..."
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status_label.add_theme_font_size_override("font_size", 16)
-	status_label.add_theme_color_override("font_color", Color(0.9, 0.95, 1.0))
+	status_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	panel.add_child(status_label)
 
 
@@ -84,11 +84,11 @@ func _process(_delta: float) -> void:
 		var enemies_left = spawn_mgr._get_alive_count()
 
 		if GameManager.is_boss_combat and cur_wave == tot_waves:
-			status_label.text = "⚠️ BOSS ENCOUNTER | ENEMIES: %d" % enemies_left
+			status_label.text = "▲ BOSS ENCOUNTER | ENEMIES: %d" % enemies_left
 			status_label.add_theme_color_override("font_color", Color(1.0, 0.3, 0.2))
 		else:
 			status_label.text = "WAVE %d / %d  |  ENEMIES LEFT: %d" % [cur_wave, tot_waves, enemies_left]
-			status_label.add_theme_color_override("font_color", Color(0.4, 0.85, 1.0))
+			status_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 
 	_update_retreat_indicator()
 	_update_countdown_indicator()
@@ -109,22 +109,22 @@ func _create_announce_banner() -> void:
 	get_child(0).add_child(announce_panel)
 
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.05, 0.09, 0.14, 0.92)
+	style.bg_color = Color(MonoTacticalStyle.SURFACE, 0.92)
 	style.border_width_left = 1
 	style.border_width_right = 1
 	style.border_width_top = 1
 	style.border_width_bottom = 1
-	style.border_color = Color(0.5, 0.85, 1.0, 0.9)
+	style.border_color = Color(MonoTacticalStyle.HAIRLINE_STRONG, 0.9)
 	style.corner_radius_top_left = 0
 	style.corner_radius_top_right = 0
 	style.corner_radius_bottom_left = 0
 	style.corner_radius_bottom_right = 0
-	announce_panel.add_theme_stylebox_override("panel", style)
+	announce_panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style))
 
 	announce_label = Label.new()
 	announce_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	announce_label.add_theme_font_size_override("font_size", 15)
-	announce_label.add_theme_color_override("font_color", Color(0.6, 0.9, 1.0))
+	announce_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	announce_panel.add_child(announce_label)
 
 
@@ -159,12 +159,12 @@ func _create_retreat_indicator() -> void:
 	get_child(0).add_child(retreat_panel)
 
 	_retreat_fill = StyleBoxFlat.new()
-	_retreat_fill.bg_color = Color(0.08, 0.12, 0.2, 0.9)
+	_retreat_fill.bg_color = Color(MonoTacticalStyle.SURFACE_RAISED, 0.9)
 	_retreat_fill.border_width_left = 1
 	_retreat_fill.border_width_right = 1
 	_retreat_fill.border_width_top = 1
 	_retreat_fill.border_width_bottom = 1
-	_retreat_fill.border_color = Color(0.3, 0.7, 1.0, 0.9)
+	_retreat_fill.border_color = Color(MonoTacticalStyle.HAIRLINE_STRONG, 0.9)
 	_retreat_fill.corner_radius_top_left = 0
 	_retreat_fill.corner_radius_top_right = 0
 	_retreat_fill.corner_radius_bottom_left = 0
@@ -174,7 +174,7 @@ func _create_retreat_indicator() -> void:
 	retreat_label = Label.new()
 	retreat_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	retreat_label.add_theme_font_size_override("font_size", 15)
-	retreat_label.add_theme_color_override("font_color", Color(0.5, 0.9, 1.0))
+	retreat_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	retreat_panel.add_child(retreat_label)
 
 
@@ -261,7 +261,7 @@ func _update_countdown_indicator() -> void:
 	var remaining = GlobalData.board.mid_battle_countdown_timer
 	var max_time = GlobalData.board.mid_battle_countdown_max
 	var progress = 1.0 - clampf(remaining / max_time, 0.0, 1.0)
-	_countdown_label.text = "☢ EXTRACTION — %.1fs" % maxf(remaining, 0.0)
+	_countdown_label.text = "▲ EXTRACTION — %.1fs" % maxf(remaining, 0.0)
 	# Color ramps from amber to red as time runs out.
 	var c := Color(1.0, 0.85, 0.25).lerp(Color(1.0, 0.15, 0.1), progress)
 	_countdown_label.add_theme_color_override("font_color", c)

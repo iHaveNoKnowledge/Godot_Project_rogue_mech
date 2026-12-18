@@ -114,6 +114,7 @@ static func _frozen(d: Dictionary) -> Dictionary:
 ## Frame models that carry their own socket empties (Socket_*, ADR 0006 phase 2). A frame type listed here
 ## reads its sockets from that model; a model missing a required socket falls back to the table.
 const BODY_MODEL_BY_FRAME_TYPE := {
+	"Standard Frame": "res://assets/models/frames/standard_body_frame.glb",
 	"Heavy Frame": "res://assets/models/frames/heavy_body_frame.glb",
 	"Medium Frame": "res://assets/models/frames/medium_body_frame.glb",
 }
@@ -132,7 +133,7 @@ const DEFAULT_LEG_UNIT_MODEL := "res://assets/models/frames/standard_leg_unit.gl
 ## (recipes/pelvis.py) on the ADR 0008 layout, hips x 0.95, its top (4.316 m) below every model body's lowest point
 ## (controller ruling 8).
 const LEG_UNIT_MODEL_BY_FRAME_TYPE := {
-	"Standard Frame": DEFAULT_LEG_UNIT_MODEL,
+	"Standard Frame": "res://assets/models/frames/standard_frame_leg_unit.glb",
 	"Valkyrion Frame": DEFAULT_LEG_UNIT_MODEL,
 	"Pre-Cog Frame": DEFAULT_LEG_UNIT_MODEL,
 	"Heavy Frame": "res://assets/models/frames/heavy_leg_unit.glb",

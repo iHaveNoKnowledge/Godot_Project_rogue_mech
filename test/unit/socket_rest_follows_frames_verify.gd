@@ -24,13 +24,20 @@ func _check(cond: bool, name: String) -> void:
 		printerr("SOCKET_REST FAIL: " + name)
 
 
+const STANDARD_MODEL_HIP_X := 1.1665
+
+
 func _ready() -> void:
 	await get_tree().process_frame
 	var std := FrameVariantData.sockets_for_frames("Standard Frame", ["Standard Frame", "Standard Frame"], "Standard Frame", "Standard Frame")
 	var std_rest := MechSocketLayout.compose_rest(std["body"], std["legs"], std["limb"])
 	var worst := 0.0
 	for k in FrameVariantData.STANDARD_REST:
-		worst = maxf(worst, (std_rest[k] as Vector3).distance_to(FrameVariantData.STANDARD_REST[k] as Vector3))
+		var want := FrameVariantData.STANDARD_REST[k] as Vector3
+		# The Standard frame draws from its own leg unit model, whose hips sit wider than the table (x ±1.1665).
+		if k == "LegLeft" or k == "LegRight":
+			want.x = signf(want.x) * STANDARD_MODEL_HIP_X
+		worst = maxf(worst, (std_rest[k] as Vector3).distance_to(want))
 	_check(worst < 0.001, "Standard frames compose the Standard rest (worst %.5f)" % worst)
 
 	var heavy_legs := FrameVariantData.sockets_for_frames("Standard Frame", ["Heavy Frame", "Standard Frame"], "Standard Frame", "Standard Frame")
@@ -88,7 +95,7 @@ func _ready() -> void:
 	await get_tree().process_frame
 	_check(absf((mecha.get_node("Body") as Node3D).position.y - 5.091) <= bob + 0.01, "back to Standard: body rides at 5.091")
 	_check(absf((anim.get("_original_body_pos") as Vector3).y - 5.091) < 0.005, "animation recaptured the Standard rest")
-	_check(absf((fk.get("_orig_leg_left_pos") as Vector3).x + 0.95) < 0.005, "foot IK recaptured the Standard hip rest")
+	_check(absf((fk.get("_orig_leg_left_pos") as Vector3).x + STANDARD_MODEL_HIP_X) < 0.005, "foot IK recaptured the Standard hip rest")
 
 	# 6. Height lift: every frame stands at the shared height, so no frame lifts the camera; the collision
 	# capsule follows the assembled mesh and its base stays on the ground.

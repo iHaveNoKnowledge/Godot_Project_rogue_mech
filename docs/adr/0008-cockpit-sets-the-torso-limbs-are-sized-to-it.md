@@ -36,9 +36,11 @@ The shared joint layout, in mecha-local metres:
 - Every mech is 0.75 m taller at the hips. `TRUE_HEIGHT`, the scene capsule, the combat and hangar cameras
   and the hangar stance moved with it. `rest_lift` is 0 for every frame again.
 - Run cadence: `natural_speed` grew with the legs (Standard 10.625), so the feet do not slide.
-- Until the Standard frame has its own model (frame shapes spec, step 5) it shows the procedural frame.
+- The Standard frame has its own body and leg unit models (`standard_body_frame.glb`, `standard_frame_leg_unit.glb`).
+  Its torso and legs are drawn from them and their sockets are read from the models. Its arms stay procedural until
+  the arm models are fitted to the wrist cuff (`FRAME_MODEL_WRIST_Y`).
 - The skinned drawing paths in `AttackRigDisplay` have no user in the game now. They are kept, with their
-  tests registering a model themselves, until the Standard frame model lands.
+  tests registering a model themselves, as before.
 - Gameplay numbers (move speed, weapon and melee range) did not change.
 - Pinned by `frame_shapes_verify`, `mech_socket_layout_verify` and `wanzer_armor_sets_verify`.
 
@@ -61,7 +63,7 @@ torso. The waist now stands 0.5 m above the hip axles and every frame draws a pe
 
 - The pelvis belongs to the legs: it is the leg unit model under `LegUnit`, so it turns with the legs and not
   with the torso. All leg units share one shape (`tools/frames/recipes/pelvis.py`) at their frame's thickness;
-  Standard, Valkyrion and Pre-Cog legs use `standard_leg_unit.glb`.
+  Standard legs use `standard_frame_leg_unit.glb`; Valkyrion and Pre-Cog legs use `standard_leg_unit.glb`.
 - The procedural torso no longer draws pelvis pieces.
 - Pelvis armour is leg armour: a `PelvisShell` mesh in the leg GLB (metres from the midpoint between the hips),
   or a procedural stand-in, under `LegUnit/PelvisArmor`.

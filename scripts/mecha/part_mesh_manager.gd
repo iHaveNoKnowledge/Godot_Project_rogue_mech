@@ -138,6 +138,9 @@ func hide_slot_completely(slot_name: String) -> void:
 	if entry["frame"]: entry["frame"].visible = false
 	if entry.get("frame_lower") and entry["frame_lower"]: entry["frame_lower"].visible = false
 	if entry.get("frame_foot") and entry["frame_foot"]: entry["frame_foot"].visible = false
+	var mecha := get_parent() as Node3D
+	if mecha != null and slot_name.begins_with("leg_"):
+		_sync_leg_unit_visibility(mecha)
 
 
 ## The cockpit opens at the rear (frame shapes spec 4.7). The hatch (SlidingCarriage) slides straight back (+Z),
@@ -365,6 +368,9 @@ func initialize_slot(slot_name: String, part: ArmorPart, apply_player_damage: bo
 	if parent_node == null:
 		return
 	slot_hidden[slot_name] = false
+	var own_mecha := get_parent() as Node3D
+	if own_mecha != null and slot_name.begins_with("leg_"):
+		_sync_leg_unit_visibility(own_mecha)
 
 	var lower_parent_node = _get_slot_lower_parent_node(slot_name)
 	var foot_parent_node = _get_slot_foot_parent_node(slot_name)
@@ -1494,6 +1500,7 @@ func _mount_leg_unit(mecha: Node3D, path: String) -> void:
 			current.free()
 		return
 	if current != null and String(current.get_meta("model_path", "")) == path:
+		_sync_leg_unit_visibility(mecha)
 		return
 	if current != null:
 		unit.remove_child(current)
@@ -1508,6 +1515,28 @@ func _mount_leg_unit(mecha: Node3D, path: String) -> void:
 	inst.set_meta("model_path", path)
 	unit.add_child(inst)
 	_fill_frame_material(inst)
+	_sync_leg_unit_visibility(mecha)
+
+
+## A leg unit model holds both sides in one file. Its `_L` pieces belong to leg_left and its `_R` pieces to
+## leg_right, so a hidden leg slot hides its side of the model too (the procedural legs are hidden by
+## hide_slot_completely, which does not reach the model).
+func _sync_leg_unit_visibility(mecha: Node3D) -> void:
+	var inst := _leg_unit_node(mecha).get_node_or_null("LegUnitModel")
+	if inst == null:
+		return
+	for piece in inst.get_children():
+		var n := String(piece.name)
+		var slot := ""
+		if n.ends_with("_L"):
+			slot = "leg_left"
+		elif n.ends_with("_R"):
+			slot = "leg_right"
+		if n == "leg_pelvis" and piece is Node3D:
+			# The pelvis sits between the legs: it hides with either leg, as the procedural pelvis does.
+			(piece as Node3D).visible = not (bool(slot_hidden.get("leg_left", false)) or bool(slot_hidden.get("leg_right", false)))
+		if slot != "" and piece is Node3D:
+			(piece as Node3D).visible = not bool(slot_hidden.get(slot, false))
 
 
 ## Gives every mesh of a frame model the frame's dark gunmetal (the exported default material is not the

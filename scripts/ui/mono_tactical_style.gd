@@ -48,8 +48,8 @@ const VALKYRION_TINT := Color(0.369, 0.906, 1.0, 0.06)
 const VALKYRION_TEXT := Color(0.020, 0.031, 0.059, 1.0)  # #05080F
 
 # ── Shape ──
-const CUT_PANEL := 18       # chamfer on panel top-left / bottom-right ("/", like the buttons)
-const CUT_SMALL := 8
+const CUT_PANEL := 10       # chamfer on panel top-left / bottom-right ("/", like the buttons)
+const CUT_SMALL := 6
 const PANEL_ALPHA := 0.8    # panels and cards are slightly see-through
 const PANEL_LIFT := 0.06    # top-left of a panel fill is this much lighter
 const BUTTON_SKEW := 0.22   # parallelogram lean of buttons and tabs
@@ -126,7 +126,7 @@ static func panel(bg: Color = SURFACE, border: Color = HAIRLINE, cut: int = CUT_
 
 
 ## The modal card (darkest surface, strong hairline, bigger cut).
-static func card(cut: int = 28) -> MonoPanelStyle:
+static func card(cut: int = 14) -> MonoPanelStyle:
 	var s := panel(BG, HAIRLINE_STRONG, cut)
 	s.lift = PANEL_LIFT * 1.2
 	s.content_margin_left = 20

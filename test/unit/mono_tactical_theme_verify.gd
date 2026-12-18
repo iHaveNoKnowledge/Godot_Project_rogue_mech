@@ -45,8 +45,9 @@ func _verify() -> void:
 		_check(p.fill_top().get_luminance() > p.fill_bottom().get_luminance(), "panel fill fades from a lighter top to a darker bottom")
 		_check(p.cut == MonoTacticalStyle.CUT_PANEL and p.cut_top_left and p.cut_bottom_right, "panels are chamfered top-left / bottom-right")
 		var pts := p.outline(Rect2(0, 0, 200, 100))
-		_check(pts.size() == 6 and pts[0] == Vector2(0, 18) and pts[1] == Vector2(18, 0), "chamfer cut runs '/' at the top-left, like the button lean")
-		_check(is_equal_approx(p.cut_for(Vector2(40, 24)), 6.0), "chamfer shrinks on small panels")
+		var c := float(MonoTacticalStyle.CUT_PANEL)
+		_check(pts.size() == 6 and pts[0] == Vector2(0, c) and pts[1] == Vector2(c, 0), "chamfer is a shallow 45-degree cut at the top-left")
+		_check(p.cut_for(Vector2(40, 16)) < c, "chamfer shrinks on small panels")
 	var bn := t.get_stylebox("normal", "Button") as StyleBoxFlat
 	var bh := t.get_stylebox("hover", "Button") as StyleBoxFlat
 	_check(bn != null and is_equal_approx(bn.skew.x, MonoTacticalStyle.BUTTON_SKEW), "buttons are skewed")

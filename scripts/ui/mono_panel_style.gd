@@ -22,8 +22,12 @@ extends StyleBox
 	set(v): border_width = v; emit_changed()
 ## Chamfer size in px on the top-left and bottom-right corners ("/" like the
 ## skewed buttons). Shrinks on small panels so chips and badges stay tidy.
-@export_range(0, 64) var cut: int = 18:
+@export_range(0, 64) var cut: int = 10:
 	set(v): cut = v; emit_changed()
+## Horizontal run of the cut per pixel of vertical run. 1.0 = 45 degrees.
+## MonoTacticalStyle.BUTTON_SKEW makes the cut lean exactly like a button side.
+@export_range(0.05, 2.0, 0.01) var cut_slope: float = 1.0:
+	set(v): cut_slope = v; emit_changed()
 ## Corners to cut: top-left and bottom-right.
 @export var cut_top_left: bool = true:
 	set(v): cut_top_left = v; emit_changed()
@@ -42,27 +46,39 @@ func _init() -> void:
 	content_margin_bottom = 12
 
 
-## The chamfer actually used for a rect of this size.
+## The chamfer actually used for a rect of this size, as (horizontal, vertical).
+## Shrinks on small panels so chips and badges stay tidy.
+func cut_size(size: Vector2) -> Vector2:
+	var cy := minf(float(cut), size.y * 0.25)
+	var cx := cy * cut_slope
+	if cx > size.x * 0.25:
+		cx = size.x * 0.25
+		cy = cx / cut_slope
+	return Vector2(floorf(cx), floorf(cy))
+
+
+## Vertical size of the chamfer (kept for callers that think in one number).
 func cut_for(size: Vector2) -> float:
-	return floorf(minf(float(cut), minf(size.x, size.y) * 0.25))
+	return cut_size(size).y
 
 
 func outline(rect: Rect2) -> PackedVector2Array:
-	var c := cut_for(rect.size)
+	var c := cut_size(rect.size)
 	var x0 := rect.position.x
 	var y0 := rect.position.y
 	var x1 := rect.end.x
 	var y1 := rect.end.y
+	var on := c.x >= 1.0 and c.y >= 2.0
 	var pts := PackedVector2Array()
-	if cut_top_left and c >= 2.0:
-		pts.append(Vector2(x0, y0 + c))
-		pts.append(Vector2(x0 + c, y0))
+	if cut_top_left and on:
+		pts.append(Vector2(x0, y0 + c.y))
+		pts.append(Vector2(x0 + c.x, y0))
 	else:
 		pts.append(Vector2(x0, y0))
 	pts.append(Vector2(x1, y0))
-	if cut_bottom_right and c >= 2.0:
-		pts.append(Vector2(x1, y1 - c))
-		pts.append(Vector2(x1 - c, y1))
+	if cut_bottom_right and on:
+		pts.append(Vector2(x1, y1 - c.y))
+		pts.append(Vector2(x1 - c.x, y1))
 	else:
 		pts.append(Vector2(x1, y1))
 	pts.append(Vector2(x0, y1))

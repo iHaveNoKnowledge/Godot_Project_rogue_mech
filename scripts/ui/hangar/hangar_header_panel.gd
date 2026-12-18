@@ -31,11 +31,11 @@ func build(root: Control) -> void:
 	header.add_child(header_vbox)
 
 	var hdr_box = HBoxContainer.new()
-	hdr_box.add_theme_constant_override("separation", 15)
+	hdr_box.add_theme_constant_override("separation", 10)
 	header_vbox.add_child(hdr_box)
 
 	var title_lbl = Label.new()
-	title_lbl.text = " 3D MECHA GARAGE "
+	title_lbl.text = "3D MECHA GARAGE"
 	title_lbl.add_theme_font_size_override("font_size", 16)
 	title_lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	hdr_box.add_child(title_lbl)
@@ -69,7 +69,8 @@ func build(root: Control) -> void:
 	for slot_info in slots:
 		var btn = Button.new()
 		btn.text = slot_info["label"]
-		btn.custom_minimum_size = Vector2(72, 36)
+		btn.custom_minimum_size = Vector2(64, 36)
+		MonoTacticalStyle.style_tab(btn, false)
 		btn.pressed.connect(func(): if controller.slot_panel: controller.slot_panel.select(slot_info["id"]))
 		controller.slot_tab_buttons[slot_info["id"]] = btn
 		controller.tab_container.add_child(btn)

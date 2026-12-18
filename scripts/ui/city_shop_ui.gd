@@ -35,7 +35,7 @@ func _create_ui() -> void:
 	root_control.add_child(panel)
 
 	var style = StyleBoxFlat.new()
-	style.bg_color = Color(0.25, 0.15, 0.05, 0.95)
+	style.bg_color = Color(MonoTacticalStyle.SURFACE, 0.95)
 	style.corner_radius_top_left = 0
 	style.corner_radius_top_right = 0
 	style.corner_radius_bottom_left = 0
@@ -177,7 +177,7 @@ func _refresh() -> void:
 	var dt_label = Label.new()
 	dt_label.text = "EXTERNAL DROP TANKS (bolt-on fuel canisters)"
 	dt_label.add_theme_font_size_override("font_size", 12)
-	dt_label.add_theme_color_override("font_color", Color(0.9, 0.6, 0.1))
+	dt_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 	stock_container.add_child(dt_label)
 	var dt_desc = Label.new()
 	dt_desc.text = "Adds +40 fuel capacity per tank. Tanks are fragile — enemy fire can detonate them."

@@ -52,6 +52,13 @@ const VALKYRION_TEXT := Color(0.020, 0.031, 0.059, 1.0)  # #05080F
 const CUT_PANEL := 10       # chamfer on panel top-left / bottom-right ("/", like the buttons)
 const CUT_SMALL := 6
 const PANEL_ALPHA := 0.8    # panels and cards are slightly see-through
+
+# ── Spacing ──
+const PAD_SCREEN := 16      # gap between UI and the screen edge
+const PAD_PANEL_X := 12     # minimum padding inside a panel, left / right
+const PAD_PANEL_Y := 8      # minimum padding inside a panel, top / bottom
+const GAP := 8              # gap between sibling controls (buttons, cards)
+const TAB_PAD_X := 12       # side padding inside a tab (buttons use 18)
 const PANEL_LIFT := 0.06    # top-left of a panel fill is this much lighter
 const BUTTON_SKEW := 0.22   # parallelogram lean of buttons and tabs
 
@@ -159,10 +166,15 @@ static func to_panel(sb: StyleBox) -> StyleBox:
 		return sb
 	var p := panel(Color(c.r, c.g, c.b, 1.0), f.border_color, CUT_PANEL, minf(c.a, PANEL_ALPHA))
 	p.border_width = maxi(maxi(f.border_width_left, f.border_width_right), maxi(f.border_width_top, f.border_width_bottom))
-	p.content_margin_left = f.content_margin_left
-	p.content_margin_right = f.content_margin_right
-	p.content_margin_top = f.content_margin_top
-	p.content_margin_bottom = f.content_margin_bottom
+	if p.border_width == 0 or f.border_color.a < 0.05:
+		# Every panel in the theme has a hairline.
+		p.border_width = 1
+		p.border_color = HAIRLINE
+	# Text never sits on the hairline: at least PAD_PANEL_X / PAD_PANEL_Y inside.
+	p.content_margin_left = maxf(f.content_margin_left, PAD_PANEL_X)
+	p.content_margin_right = maxf(f.content_margin_right, PAD_PANEL_X)
+	p.content_margin_top = maxf(f.content_margin_top, PAD_PANEL_Y)
+	p.content_margin_bottom = maxf(f.content_margin_bottom, PAD_PANEL_Y)
 	return p
 
 
@@ -246,7 +258,12 @@ static func style_tab(btn: Button, on: bool, valkyrion: bool = false) -> void:
 		kind = "tab_on"
 	var t := _button_states(kind)
 	for state in t["styles"]:
-		btn.add_theme_stylebox_override(state, t["styles"][state])
+		var sb: StyleBox = t["styles"][state]
+		if sb is StyleBoxFlat:
+			# Tabs sit in long rows: a little less side padding than buttons.
+			(sb as StyleBoxFlat).content_margin_left = TAB_PAD_X
+			(sb as StyleBoxFlat).content_margin_right = TAB_PAD_X
+		btn.add_theme_stylebox_override(state, sb)
 	for key in t["colors"]:
 		btn.add_theme_color_override(key, t["colors"][key])
 	btn.add_theme_font_override("font", display_font_medium())
@@ -526,6 +543,17 @@ static func build_theme() -> Theme:
 		t.set_stylebox("slider", type_name, hairline(HAIRLINE_STRONG))
 		t.set_stylebox("grabber_area", type_name, hairline(TEXT_MAIN))
 		t.set_stylebox("grabber_area_highlight", type_name, hairline(TEXT_MAIN))
+
+	# Default gaps between siblings. Horizontal rows need more than GAP: a
+	# skewed button leans past its rect by ~BUTTON_SKEW * height / 2 per side.
+	t.set_constant("separation", "HBoxContainer", GAP + 4)
+	t.set_constant("separation", "VBoxContainer", GAP)
+	t.set_constant("h_separation", "GridContainer", GAP + 4)
+	t.set_constant("v_separation", "GridContainer", GAP)
+	t.set_constant("h_separation", "HFlowContainer", GAP + 4)
+	t.set_constant("v_separation", "HFlowContainer", GAP)
+	t.set_constant("h_separation", "VFlowContainer", GAP + 4)
+	t.set_constant("v_separation", "VFlowContainer", GAP)
 
 	# Separators
 	for type_name in ["HSeparator", "VSeparator"]:

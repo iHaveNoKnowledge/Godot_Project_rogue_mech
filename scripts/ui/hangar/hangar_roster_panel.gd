@@ -62,6 +62,12 @@ func build_badge_header(hdr_box: HBoxContainer) -> void:
 	mech_slot_label.text = "MECH SLOT 1/2"
 	mech_slot_label.add_theme_font_size_override("font_size", 14)
 	mech_slot_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
+	# Long slot text ("MECH SLOT 1/2 · ... · PILOTING") shortens with "..." so
+	# the slot tabs after it stay on screen; the full text is the tooltip.
+	mech_slot_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mech_slot_label.custom_minimum_size = Vector2(140, 0)
+	mech_slot_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	mech_slot_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	mech_slot_label.visible = false
 	hdr_box.add_child(mech_slot_label)
 
@@ -190,6 +196,7 @@ func refresh_badge() -> void:
 	if editing_id == GlobalData.hangar.active_hangar_mech_id:
 		driver_note = " · PILOTING"
 	mech_slot_label.text = "MECH SLOT %d/%d · %s · MODEL: %s · PILOT: %s%s" % [slot, capacity, name_str, HangarManager.body_model_name(), pilot_str, driver_note]
+	mech_slot_label.tooltip_text = mech_slot_label.text
 
 
 # Pages between parked mechs (wrap-around). This only changes which mech is

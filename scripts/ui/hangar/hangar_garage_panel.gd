@@ -558,13 +558,8 @@ func update_selection_highlight(slot: String) -> void:
 func apply_tab_unselected(btn: Button) -> void:
 	if btn == null or not is_instance_valid(btn):
 		return
-	# Unselected slot tabs are dimmed/grayed out entirely.
-	btn.modulate = Color(0.5, 0.5, 0.56)
-	btn.remove_theme_color_override("font_color")
-	btn.remove_theme_color_override("font_hover_color")
-	btn.remove_theme_color_override("font_pressed_color")
-	for state in ["normal", "hover", "pressed", "focus"]:
-		btn.remove_theme_stylebox_override(state)
+	btn.modulate = Color.WHITE
+	MonoTacticalStyle.style_tab(btn, false)
 
 
 func remove_3d_selection_highlight() -> void:
@@ -577,25 +572,16 @@ func apply_tab_blink(on: bool) -> void:
 	if _blink_target_button == null or not is_instance_valid(_blink_target_button):
 		return
 	var btn: Button = _blink_target_button
-	# Blink the ENTIRE tab rectangle (background), not just the text: a filled
-	# accent stylebox that pulses between bright and dim.
+	# Mono Tactical: the selected slot tab is the inverted (white) tab; the
+	# blink dips it to the raised grey tab and back.
 	btn.modulate = Color.WHITE
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.25, 0.55, 1.0, 0.95 if on else 0.35)
-	style.border_width_left = 1
-	style.border_width_top = 1
-	style.border_width_right = 1
-	style.border_width_bottom = 1
-	style.border_color = Color(1.0, 0.9, 0.4, 1.0)
-	style.corner_radius_top_left = 0
-	style.corner_radius_top_right = 0
-	style.corner_radius_bottom_left = 0
-	style.corner_radius_bottom_right = 0
-	for state in ["normal", "hover", "pressed", "focus"]:
-		btn.add_theme_stylebox_override(state, style)
-	btn.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
-	btn.add_theme_color_override("font_hover_color", MonoTacticalStyle.TEXT_MAIN)
-	btn.add_theme_color_override("font_pressed_color", MonoTacticalStyle.TEXT_MAIN)
+	MonoTacticalStyle.style_tab(btn, on)
+	if not on:
+		var dim := MonoTacticalStyle.skewed(MonoTacticalStyle.SURFACE_RAISED, MonoTacticalStyle.TEXT_MAIN)
+		dim.content_margin_left = MonoTacticalStyle.TAB_PAD_X
+		dim.content_margin_right = MonoTacticalStyle.TAB_PAD_X
+		btn.add_theme_stylebox_override("normal", dim)
+		btn.add_theme_stylebox_override("hover", dim)
 
 
 func update_camera_focus(slot: String) -> void:

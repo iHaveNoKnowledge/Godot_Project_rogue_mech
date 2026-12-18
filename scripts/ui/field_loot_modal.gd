@@ -36,14 +36,14 @@ var _drag_ghost: PanelContainer = null
 var _hovered_drop_target: String = "" # "ground", "hand_left", "hand_right", "carrier"
 var _carrier_hover_idx: int = -1
 
-# Color Palette (Cyberpunk Tactical Glass)
-const BG_GLASS = Color(0.04, 0.07, 0.12, 0.88)
+# Color Palette (Mono Tactical v2; names kept from the old palette)
+const BG_GLASS = Color(MonoTacticalStyle.BG, 0.88)
 const ACCENT_CYAN = MonoTacticalStyle.TEXT_MAIN
-const ACCENT_AMBER = Color(1.0, 0.72, 0.15)
+const ACCENT_AMBER = MonoTacticalStyle.TEXT_MUTED  # was amber: ground-salvage frame and untagged state
 const ACCENT_GREEN = Color(0.25, 0.90, 0.40)
 const ACCENT_RED = Color(0.95, 0.28, 0.25)
 const CARD_BG = Color(MonoTacticalStyle.SURFACE_RAISED, 0.92)
-const CARD_BG_HOVER = Color(0.12, 0.20, 0.30, 0.95)
+const CARD_BG_HOVER = Color(0.16, 0.175, 0.20, 0.95)
 
 
 func _ready() -> void:
@@ -100,7 +100,7 @@ func _create_ui() -> void:
 	# Main Backdrop Dimmer (subtle dark vignette)
 	var backdrop = ColorRect.new()
 	backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
-	backdrop.color = Color(0.0, 0.02, 0.05, 0.65)
+	backdrop.color = Color(0.0, 0.0, 0.0, 0.65)
 	backdrop.mouse_filter = Control.MOUSE_FILTER_PASS
 	root_control.add_child(backdrop)
 
@@ -631,7 +631,7 @@ func _update_hand_slot_card(card: PanelContainer, slot_title: String, w: WeaponP
 		name_lbl.text = "[EMPTY / มือเปล่า]"
 		name_lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 		sub_lbl.text = "Drag weapon here to equip"
-		sub_lbl.add_theme_color_override("font_color", Color(0.35, 0.4, 0.5))
+		sub_lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 		style.border_color = MonoTacticalStyle.HAIRLINE_STRONG
 		_set_card_fill(style, CARD_BG)
 
@@ -794,7 +794,7 @@ func _create_drag_ghost(w: WeaponPart) -> void:
 	_drag_ghost.z_index = 200
 
 	var style = StyleBoxFlat.new()
-	style.bg_color = Color(0.12, 0.22, 0.35, 0.95)
+	style.bg_color = Color(MonoTacticalStyle.SURFACE_RAISED, 0.95)
 	style.border_width_left = 2
 	style.border_width_right = 2
 	style.border_width_top = 2

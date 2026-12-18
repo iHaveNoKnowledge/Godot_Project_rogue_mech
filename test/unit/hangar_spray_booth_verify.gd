@@ -86,6 +86,24 @@ func _verify_booth() -> void:
 		_check(not picker.edit_alpha, "alpha cannot be edited (paint is opaque)")
 		_check(picker.color.is_equal_approx(saved), "picker starts on the part's saved color")
 
+	# Mono Tactical look: square near-black card, mono buttons.
+	var card := booth.booth_panel.find_child("SprayBoothCard", true, false) as PanelContainer
+	var card_sb := card.get_theme_stylebox("panel") as StyleBoxFlat if card else null
+	_check(card_sb != null and card_sb.bg_color.is_equal_approx(MonoTacticalStyle.BG), "card uses MonoTacticalStyle.BG")
+	_check(card_sb != null and card_sb.corner_radius_top_left == 0, "card corners are square")
+	_check(card_sb != null and card_sb.border_color.is_equal_approx(MonoTacticalStyle.HAIRLINE_STRONG), "card border is a hairline")
+	for btn_name in ["SprayButton", "UndoButton", "CloseButton"]:
+		var b := booth.booth_panel.find_child(btn_name, true, false) as Button
+		var hover := b.get_theme_stylebox("hover") as StyleBoxFlat if b else null
+		_check(hover != null and hover.corner_radius_top_left == 0, "%s has square mono style" % btn_name)
+	var spray_btn := booth.booth_panel.find_child("SprayButton", true, false) as Button
+	var spray_hover := spray_btn.get_theme_stylebox("hover") as StyleBoxFlat
+	_check(spray_hover.bg_color.is_equal_approx(MonoTacticalStyle.INVERT), "SPRAY inverts to white on hover")
+	for lbl in booth.booth_panel.find_children("*", "Label", true, false):
+		var c: Color = lbl.get_theme_color("font_color")
+		if not (c.is_equal_approx(MonoTacticalStyle.TEXT_MAIN) or c.is_equal_approx(MonoTacticalStyle.TEXT_MUTED)):
+			_check(false, "label '%s' uses a Mono Tactical text color" % lbl.text)
+
 	# Pick one color: swatch preview now, 3D preview after the debounce.
 	var red := Color(0.80, 0.20, 0.20)
 	booth.select_color(red)

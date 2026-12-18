@@ -483,7 +483,7 @@ static func spawn_patrols() -> void:
 			"id": id,
 			"pos": boss_home,
 			"home": boss_home,
-			"name": "👑 [BOSS] " + boss_commander["name"],
+			"name": "[BOSS] " + boss_commander["name"],
 			"grunts": GRUNT_MAX + 1,
 			"aces": 2,
 			"archetype": "boss",
@@ -749,7 +749,7 @@ static func _process_abandoned_mech_salvage(rng: RandomNumberGenerator) -> void:
 				to_erase.append(wreck_key)
 				var mech_data = GlobalData.board.abandoned_mech_wrecks[wreck_key]
 				var mech_name = str(mech_data.get("name", "Player Mech"))
-				GlobalData.board.run_notice = "⚠️ SALVAGE STOLEN: Hostile scavengers seized our abandoned chassis [%s] at %s!" % [mech_name, str(w_pos)]
+				GlobalData.board.run_notice = "▲ SALVAGE STOLEN: Hostile scavengers seized our abandoned chassis [%s] at %s!" % [mech_name, str(w_pos)]
 	for k in to_erase:
 		GlobalData.board.abandoned_mech_wrecks.erase(k)
 
@@ -793,7 +793,7 @@ static func _check_high_heat_reinforcements(nodes: Dictionary, occupied: Diction
 		GlobalData.board.current_sector,
 		faction_paint
 	)
-	var squad_name: String = "⚠️ QRF %s %d" % [arch.to_upper(), max_id + 1]
+	var squad_name: String = "▲ QRF %s %d" % [arch.to_upper(), max_id + 1]
 	fleet_data["squad_name"] = squad_name
 	var pilots: Array = fleet_data.get("pilots", [])
 	var commander: Dictionary = fleet_data.get("commander", {}) if not pilots.is_empty() else {}
@@ -822,7 +822,7 @@ static func _check_high_heat_reinforcements(nodes: Dictionary, occupied: Diction
 	normalize_patrol(new_patrol)
 	GlobalData.board.board_patrols.append(new_patrol)
 	occupied[spawn_pos] = true
-	GlobalData.board.run_notice = "🚨 REINFORCEMENTS DETECTED: Heat level %d★ triggered hostile QRF dropship at sector perimeter (%d,%d)!" % [
+	GlobalData.board.run_notice = "▲ REINFORCEMENTS DETECTED: Heat level %d◆ triggered hostile QRF dropship at sector perimeter (%d,%d)!" % [
 		GlobalData.board.wanted_level, spawn_pos.x, spawn_pos.y
 	]
 
@@ -887,11 +887,11 @@ static func _process_parked_convoy_seizure(nodes: Dictionary, rng: RandomNumberG
 					terrain_str = str(nodes[c_pos].get_meta("terrain"))
 				var camo_rate := GlobalData.fuel.get_camouflage_rate(terrain_str)
 				if rng.randf() < camo_rate:
-					GlobalData.board.run_notice = "🌿 PATROL EVADED: Enemy scouts passed by our camouflaged base camp without noticing."
+					GlobalData.board.run_notice = "PATROL EVADED: Enemy scouts passed by our camouflaged base camp without noticing."
 				else:
 					GlobalData.fuel.seizure_stage = 1
 					GlobalData.fuel.seizure_turns_left = 2
-					GlobalData.board.run_notice = "🚨 BASE COMPROMISED: Enemy scouts discovered our parked Base Camp! [Stage 1: Investigation - 2 turns remaining]"
+					GlobalData.board.run_notice = "▲ BASE COMPROMISED: Enemy scouts discovered our parked Base Camp! [Stage 1: Investigation - 2 turns remaining]"
 
 	# 2. Advance 3-Stage Seizure Countdown if compromised
 	if GlobalData.fuel.seizure_stage > 0:
@@ -900,17 +900,17 @@ static func _process_parked_convoy_seizure(nodes: Dictionary, rng: RandomNumberG
 			if GlobalData.fuel.seizure_stage == 1:
 				GlobalData.fuel.seizure_stage = 2
 				GlobalData.fuel.seizure_turns_left = 2
-				GlobalData.board.run_notice = "⚠️ SALVAGE TEAM ARRIVED: Enemy technicians are breaching our base camp! [Stage 2: Breaching - 2 turns remaining]"
+				GlobalData.board.run_notice = "▲ SALVAGE TEAM ARRIVED: Enemy technicians are breaching our base camp! [Stage 2: Breaching - 2 turns remaining]"
 			elif GlobalData.fuel.seizure_stage == 2:
 				GlobalData.fuel.seizure_stage = 3
 				GlobalData.fuel.seizure_turns_left = 1
-				GlobalData.board.run_notice = "🚛 EXTRACTION UNDERWAY: Enemy recovery vehicles are towing our assets! [Stage 3: Extraction - 1 turn remaining]"
+				GlobalData.board.run_notice = "EXTRACTION UNDERWAY: Enemy recovery vehicles are towing our assets! [Stage 3: Extraction - 1 turn remaining]"
 			elif GlobalData.fuel.seizure_stage == 3:
 				GlobalData.fuel.convoy_fuel = 0.0
 				GlobalData.currency.scrap = maxi(GlobalData.currency.scrap - 30, 0)
 				GlobalData.fuel.seizure_stage = 0
 				GlobalData.fuel.seizure_turns_left = 0
-				GlobalData.board.run_notice = "❌ ASSETS LOOTED: The enemy recovery team stripped our base camp and hauled away our fuel and scrap!"
+				GlobalData.board.run_notice = "× ASSETS LOOTED: The enemy recovery team stripped our base camp and hauled away our fuel and scrap!"
 
 
 # Checks if any hostile Artillery fleet is within Bombardment Range of player_pos (GDD §3.3)

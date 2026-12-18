@@ -90,7 +90,7 @@ func _verify_booth() -> void:
 	var card := booth.booth_panel.find_child("SprayBoothCard", true, false) as PanelContainer
 	var card_sb := card.get_theme_stylebox("panel") as StyleBoxFlat if card else null
 	_check(card_sb != null and card_sb.bg_color.is_equal_approx(MonoTacticalStyle.BG), "card uses MonoTacticalStyle.BG")
-	_check(card_sb != null and card_sb.corner_radius_top_right > 0 and card_sb.corner_detail == 1, "card corners are chamfered (straight cuts)")
+	_check(card_sb != null and card_sb.corner_radius_top_left > 0 and card_sb.corner_radius_bottom_right > 0 and card_sb.corner_radius_top_right == 0 and card_sb.corner_detail == 1, "card corners are chamfered along the button lean (top-left, bottom-right)")
 	_check(card_sb != null and card_sb.border_color.is_equal_approx(MonoTacticalStyle.HAIRLINE_STRONG), "card border is a hairline")
 	_check(booth.booth_panel.find_child("ValkyrionTag", true, false) == null, "ordinary part shows no Valkyrion tag")
 	for btn_name in ["SprayButton", "UndoButton", "CloseButton"]:

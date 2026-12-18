@@ -38,7 +38,7 @@ func _verify() -> void:
 
 	var p := t.get_stylebox("panel", "PanelContainer") as StyleBoxFlat
 	_check(p != null and p.bg_color.is_equal_approx(MonoTacticalStyle.SURFACE), "PanelContainer uses SURFACE")
-	_check(p != null and p.corner_radius_top_right == MonoTacticalStyle.CUT_PANEL and p.corner_detail == 1, "panels are chamfered")
+	_check(p != null and p.corner_radius_top_left == MonoTacticalStyle.CUT_PANEL and p.corner_radius_bottom_right == MonoTacticalStyle.CUT_PANEL and p.corner_radius_top_right == 0 and p.corner_detail == 1, "panels are chamfered")
 	var bn := t.get_stylebox("normal", "Button") as StyleBoxFlat
 	var bh := t.get_stylebox("hover", "Button") as StyleBoxFlat
 	_check(bn != null and is_equal_approx(bn.skew.x, MonoTacticalStyle.BUTTON_SKEW), "buttons are skewed")
@@ -49,6 +49,9 @@ func _verify() -> void:
 			"TitleLabel", "HeadingLabel", "SectionLabel", "MutedLabel", "ValueLabel",
 			"CardPanel", "RaisedPanel", "ValkyrionPanel", "ScrimPanel", "ClearPanel"]:
 		_check(t.is_type_variation(v, t.get_type_variation_base(v)) and t.get_type_variation_base(v) != &"", "variation %s exists" % v)
+	for v in ["Button", "PrimaryButton", "GhostButton", "DangerButton"]:
+		var sb := t.get_stylebox("normal", v) as StyleBoxFlat
+		_check(sb != null and sb.border_color.a > 0.0 and sb.border_width_left > 0 and is_equal_approx(sb.skew.x, MonoTacticalStyle.BUTTON_SKEW), "%s has the shared skewed frame" % v)
 	var vk := t.get_stylebox("normal", "ValkyrionButton") as StyleBoxFlat
 	_check(vk != null and vk.bg_color.is_equal_approx(MonoTacticalStyle.VALKYRION), "ValkyrionButton is cyan")
 

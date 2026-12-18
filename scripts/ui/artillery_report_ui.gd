@@ -70,7 +70,7 @@ func _build_ui() -> void:
 	header_box.add_child(header_vbox)
 
 	_title_label = Label.new()
-	_title_label.text = "⚠ ARTILLERY BOMBARDMENT IMPACT REPORT"
+	_title_label.text = "▲ ARTILLERY BOMBARDMENT IMPACT REPORT"
 	_title_label.add_theme_font_size_override("font_size", 14)
 	_title_label.add_theme_color_override("font_color", Color(1.0, 0.4, 0.35))
 	header_vbox.add_child(_title_label)
@@ -123,14 +123,14 @@ func show_report(
 	for child in _cards_box.get_children():
 		child.queue_free()
 
-	_title_label.text = "⚠ ARTILLERY IMPACT REPORT (%d/%d) — %s" % [
+	_title_label.text = "▲ ARTILLERY IMPACT REPORT (%d/%d) — %s" % [
 		strike_idx, total_strikes, fleet_name.to_upper()
 	]
 	_subtitle_label.text = "Direct bombardment landed on your position! Inspect squad integrity below."
 
 	# 1. Player Active Mech Card
 	_build_unit_card(
-		"★ ACTIVE MECH",
+		"◆ ACTIVE MECH",
 		player_unit.get("name", "Mech 01"),
 		"Pilot: You",
 		player_unit.get("old_hp", 100),
@@ -143,7 +143,7 @@ func show_report(
 	# 2. Fielded Squadmates / Hangar Allies
 	for ally in squad_units:
 		_build_unit_card(
-			"🛡 SQUADMATE",
+			"SQUADMATE",
 			ally.get("name", "Ally Mech"),
 			"Pilot: %s (%s)" % [ally.get("pilot_name", "Pilot"), ally.get("role", "SUPPORT")],
 			ally.get("old_hp", 100),
@@ -156,7 +156,7 @@ func show_report(
 	# 3. Convoy Truck Card
 	if not convoy_unit.is_empty():
 		_build_unit_card(
-			"🚚 CONVOY TRUCK",
+			"CONVOY TRUCK",
 			"Supply Convoy",
 			"Reinforcement Unit",
 			convoy_unit.get("old_hp", 100),

@@ -84,7 +84,7 @@ func _process(_delta: float) -> void:
 		var enemies_left = spawn_mgr._get_alive_count()
 
 		if GameManager.is_boss_combat and cur_wave == tot_waves:
-			status_label.text = "⚠️ BOSS ENCOUNTER | ENEMIES: %d" % enemies_left
+			status_label.text = "▲ BOSS ENCOUNTER | ENEMIES: %d" % enemies_left
 			status_label.add_theme_color_override("font_color", Color(1.0, 0.3, 0.2))
 		else:
 			status_label.text = "WAVE %d / %d  |  ENEMIES LEFT: %d" % [cur_wave, tot_waves, enemies_left]
@@ -261,7 +261,7 @@ func _update_countdown_indicator() -> void:
 	var remaining = GlobalData.board.mid_battle_countdown_timer
 	var max_time = GlobalData.board.mid_battle_countdown_max
 	var progress = 1.0 - clampf(remaining / max_time, 0.0, 1.0)
-	_countdown_label.text = "☢ EXTRACTION — %.1fs" % maxf(remaining, 0.0)
+	_countdown_label.text = "▲ EXTRACTION — %.1fs" % maxf(remaining, 0.0)
 	# Color ramps from amber to red as time runs out.
 	var c := Color(1.0, 0.85, 0.25).lerp(Color(1.0, 0.15, 0.1), progress)
 	_countdown_label.add_theme_color_override("font_color", c)

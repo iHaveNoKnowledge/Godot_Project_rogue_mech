@@ -78,7 +78,7 @@ func _verify_sortie_page() -> void:
 	var text := _collect_text(sp.sortie_panel)
 	_check(text.contains("SORTIE"), "sortie page has its title")
 	# The default hangar starts with the player's active mech -> read-only badge.
-	_check(_find_button_by_text(sp.sortie_list, "★ PILOTED") != null, "active mech shows the read-only ★ PILOTED badge")
+	_check(_find_button_by_text(sp.sortie_list, "◆ PILOTED") != null, "active mech shows the read-only ◆ PILOTED badge")
 	_check(_row_with_text(sp.sortie_list, "YOU (driver)") != null, "sortie lists the active mech's driver")
 
 	# An unpiloted spare berth does not appear as a sortie row.

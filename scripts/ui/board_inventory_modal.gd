@@ -77,7 +77,7 @@ func _build_ui() -> void:
 	header_hbox.add_child(title_box)
 
 	var title_lbl := Label.new()
-	title_lbl.text = "📦 CONVOY CARGO & INVENTORY"
+	title_lbl.text = "CONVOY CARGO & INVENTORY"
 	title_lbl.add_theme_font_size_override("font_size", 17)
 	title_lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	title_box.add_child(title_lbl)
@@ -116,7 +116,7 @@ func _build_ui() -> void:
 	cur_panel.add_child(currency_label)
 
 	var close_btn := Button.new()
-	close_btn.text = "✕ CLOSE (ESC)"
+	close_btn.text = "× CLOSE (ESC)"
 	close_btn.custom_minimum_size = Vector2(120, 32)
 	close_btn.pressed.connect(close)
 	header_hbox.add_child(close_btn)
@@ -127,10 +127,10 @@ func _build_ui() -> void:
 	main_vbox.add_child(tabs_hbox)
 
 	var categories = [
-		{"id": "fuel", "label": "⚡ ENERGY & FUEL", "col": Color(0.2, 0.85, 1.0)},
-		{"id": "medical", "label": "💊 MEDICAL & RATIONS", "col": Color(0.3, 0.95, 0.6)},
-		{"id": "parts", "label": "🛡️ SPARE PARTS & ARMS", "col": Color(1.0, 0.8, 0.3)},
-		{"id": "ammo", "label": "📦 AMMO RESERVES", "col": Color(0.9, 0.5, 1.0)}
+		{"id": "fuel", "label": "ENERGY & FUEL", "col": Color(0.2, 0.85, 1.0)},
+		{"id": "medical", "label": "MEDICAL & RATIONS", "col": Color(0.3, 0.95, 0.6)},
+		{"id": "parts", "label": "SPARE PARTS & ARMS", "col": Color(1.0, 0.8, 0.3)},
+		{"id": "ammo", "label": "AMMO RESERVES", "col": Color(0.9, 0.5, 1.0)}
 	]
 
 	for cat in categories:
@@ -222,7 +222,7 @@ func _process(delta: float) -> void:
 
 func show_toast(msg: String, is_warning: bool = false, duration: float = 3.0) -> void:
 	if toast_label:
-		toast_label.text = ("⚠️ " if is_warning else "✅ ") + msg
+		toast_label.text = ("▲ " if is_warning else "■ ") + msg
 		toast_label.add_theme_color_override("font_color", Color(1.0, 0.35, 0.35) if is_warning else Color(0.35, 0.95, 0.6))
 		toast_timer = duration
 
@@ -230,7 +230,7 @@ func _refresh_currency_badge() -> void:
 	if currency_label:
 		var c_fuel := GlobalData.fuel.convoy_fuel if GlobalData.fuel else 0.0
 		var c_max := GlobalData.fuel.convoy_max_fuel if GlobalData.fuel else 500.0
-		currency_label.text = "[color=#ffd700]💰 %d CR[/color]  |  [color=#00e5ff]🔩 %d SC[/color]  |  [color=#ffaa33]🚚 FUEL: %.0f/%.0f[/color]" % [
+		currency_label.text = "[color=#e7eaee]%d CR[/color]   [color=#3a3f46]|[/color]   [color=#e7eaee]%d SC[/color]   [color=#3a3f46]|[/color]   [color=#8d939b]FUEL[/color] [color=#e7eaee]%.0f/%.0f[/color]" % [
 			GlobalData.currency.credits, GlobalData.currency.scrap, c_fuel, c_max
 		]
 
@@ -278,7 +278,7 @@ func _populate_fuel_items() -> void:
 	for entry in entries:
 		var item_id: String = str(entry.get("id", ""))
 		var count: int = GlobalData.get_fuel_item_count(item_id)
-		var btn := _create_item_row(entry.get("name", "Fuel Item"), count, "⚡ FUEL", Color(0.2, 0.85, 1.0), count > 0)
+		var btn := _create_item_row(entry.get("name", "Fuel Item"), count, "FUEL", Color(0.2, 0.85, 1.0), count > 0)
 		btn.pressed.connect(func(): _select_fuel_item(entry, count))
 		item_list_container.add_child(btn)
 		if count > 0:
@@ -296,7 +296,7 @@ func _populate_medical_items() -> void:
 		var item_id: String = str(entry.get("id", ""))
 		var count: int = PilotSystem.get_item_count(item_id)
 		var is_food: bool = int(entry.get("stamina", 0)) > 0
-		var tag := "🍱 RATION" if is_food else "💊 MEDKIT"
+		var tag := "RATION" if is_food else "MEDKIT"
 		var tag_col := Color(0.4, 0.9, 0.4) if is_food else Color(0.3, 0.85, 1.0)
 		var btn := _create_item_row(entry.get("name", "Medical Item"), count, tag, tag_col, count > 0)
 		btn.pressed.connect(func(): _select_medical_item(entry, count))
@@ -321,7 +321,7 @@ func _populate_parts_items() -> void:
 		if w is Dictionary:
 			var wname = str(w.get("name", "Weapon"))
 			var dur = GlobalData.get_durability_ratio(w) * 100.0
-			var btn := _create_item_row(wname, 1, "🔫 WEAPON", Color(1.0, 0.7, 0.3), true, "Dur: %.0f%%" % dur)
+			var btn := _create_item_row(wname, 1, "WEAPON", Color(1.0, 0.7, 0.3), true, "Dur: %.0f%%" % dur)
 			btn.pressed.connect(func(): _select_weapon_part(w))
 			item_list_container.add_child(btn)
 			if selected_item_id == "":
@@ -332,7 +332,7 @@ func _populate_parts_items() -> void:
 			var aname = str(a.get("name", "Armor Plate"))
 			var dur = GlobalData.get_durability_ratio(a) * 100.0
 			var slot = str(a.get("slot", "body")).to_upper()
-			var btn := _create_item_row(aname, 1, "🛡️ " + slot, Color(0.3, 0.85, 1.0), true, "Dur: %.0f%%" % dur)
+			var btn := _create_item_row(aname, 1, "" + slot, Color(0.3, 0.85, 1.0), true, "Dur: %.0f%%" % dur)
 			btn.pressed.connect(func(): _select_armor_part(a))
 			item_list_container.add_child(btn)
 			if selected_item_id == "":
@@ -342,7 +342,7 @@ func _populate_ammo_items() -> void:
 	for ammo_id in AmmoSystem.ORDER:
 		var a := {"id": ammo_id, "name": AmmoSystem.display_name(ammo_id), "desc": str(AmmoSystem.DESCS.get(ammo_id, ""))}
 		var count := LoadoutSystem.get_reserve_ammo(a["id"])
-		var btn := _create_item_row(a["name"], count, "📦 AMMO", Color(0.85, 0.45, 1.0), count > 0)
+		var btn := _create_item_row(a["name"], count, "AMMO", Color(0.85, 0.45, 1.0), count > 0)
 		btn.pressed.connect(func(): _select_ammo_item(a, count))
 		item_list_container.add_child(btn)
 		if selected_item_id == "":
@@ -415,7 +415,7 @@ func _select_fuel_item(entry: Dictionary, count: int) -> void:
 	_clear_detail()
 
 	var title := Label.new()
-	title.text = "⚡ %s (Stock: x%d)" % [entry.get("name", "Fuel Item"), count]
+	title.text = "%s (Stock: x%d)" % [entry.get("name", "Fuel Item"), count]
 	title.add_theme_font_size_override("font_size", 15)
 	title.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	detail_container.add_child(title)
@@ -461,14 +461,14 @@ func _select_fuel_item(entry: Dictionary, count: int) -> void:
 	detail_container.add_child(btn_box)
 
 	var refuel_convoy_btn := Button.new()
-	refuel_convoy_btn.text = "🚚 Refuel Convoy (+%.0f Fuel)" % c_gain
+	refuel_convoy_btn.text = "Refuel Convoy (+%.0f Fuel)" % c_gain
 	refuel_convoy_btn.custom_minimum_size = Vector2(210, 38)
 	refuel_convoy_btn.disabled = (count <= 0)
 	refuel_convoy_btn.pressed.connect(func(): _use_fuel_on_target(entry, "convoy"))
 	btn_box.add_child(refuel_convoy_btn)
 
 	var recharge_mech_btn := Button.new()
-	recharge_mech_btn.text = "🤖 Recharge Mech (+%.0f Energy)" % m_gain
+	recharge_mech_btn.text = "Recharge Mech (+%.0f Energy)" % m_gain
 	recharge_mech_btn.custom_minimum_size = Vector2(210, 38)
 	recharge_mech_btn.disabled = (count <= 0)
 	recharge_mech_btn.pressed.connect(func(): _use_fuel_on_target(entry, "mecha"))
@@ -499,7 +499,7 @@ func _select_medical_item(entry: Dictionary, count: int) -> void:
 
 	var is_food: bool = int(entry.get("stamina", 0)) > 0
 	var title := Label.new()
-	title.text = "%s %s (Stock: x%d)" % ["🍱" if is_food else "💊", entry.get("name", "Medical Item"), count]
+	title.text = "%s %s (Stock: x%d)" % ["" if is_food else "", entry.get("name", "Medical Item"), count]
 	title.add_theme_font_size_override("font_size", 15)
 	title.add_theme_color_override("font_color", Color(0.3, 0.95, 0.6))
 	detail_container.add_child(title)
@@ -541,11 +541,11 @@ func _select_medical_item(entry: Dictionary, count: int) -> void:
 
 	var use_btn := Button.new()
 	if is_food:
-		use_btn.text = "🍱 Consume Ration (+%d Stamina, +%d HP)" % [stam_val, heal_val]
+		use_btn.text = "Consume Ration (+%d Stamina, +%d HP)" % [stam_val, heal_val]
 	elif heal_val == 0:
-		use_btn.text = "💉 Use Surgical Kit (Restore 100% HP)"
+		use_btn.text = "Use Surgical Kit (Restore 100% HP)"
 	else:
-		use_btn.text = "💉 Use Medkit (+%d HP)" % heal_val
+		use_btn.text = "Use Medkit (+%d HP)" % heal_val
 	use_btn.custom_minimum_size = Vector2(280, 38)
 	use_btn.disabled = (count <= 0)
 	use_btn.pressed.connect(func(): _use_medical_on_player(entry))
@@ -596,7 +596,7 @@ func _use_medical_on_player(entry: Dictionary) -> void:
 func _select_weapon_part(w: Dictionary) -> void:
 	_clear_detail()
 	var title := Label.new()
-	title.text = "🔫 %s" % str(w.get("name", "Weapon"))
+	title.text = "%s" % str(w.get("name", "Weapon"))
 	title.add_theme_font_size_override("font_size", 15)
 	title.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	detail_container.add_child(title)
@@ -615,7 +615,7 @@ func _select_weapon_part(w: Dictionary) -> void:
 func _select_armor_part(a: Dictionary) -> void:
 	_clear_detail()
 	var title := Label.new()
-	title.text = "🛡️ %s" % str(a.get("name", "Armor Plate"))
+	title.text = "%s" % str(a.get("name", "Armor Plate"))
 	title.add_theme_font_size_override("font_size", 15)
 	title.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	detail_container.add_child(title)
@@ -638,7 +638,7 @@ func _select_armor_part(a: Dictionary) -> void:
 func _select_ammo_item(a: Dictionary, count: int) -> void:
 	_clear_detail()
 	var title := Label.new()
-	title.text = "📦 %s (Reserve: %d)" % [a["name"], count]
+	title.text = "%s (Reserve: %d)" % [a["name"], count]
 	title.add_theme_font_size_override("font_size", 15)
 	title.add_theme_color_override("font_color", Color(0.85, 0.5, 1.0))
 	detail_container.add_child(title)

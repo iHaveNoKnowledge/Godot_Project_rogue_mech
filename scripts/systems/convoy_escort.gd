@@ -47,7 +47,7 @@ func trigger_convoy_ambush() -> void:
 		return
 	# Announce the ambush.
 	EventBus.event_triggered.emit({
-		"name": "⚠ CONVOY AMBUSH",
+		"name": "▲ CONVOY AMBUSH",
 		"effect": "none",
 		"amount": 0,
 		"desc": "Hostiles are attacking the supply truck! Defend the convoy!",
@@ -68,7 +68,7 @@ func trigger_vehicle_breakdown() -> void:
 		return
 	# Announce the breakdown.
 	EventBus.event_triggered.emit({
-		"name": "🔧 VEHICLE BREAKDOWN",
+		"name": "VEHICLE BREAKDOWN",
 		"effect": "none",
 		"amount": 0,
 		"desc": "The supply truck has broken down! Defend it from incoming hostiles!",

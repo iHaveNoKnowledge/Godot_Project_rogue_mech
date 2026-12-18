@@ -136,13 +136,13 @@ func build(root: Control) -> void:
 	right_box.add_child(actions_grid)
 
 	controller.repair_part_button = Button.new()
-	controller.repair_part_button.text = "🔧 Repair Slot"
+	controller.repair_part_button.text = "Repair Slot"
 	controller.repair_part_button.custom_minimum_size = Vector2(150, 32)
 	controller.repair_part_button.pressed.connect(func(): if controller.repair_panel: controller.repair_panel.repair_part())
 	actions_grid.add_child(controller.repair_part_button)
 
 	controller.overhaul_part_button = Button.new()
-	controller.overhaul_part_button.text = "⚡ Overhaul Slot"
+	controller.overhaul_part_button.text = "Overhaul Slot"
 	controller.overhaul_part_button.custom_minimum_size = Vector2(150, 32)
 	controller.overhaul_part_button.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	controller.overhaul_part_button.pressed.connect(func():
@@ -192,7 +192,7 @@ func build(root: Control) -> void:
 	actions_grid.add_child(controller.overhaul_part_button)
 
 	var hatch_btn = Button.new()
-	hatch_btn.text = "🚪 Cockpit Hatch"
+	hatch_btn.text = "Cockpit Hatch"
 	hatch_btn.custom_minimum_size = Vector2(150, 32)
 	hatch_btn.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	hatch_btn.pressed.connect(func():
@@ -205,7 +205,7 @@ func build(root: Control) -> void:
 	actions_grid.add_child(hatch_btn)
 
 	var pilot_btn = Button.new()
-	pilot_btn.text = "👤 Pilot Seated"
+	pilot_btn.text = "Pilot Seated"
 	pilot_btn.custom_minimum_size = Vector2(150, 32)
 	pilot_btn.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	pilot_btn.pressed.connect(func():
@@ -220,7 +220,7 @@ func build(root: Control) -> void:
 	var stance_btn = Button.new()
 	var cur_mode: String = GlobalData.selected_stance_mode if "selected_stance_mode" in GlobalData else "combat_crouch"
 	var label_map := {"combat_crouch": "Crouch", "upright_formal": "Upright", "wide_squat": "Wide Squat"}
-	stance_btn.text = "🥋 Stance: %s" % label_map.get(cur_mode, "Crouch")
+	stance_btn.text = "Stance: %s" % label_map.get(cur_mode, "Crouch")
 	stance_btn.custom_minimum_size = Vector2(150, 32)
 	stance_btn.add_theme_color_override("font_color", Color(0.95, 0.65, 1.0))
 	stance_btn.pressed.connect(func():
@@ -232,13 +232,13 @@ func build(root: Control) -> void:
 		GlobalData.selected_stance_mode = next_mode
 		if anim and anim.has_method("set_stance_mode"):
 			anim.set_stance_mode(next_mode)
-		stance_btn.text = "🥋 Stance: %s" % label_map.get(next_mode, next_mode)
-		controller.show_toast("🥋 Stance Mode: %s" % label_map.get(next_mode, next_mode), false)
+		stance_btn.text = "Stance: %s" % label_map.get(next_mode, next_mode)
+		controller.show_toast("Stance Mode: %s" % label_map.get(next_mode, next_mode), false)
 	)
 	actions_grid.add_child(stance_btn)
 
 	controller.full_repair_button = Button.new()
-	controller.full_repair_button.text = "🛠️ Full Fleet Repair"
+	controller.full_repair_button.text = "Full Fleet Repair"
 	controller.full_repair_button.custom_minimum_size = Vector2(0, 32)
 	controller.full_repair_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	controller.full_repair_button.pressed.connect(func(): if controller.repair_panel: controller.repair_panel.full_repair())

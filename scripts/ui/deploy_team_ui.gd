@@ -159,7 +159,7 @@ func _repopulate_roster() -> void:
 		row.add_child(info_label)
 
 		if mech_id == active_id:
-			name_label.text = "★ %s" % mech_name
+			name_label.text = "◆ %s" % mech_name
 			name_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 			info_label.text = "YOU — piloted mech (always fights)"
 			info_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)

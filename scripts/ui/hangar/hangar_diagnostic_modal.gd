@@ -69,7 +69,7 @@ func open() -> void:
 	main_vbox.add_child(hdr_box)
 
 	var title_lbl := Label.new()
-	title_lbl.text = "🛰️ MECHA TELEMETRY & DIAGNOSTIC REPORT"
+	title_lbl.text = "MECHA TELEMETRY & DIAGNOSTIC REPORT"
 	title_lbl.add_theme_font_size_override("font_size", 16)
 	title_lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	hdr_box.add_child(title_lbl)
@@ -79,7 +79,7 @@ func open() -> void:
 	hdr_box.add_child(hdr_spacer)
 
 	var close_hdr_btn := Button.new()
-	close_hdr_btn.text = "✕ CLOSE"
+	close_hdr_btn.text = "× CLOSE"
 	close_hdr_btn.custom_minimum_size = Vector2(80, 26)
 	close_hdr_btn.pressed.connect(close)
 	hdr_box.add_child(close_hdr_btn)
@@ -87,7 +87,7 @@ func open() -> void:
 	var sub_lbl := Label.new()
 	var pilot_name = controller.stats_panel._editing_pilot_name() if controller.stats_panel else "Pilot"
 	var active_penalties = PartPenaltySystem.active_penalties()
-	var pen_summary = "[color=#44ff77]✓ ALL SYSTEMS OPTIMAL (0 Malfunctions)[/color]" if active_penalties.is_empty() else "[color=#ff5555]⚠ %d ACTIVE MALFUNCTIONS DETECTED[/color]" % active_penalties.size()
+	var pen_summary = "[color=#44ff77]■ ALL SYSTEMS OPTIMAL (0 Malfunctions)[/color]" if active_penalties.is_empty() else "[color=#ff5555]▲ %d ACTIVE MALFUNCTIONS DETECTED[/color]" % active_penalties.size()
 	sub_lbl.text = "Diagnostic Scan for Pilot: %s  |  Status: %s" % [pilot_name, "OPTIMAL" if active_penalties.is_empty() else "%d DEBUFFS DETECTED" % active_penalties.size()]
 	sub_lbl.add_theme_font_size_override("font_size", 12)
 	sub_lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
@@ -131,7 +131,7 @@ func open() -> void:
 	main_vbox.add_child(footer_hbox)
 
 	var full_repair_btn := Button.new()
-	full_repair_btn.text = "🛠️ REPAIR ENTIRE MECH (%d cr)" % total_repair_cost if total_repair_cost > 0 else "✓ ENTIRE MECH FULLY REPAIRED (0 cr)"
+	full_repair_btn.text = "REPAIR ENTIRE MECH (%d cr)" % total_repair_cost if total_repair_cost > 0 else "■ ENTIRE MECH FULLY REPAIRED (0 cr)"
 	full_repair_btn.disabled = total_repair_cost <= 0
 	full_repair_btn.custom_minimum_size = Vector2(250, 36)
 	full_repair_btn.add_theme_color_override("font_color", Color(0.4, 1.0, 0.5) if total_repair_cost > 0 else MonoTacticalStyle.TEXT_MUTED)
@@ -223,7 +223,7 @@ func _build_slot_diagnostic_card(slot: String, slot_title: String, slot_sub: Str
 	left_vbox.add_theme_constant_override("separation", 2)
 	row_hbox.add_child(left_vbox)
 
-	var status_icon := "🔴 " if combined_dmg >= PartPenaltySystem.THRESHOLD_SEVERE else ("🟡 " if is_degraded else "🟢 ")
+	var status_icon := "■ " if combined_dmg >= PartPenaltySystem.THRESHOLD_SEVERE else ("■ " if is_degraded else "■ ")
 	var title_l := Label.new()
 	title_l.text = "%s%s" % [status_icon, slot_title]
 	title_l.add_theme_font_size_override("font_size", 13)
@@ -259,7 +259,7 @@ func _build_slot_diagnostic_card(slot: String, slot_title: String, slot_sub: Str
 	sym_lbl.fit_content = true
 	sym_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if penalties_for_slot.is_empty():
-		sym_lbl.text = "[color=#44ff77]✓ Optimal: Operating at 100% combat performance.[/color]"
+		sym_lbl.text = "[color=#44ff77]■ Optimal: Operating at 100% combat performance.[/color]"
 	else:
 		sym_lbl.text = "[color=#ff6666]" + "\n".join(penalties_for_slot) + "[/color]"
 	mid_vbox.add_child(sym_lbl)
@@ -271,7 +271,7 @@ func _build_slot_diagnostic_card(slot: String, slot_title: String, slot_sub: Str
 	row_hbox.add_child(act_vbox)
 
 	var jump_btn := Button.new()
-	jump_btn.text = "🎯 JUMP TO SLOT"
+	jump_btn.text = "JUMP TO SLOT"
 	jump_btn.custom_minimum_size = Vector2(165, 26)
 	jump_btn.pressed.connect(func():
 		controller.slot_panel.select(slot)
@@ -282,7 +282,7 @@ func _build_slot_diagnostic_card(slot: String, slot_title: String, slot_sub: Str
 	var r_cost := RepairSystem.get_repair_cost(slot)
 	if r_cost > 0:
 		var rep_btn := Button.new()
-		rep_btn.text = "🔧 REPAIR (%d cr)" % r_cost
+		rep_btn.text = "REPAIR (%d cr)" % r_cost
 		rep_btn.custom_minimum_size = Vector2(165, 26)
 		rep_btn.add_theme_color_override("font_color", Color(0.4, 1.0, 0.5))
 		rep_btn.pressed.connect(func():
@@ -316,28 +316,28 @@ func _get_penalties_for_slot(slot: String, combined_dmg: float) -> Array[String]
 			if combined_dmg >= PartPenaltySystem.THRESHOLD_MILD:
 				var sp = PartPenaltySystem.head_spread_penalty() * 100.0
 				var lck = int(round((1.0 - PartPenaltySystem.head_lock_on_multiplier()) * 100.0))
-				list.append("• ⚠ Optics Failure: Weapon Spread +%.0f%%" % sp)
-				list.append("• ⚠ Sensor Glitch: Lock-On Speed -%d%%" % lck)
+				list.append("• ▲ Optics Failure: Weapon Spread +%.0f%%" % sp)
+				list.append("• ▲ Sensor Glitch: Lock-On Speed -%d%%" % lck)
 			if combined_dmg >= PartPenaltySystem.HEAD_HUD_GLITCH_THRESHOLD:
-				list.append("• ⚠ HUD Interference: Static scanlines active")
+				list.append("• ▲ HUD Interference: Static scanlines active")
 			if combined_dmg >= PartPenaltySystem.THRESHOLD_MILD:
 				var e_loss = int(round((1.0 - PartPenaltySystem.torso_energy_multiplier()) * 100.0))
 				var h_stress = int(round((PartPenaltySystem.torso_heat_multiplier() - 1.0) * 100.0))
-				list.append("• ⚠ Core Stress: Max Boost Energy -%d%%" % e_loss)
-				list.append("• ⚠ Thermal Breach: Heat Accumulation +%d%%" % h_stress)
+				list.append("• ▲ Core Stress: Max Boost Energy -%d%%" % e_loss)
+				list.append("• ▲ Thermal Breach: Heat Accumulation +%d%%" % h_stress)
 		"arm_left", "arm_right":
 			if combined_dmg >= PartPenaltySystem.THRESHOLD_MILD:
 				var r_gain = int(round((PartPenaltySystem.arm_recoil_multiplier() - 1.0) * 100.0))
 				var m_loss = int(round((1.0 - PartPenaltySystem.arm_melee_speed_multiplier()) * 100.0))
-				list.append("• ⚠ Gimbal Wobble: Weapon Recoil +%d%%" % r_gain)
-				list.append("• ⚠ Servo Strain: Melee Attack Cadence -%d%%" % m_loss)
+				list.append("• ▲ Gimbal Wobble: Weapon Recoil +%d%%" % r_gain)
+				list.append("• ▲ Servo Strain: Melee Attack Cadence -%d%%" % m_loss)
 			if combined_dmg >= PartPenaltySystem.ARM_HEAVY_THRESHOLD:
-				list.append("• ✖ Arm Integrity Critical: Cannot wield Heavy Weapons")
+				list.append("• × Arm Integrity Critical: Cannot wield Heavy Weapons")
 		"leg":
 			if combined_dmg >= PartPenaltySystem.THRESHOLD_MILD:
 				var s_loss = int(round((1.0 - PartPenaltySystem.leg_speed_multiplier()) * 100.0))
-				list.append("• ⚠ Actuator Damage: Walk Speed -%d%%" % s_loss)
+				list.append("• ▲ Actuator Damage: Walk Speed -%d%%" % s_loss)
 			if combined_dmg >= PartPenaltySystem.THRESHOLD_MODERATE:
 				var d_loss = int(round((1.0 - PartPenaltySystem.leg_dash_multiplier()) * 100.0))
-				list.append("• ⚠ Thruster Stutter: Roller Dash Speed -%d%% & malfunction" % d_loss)
+				list.append("• ▲ Thruster Stutter: Roller Dash Speed -%d%% & malfunction" % d_loss)
 	return list

@@ -228,5 +228,5 @@ static func resolve_auto_battle(fleet_a: Dictionary, fleet_b: Dictionary) -> Dic
 		"power_a": power_a,
 		"power_b": power_b,
 		"scrap": scrap_yield,
-		"log": "💥 Multi-Faction Clash: %s defeated %s! (+%d Scrap left at site)" % [winner, loser, scrap_yield]
+		"log": "Multi-Faction Clash: %s defeated %s! (+%d Scrap left at site)" % [winner, loser, scrap_yield]
 	}

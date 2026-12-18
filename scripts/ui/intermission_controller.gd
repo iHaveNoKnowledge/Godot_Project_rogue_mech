@@ -641,7 +641,7 @@ func _build_mech_status_text() -> String:
 			var totals := _mech_armor_frame_totals(mech)
 			var fleet_id := str((mech as Dictionary).get("id", ""))
 			var fleet_pilot := HangarManager.get_mech_pilot_name(fleet_id)
-			var fleet_mark := "★ " if fleet_id == GlobalData.hangar.active_hangar_mech_id else ""
+			var fleet_mark := "◆ " if fleet_id == GlobalData.hangar.active_hangar_mech_id else ""
 			var fleet_a_pct := int((totals.armor_cur / maxf(totals.armor_max, 1.0)) * 100.0)
 			var fleet_f_pct := int((totals.frame_cur / maxf(totals.frame_max, 1.0)) * 100.0)
 			text += "%s%s (SLOT %d) · %s\n" % [

@@ -7,7 +7,7 @@ extends RefCounted
 ##   * Weapons carry an explicit `rarity` 0-3 (WeaponPart.rarity / inventory path).
 ##   * Armor / frames have no rarity field, so the tier is derived from the
 ##     catalog `type` label (and `name` as fallback):
-##       T3 legendary = Valkyrion
+##       T3 legendary = Valkyrion (cyan, MonoTacticalStyle.VALKYRION)
 ##       T2 rare      = Wanzer / Vagrant / High-Mobility / Light Plating / Medium / Pre-Cog
 ##       T1 uncommon  = Heavy (incl. Super Heavy)
 ##       T0 common    = everything else (Standard / Light Armor ...)
@@ -21,8 +21,8 @@ const TIER_NAMES: Array[String] = ["COMMON", "UNCOMMON", "RARE", "LEGENDARY"]
 const TIER_COLORS: Array[Color] = [
 	Color(0.62, 0.65, 0.68, 1.0), # T0 common — gray
 	Color(0.25, 0.85, 0.45, 1.0), # T1 uncommon — green
-	Color(0.32, 0.60, 1.00, 1.0), # T2 rare — blue
-	Color(1.00, 0.70, 0.20, 1.0), # T3 legendary (Valkyrion) — gold
+	Color(0.66, 0.50, 1.00, 1.0), # T2 rare — violet (kept clear of Valkyrion cyan)
+	MonoTacticalStyle.VALKYRION,  # T3 legendary (Valkyrion) — the theme's reward cyan
 ]
 
 static var _stripe_cache: Dictionary = {}

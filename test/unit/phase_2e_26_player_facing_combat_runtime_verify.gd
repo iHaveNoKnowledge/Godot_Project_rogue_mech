@@ -516,10 +516,10 @@ func _test_special_encounter_ui_matrix() -> void:
 		return "WAVE %d / %d  |  ENEMIES LEFT: %d" % [cur, tot, left]
 
 	var format_boss = func(left: int) -> String:
-		return "⚠️ BOSS ENCOUNTER | ENEMIES: %d" % left
+		return "▲ BOSS ENCOUNTER | ENEMIES: %d" % left
 
 	_check(format_normal.call(1, 3, 4) == "WAVE 1 / 3  |  ENEMIES LEFT: 4", "[T16-1] Normal wave UI string matches format")
-	_check(format_boss.call(1) == "⚠️ BOSS ENCOUNTER | ENEMIES: 1", "[T16-2] Boss encounter UI string matches format")
+	_check(format_boss.call(1) == "▲ BOSS ENCOUNTER | ENEMIES: 1", "[T16-2] Boss encounter UI string matches format")
 
 	# Announcement banner
 	combat_hud.announce("TEST ANNOUNCEMENT", 1.0)

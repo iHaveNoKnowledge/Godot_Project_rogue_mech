@@ -265,7 +265,7 @@ func _create_pilot_hud_panel() -> void:
 	_pilot_panel.add_child(vbox)
 
 	var title := Label.new()
-	title.text = "🧑‍✈️ PILOT ON FOOT [TPS STANCE]"
+	title.text = "‍PILOT ON FOOT [TPS STANCE]"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 11)
 	title.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
@@ -591,7 +591,7 @@ func _update_drop_tank_indicator() -> void:
 func _start_purge_flash() -> void:
 	if _dt_purge_label == null:
 		return
-	_dt_purge_label.text = "⚠ PURGE [E]"
+	_dt_purge_label.text = "▲ PURGE [E]"
 	if _dt_purge_flash_tween and _dt_purge_flash_tween.is_valid():
 		_dt_purge_flash_tween.kill()
 	_dt_purge_flash_tween = create_tween().set_loops()
@@ -605,7 +605,7 @@ func _create_precision_row() -> void:
 		return
 	_precision_label = Label.new()
 	_precision_label.name = "PrecisionLabel"
-	_precision_label.text = "✦ PRECISION DASH! (+25% Energy)"
+	_precision_label.text = "◆ PRECISION DASH! (+25% Energy)"
 	_precision_label.add_theme_font_size_override("font_size", 9)
 	_precision_label.add_theme_color_override("font_color", Color(0.3, 1.0, 0.4))
 	_precision_label.visible = false

@@ -480,7 +480,7 @@ func _create_node_button(node_id: String, layout_info: Dictionary, player_node_i
 
 	var prefix := ""
 	if is_player_here:
-		prefix = "★ "
+		prefix = "◆ "
 	elif is_reachable:
 		prefix = "► "
 
@@ -793,13 +793,13 @@ func _update_info_panel() -> void:
 	_info_type.text = "TYPE: %s // SECTOR: %d" % [node_type, sector]
 
 	if is_player_here:
-		_info_presence_status.text = "STATUS: ★ CURRENT PLAYER LOCATION"
+		_info_presence_status.text = "STATUS: ◆ CURRENT PLAYER LOCATION"
 		_info_presence_status.add_theme_color_override("font_color", COLOR_CURRENT_PLAYER)
 	elif is_reachable:
 		_info_presence_status.text = "STATUS: ► REACHABLE (1 ROUTE HOP)"
 		_info_presence_status.add_theme_color_override("font_color", COLOR_REACHABLE)
 	else:
-		_info_presence_status.text = "STATUS: ✖ UNREACHABLE (NO DIRECT ROUTE)"
+		_info_presence_status.text = "STATUS: × UNREACHABLE (NO DIRECT ROUTE)"
 		_info_presence_status.add_theme_color_override("font_color", COLOR_UNREACHABLE)
 
 	# Territory & Base details

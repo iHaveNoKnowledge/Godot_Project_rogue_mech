@@ -354,7 +354,7 @@ func show(info: Dictionary) -> void:
 	# 4. PAINT — opens the immersive Spray Booth (palette + custom picker + VFX)
 	if is_instance and not is_weapon_slot:
 			var paint_btn = Button.new()
-			paint_btn.text = "🎨  SPRAY BOOTH"
+			paint_btn.text = " SPRAY BOOTH"
 			paint_btn.custom_minimum_size = Vector2(180, 36)
 			paint_btn.pressed.connect(func():
 				close()

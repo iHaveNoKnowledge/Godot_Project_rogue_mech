@@ -384,7 +384,7 @@ static func format_set_summary_bbcode() -> String:
 		var count: int = counts[set_id]
 		var def := get_set_definition(set_id)
 		var set_name: String = str(def.get("name", set_id.capitalize()))
-		lines.append("[b][color=#00e5ff]%s Set[/color][/b] (%d/4)" % [set_name, count])
+		lines.append("[b][color=#e7eaee]%s Set[/color][/b] (%d/4)" % [set_name, count])
 
 		var bonuses: Dictionary = def.get("bonuses", {})
 		var thresholds: Array[int] = []
@@ -398,7 +398,7 @@ static func format_set_summary_bbcode() -> String:
 			var b = bonuses.get(t, bonuses.get(str(t), {}))
 			var desc: String = str(b.get("description", "Tier bonus"))
 			if count >= t:
-				lines.append("  [color=#44ff77]✓ %d-Piece:[/color] %s" % [t, desc])
+				lines.append("  [color=#44ff77]■ %d-Piece:[/color] %s" % [t, desc])
 			else:
 				lines.append("  [color=#888888]○ %d-Piece:[/color] %s" % [t, desc])
 

@@ -86,13 +86,13 @@ func _create_ui() -> void:
 	vbox.add_child(tab_container)
 
 	tab_blueprints_btn = Button.new()
-	tab_blueprints_btn.text = "[ ⚙ FLEET BLUEPRINTS ]"
+	tab_blueprints_btn.text = "[ FLEET BLUEPRINTS ]"
 	tab_blueprints_btn.custom_minimum_size = Vector2(240, 32)
 	tab_blueprints_btn.pressed.connect(_switch_tab.bind("blueprints"))
 	tab_container.add_child(tab_blueprints_btn)
 
 	tab_tech_btn = Button.new()
-	tab_tech_btn.text = "[ 🔬 TECHNOLOGY DISCOVERY ]"
+	tab_tech_btn.text = "[ TECHNOLOGY DISCOVERY ]"
 	tab_tech_btn.custom_minimum_size = Vector2(240, 32)
 	tab_tech_btn.pressed.connect(_switch_tab.bind("tech_discovery"))
 	tab_container.add_child(tab_tech_btn)

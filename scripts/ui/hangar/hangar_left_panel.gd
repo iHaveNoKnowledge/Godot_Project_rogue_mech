@@ -116,7 +116,7 @@ func build(root: Control) -> void:
 	left_box.add_child(controller.part_item_list)
 
 	controller.craft_button = Button.new()
-	controller.craft_button.text = "🏭 CRAFTERY (craft parts in a separate window)"
+	controller.craft_button.text = "CRAFTERY (craft parts in a separate window)"
 	controller.craft_button.custom_minimum_size = Vector2(0, 30)
 	controller.craft_button.pressed.connect(func(): if controller.craft_panel: controller.craft_panel.open())
 	left_box.add_child(controller.craft_button)

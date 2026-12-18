@@ -105,7 +105,7 @@ func _show_warning_modal(warnings: Array[String], on_confirm: Callable) -> void:
 	modal.add_child(vbox)
 
 	var title = Label.new()
-	title.text = "⚠️ WARNING: NOT COMBAT READY"
+	title.text = "▲ WARNING: NOT COMBAT READY"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_color_override("font_color", Color(1.0, 0.4, 0.2))
 	vbox.add_child(title)

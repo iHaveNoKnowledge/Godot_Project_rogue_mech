@@ -249,7 +249,7 @@ func _update_path_line() -> void:
 	_path_time_label.position = mid_screen + Vector2(-50, -25)
 	_path_time_label.visible = true
 
-	_path_energy_label.text = "⛽ %.0f" % total_energy
+	_path_energy_label.text = "%.0f" % total_energy
 	_path_energy_label.position = mid_screen + Vector2(-50, 5)
 	_path_energy_label.visible = true
 
@@ -400,7 +400,7 @@ func _build_top_bar() -> void:
 	r_header.add_child(_credits_label)
 
 	_scrap_label = Label.new()
-	_scrap_label.text = "⚙ 0"
+	_scrap_label.text = "0"
 	_scrap_label.add_theme_font_size_override("font_size", 14)
 	_scrap_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 	_scrap_label.add_theme_font_override("font", preload("res://resources/fonts/ChakraPetch-Medium.ttf"))
@@ -490,7 +490,7 @@ func _build_threat_radar() -> void:
 
 	# GDD §3.1: Clock / Time display with day/night phase
 	_clock_label = Label.new()
-	_clock_label.text = "08:00 — DAY 1 ☀"
+	_clock_label.text = "08:00 — DAY 1 "
 	_clock_label.add_theme_font_size_override("font_size", 12)
 	_clock_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	_clock_label.add_theme_font_override("font", preload("res://resources/fonts/ChakraPetch-Regular.ttf"))
@@ -800,7 +800,7 @@ func _refresh() -> void:
 		"mecha":
 			var cur_e := GlobalData.fuel.mech_energy
 			var max_e := GlobalData.fuel.mech_max_energy
-			_energy_label.text = "🤖 MECHA BATTERY: %d / %d" % [int(cur_e), int(max_e)]
+			_energy_label.text = "MECHA BATTERY: %d / %d" % [int(cur_e), int(max_e)]
 			_energy_bar.max_value = max_e
 			_energy_bar.value = cur_e
 			_energy_bar.modulate = Color(0.3, 0.85, 1.0)
@@ -808,7 +808,7 @@ func _refresh() -> void:
 		"pilot":
 			var cur_s := GlobalData.fuel.pilot_stamina
 			var max_s := GlobalData.fuel.pilot_max_stamina
-			_energy_label.text = "🏃 PILOT STAMINA: %d / %d" % [int(cur_s), int(max_s)]
+			_energy_label.text = "PILOT STAMINA: %d / %d" % [int(cur_s), int(max_s)]
 			_energy_bar.max_value = max_s
 			_energy_bar.value = cur_s
 			_energy_bar.modulate = Color(0.4, 1.0, 0.4)
@@ -816,7 +816,7 @@ func _refresh() -> void:
 		_: # "convoy"
 			var cur_f := GlobalData.fuel.convoy_fuel
 			var max_f := GlobalData.fuel.convoy_max_fuel
-			_energy_label.text = "🚚 CONVOY FUEL: %d / %d" % [int(cur_f), int(max_f)]
+			_energy_label.text = "CONVOY FUEL: %d / %d" % [int(cur_f), int(max_f)]
 			_energy_bar.max_value = max_f
 			_energy_bar.value = cur_f
 			_energy_bar.modulate = Color(1.0, 0.88, 0.2)
@@ -833,7 +833,7 @@ func _refresh() -> void:
 			_:
 				inv_display = ""
 		if inv_display != "" and inv_display != "EMPTY":
-			_fuel_inv_label.text = "📦 %s" % inv_display
+			_fuel_inv_label.text = "%s" % inv_display
 			_fuel_inv_label.visible = true
 		else:
 			_fuel_inv_label.visible = false
@@ -857,9 +857,9 @@ func _refresh() -> void:
 	if _credits_label:
 		_credits_label.text = "¢ %s CREDITS" % str(GlobalData.currency.credits)
 	if _scrap_label:
-		_scrap_label.text = "⚙ %s SCRAP" % str(GlobalData.currency.scrap)
+		_scrap_label.text = "%s SCRAP" % str(GlobalData.currency.scrap)
 	if _cores_label:
-		_cores_label.text = "💾 DATA CORES: %s" % str(GlobalData.currency.data_cores)
+		_cores_label.text = "DATA CORES: %s" % str(GlobalData.currency.data_cores)
 
 	# MP & Threat Radar
 	var mp := maxi(GlobalData.board.board_mp, 0)
@@ -869,7 +869,7 @@ func _refresh() -> void:
 	var dns_time := _DNS.time_string()
 	var dns_day := _DNS.current_day()
 	var dns_phase := _DNS.phase_name()
-	var phase_icon := "☀" if _DNS.is_daytime() else "☽"
+	var phase_icon := "" if _DNS.is_daytime() else ""
 	var phase_color := Color(0.95, 0.85, 0.3) if _DNS.is_daytime() else Color(0.45, 0.55, 0.85)
 	if _clock_label:
 		_clock_label.text = "%s — Day %d %s (%s)" % [dns_time, dns_day, phase_icon, dns_phase]
@@ -883,8 +883,8 @@ func _refresh() -> void:
 	var wanted := GlobalData.board.wanted_level
 	var stars := ""
 	for s in range(5):
-		stars += "★" if s < wanted else "☆"
-	_alert_label.text = "THREAT [%s] %d★ (Alert %d)" % [stars, wanted, alert]
+		stars += "◆" if s < wanted else "–"
+	_alert_label.text = "THREAT [%s] %d◆ (Alert %d)" % [stars, wanted, alert]
 	_alert_bar.max_value = 5.0
 	_alert_bar.value = float(wanted)
 
@@ -893,8 +893,8 @@ func _refresh() -> void:
 		var c_name = str(contract.get("name", "Extraction Run"))
 		var primary_obj = contract.get("primary_objective", {})
 		var p_desc = str(primary_obj.get("desc", "Complete primary objective"))
-		var p_status = "✅" if GlobalData.board.primary_objective_done else "❌"
-		var ex_status = "🟢 LZ UNLOCKED" if GlobalData.board.extraction_unlocked else "🔒 LZ LOCKED"
+		var p_status = "■" if GlobalData.board.primary_objective_done else "×"
+		var ex_status = "■ LZ UNLOCKED" if GlobalData.board.extraction_unlocked else "LZ LOCKED"
 
 		_objective_label.text = "CONTRACT: %s\n%s [PRI] %s\n• %s (Reach Extraction LZ)" % [
 			c_name, p_status, p_desc, ex_status
@@ -957,13 +957,13 @@ func _refresh() -> void:
 			var vis_pct: int = int(vis_mod * 100)
 			_visibility_label.visible = true
 			if vis_mod <= 0.45:
-				_visibility_label.text = "👁 VISIBILITY: %d%% — SEVERELY REDUCED" % vis_pct
+				_visibility_label.text = "VISIBILITY: %d%% — SEVERELY REDUCED" % vis_pct
 				_visibility_label.add_theme_color_override("font_color", Color(0.9, 0.2, 0.2))
 			elif vis_mod <= 0.70:
-				_visibility_label.text = "👁 VISIBILITY: %d%% — REDUCED" % vis_pct
+				_visibility_label.text = "VISIBILITY: %d%% — REDUCED" % vis_pct
 				_visibility_label.add_theme_color_override("font_color", Color(0.9, 0.6, 0.2))
 			else:
-				_visibility_label.text = "👁 VISIBILITY: %d%% — SLIGHTLY REDUCED" % vis_pct
+				_visibility_label.text = "VISIBILITY: %d%% — SLIGHTLY REDUCED" % vis_pct
 				_visibility_label.add_theme_color_override("font_color", Color(0.7, 0.8, 0.5))
 		else:
 			_visibility_label.visible = false
@@ -1016,7 +1016,7 @@ func _refresh() -> void:
 				if not ewar_active:
 					_ewar_label.visible = true
 					ewar_active = true
-				_ewar_label.text = "⚡ EWAR: " + GlobalData.ewar.ability_name(ab) + " (%.0fs)" % GlobalData.ewar.get_active_duration(ab)
+				_ewar_label.text = "EWAR: " + GlobalData.ewar.ability_name(ab) + " (%.0fs)" % GlobalData.ewar.get_active_duration(ab)
 				_ewar_label.modulate = Color(0.3, 0.9, 1.0)
 				break
 		if not ewar_active:
@@ -1036,13 +1036,13 @@ func _refresh() -> void:
 		var icon: Label = _part_penalty_icons.get(slot)
 		if icon:
 			if dmg >= 0.80:
-				icon.text = "⚠⚠⚠"
+				icon.text = "▲▲▲"
 				icon.modulate = Color(1.0, 0.25, 0.2)
 			elif dmg >= 0.60:
-				icon.text = "⚠⚠"
+				icon.text = "▲▲"
 				icon.modulate = Color(1.0, 0.55, 0.2)
 			elif dmg >= 0.40:
-				icon.text = "⚠"
+				icon.text = "▲"
 				icon.modulate = Color(1.0, 0.85, 0.4)
 			else:
 				icon.text = ""

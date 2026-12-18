@@ -523,7 +523,7 @@ func _build_ground_item_card(pickup: Node3D) -> PanelContainer:
 	actions_row.add_theme_constant_override("separation", 6)
 
 	var stash_btn = Button.new()
-	stash_btn.text = "🎒 เก็บใส่เป้"
+	stash_btn.text = "เก็บใส่เป้"
 	stash_btn.add_theme_font_size_override("font_size", 11)
 	_style_cyber_button(stash_btn, ACCENT_GREEN)
 	stash_btn.pressed.connect(func():
@@ -532,7 +532,7 @@ func _build_ground_item_card(pickup: Node3D) -> PanelContainer:
 	actions_row.add_child(stash_btn)
 
 	var equip_l_btn = Button.new()
-	equip_l_btn.text = "✋ มือซ้าย"
+	equip_l_btn.text = "มือซ้าย"
 	equip_l_btn.add_theme_font_size_override("font_size", 11)
 	_style_cyber_button(equip_l_btn, ACCENT_CYAN)
 	equip_l_btn.pressed.connect(func():
@@ -541,7 +541,7 @@ func _build_ground_item_card(pickup: Node3D) -> PanelContainer:
 	actions_row.add_child(equip_l_btn)
 
 	var equip_r_btn = Button.new()
-	equip_r_btn.text = "✋ มือขวา"
+	equip_r_btn.text = "มือขวา"
 	equip_r_btn.add_theme_font_size_override("font_size", 11)
 	_style_cyber_button(equip_r_btn, ACCENT_CYAN)
 	equip_r_btn.pressed.connect(func():
@@ -550,7 +550,7 @@ func _build_ground_item_card(pickup: Node3D) -> PanelContainer:
 	actions_row.add_child(equip_r_btn)
 
 	var unload_btn = Button.new()
-	unload_btn.text = "⚡ ปลดกระสุน (%d)" % cur_ammo
+	unload_btn.text = "ปลดกระสุน (%d)" % cur_ammo
 	unload_btn.disabled = (cur_ammo <= 0)
 	unload_btn.add_theme_font_size_override("font_size", 11)
 	_style_cyber_button(unload_btn, ACCENT_CYAN.lerp(Color.WHITE, 0.2))
@@ -564,7 +564,7 @@ func _build_ground_item_card(pickup: Node3D) -> PanelContainer:
 	actions_row.add_child(unload_btn)
 
 	var tag_btn = Button.new()
-	tag_btn.text = "▲ Tag กู้" if not is_tagged else "✓ ปลด Tag"
+	tag_btn.text = "▲ Tag กู้" if not is_tagged else "■ ปลด Tag"
 	tag_btn.add_theme_font_size_override("font_size", 11)
 	_style_cyber_button(tag_btn, ACCENT_AMBER if not is_tagged else ACCENT_GREEN)
 	tag_btn.pressed.connect(func():
@@ -813,7 +813,7 @@ func _create_drag_ghost(w: WeaponPart) -> void:
 	_drag_ghost.add_child(m)
 
 	var lbl = Label.new()
-	lbl.text = "✦ %s (%.1f kg)" % [w.weapon_name if w else "Item", w.weight if w else 0.0]
+	lbl.text = "◆ %s (%.1f kg)" % [w.weapon_name if w else "Item", w.weight if w else 0.0]
 	lbl.add_theme_font_size_override("font_size", 13)
 	lbl.add_theme_color_override("font_color", Color.WHITE)
 	m.add_child(lbl)

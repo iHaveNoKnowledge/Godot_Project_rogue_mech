@@ -474,7 +474,7 @@ func show_toast(message: String, is_warning: bool = false, duration: float = 2.5
 	style.content_margin_top = 8
 	style.content_margin_bottom = 8
 
-	var icon_str := "!  " if is_warning else "✓  "
+	var icon_str := "!  " if is_warning else "■  "
 	# Mono surface; the meaning colour is only the border.
 	style.bg_color = Color(MonoTacticalStyle.BG, 0.96)
 	style.border_color = MonoTacticalStyle.DANGER if is_warning else MonoTacticalStyle.OK

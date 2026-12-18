@@ -35,7 +35,7 @@ func build(root: Control) -> void:
 	header_vbox.add_child(hdr_box)
 
 	var title_lbl = Label.new()
-	title_lbl.text = " 🛠️ 3D MECHA GARAGE "
+	title_lbl.text = " 3D MECHA GARAGE "
 	title_lbl.add_theme_font_size_override("font_size", 16)
 	title_lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	hdr_box.add_child(title_lbl)
@@ -104,7 +104,7 @@ func build(root: Control) -> void:
 	cur_rtl.fit_content = true
 	cur_rtl.autowrap_mode = TextServer.AUTOWRAP_OFF
 	cur_rtl.custom_minimum_size = Vector2(180, 24)
-	cur_rtl.text = "[color=#ffd700]💰 0 CR[/color]  |  [color=#00e5ff]🔩 0 SCRAP[/color]"
+	cur_rtl.text = "[color=#e7eaee]0 CR[/color]   [color=#3a3f46]|[/color]   [color=#e7eaee]0 SCRAP[/color]"
 	controller.currency_label = cur_rtl
 	cur_panel.add_child(cur_rtl)
 
@@ -162,7 +162,7 @@ func build(root: Control) -> void:
 	ov_hbox.add_child(summary_rtl)
 
 	var diag_btn := Button.new()
-	diag_btn.text = "🔍 DIAGNOSE"
+	diag_btn.text = "DIAGNOSE"
 	diag_btn.custom_minimum_size = Vector2(145, 26)
 	diag_btn.focus_mode = Control.FOCUS_NONE
 	diag_btn.pressed.connect(func():
@@ -262,13 +262,13 @@ func update_slot_indicators() -> void:
 		# Indicators mirror the operational penalties, which are driven by frame wear.
 		var max_dmg := PartPenaltySystem.frame_wear(slot_id)
 		if max_dmg >= PartPenaltySystem.THRESHOLD_SEVERE: # 80%+
-			btn.text = "🔴 %s" % base_text
+			btn.text = "■ %s" % base_text
 			btn.add_theme_color_override("font_color", Color(1.0, 0.4, 0.4))
 		elif max_dmg >= PartPenaltySystem.THRESHOLD_MILD: # 40%+
-			btn.text = "🟡 %s" % base_text
+			btn.text = "■ %s" % base_text
 			btn.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
 		elif max_dmg > 0.05:
-			btn.text = "🟢 %s" % base_text
+			btn.text = "■ %s" % base_text
 			btn.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 		else:
 			btn.text = base_text

@@ -73,7 +73,7 @@ func refresh() -> void:
 		banner_label.text = ""
 		return
 	banner_panel.visible = true
-	banner_label.text = "⚠ WOUNDED PILOT ASSIGNED — %s" % "\n".join(lines)
+	banner_label.text = "▲ WOUNDED PILOT ASSIGNED — %s" % "\n".join(lines)
 
 
 # One short line per parked mech whose driver is a recovering fleet pilot,

@@ -212,7 +212,7 @@ func _build_modal() -> void:
 	preview_box.add_child(_section_label("PREVIEW"))
 	var preview_frame = PanelContainer.new()
 	var pf_style := MonoTacticalStyle.panel(MonoTacticalStyle.SURFACE, MonoTacticalStyle.VALKYRION if _valkyrion else MonoTacticalStyle.HAIRLINE_STRONG, 12)
-	pf_style.corner_radius_top_right = 0
+	pf_style.corner_radius_top_left = 0  # one "/" cut, bottom-right
 	pf_style.content_margin_left = 0
 	pf_style.content_margin_right = 0
 	pf_style.content_margin_top = 0

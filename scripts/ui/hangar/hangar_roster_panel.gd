@@ -540,7 +540,7 @@ func build_pending_register_banner(slot: int) -> void:
 	modal.add_child(vbox)
 
 	var title := Label.new()
-	title.text = "🔩 REGISTER — SLOT %02d" % slot
+	title.text = "REGISTER — SLOT %02d" % slot
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_color_override("font_color", controller._highlight_color)
 	title.add_theme_font_size_override("font_size", 15)
@@ -590,7 +590,7 @@ func build_pending_register_banner(slot: int) -> void:
 	btn_row.add_child(ok_btn)
 
 	var cancel_btn := Button.new()
-	cancel_btn.text = "✕"
+	cancel_btn.text = "×"
 	cancel_btn.custom_minimum_size = Vector2(34, 32)
 	cancel_btn.tooltip_text = "Abandon this assembly"
 	cancel_btn.pressed.connect(close_pending_register)
@@ -620,7 +620,7 @@ func refresh_pending_register() -> void:
 		var mark: Label = row.get("mark")
 		var name_lbl: Label = row.get("name")
 		if mark:
-			mark.text = "✓" if ok else "✗"
+			mark.text = "■" if ok else "×"
 			mark.add_theme_color_override("font_color", done_color if ok else missing_color)
 		if name_lbl:
 			name_lbl.add_theme_color_override("font_color", Color.WHITE if ok else dim_color)
@@ -703,7 +703,7 @@ func build_register_dialog(slot: int) -> void:
 	modal.add_child(vbox)
 
 	var title := Label.new()
-	title.text = "🔩 ASSEMBLE FRAME — SLOT %02d" % slot
+	title.text = "ASSEMBLE FRAME — SLOT %02d" % slot
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_color_override("font_color", controller._highlight_color)
 	title.add_theme_font_size_override("font_size", 15)
@@ -883,7 +883,7 @@ func build_rename_dialog(mech: Dictionary) -> void:
 	modal.add_child(vbox)
 
 	var title := Label.new()
-	title.text = "✏️ RENAME MECH"
+	title.text = "RENAME MECH"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_color_override("font_color", controller._highlight_color)
 	title.add_theme_font_size_override("font_size", 15)
@@ -1063,9 +1063,9 @@ func open_pilot_picker(mech_id: String, anchor_btn: Button) -> void:
 		var status := HangarManager.get_pilot_status(pilot_id)
 		var marker := ""
 		if status.contains("WOUNDED"):
-			marker = "⚠ "
+			marker = "▲ "
 		elif status.contains("DESTROYED"):
-			marker = "⛔ "
+			marker = "▲ "
 		# Wounded pilots stay ASSIGNABLE (the seat waits for them) but are
 		# flagged RECOVERING — they will not tag into combat until healed.
 		var suffix := ""

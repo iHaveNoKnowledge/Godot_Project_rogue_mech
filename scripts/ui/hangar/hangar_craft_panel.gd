@@ -62,7 +62,7 @@ func build_window() -> void:
 	modal.add_child(vbox)
 
 	var title = Label.new()
-	title.text = "🏭 CRAFTERY — CRAFT ARMOR FOR %s" % controller.selected_slot.to_upper()
+	title.text = "CRAFTERY — CRAFT ARMOR FOR %s" % controller.selected_slot.to_upper()
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_color_override("font_color", controller._highlight_color)
 	title.add_theme_font_size_override("font_size", 15)

@@ -204,7 +204,7 @@ func _build_row(pilot: Dictionary, active_id: String, driver_id: String) -> void
 	row.add_theme_constant_override("separation", 8)
 	pilot_list.add_child(row)
 
-	var marker := "⛔ " if is_destroyed else ("⚠ " if is_wounded else "")
+	var marker := "▲ " if is_destroyed else ("▲ " if is_wounded else "")
 	var name_lbl := Label.new()
 	name_lbl.text = "%s%s%s%s" % [marker, name, status, _mech_label(pilot_id)]
 	name_lbl.custom_minimum_size = Vector2(250, 0)
@@ -241,7 +241,7 @@ func _build_row(pilot: Dictionary, active_id: String, driver_id: String) -> void
 	driver_btn.custom_minimum_size = Vector2(112, 28)
 	driver_btn.focus_mode = Control.FOCUS_NONE
 	if is_driver:
-		driver_btn.text = "★ DRIVER"
+		driver_btn.text = "◆ DRIVER"
 		driver_btn.disabled = true
 		driver_btn.tooltip_text = "Currently drives the main mech%s." % _mech_label(pilot_id)
 	else:
@@ -291,7 +291,7 @@ func _refresh_skills() -> void:
 	if spec == "":
 		if lvl < 3:
 			var lock_lbl := Label.new()
-			lock_lbl.text = "🔒 SPECIALIZATION LOCKED: Requires Pilot Level 3"
+			lock_lbl.text = "SPECIALIZATION LOCKED: Requires Pilot Level 3"
 			lock_lbl.add_theme_font_size_override("font_size", 11)
 			lock_lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 			spec_container.add_child(lock_lbl)
@@ -356,7 +356,7 @@ func _build_skill_card(skill: Dictionary) -> void:
 	hbox.add_child(info_vbox)
 
 	var title_lbl := Label.new()
-	var prefix := "✓ " if is_unlocked else "• "
+	var prefix := "■ " if is_unlocked else "• "
 	title_lbl.text = "%s%s [%s | %s]" % [prefix, sname, scateg, sspec]
 	title_lbl.add_theme_font_size_override("font_size", 12)
 	title_lbl.add_theme_color_override("font_color", Color(0.4, 1.0, 0.4) if is_unlocked else Color(1.0, 0.9, 0.7))

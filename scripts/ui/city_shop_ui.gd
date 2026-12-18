@@ -163,7 +163,7 @@ func _refresh() -> void:
 		var c_fuel: float = float(fc.get("convoy_fuel", 100.0))
 		var btn = Button.new()
 		btn.custom_minimum_size = Vector2(560, 34)
-		btn.text = "⛽ %s (+%.0f Convoy Fuel) — %d credits  [owned: %d]" % [
+		btn.text = "%s (+%.0f Convoy Fuel) — %d credits  [owned: %d]" % [
 			item_name, c_fuel, price, owned
 		]
 		btn.tooltip_text = str(fc.get("desc", ""))

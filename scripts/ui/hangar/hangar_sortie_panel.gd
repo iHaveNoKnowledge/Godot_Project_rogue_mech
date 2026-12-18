@@ -151,11 +151,11 @@ func _build_row(mech: Dictionary, pilot_id: String, is_active: bool, fielded: bo
 
 	var marker := ""
 	if is_active:
-		marker = "★ "
+		marker = "◆ "
 	elif destroyed:
-		marker = "⛔ "
+		marker = "▲ "
 	elif wounded:
-		marker = "⚠ "
+		marker = "▲ "
 
 	var name_lbl := Label.new()
 	name_lbl.text = "%s%s · %s [%s] %s" % [
@@ -177,7 +177,7 @@ func _build_row(mech: Dictionary, pilot_id: String, is_active: bool, fielded: bo
 	# as a read-only badge, no toggle.
 	if is_active:
 		var badge := Button.new()
-		badge.text = "★ PILOTED"
+		badge.text = "◆ PILOTED"
 		badge.disabled = true
 		badge.custom_minimum_size = Vector2(110, 28)
 		badge.focus_mode = Control.FOCUS_NONE

@@ -47,7 +47,7 @@ const VALKYRION_TINT := Color(0.369, 0.906, 1.0, 0.06)
 const VALKYRION_TEXT := Color(0.020, 0.031, 0.059, 1.0)  # #05080F
 
 # ── Shape ──
-const CUT_PANEL := 18       # chamfer on panel top-right / bottom-left
+const CUT_PANEL := 18       # chamfer on panel top-left / bottom-right ("/", like the buttons)
 const CUT_SMALL := 8
 const BUTTON_SKEW := 0.22   # parallelogram lean of buttons and tabs
 
@@ -109,11 +109,13 @@ static func box(bg: Color, border: Color) -> StyleBoxFlat:
 	return s
 
 
-## A panel with chamfered top-right and bottom-left corners (straight cuts).
+## A panel with chamfered top-left and bottom-right corners (straight cuts).
+## Those cuts run "/" — the same lean as the skewed buttons and tabs, so cards
+## and buttons read as one family.
 static func panel(bg: Color = SURFACE, border: Color = HAIRLINE, cut: int = CUT_PANEL) -> StyleBoxFlat:
 	var s := box(bg, border)
-	s.corner_radius_top_right = cut
-	s.corner_radius_bottom_left = cut
+	s.corner_radius_top_left = cut
+	s.corner_radius_bottom_right = cut
 	s.corner_detail = 1  # 1 segment per corner = a straight chamfer, not a curve
 	s.anti_aliasing = true
 	s.content_margin_left = 16
@@ -293,7 +295,9 @@ static func _button_states(kind: String) -> Dictionary:
 		"primary":
 			normal = skewed(SURFACE_RAISED, HAIRLINE_STRONG)
 		"ghost":
-			normal = skewed(Color(0, 0, 0, 0), Color(0, 0, 0, 0))
+			# Same frame as every button (one shape for all); only the fill is
+			# empty and the text muted, so it reads as the secondary action.
+			normal = skewed(Color(0, 0, 0, 0), HAIRLINE)
 			hover = skewed(SURFACE, HAIRLINE_STRONG)
 			font_col = TEXT_MUTED
 			hover_col = TEXT_MAIN

@@ -65,7 +65,7 @@ func _build_ui() -> void:
 	margin.add_child(vbox)
 
 	_title_label = Label.new()
-	_title_label.text = "🚁 EXTRACTION SUCCESSFUL!"
+	_title_label.text = "EXTRACTION SUCCESSFUL!"
 	_title_label.add_theme_font_size_override("font_size", 24)
 	_title_label.add_theme_color_override("font_color", Color(0.2, 0.9, 0.4))
 	vbox.add_child(_title_label)
@@ -97,10 +97,10 @@ func _build_ui() -> void:
 func show_summary(contract: Dictionary, credits_gained: int, scrap_gained: int, heat_survived: int) -> void:
 	visible = true
 	var c_name := str(contract.get("name", "Sector Extraction"))
-	_title_label.text = "🚁 EXTRACTION SUCCESSFUL — %s" % c_name.to_upper()
+	_title_label.text = "EXTRACTION SUCCESSFUL — %s" % c_name.to_upper()
 
 	var summary_text := "════════════════════ MISSION REPORT ════════════════════\n\n"
-	summary_text += "• Sector Threat Peak: %d★ Wanted Stars\n" % heat_survived
+	summary_text += "• Sector Threat Peak: %d◆ Wanted Stars\n" % heat_survived
 	summary_text += "• Primary Objective: COMPLETED (Verified by HQ)\n"
 	summary_text += "• Contract Bounty: +%d Credits, +%d Scrap\n" % [credits_gained, scrap_scrap(contract)]
 	summary_text += "\n════════════════════ SECURED ASSETS ════════════════════\n"

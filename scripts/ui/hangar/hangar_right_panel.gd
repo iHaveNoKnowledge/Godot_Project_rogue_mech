@@ -25,6 +25,7 @@ func build(root: Control) -> void:
 	right_panel.offset_left = -370
 	right_panel.custom_minimum_size = Vector2(350, 0)
 	controller.right_panel = right_panel
+	right_panel.add_to_group(HangarHeaderPanel.BELOW_HEADER_GROUP)
 	root.add_child(right_panel)
 
 	var style_right = StyleBoxFlat.new()
@@ -37,9 +38,22 @@ func build(root: Control) -> void:
 	style_right.content_margin_bottom = 14
 	right_panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style_right))
 
+	# Scrolls when the selected part's specs are taller than the screen.
+	var right_scroll := ScrollContainer.new()
+	right_scroll.name = "RightScroll"
+	right_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	right_panel.add_child(right_scroll)
+
+	# Keeps text clear of the scrollbar.
+	var right_pad := MarginContainer.new()
+	right_pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_pad.add_theme_constant_override("margin_right", MonoTacticalStyle.GAP + 4)
+	right_scroll.add_child(right_pad)
+
 	var right_box = VBoxContainer.new()
+	right_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right_box.add_theme_constant_override("separation", 10)
-	right_panel.add_child(right_box)
+	right_pad.add_child(right_box)
 
 	var stats_title = Label.new()
 	stats_title.text = "PART SPECIFICATIONS & INTEGRITY"

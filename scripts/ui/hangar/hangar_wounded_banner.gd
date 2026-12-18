@@ -31,6 +31,7 @@ func build(root: Control) -> void:
 	panel.offset_right = 330
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.visible = false
+	panel.add_to_group(HangarHeaderPanel.BELOW_HEADER_GROUP)
 	root.add_child(panel)
 
 	var style = StyleBoxFlat.new()

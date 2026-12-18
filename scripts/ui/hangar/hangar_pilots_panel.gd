@@ -38,6 +38,7 @@ func build(root: Control) -> void:
 	panel.custom_minimum_size = Vector2(580, 0)
 	panel.visible = false
 	pilots_panel = panel
+	panel.add_to_group(HangarHeaderPanel.BELOW_HEADER_GROUP)
 	root.add_child(panel)
 
 	var style = StyleBoxFlat.new()

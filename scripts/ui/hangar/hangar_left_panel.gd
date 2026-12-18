@@ -22,6 +22,7 @@ func build(root: Control) -> void:
 	left_panel.offset_left = 20
 	left_panel.custom_minimum_size = Vector2(330, 0)
 	controller.left_panel = left_panel
+	left_panel.add_to_group(HangarHeaderPanel.BELOW_HEADER_GROUP)
 	root.add_child(left_panel)
 
 	var style_left = StyleBoxFlat.new()

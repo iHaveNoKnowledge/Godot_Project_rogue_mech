@@ -79,6 +79,7 @@ func build_landing_rail(root: Control) -> void:
 	submenu_panel.offset_left = 20
 	submenu_panel.custom_minimum_size = Vector2(250, 0)
 	controller.submenu_rail = submenu_panel
+	submenu_panel.add_to_group(HangarHeaderPanel.BELOW_HEADER_GROUP)
 	root.add_child(submenu_panel)
 
 	var style_rail = StyleBoxFlat.new()

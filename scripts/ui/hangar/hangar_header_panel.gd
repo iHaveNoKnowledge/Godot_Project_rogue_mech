@@ -12,6 +12,11 @@ extends RefCounted
 
 var controller  # hangar_controller.gd
 
+## Panels in this group sit just under the header: their offset_top follows the
+## header's real height (it grows with padding and shrinks when rows hide), so
+## they never overlap it. Optional meta "header_gap" overrides the default gap.
+const BELOW_HEADER_GROUP := "hangar_below_header"
+
 
 # Build the header into `root` (the full-rect RootControl).
 func build(root: Control) -> void:
@@ -27,8 +32,10 @@ func build(root: Control) -> void:
 	header.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style_hdr))
 
 	var header_vbox = VBoxContainer.new()
-	header_vbox.add_theme_constant_override("separation", 2)
+	header_vbox.add_theme_constant_override("separation", 6)
 	header.add_child(header_vbox)
+	header.resized.connect(reflow_below_header.bind(header))
+	header.visibility_changed.connect(reflow_below_header.bind(header))
 
 	var hdr_box = HBoxContainer.new()
 	hdr_box.add_theme_constant_override("separation", 10)
@@ -274,3 +281,17 @@ func update_slot_indicators() -> void:
 		else:
 			btn.text = base_text
 			btn.remove_theme_color_override("font_color")
+
+
+## Moves every panel in BELOW_HEADER_GROUP (siblings of `header`) to sit one gap
+## below the header's bottom edge.
+static func reflow_below_header(header: Control) -> void:
+	if header == null or not is_instance_valid(header) or header.get_parent() == null:
+		return
+	var bottom := header.position.y + header.size.y if header.visible else 0.0
+	for node in header.get_parent().get_children():
+		var panel := node as Control
+		if panel == null or panel == header or not panel.is_in_group(BELOW_HEADER_GROUP):
+			continue
+		var gap: float = panel.get_meta("header_gap", MonoTacticalStyle.GAP)
+		panel.offset_top = bottom + gap

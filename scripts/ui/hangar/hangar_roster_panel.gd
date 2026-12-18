@@ -92,6 +92,7 @@ func build(root: Control) -> void:
 	roster_panel.custom_minimum_size = Vector2(540, 0)
 	roster_panel.visible = false
 	self.roster_panel = roster_panel
+	roster_panel.add_to_group(HangarHeaderPanel.BELOW_HEADER_GROUP)
 	root.add_child(roster_panel)
 
 	var style_roster = StyleBoxFlat.new()

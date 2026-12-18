@@ -124,6 +124,15 @@ func _verify_to_panel() -> void:
 	var tab_sb := tab.get_theme_stylebox("normal")
 	_check(tab_sb != null and is_equal_approx(tab_sb.content_margin_left, MonoTacticalStyle.TAB_PAD_X), "style_tab pads tabs by TAB_PAD_X")
 	tab.free()
+	# Skewed shapes stay inside their rect (slanted corners never cross a border).
+	var sk := MonoTacticalStyle.skewed(MonoTacticalStyle.SURFACE, MonoTacticalStyle.HAIRLINE)
+	var lean_44 := MonoTacticalStyle.BUTTON_SKEW * 44.0 * 0.5
+	_check(-sk.expand_margin_left >= lean_44 and -sk.expand_margin_right >= lean_44, "skewed() insets enough for a 44px button")
+	_check(is_equal_approx(MonoTacticalStyle.skew_inset_for(28), ceilf(MonoTacticalStyle.BUTTON_SKEW * 14.0)), "skew_inset_for matches the lean of a 28px chip")
+	var chip := MonoTacticalStyle.skewed(Color.RED, Color.WHITE, 3.0)
+	_check(is_equal_approx(chip.expand_margin_left, -3.0), "skewed() takes a custom inset")
+	var btn_sb := MonoTacticalStyle.build_theme().get_stylebox("normal", "Button") as StyleBoxFlat
+	_check(btn_sb != null and btn_sb.expand_margin_left < 0.0, "theme Button style is pulled inside its rect")
 	var warn := StyleBoxFlat.new()
 	warn.bg_color = Color(0.4, 0.05, 0.05, 0.9)
 	_check(MonoTacticalStyle.to_panel(warn) == warn, "to_panel leaves a red warning box alone")

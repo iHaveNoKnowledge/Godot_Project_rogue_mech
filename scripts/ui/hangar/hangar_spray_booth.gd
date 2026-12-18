@@ -355,10 +355,11 @@ func _mono_button(text: String, kind: String) -> Button:
 ## A swatch is the only place colour fills a surface: the paint itself.
 ## Parallelogram like the buttons; the active one is framed in INVERT white.
 func _style_swatch(btn: Button, col: Color, active: bool) -> void:
-	var normal := MonoTacticalStyle.skewed(col, MonoTacticalStyle.INVERT if active else MonoTacticalStyle.HAIRLINE)
+	var inset := MonoTacticalStyle.skew_inset_for(btn.custom_minimum_size.y)
+	var normal := MonoTacticalStyle.skewed(col, MonoTacticalStyle.INVERT if active else MonoTacticalStyle.HAIRLINE, inset)
 	if active:
 		normal.set_border_width_all(2)
-	var hover := MonoTacticalStyle.skewed(col, MonoTacticalStyle.INVERT)
+	var hover := MonoTacticalStyle.skewed(col, MonoTacticalStyle.INVERT, inset)
 	btn.add_theme_stylebox_override("normal", normal)
 	btn.add_theme_stylebox_override("hover", hover)
 	btn.add_theme_stylebox_override("pressed", hover)

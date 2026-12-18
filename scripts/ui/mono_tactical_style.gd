@@ -61,6 +61,11 @@ const GAP := 8              # gap between sibling controls (buttons, cards)
 const TAB_PAD_X := 12       # side padding inside a tab (buttons use 18)
 const PANEL_LIFT := 0.06    # top-left of a panel fill is this much lighter
 const BUTTON_SKEW := 0.22   # parallelogram lean of buttons and tabs
+## Godot draws a skewed StyleBoxFlat leaning past its rect by BUTTON_SKEW *
+## height / 2 on each side. Skewed boxes are pulled in by this much so the
+## slanted corners stay inside the button (covers buttons up to ~54px tall)
+## and never cross a window border.
+const SKEW_INSET := 6
 
 # ── Fonts ──
 const FONT_REGULAR: Font = preload("res://resources/fonts/ChakraPetch-Regular.ttf")
@@ -179,15 +184,24 @@ static func to_panel(sb: StyleBox) -> StyleBox:
 
 
 ## A parallelogram (skewed) box for buttons and tabs.
-static func skewed(bg: Color, border: Color) -> StyleBoxFlat:
+## `inset` pulls the slanted shape inside the rect; the default fits buttons up
+## to ~54px tall. Small chips can pass skew_inset_for(height) instead.
+static func skewed(bg: Color, border: Color, inset: float = SKEW_INSET) -> StyleBoxFlat:
 	var s := box(bg, border)
 	s.skew = Vector2(BUTTON_SKEW, 0.0)
 	s.anti_aliasing = true
+	s.expand_margin_left = -inset
+	s.expand_margin_right = -inset
 	s.content_margin_left = 18
 	s.content_margin_right = 18
 	s.content_margin_top = 9
 	s.content_margin_bottom = 9
 	return s
+
+
+## The inset that keeps a skewed box of this height inside its rect.
+static func skew_inset_for(height: float) -> float:
+	return ceilf(BUTTON_SKEW * height * 0.5)
 
 
 ## Full-screen dim behind a modal.
@@ -371,8 +385,8 @@ static func _button_states(kind: String) -> Dictionary:
 static func _focus_ring() -> StyleBoxFlat:
 	var s := skewed(Color(0, 0, 0, 0), HAIRLINE_STRONG)
 	s.draw_center = false
-	s.expand_margin_left = 2
-	s.expand_margin_right = 2
+	s.expand_margin_left = 2 - SKEW_INSET
+	s.expand_margin_right = 2 - SKEW_INSET
 	s.expand_margin_top = 2
 	s.expand_margin_bottom = 2
 	return s
@@ -544,8 +558,8 @@ static func build_theme() -> Theme:
 		t.set_stylebox("grabber_area", type_name, hairline(TEXT_MAIN))
 		t.set_stylebox("grabber_area_highlight", type_name, hairline(TEXT_MAIN))
 
-	# Default gaps between siblings. Horizontal rows need more than GAP: a
-	# skewed button leans past its rect by ~BUTTON_SKEW * height / 2 per side.
+	# Default gaps between siblings. Horizontal rows keep a little extra so
+	# neighbouring slanted edges read as separate shapes.
 	t.set_constant("separation", "HBoxContainer", GAP + 4)
 	t.set_constant("separation", "VBoxContainer", GAP)
 	t.set_constant("h_separation", "GridContainer", GAP + 4)

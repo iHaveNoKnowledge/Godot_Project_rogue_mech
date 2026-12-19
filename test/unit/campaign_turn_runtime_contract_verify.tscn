@@ -1,4 +1,4 @@
-[gd_scene format=3 uid="uid://d1h8q7k9m2v5a"]
+[gd_scene format=3 uid="uid://d1h8q7lam2v5a"]
 
 [ext_resource type="Script" path="res://test/unit/campaign_turn_runtime_contract_verify.gd" id="1_test"]
 

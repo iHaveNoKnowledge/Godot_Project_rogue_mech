@@ -1,4 +1,4 @@
-[gd_scene load_steps=5 format=3 uid="uid://8p6li7o742g3"]
+[gd_scene format=3 uid="uid://8p6li7o742g3"]
 
 [ext_resource type="Shader" uid="uid://cxg6csyres7j0" path="res://addons/SphynxMotionBlurToolkit/RadialBlurToolkit/radial_blur_mesh.gdshader" id="1_36vys"]
 [ext_resource type="Script" uid="uid://1eg0dywebinh" path="res://addons/SphynxMotionBlurToolkit/RadialBlurToolkit/radial_blur_mesh.gd" id="2_cfhks"]

@@ -1,4 +1,4 @@
-[gd_scene load_steps=2 format=3 uid="uid://c8rppcycpers01"]
+[gd_scene format=3 uid="uid://ba320if5pi2b5"]
 
 [ext_resource type="Script" path="res://test/unit/repair_persistence_cycle_verify.gd" id="1_perscyc"]
 

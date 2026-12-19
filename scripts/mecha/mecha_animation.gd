@@ -499,8 +499,9 @@ func _ground_active() -> bool:
 	return is_kneeling or GROUNDED_BRANCHES.has(debug_branch)
 
 
-## Visible meshes under a shin pivot (the shin, the foot, frame and armour), cached and refreshed every 30
-## frames or when one is gone.
+## Visible meshes of leg i (the thigh, the shin, the foot, frame and armour), cached and refreshed every 30
+## frames or when one is gone. The thigh counts: a frame model's knee hub rides the thigh (the frame contract),
+## and a kneeling knee rests on it.
 func _lower_leg_meshes(i: int, shin: Node3D) -> Array:
 	var cache: Array = _leg_mesh_cache[i]
 	var stale := cache.is_empty() or _leg_cache_frames > 30
@@ -509,7 +510,8 @@ func _lower_leg_meshes(i: int, shin: Node3D) -> Array:
 			stale = true
 			break
 	if stale:
-		cache = shin.find_children("*", "MeshInstance3D", true, false)
+		var leg := _leg_nodes(i)[0] as Node3D
+		cache = (leg if leg != null else shin).find_children("*", "MeshInstance3D", true, false)
 		_leg_mesh_cache[i] = cache
 	return cache
 

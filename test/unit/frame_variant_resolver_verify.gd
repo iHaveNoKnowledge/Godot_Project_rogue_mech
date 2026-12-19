@@ -9,6 +9,9 @@ extends Node
 ##  E. Aux joint: unmapped joints idle rigidly while animation runs.
 
 const JSON_CLIP := "res://tools/kimodo/samples/valkren_sprint_run.json"
+## Standard's default shoulder span (ADR 0008, per-frame default span): a mech wearing the Standard body frame
+## stands its arms here, not on the 1.55 minimum of the variant rest.
+const STANDARD_SPAN := 2.014
 
 var _fails := 0
 var _checks := 0
@@ -108,7 +111,10 @@ func _test_standard_parity(scene: PackedScene) -> void:
 	var match_all := true
 	for path in rest:
 		var n := mech.get_node_or_null(String(path)) as Node3D
-		if n == null or not (n.position as Vector3).is_equal_approx(rest[path]):
+		var want: Vector3 = rest[path]
+		if String(path) in ["ArmLeft", "ArmRight"]:
+			want.x = signf(want.x) * STANDARD_SPAN  # the player's Standard body frame: its own default span
+		if n == null or not (n.position as Vector3).is_equal_approx(want):
 			match_all = false
 			print("VARIANT rest-mismatch %s live=%s data=%s" % [String(path), str(n.position) if n != null else "NULL", str(rest[path])])
 	_check(match_all, "standard rest == production tscn pivots")
@@ -216,7 +222,7 @@ func _test_lifecycle(scene: PackedScene) -> void:
 	_check(absf(h_arm + 1.55) < 0.001, "heavy shoulder rest intact after 90 live frames")
 	_check(absf(h_leg - s_leg) < 0.06 and absf(h_hip_x - s_hip_x) < 0.02,
 		"heavy hip keeps the shared stance and height")
-	_check(absf(h_arm - s_arm) < 0.02, "heavy and standard shoulders stay on the shared span under live drivers")
+	_check(absf(s_arm + STANDARD_SPAN) < 0.02, "standard shoulder stays on its default span under live drivers (%.4f)" % s_arm)
 	# Drivers actually ran (not a frozen null test): idle posture rotates limbs.
 	var moved := ((hvy_m.get_node_or_null("ArmLeft") as Node3D).rotation as Vector3).length() > 0.01
 	_check(moved, "live drivers posed the variant (rotations active, positions stable)")

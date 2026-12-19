@@ -7,9 +7,10 @@ extends Node
 ##     procedural chassis), each arm and leg its model pieces, the leg unit its pelvis. The head draws no frame
 ##     (the camera is built into the body).
 ##  c. Triangle budgets: body 4000, arm one side (hand excluded) 2000, leg one side 2500, leg unit 1500.
-##  d. Thickness: mid-upper-arm and mid-thigh width (x spread of the mesh within 0.05 container units of the
-##     segment's mid-length) divided by the row's thickness factor lie within 15% of the median over all rows;
-##     widths rise along the ladder (equal factors: within 10%).
+##  d. Thickness: mid-upper-arm and mid-thigh width (x spread where the mesh crosses the plane at the segment's
+##     mid-length) divided by the row's thickness factor lie within 15% of the median over all rows; widths rise
+##     along the ladder (equal factors: within 10%). The plane, not a band around it: the Standard shoulder ball
+##     reaches 48% down its upper arm, and a 0.05 band caught it.
 ##  e. The body model carries CockpitTub, SlidingCarriage and the four body sockets. A body that opens at the rear
 ##     (spec 4.7) carries a real hatch: SlidingCarriage holds the door mesh (hatch_door), and a CockpitSeat holds the
 ##     seat frame. A hatch without meshes fails (controller ruling 13: the hatch clearance and hatch-armour checks
@@ -20,7 +21,8 @@ extends Node
 ##     Arm models are in limb container units (LIMB_WORLD_SCALE), body models in body units (WORLD_SCALE).
 ##     ShoulderSpan.MOUNT_END names, for each body model's frame type, where its shoulder mount ends (0.005 m).
 ##  h. Cockpit fit (spec 4.3, 4.7), on the mech with a seated pilot (Body/FrameMesh space, container units): the
-##     cockpit tub box's eight corners lie inside the cage's (CockpitTub's) bounds and outside its members; the hatch,
+##     cockpit tub box's eight corners lie inside the cage's (CockpitTub's) bounds and outside its members (only
+##     watertight parts have an inside: the Standard cockpit is walled by open sheets, _watertight); the hatch,
 ##     sampled along its travel, crosses nothing of the rest of the frame; closed, the seated pilot mannequin crosses
 ##     nothing (cage, hatch, seat); with the hatch open, the seat carrying the pilot, sampled along its travel,
 ##     crosses neither the rest of the frame nor the open hatch.
@@ -28,7 +30,8 @@ extends Node
 ##     thigh piece (ray parity against the posed thigh mesh, in mech space).
 ##  j. Armour fit: with a body armour on, the armour's outermost surface lies past the body model's outermost
 ##     surface on the front (-Z), back (+Z), left (-X) and right (+X), by at least ARMOUR_MARGIN (Body-local
-##     metres, mesh vertices, both hatches closed).
+##     metres, mesh vertices, both hatches closed). The shoulder hardware that runs out to the arms (slid-out axles,
+##     the Standard body's shoulder_bridge) is not the cockpit the armour wraps.
 ##  k. Hands: each model arm's manipulator hand draws with plain PBR materials (the master shader draws nothing
 ##     while its PS2 snap is off), and every finger's root reaches into the palm.
 ##  l. Hatch armour: with a body armour on, armour rides the rear hatch (ArmorMesh/SlidingCarriage holds meshes),
@@ -37,6 +40,7 @@ extends Node
 
 ## [label, frame suffix (body and arms), leg suffix]
 const MODELS := [
+	["Standard", "01", "01"],
 	["Heavy", "04", "04"],
 	["Medium", "03", "03"],
 ]
@@ -53,7 +57,7 @@ const LAYOUT_Y := {
 const BUDGET := {"body": 4000, "arm": 2000, "leg": 2500, "leg_unit": 1500}
 const ELBOW_DROP_C := 0.798 / MechaScaleSystem.LIMB_WORLD_SCALE
 const KNEE_DROP_C := 1.675 / MechaScaleSystem.LIMB_WORLD_SCALE
-const BAND_C := 0.05  # half-height of the mid-segment slice, container units
+const BAND_C := 0.0  # half-height of the mid-segment slice, container units: the plane alone (d)
 const SHOULDER_BAND := 0.10  # half-height of the shoulder slice, metres
 ## The body model's parts in Body/FrameMesh: FrontCowl is the closed chest plate of a front-opening model, CockpitSeat
 ## carries the pilot (spec 4.7).
@@ -347,6 +351,8 @@ func _test_mixed_shoulders() -> void:
 			% [body_row[0], body_type, mount, half])
 		for arm_row in MODELS:
 			var paths := _paths(arm_row)
+			# The arms hang at the body's default span (ShoulderSpan, ADR 0008), with no armour push.
+			var span := ShoulderSpan.default_span(body_type, shoulder)
 			for side in ["L", "R"]:
 				var arm := _instance(String(paths["arm_left" if side == "L" else "arm_right"]))
 				if arm == null:
@@ -354,7 +360,7 @@ func _test_mixed_shoulders() -> void:
 				var inner := INF
 				for p in _points(arm, func(n: String) -> bool: return n == "arm_upper_" + side):
 					# Left arm: inboard is +x local; right arm: -x local.
-					var x_mech := absf(shoulder.x) + (-p.x if side == "L" else p.x) * limb
+					var x_mech := span + (-p.x if side == "L" else p.x) * limb
 					inner = minf(inner, x_mech)
 				arm.free()
 				var pair := "%s arm on the %s body" % [arm_row[0], body_row[0]]
@@ -588,8 +594,10 @@ func _check_armour_fit(mecha: Node3D, label: String) -> void:
 		var r := {"front": -INF, "back": -INF, "left": -INF, "right": -INF}
 		for n in body.get_node(part).find_children("*", "MeshInstance3D", true, false):
 			var mi := n as MeshInstance3D
-			# The shoulder axles run out past the armour to the arms (ShoulderSpan); they are not the body model.
-			if not mi.is_visible_in_tree() or mi.mesh == null or String(mi.name).begins_with("axle_"):
+			# The shoulder axles (ShoulderSpan) and a body model's shoulder bridges run out past the armour to the arms;
+			# they are joint hardware, not the cockpit the armour wraps.
+			if not mi.is_visible_in_tree() or mi.mesh == null or String(mi.name).begins_with("axle_") \
+					or String(mi.name).begins_with(PartMeshManagerScript.SHOULDER_BRIDGE_NODE):
 				continue
 			var xf: Transform3D = inv * mi.global_transform
 			for v in mi.mesh.get_faces():
@@ -637,7 +645,7 @@ func _check_cockpit(mecha: Node3D, label: String, body_path: String) -> void:
 				var c := Vector3(x, y, z)
 				if not box.has_point(c):
 					outside.append(c)
-				elif _inside_skewed(cage, c):
+				elif _inside_skewed(_watertight(cage), c):
 					buried.append(c)
 	_check(outside.is_empty() and buried.is_empty(),
 		"%s: the tub's eight corners lie in the cage (%d outside its bounds, %d inside a member)" % [label, outside.size(), buried.size()])
@@ -766,14 +774,15 @@ func _soup_box(soup: PackedVector3Array) -> AABB:
 
 
 ## Crossings between two triangle soups (an edge of either through a face of the other), plus each probe point of
-## `a` (a point inside each closed part of it) that lies inside `b`. 0 when they are apart. Only triangles near the
-## other soup are compared (two rounds of bounds filtering).
+## `a` (a point inside each closed part of it) that lies inside a watertight part of `b`. 0 when they are apart. Only
+## triangles near the other soup are compared (two rounds of bounds filtering).
 func _clash(a: PackedVector3Array, b: PackedVector3Array, probes: PackedVector3Array) -> int:
 	if a.is_empty() or b.is_empty():
 		return 0
 	var hits := 0
+	var solid := _watertight(b) if not probes.is_empty() else PackedVector3Array()
 	for p in probes:
-		if _soup_box(b).has_point(p) and _inside_skewed(b, p):
+		if not solid.is_empty() and _soup_box(solid).has_point(p) and _inside_skewed(solid, p):
 			hits += 1
 	var near_a := _near(a, _soup_box(b).grow(0.003))
 	var near_b := _near(b, _tris_box(near_a).grow(0.003)) if not near_a.is_empty() else []
@@ -841,6 +850,56 @@ func _edges_cross(s: Array, t: Array) -> bool:
 		if r > 1e-6 and r < 1.0 - 1e-6:
 			return true
 	return false
+
+
+## The triangles of `soup` that belong to watertight parts: connected parts (vertices welded within 0.1 mm) whose
+## every edge is shared by exactly two triangles. Only these have an inside: a point in a cockpit walled by open
+## sheets (the Standard body) is enclosed, not inside a member, and ray parity through open sheets means nothing.
+func _watertight(soup: PackedVector3Array) -> PackedVector3Array:
+	var ids := {}
+	var vid := PackedInt32Array()
+	vid.resize(soup.size())
+	for i in soup.size():
+		var k := Vector3i((soup[i] * 10000.0).round())
+		if not ids.has(k):
+			ids[k] = ids.size()
+		vid[i] = int(ids[k])
+	var n_tris := soup.size() / 3
+	var parent := PackedInt32Array()
+	parent.resize(n_tris)
+	for t in n_tris:
+		parent[t] = t
+	var edges := {}  # edge key -> [uses, first triangle]
+	for t in n_tris:
+		for e in 3:
+			var a := vid[t * 3 + e]
+			var b := vid[t * 3 + (e + 1) % 3]
+			var key := mini(a, b) * 4194304 + maxi(a, b)
+			if edges.has(key):
+				edges[key][0] += 1
+				var ra := _root(parent, t)
+				var rb := _root(parent, int(edges[key][1]))
+				if ra != rb:
+					parent[ra] = rb
+			else:
+				edges[key] = [1, t]
+	var open := {}
+	for key in edges:
+		if int(edges[key][0]) != 2:
+			open[_root(parent, int(edges[key][1]))] = true
+	var out := PackedVector3Array()
+	for t in n_tris:
+		if not open.has(_root(parent, t)):
+			out.append(soup[t * 3])
+			out.append(soup[t * 3 + 1])
+			out.append(soup[t * 3 + 2])
+	return out
+
+
+func _root(parent: PackedInt32Array, t: int) -> int:
+	while parent[t] != t:
+		t = parent[t]
+	return t
 
 
 ## Inside a closed triangle soup: odd crossings along at least two of three skewed rays.

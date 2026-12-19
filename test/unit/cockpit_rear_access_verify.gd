@@ -10,7 +10,8 @@ extends Node
 ##     wholly behind the body (its box starts past the rear face of the rest of the body frame).
 ##  4. A voluntary dismount (MechaEject) puts the pilot on the ground (feet within 0.1 m of the floor) under the
 ##     seat's open position, behind the mech (its offset along the mech's +Z basis is > 0), not in front.
-##  5. set_cockpit_open(false, false) returns the hatch and the seat to zero.
+##  5. set_cockpit_open(false, false) returns the hatch and the seat to their closed places (zero, or where the body
+##     model put them: the Standard seat stands where its pilot sits).
 ##  6. The pilot never lands inside something (controller ruling 13): with the seat's open position inside a wall
 ##     taller than the mech, the pilot stands on the floor clear of the wall, still behind the mech; with another
 ##     body (a parked character) under the open position, the pilot neither stands on it nor inside it.
@@ -87,9 +88,12 @@ func _verify(label: String, suffix: String) -> void:
 		_check(t.z > 0.0 and absf(t.x) < EPS and absf(t.y) < EPS,
 			"%s: the %s travel points straight back, +Z (%s)" % [label, String(pair[0]), str(t)])
 
-	# Closed: both at zero. Snapshot everything else in the body frame (Body/FrameMesh space).
-	_check(hatch.position.length() < EPS and (seat == null or seat.position.length() < EPS),
-		"%s: closed, the hatch and the seat sit at zero" % label)
+	# Closed: both where the body model put them (zero for generated holders; the Standard seat stands where its
+	# pilot sits). Snapshot everything else in the body frame (Body/FrameMesh space).
+	var hatch_closed: Vector3 = hatch.get_meta("closed_position", Vector3.ZERO)
+	var seat_closed: Vector3 = seat.get_meta("closed_position", Vector3.ZERO) if seat != null else Vector3.ZERO
+	_check((hatch.position - hatch_closed).length() < EPS and (seat == null or (seat.position - seat_closed).length() < EPS),
+		"%s: closed, the hatch and the seat sit at their closed places (%s, %s)" % [label, str(hatch_closed), str(seat_closed)])
 	var before := _mesh_places(fm, seat)
 	var fixed_before := {}
 	for m in before:
@@ -100,11 +104,11 @@ func _verify(label: String, suffix: String) -> void:
 	var body_box := _box_of(fixed_before.keys(), fm)
 
 	pmm.call("set_cockpit_open", true, false)
-	_check((hatch.position - hatch_travel).length() < EPS,
+	_check((hatch.position - hatch_closed - hatch_travel).length() < EPS,
 		"%s: open, the hatch slid back by its travel (%s, travel %s)" % [label, str(hatch.position), str(hatch_travel)])
 	_check(hatch.rotation.length() < EPS, "%s: open, the hatch does not tilt (%s)" % [label, str(hatch.rotation_degrees)])
 	if seat != null:
-		_check((seat.position - seat_travel).length() < EPS,
+		_check((seat.position - seat_closed - seat_travel).length() < EPS,
 			"%s: open, the seat slid back by its travel (%s, travel %s)" % [label, str(seat.position), str(seat_travel)])
 		_check(seat.rotation.length() < EPS, "%s: open, the seat does not tilt" % label)
 
@@ -135,8 +139,8 @@ func _verify(label: String, suffix: String) -> void:
 			"%s: open, the pilot sits behind the body (pilot from z %.3f, body to z %.3f)" % [label, pilot_box.position.z, body_box.end.z])
 
 	pmm.call("set_cockpit_open", false, false)
-	_check(hatch.position.length() < EPS and (seat == null or seat.position.length() < EPS),
-		"%s: closed again, the hatch and the seat return to zero (%s)" % [label, str(hatch.position)])
+	_check((hatch.position - hatch_closed).length() < EPS and (seat == null or (seat.position - seat_closed).length() < EPS),
+		"%s: closed again, the hatch and the seat return to their closed places (%s)" % [label, str(hatch.position)])
 
 	# Dismount: the on-foot pilot stands on the floor under the seat's open position, behind the mech.
 	var eject := mecha.get_node("MechaEject")
@@ -151,7 +155,7 @@ func _verify(label: String, suffix: String) -> void:
 		_check(absf(p.global_position.y - FLOOR_Y) <= 0.1,
 			"%s: the pilot stands on the floor (feet y %.3f, floor %.3f)" % [label, p.global_position.y, FLOOR_Y])
 		if seat != null:
-			var seat_open_global: Vector3 = (seat.get_parent() as Node3D).global_transform * seat_travel
+			var seat_open_global: Vector3 = (seat.get_parent() as Node3D).global_transform * (seat_closed + seat_travel)
 			var flat := Vector2(p.global_position.x - seat_open_global.x, p.global_position.z - seat_open_global.z)
 			_check(flat.length() < 0.05,
 				"%s: the pilot steps down under the seat's open position (%s, seat %s)" % [label, str(p.global_position), str(seat_open_global)])

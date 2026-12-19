@@ -169,12 +169,17 @@ static func sockets_from_model(path: String, required: Array[String]) -> Diction
 ## seat travels 0.79 so the pilot (front at z -0.205) ends 0.064 (0.107 m) behind it, and its hatch door travels
 ## 0.58, on rails over the cage's top beams, to stand 0.054 behind the open seat (tools/frames/recipes/heavy.py
 ## HATCH_TRAVEL and SEAT_TRAVEL; build_frame_models.check sweeps both slides). The Medium cage ends at z 0.510: its seat
-## travels 0.78 (the pilot ends 0.065 behind it) and its door 0.58 (tools/frames/recipes/medium.py).
+## travels 0.78 (the pilot ends 0.065 behind it) and its door 0.58 (tools/frames/recipes/medium.py). The Standard body
+## (the owner's hand-made cockpit, opened at the rear by tools/frames/standard_cockpit.py) ends at z 0.952: its seat
+## (pilot front at z -0.035) travels 1.05, so the pilot ends 0.063 behind it, and its door, which covers the opening
+## the seat passes through, travels 1.0 to stand 0.07 behind the open seat.
 const HATCH_TRAVEL_BY_MODEL := {
+	"res://assets/models/frames/standard_body_frame.glb": Vector3(0.0, 0.0, 1.0),
 	"res://assets/models/frames/heavy_body_frame.glb": Vector3(0.0, 0.0, 0.58),
 	"res://assets/models/frames/medium_body_frame.glb": Vector3(0.0, 0.0, 0.58),
 }
 const SEAT_TRAVEL_BY_MODEL := {
+	"res://assets/models/frames/standard_body_frame.glb": Vector3(0.0, 0.0, 1.05),
 	"res://assets/models/frames/heavy_body_frame.glb": Vector3(0.0, 0.0, 0.79),
 	"res://assets/models/frames/medium_body_frame.glb": Vector3(0.0, 0.0, 0.78),
 }

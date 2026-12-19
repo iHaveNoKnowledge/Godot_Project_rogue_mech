@@ -617,7 +617,7 @@ func _enclose_body_model(armor: Node3D, frame: Node3D) -> void:
 		if c is Node3D and (c as Node3D).visible:
 			var n := c as Node3D
 			var closed := Transform3D(n.basis, _closed_place(n)) if String(n.name) in ["SlidingCarriage", "CockpitSeat"] else n.transform
-			var b := _closed_box(n, closed)
+			var b := _closed_box(n, closed, true)
 			if b.size != Vector3.ZERO:
 				frame_box = b if not have_frame else frame_box.merge(b)
 				have_frame = true
@@ -660,8 +660,10 @@ func _enclose_body_model(armor: Node3D, frame: Node3D) -> void:
 		(p as Node3D).transform = fit * (p as Node3D).transform
 
 
-## Bounds of the visible meshes under `node`, with `xf` as the node's transform in the measuring space.
-func _closed_box(node: Node3D, xf: Transform3D) -> AABB:
+## Bounds of the visible meshes under `node`, with `xf` as the node's transform in the measuring space. With
+## `skip_mounts` the shoulder hardware that runs out to the arms is left out: a body model's SHOULDER_BRIDGE meshes
+## and the slid-out shoulder axles (ShoulderSpan.AXLE_NODE). Body armour wraps the cockpit, not the joints.
+func _closed_box(node: Node3D, xf: Transform3D, skip_mounts: bool = false) -> AABB:
 	var box := AABB()
 	var any := false
 	var stack: Array = [[node, xf]]
@@ -669,6 +671,8 @@ func _closed_box(node: Node3D, xf: Transform3D) -> AABB:
 		var item: Array = stack.pop_back()
 		var n: Node3D = item[0]
 		var t: Transform3D = item[1]
+		if skip_mounts and (String(n.name).begins_with(SHOULDER_BRIDGE_NODE) or String(n.name) == ShoulderSpan.AXLE_NODE):
+			continue
 		if n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
 			var b := ArmorFrameFit.xform_aabb((n as MeshInstance3D).get_aabb(), t)
 			box = b if not any else box.merge(b)
@@ -698,6 +702,9 @@ func _closed_box(node: Node3D, xf: Transform3D) -> AABB:
 ## so no drift can accumulate across swaps.
 const HATCH_ZONE_MARGIN := 0.10
 const HATCH_DOOR_NODE := "hatch_door"
+## A body model's shoulder hardware that runs out to the arms (the Standard body's hinged bridges,
+## tools/frames/standard_fixups.py): joint hardware, not the cockpit the body armour wraps.
+const SHOULDER_BRIDGE_NODE := "shoulder_bridge"
 ## Rear door mesh name in re-authored body armor (ArmorPart.use_authored_mesh).
 const ARMOR_DOOR_NODE := "HatchRear"
 
@@ -1377,12 +1384,18 @@ func _apply_composed_rest() -> void:
 		[String(slot_frame_types.get("leg_left", "")), String(slot_frame_types.get("leg_right", ""))],
 		String(slot_frame_types.get("arm_left", "")),
 		String(slot_frame_types.get("arm_right", "")))
+	# The shoulders stand at the body frame's default span, pushed out past it only for armour that needs the room.
 	var shoulder: Vector3 = sockets["body"][MechSocketLayout.SHOULDER_L]
-	var push := _worn_shoulder_push(shoulder)
+	var body_type := String(slot_frame_types.get("body", ""))
+	var span := ShoulderSpan.default_span(body_type, shoulder)
+	var push := _worn_shoulder_push(shoulder, span)
+	var offset := span - absf(shoulder.x) + push
 	mecha.set_meta(ShoulderSpan.PUSH_KEY, push)
-	sockets["body"] = ShoulderSpan.pushed(sockets["body"], push)
+	mecha.set_meta(ShoulderSpan.OFFSET_KEY, offset)
+	sockets["body"] = ShoulderSpan.pushed(sockets["body"], offset)
 	if slot_meshes.has("body"):
-		ShoulderSpan.draw_axles(slot_meshes["body"]["frame"], String(slot_frame_types.get("body", "")), shoulder, push,
+		# The body's own shoulder mount reaches its default span: the axles bridge only the push past it.
+		ShoulderSpan.draw_axles(slot_meshes["body"]["frame"], body_type, Vector3(signf(shoulder.x) * span, shoulder.y, shoulder.z), push,
 			_get_chrome_material(), _get_shared_dark_trim_mat())
 	var rest := MechSocketLayout.compose_rest(sockets["body"], sockets["legs"], sockets["limb"])
 	if rest.is_empty():
@@ -1413,8 +1426,8 @@ func fit_shoulders_to_preview(slot: String, part: ArmorPart) -> void:
 	_apply_composed_rest()
 
 
-## How far the armour now worn pushes the shoulders out (ShoulderSpan).
-func _worn_shoulder_push(shoulder: Vector3) -> float:
+## How far the armour now worn pushes the shoulders out past the frame's default `span` (ShoulderSpan).
+func _worn_shoulder_push(shoulder: Vector3, span := 0.0) -> float:
 	var armor := {}
 	var authored: Array = []
 	for slot in ["body", "arm_left", "arm_right"]:
@@ -1422,7 +1435,7 @@ func _worn_shoulder_push(shoulder: Vector3) -> float:
 		if _worn_armor.has(slot) and slot_meshes.has(slot):
 			armor[slot] = slot_meshes[slot]["armor"]
 			authored.append((_worn_armor[slot] as ArmorPart).shoulder_push)
-	return ShoulderSpan.push_for(armor["body"], [armor["arm_left"], armor["arm_right"]], shoulder, authored)
+	return ShoulderSpan.push_for(armor["body"], [armor["arm_left"], armor["arm_right"]], shoulder, authored, span)
 
 
 ## The LegUnit node (the pelvis and its sockets). Enemy and ally scenes without one get it here.

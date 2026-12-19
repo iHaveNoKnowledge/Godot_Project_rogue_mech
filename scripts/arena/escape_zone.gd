@@ -239,7 +239,7 @@ func _build_visuals() -> void:
 	_tag_label.modulate = base_idle
 	_tag_label.position = wall_local + Vector3(0, 2.2, 0)
 	if is_locked:
-		_tag_label.text = "✖ %s: SECTOR BORDER (BLOCKED)" % direction_name
+		_tag_label.text = "× %s: SECTOR BORDER (BLOCKED)" % direction_name
 	elif escape_type == "breakthrough":
 		_tag_label.text = "▲ %s: BREAKTHROUGH (+1 TILE ADVANCE)" % direction_name
 	elif escape_type == "retreat":

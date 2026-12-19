@@ -12,6 +12,11 @@ extends RefCounted
 
 var controller  # hangar_controller.gd
 
+## Panels in this group sit just under the header: their offset_top follows the
+## header's real height (it grows with padding and shrinks when rows hide), so
+## they never overlap it. Optional meta "header_gap" overrides the default gap.
+const BELOW_HEADER_GROUP := "hangar_below_header"
+
 
 # Build the header into `root` (the full-rect RootControl).
 func build(root: Control) -> void:
@@ -23,28 +28,30 @@ func build(root: Control) -> void:
 	header.mouse_filter = Control.MOUSE_FILTER_PASS
 
 	var style_hdr = StyleBoxFlat.new()
-	style_hdr.bg_color = Color(0.09, 0.09, 0.09, 0.96)
-	header.add_theme_stylebox_override("panel", style_hdr)
+	style_hdr.bg_color = Color(MonoTacticalStyle.SURFACE, 0.96)
+	header.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style_hdr))
 
 	var header_vbox = VBoxContainer.new()
-	header_vbox.add_theme_constant_override("separation", 2)
+	header_vbox.add_theme_constant_override("separation", 6)
 	header.add_child(header_vbox)
+	header.resized.connect(reflow_below_header.bind(header))
+	header.visibility_changed.connect(reflow_below_header.bind(header))
 
 	var hdr_box = HBoxContainer.new()
-	hdr_box.add_theme_constant_override("separation", 15)
+	hdr_box.add_theme_constant_override("separation", 10)
 	header_vbox.add_child(hdr_box)
 
 	var title_lbl = Label.new()
-	title_lbl.text = " 🛠️ 3D MECHA GARAGE "
+	title_lbl.text = "3D MECHA GARAGE"
 	title_lbl.add_theme_font_size_override("font_size", 16)
-	title_lbl.add_theme_color_override("font_color", Color(1.0, 0.8, 0.2))
+	title_lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	hdr_box.add_child(title_lbl)
 
 	var selection_label = Label.new()
 	selection_label.name = "SelectionLabel"
 	selection_label.text = "EDITING: CHASSIS"
 	selection_label.add_theme_font_size_override("font_size", 14)
-	selection_label.add_theme_color_override("font_color", Color(0.25, 0.9, 1.0))
+	selection_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	hdr_box.add_child(selection_label)
 
 	# Mech-slot switcher (badge + prev/next) lives in the roster panel.
@@ -69,7 +76,8 @@ func build(root: Control) -> void:
 	for slot_info in slots:
 		var btn = Button.new()
 		btn.text = slot_info["label"]
-		btn.custom_minimum_size = Vector2(72, 36)
+		btn.custom_minimum_size = Vector2(64, 36)
+		MonoTacticalStyle.style_tab(btn, false)
 		btn.pressed.connect(func(): if controller.slot_panel: controller.slot_panel.select(slot_info["id"]))
 		controller.slot_tab_buttons[slot_info["id"]] = btn
 		controller.tab_container.add_child(btn)
@@ -82,21 +90,21 @@ func build(root: Control) -> void:
 	# Currency Badge (Credits & Scrap)
 	var cur_panel := PanelContainer.new()
 	var cur_style := StyleBoxFlat.new()
-	cur_style.bg_color = Color(0.12, 0.13, 0.16, 0.95)
+	cur_style.bg_color = Color(MonoTacticalStyle.SURFACE_RAISED, 0.95)
 	cur_style.border_width_left = 1
 	cur_style.border_width_top = 1
 	cur_style.border_width_right = 1
 	cur_style.border_width_bottom = 1
-	cur_style.border_color = Color(0.35, 0.45, 0.55, 0.8)
-	cur_style.corner_radius_top_left = 3
-	cur_style.corner_radius_top_right = 3
-	cur_style.corner_radius_bottom_left = 3
-	cur_style.corner_radius_bottom_right = 3
+	cur_style.border_color = Color(MonoTacticalStyle.HAIRLINE_STRONG, 0.8)
+	cur_style.corner_radius_top_left = 0
+	cur_style.corner_radius_top_right = 0
+	cur_style.corner_radius_bottom_left = 0
+	cur_style.corner_radius_bottom_right = 0
 	cur_style.content_margin_left = 12
 	cur_style.content_margin_right = 12
 	cur_style.content_margin_top = 4
 	cur_style.content_margin_bottom = 4
-	cur_panel.add_theme_stylebox_override("panel", cur_style)
+	cur_panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(cur_style))
 	hdr_box.add_child(cur_panel)
 
 	var cur_rtl := RichTextLabel.new()
@@ -104,7 +112,7 @@ func build(root: Control) -> void:
 	cur_rtl.fit_content = true
 	cur_rtl.autowrap_mode = TextServer.AUTOWRAP_OFF
 	cur_rtl.custom_minimum_size = Vector2(180, 24)
-	cur_rtl.text = "[color=#ffd700]💰 0 CR[/color]  |  [color=#00e5ff]🔩 0 SCRAP[/color]"
+	cur_rtl.text = "[color=#e7eaee]0 CR[/color]   [color=#3a3f46]|[/color]   [color=#e7eaee]0 SCRAP[/color]"
 	controller.currency_label = cur_rtl
 	cur_panel.add_child(cur_rtl)
 
@@ -131,21 +139,21 @@ func build(root: Control) -> void:
 	var overview_panel := PanelContainer.new()
 	overview_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var ov_style := StyleBoxFlat.new()
-	ov_style.bg_color = Color(0.06, 0.07, 0.09, 0.9)
+	ov_style.bg_color = Color(MonoTacticalStyle.SURFACE, 0.9)
 	ov_style.border_width_left = 1
 	ov_style.border_width_top = 1
 	ov_style.border_width_right = 1
 	ov_style.border_width_bottom = 1
-	ov_style.border_color = Color(0.25, 0.35, 0.45, 0.6)
-	ov_style.corner_radius_top_left = 2
-	ov_style.corner_radius_top_right = 2
-	ov_style.corner_radius_bottom_left = 2
-	ov_style.corner_radius_bottom_right = 2
+	ov_style.border_color = Color(MonoTacticalStyle.HAIRLINE_STRONG, 0.6)
+	ov_style.corner_radius_top_left = 0
+	ov_style.corner_radius_top_right = 0
+	ov_style.corner_radius_bottom_left = 0
+	ov_style.corner_radius_bottom_right = 0
 	ov_style.content_margin_left = 10
 	ov_style.content_margin_right = 10
 	ov_style.content_margin_top = 3
 	ov_style.content_margin_bottom = 3
-	overview_panel.add_theme_stylebox_override("panel", ov_style)
+	overview_panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(ov_style))
 	overview_row.add_child(overview_panel)
 
 	var ov_hbox := HBoxContainer.new()
@@ -162,7 +170,7 @@ func build(root: Control) -> void:
 	ov_hbox.add_child(summary_rtl)
 
 	var diag_btn := Button.new()
-	diag_btn.text = "🔍 DIAGNOSE"
+	diag_btn.text = "DIAGNOSE"
 	diag_btn.custom_minimum_size = Vector2(145, 26)
 	diag_btn.focus_mode = Control.FOCUS_NONE
 	diag_btn.pressed.connect(func():
@@ -180,7 +188,7 @@ func build(root: Control) -> void:
 	var wt_lbl := Label.new()
 	wt_lbl.text = "WEIGHT: 0/0kg"
 	wt_lbl.add_theme_font_size_override("font_size", 11)
-	wt_lbl.add_theme_color_override("font_color", Color(0.7, 0.8, 0.9))
+	wt_lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	controller.weight_label = wt_lbl
 	wt_box.add_child(wt_lbl)
 
@@ -195,10 +203,10 @@ var mode_buttons: Dictionary = {}
 
 func _build_mode_buttons() -> void:
 	var mode_items = [
-		{"id": "armor", "label": "🛡️ OUTER ARMOR", "color": Color(0.25, 0.90, 1.0), "bg": Color(0.12, 0.22, 0.35, 0.95)},
-		{"id": "frame", "label": "⚙️ INNER FRAME", "color": Color(0.25, 0.95, 0.60), "bg": Color(0.10, 0.25, 0.18, 0.95)},
-		{"id": "attachment", "label": "🔩 FRAME PROPERTIES & MODS", "color": Color(1.0, 0.85, 0.30), "bg": Color(0.28, 0.22, 0.08, 0.95)},
-		{"id": "upgrade", "label": "⚡ REACTOR UPGRADE", "color": Color(0.85, 0.45, 1.0), "bg": Color(0.24, 0.10, 0.30, 0.95)}
+		{"id": "armor", "label": "OUTER ARMOR", "color": Color(0.25, 0.90, 1.0), "bg": Color(0.12, 0.22, 0.35, 0.95)},
+		{"id": "frame", "label": "INNER FRAME", "color": Color(0.25, 0.95, 0.60), "bg": Color(0.10, 0.25, 0.18, 0.95)},
+		{"id": "attachment", "label": "FRAME PROPS & MODS", "color": Color(1.0, 0.85, 0.30), "bg": Color(0.28, 0.22, 0.08, 0.95)},
+		{"id": "upgrade", "label": "REACTOR UPGRADE", "color": Color(0.85, 0.45, 1.0), "bg": Color(0.24, 0.10, 0.30, 0.95)}
 	]
 
 	mode_buttons = {}
@@ -225,42 +233,10 @@ func update_mode_highlights(active_mode: String) -> void:
 	if target_buttons.is_empty():
 		return
 
-	var mode_configs = {
-		"armor": {"border": Color(0.25, 0.90, 1.0), "bg": Color(0.12, 0.22, 0.35, 0.95)},
-		"frame": {"border": Color(0.25, 0.95, 0.60), "bg": Color(0.10, 0.25, 0.18, 0.95)},
-		"attachment": {"border": Color(1.0, 0.85, 0.30), "bg": Color(0.28, 0.22, 0.08, 0.95)},
-		"upgrade": {"border": Color(0.85, 0.45, 1.0), "bg": Color(0.24, 0.10, 0.30, 0.95)}
-	}
-
+	# Mono Tactical v2: the active mode is the inverted (white) tab.
 	for m_id: String in target_buttons:
 		var btn: Button = target_buttons[m_id]
-		var is_active: bool = (m_id == active_mode)
-		var style := StyleBoxFlat.new()
-		style.corner_radius_top_left = 3
-		style.corner_radius_top_right = 3
-		style.corner_radius_bottom_left = 3
-		style.corner_radius_bottom_right = 3
-
-		if is_active:
-			var cfg = mode_configs.get(m_id, {"border": Color(0.4, 0.8, 1.0), "bg": Color(0.15, 0.2, 0.3)})
-			style.bg_color = cfg["bg"]
-			style.border_width_left = 2
-			style.border_width_right = 2
-			style.border_width_top = 2
-			style.border_width_bottom = 2
-			style.border_color = cfg["border"]
-			btn.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0))
-		else:
-			style.bg_color = Color(0.14, 0.15, 0.18, 0.9)
-			style.border_width_left = 1
-			style.border_width_right = 1
-			style.border_width_top = 1
-			style.border_width_bottom = 1
-			style.border_color = Color(0.3, 0.35, 0.42, 0.6)
-			btn.add_theme_color_override("font_color", Color(0.72, 0.76, 0.82))
-
-		for st in ["normal", "hover", "pressed", "focus", "disabled"]:
-			btn.add_theme_stylebox_override(st, style)
+		MonoTacticalStyle.style_tab(btn, m_id == active_mode)
 
 
 func update_header() -> void:
@@ -294,14 +270,28 @@ func update_slot_indicators() -> void:
 		# Indicators mirror the operational penalties, which are driven by frame wear.
 		var max_dmg := PartPenaltySystem.frame_wear(slot_id)
 		if max_dmg >= PartPenaltySystem.THRESHOLD_SEVERE: # 80%+
-			btn.text = "🔴 %s" % base_text
+			btn.text = "■ %s" % base_text
 			btn.add_theme_color_override("font_color", Color(1.0, 0.4, 0.4))
 		elif max_dmg >= PartPenaltySystem.THRESHOLD_MILD: # 40%+
-			btn.text = "🟡 %s" % base_text
+			btn.text = "■ %s" % base_text
 			btn.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
 		elif max_dmg > 0.05:
-			btn.text = "🟢 %s" % base_text
-			btn.add_theme_color_override("font_color", Color(0.7, 0.95, 0.7))
+			btn.text = "■ %s" % base_text
+			btn.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 		else:
 			btn.text = base_text
 			btn.remove_theme_color_override("font_color")
+
+
+## Moves every panel in BELOW_HEADER_GROUP (siblings of `header`) to sit one gap
+## below the header's bottom edge.
+static func reflow_below_header(header: Control) -> void:
+	if header == null or not is_instance_valid(header) or header.get_parent() == null:
+		return
+	var bottom := header.position.y + header.size.y if header.visible else 0.0
+	for node in header.get_parent().get_children():
+		var panel := node as Control
+		if panel == null or panel == header or not panel.is_in_group(BELOW_HEADER_GROUP):
+			continue
+		var gap: float = panel.get_meta("header_gap", MonoTacticalStyle.GAP)
+		panel.offset_top = bottom + gap

@@ -45,7 +45,7 @@ func _build_swap_confirm_modal(kind: String, part_name: String, from_mech: Strin
 	modal.offset_bottom = 110
 
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.09, 0.09, 0.09, 0.96)
+	style.bg_color = Color(MonoTacticalStyle.SURFACE, 0.96)
 	style.border_width_left = 1
 	style.border_width_top = 1
 	style.border_width_right = 1
@@ -55,7 +55,7 @@ func _build_swap_confirm_modal(kind: String, part_name: String, from_mech: Strin
 	style.corner_radius_top_right = 0
 	style.corner_radius_bottom_left = 0
 	style.corner_radius_bottom_right = 0
-	modal.add_theme_stylebox_override("panel", style)
+	modal.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style))
 
 	var vbox := VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 10)
@@ -72,7 +72,7 @@ func _build_swap_confirm_modal(kind: String, part_name: String, from_mech: Strin
 	body.text = "%s is currently equipped on %s.\nEquipping it here will MOVE it off that mech\n(no duplicate copy is created). Proceed?" % [part_name, from_mech]
 	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	body.add_theme_color_override("font_color", Color(0.9, 0.9, 0.95))
+	body.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	body.add_theme_font_size_override("font_size", 12)
 	vbox.add_child(body)
 

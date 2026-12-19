@@ -2,8 +2,12 @@ class_name HangarSprayBooth
 extends RefCounted
 
 ## Hangar Spray Booth — immersive paint shop for armor parts.
-## Opens as a full modal over the hangar. Shows a 12-color military palette
-## + custom ColorPicker, live swatch preview, spray can VFX and undo.
+## Opens as a modal docked to the right of the hangar so the 3D mech stays visible.
+## Styled with MonoTacticalStyle v2 (style 13): cool near-black, chamfered card,
+## skewed buttons. Valkyrion-grade parts get a plain mono note, no glow.
+## Shows a 16-color military palette, an embedded color wheel (always on screen,
+## not hidden behind a small popup button), a row of recently sprayed colors,
+## live preview on the 3D mech, spray can VFX and undo.
 ## The actual color is written to the same fields as the old PAINT button
 ## (`info["color"]` + `info["part_color"]` + equipped copy) so saves stay compatible.
 
@@ -36,11 +40,25 @@ const PALETTE: Array[Color] = [
 	Color(0.05, 0.05, 0.08), # Jet Black
 ]
 
+
+## Most recently sprayed colors, newest first. Static so the row survives
+## closing and reopening the booth during a session.
+const RECENT_MAX: int = 8
+## Delay before the 3D part is rebuilt while the wheel is being dragged.
+## build_part_for_slot rebuilds the mesh, so doing it on every drag event stalls.
+const PREVIEW_DEBOUNCE_SEC: float = 0.08
+static var _recent_colors: Array[Color] = []
+
 var _swatch_buttons: Array[Button] = []
 var _preview_rect: ColorRect = null
 var _spray_btn: Button = null
 var _undo_btn: Button = null
-var _custom_picker: ColorPickerButton = null
+var _custom_picker: ColorPicker = null
+var _advanced_toggle: CheckButton = null
+var _recent_row: HBoxContainer = null
+var _preview_pending: bool = false
+var _valkyrion: bool = false
+var _preview_dirty: bool = false
 
 
 func is_open() -> bool:
@@ -48,6 +66,7 @@ func is_open() -> bool:
 
 
 func close() -> void:
+	var was_open := is_open()
 	if booth_panel and is_instance_valid(booth_panel):
 		booth_panel.queue_free()
 	booth_panel = null
@@ -56,6 +75,40 @@ func close() -> void:
 	_spray_btn = null
 	_undo_btn = null
 	_custom_picker = null
+	_advanced_toggle = null
+	_recent_row = null
+	_preview_pending = false
+	# A color picked but never sprayed must not stay on the 3D mech.
+	if was_open and _preview_dirty:
+		_restore_saved_preview()
+	_preview_dirty = false
+
+
+## Selected (previewed, not yet sprayed) color. Used by tests and other UI.
+func get_selected_color() -> Color:
+	return _selected_color
+
+
+## Picks a color as if the player chose it on the wheel or a swatch.
+func select_color(col: Color) -> void:
+	col.a = 1.0
+	_selected_color = col
+	if _custom_picker and not _custom_picker.color.is_equal_approx(col):
+		_custom_picker.color = col
+	_refresh_preview()
+
+
+static func get_recent_colors() -> Array[Color]:
+	return _recent_colors.duplicate()
+
+
+static func push_recent_color(col: Color) -> void:
+	for i in range(_recent_colors.size() - 1, -1, -1):
+		if _recent_colors[i].is_equal_approx(col):
+			_recent_colors.remove_at(i)
+	_recent_colors.push_front(col)
+	while _recent_colors.size() > RECENT_MAX:
+		_recent_colors.pop_back()
 
 
 func open(slot: String, info: Dictionary) -> void:
@@ -83,275 +136,187 @@ func _build_modal() -> void:
 	if root == null:
 		return
 
+	# Full-screen click blocker with a light dim: the 3D mech behind must stay
+	# visible for the live preview.
 	var overlay = PanelContainer.new()
 	overlay.name = "SprayBoothModal"
 	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
-	# Dim background behind booth
-	var bg_style = StyleBoxFlat.new()
-	bg_style.bg_color = Color(0.04, 0.05, 0.08, 0.92)
-	bg_style.border_width_left = 2
-	bg_style.border_width_top = 2
-	bg_style.border_width_right = 2
-	bg_style.border_width_bottom = 2
-	bg_style.border_color = controller._accent_color if controller else Color(0.3, 0.6, 1.0)
-	overlay.add_theme_stylebox_override("panel", bg_style)
+	var dim := StyleBoxFlat.new()
+	dim.bg_color = Color(0, 0, 0, 0.35)
+	overlay.add_theme_stylebox_override("panel", dim)
 	root.add_child(overlay)
 	booth_panel = overlay
 
-	var outer = VBoxContainer.new()
-	outer.add_theme_constant_override("separation", 10)
-	# Center the booth card
+	# Dock the booth card on the right; the left side shows the mech.
+	var dock = HBoxContainer.new()
+	dock.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	overlay.add_child(dock)
+	var spacer = Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dock.add_child(spacer)
+	var scroll = ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.custom_minimum_size = Vector2(560, 0)
+	dock.add_child(scroll)
 	var center = CenterContainer.new()
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	overlay.add_child(center)
+	scroll.add_child(center)
+	var edge_gap = Control.new()
+	edge_gap.custom_minimum_size = Vector2(24, 0)
+	edge_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dock.add_child(edge_gap)
 
 	var card = PanelContainer.new()
-	card.custom_minimum_size = Vector2(720, 520)
-	var card_style = StyleBoxFlat.new()
-	card_style.bg_color = Color(0.10, 0.12, 0.18, 0.98)
-	card_style.border_width_left = 1
-	card_style.border_width_top = 1
-	card_style.border_width_right = 1
-	card_style.border_width_bottom = 1
-	card_style.border_color = Color(0.35, 0.65, 1.0, 0.9)
-	card_style.corner_radius_top_left = 6
-	card_style.corner_radius_top_right = 6
-	card_style.corner_radius_bottom_left = 6
-	card_style.corner_radius_bottom_right = 6
-	card_style.content_margin_left = 16
-	card_style.content_margin_right = 16
-	card_style.content_margin_top = 14
-	card_style.content_margin_bottom = 14
+	card.name = "SprayBoothCard"
+	card.custom_minimum_size = Vector2(540, 0)
+	_valkyrion = PartTierStyle.armor_tier(_current_info) >= 3
+	var card_style: MonoPanelStyle = MonoTacticalStyle.card()
 	card.add_theme_stylebox_override("panel", card_style)
 	center.add_child(card)
 
 	var vbox = VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 12)
+	vbox.add_theme_constant_override("separation", 10)
 	card.add_child(vbox)
 
 	# ── Header ──
-	var part_name = _current_info.get("name", _current_info.get("part_name", _current_slot))
-	var header = Label.new()
-	header.text = "🎨  SPRAY BOOTH  —  %s  [%s]" % [part_name.to_upper(), _current_slot.to_upper()]
-	header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	header.add_theme_font_size_override("font_size", 16)
-	header.add_theme_color_override("font_color", Color(1.0, 0.9, 0.3))
-	vbox.add_child(header)
+	var part_name = str(_current_info.get("name", _current_info.get("part_name", _current_slot)))
+	var title := _role_label("SPRAY BOOTH", "title")
+	title.name = "BoothTitle"
+	vbox.add_child(title)
+	vbox.add_child(_role_label("%s  /  %s" % [part_name.to_upper(), _current_slot.to_upper()], "muted"))
+	if _valkyrion:
+		# Plain mono note, no colour: the whole UI stays one grey family.
+		var tag := _role_label("◆ VALKYRION-GRADE PART", "section")
+		tag.name = "ValkyrionTag"
+		vbox.add_child(tag)
+	vbox.add_child(_rule())
 
-	var sub = Label.new()
-	sub.text = "เลือกสีพ่น • พรีวิว realtime บนหุ่น • กด SPRAY เพื่อพ่นสี"
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sub.add_theme_font_size_override("font_size", 11)
-	sub.add_theme_color_override("font_color", Color(0.7, 0.78, 0.88))
-	vbox.add_child(sub)
-
-	vbox.add_child(HSeparator.new())
-
-	# ── Top row: Preview swatch + Spray can visual ──
+	# ── Preview swatch + hex ──
 	var top_row = HBoxContainer.new()
 	top_row.add_theme_constant_override("separation", 16)
 	vbox.add_child(top_row)
 
-	# Left: large preview swatch
 	var preview_box = VBoxContainer.new()
-	preview_box.custom_minimum_size = Vector2(200, 0)
+	preview_box.add_theme_constant_override("separation", 4)
 	top_row.add_child(preview_box)
-
-	var preview_label = Label.new()
-	preview_label.text = "PREVIEW"
-	preview_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	preview_label.add_theme_font_size_override("font_size", 11)
-	preview_label.add_theme_color_override("font_color", Color(0.6, 0.75, 0.95))
-	preview_box.add_child(preview_label)
-
+	preview_box.add_child(_section_label("PREVIEW"))
 	var preview_frame = PanelContainer.new()
-	preview_frame.custom_minimum_size = Vector2(180, 110)
-	var pf_style = StyleBoxFlat.new()
-	pf_style.bg_color = _selected_color
-	pf_style.border_width_left = 2
-	pf_style.border_width_top = 2
-	pf_style.border_width_right = 2
-	pf_style.border_width_bottom = 2
-	pf_style.border_color = Color.WHITE
-	pf_style.corner_radius_top_left = 4
-	pf_style.corner_radius_top_right = 4
-	pf_style.corner_radius_bottom_left = 4
-	pf_style.corner_radius_bottom_right = 4
+	# A plain hairline frame: the swatch inside fills it edge to edge.
+	var pf_style := MonoTacticalStyle.box(MonoTacticalStyle.SURFACE, MonoTacticalStyle.HAIRLINE_STRONG)
+	pf_style.content_margin_left = 1
+	pf_style.content_margin_right = 1
+	pf_style.content_margin_top = 1
+	pf_style.content_margin_bottom = 1
 	preview_frame.add_theme_stylebox_override("panel", pf_style)
 	preview_box.add_child(preview_frame)
-
 	var inner_rect = ColorRect.new()
 	inner_rect.color = _selected_color
-	inner_rect.custom_minimum_size = Vector2(176, 106)
+	inner_rect.custom_minimum_size = Vector2(160, 90)
 	preview_frame.add_child(inner_rect)
 	_preview_rect = inner_rect
-
-	var hex_lbl = Label.new()
-	hex_lbl.text = "#%02X%02X%02X" % [int(_selected_color.r * 255), int(_selected_color.g * 255), int(_selected_color.b * 255)]
-	hex_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hex_lbl.add_theme_font_size_override("font_size", 10)
-	hex_lbl.add_theme_color_override("font_color", Color(0.85, 0.85, 0.9))
-	preview_box.add_child(hex_lbl)
-	# Store ref to update hex on color change
+	var hex_lbl = _role_label("#" + _selected_color.to_html(false).to_upper(), "muted")
 	hex_lbl.set_meta("is_hex_label", true)
-	preview_box.set_meta("hex_label", hex_lbl)
-	preview_box.set_meta("preview_frame", preview_frame)
+	preview_box.add_child(hex_lbl)
 
-	# Right: spray can illustration + info
-	var can_box = VBoxContainer.new()
-	can_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	can_box.add_theme_constant_override("separation", 6)
-	top_row.add_child(can_box)
+	var info_box = VBoxContainer.new()
+	info_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info_box.add_theme_constant_override("separation", 4)
+	top_row.add_child(info_box)
+	info_box.add_child(_section_label("HOW TO"))
+	var desc = _role_label("เลือกสีจากแผง สีล่าสุด หรือวงล้อ สีจะขึ้นบนหุ่นทันที\nกด SPRAY เพื่อพ่นจริง  •  ปิดโดยไม่พ่น สีจะกลับเป็นเดิม", "body", 12)
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	info_box.add_child(desc)
+	info_box.add_child(_role_label("COST: FREE IN HANGAR  •  UNDO ×%d" % 8, "muted", 11))
 
-	var can_title = Label.new()
-	can_title.text = "SPRAY CAN  •  %s" % _current_slot.to_upper()
-	can_title.add_theme_font_size_override("font_size", 12)
-	can_title.add_theme_color_override("font_color", Color(0.4, 0.85, 1.0))
-	can_box.add_child(can_title)
-
-	var can_desc = Label.new()
-	can_desc.text = "คลิกสีด้านล่างเพื่อพรีวิว • กด [ SPRAY ] เพื่อพ่นสีลงชิ้นส่วนจริง\nสีจะติดทันทีบนโมเดล 3D ในโรงเก็บ (turntable ด้านหลัง)"
-	can_desc.add_theme_font_size_override("font_size", 11)
-	can_desc.add_theme_color_override("font_color", Color(0.72, 0.76, 0.82))
-	can_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	can_box.add_child(can_desc)
-
-	var cost_lbl = Label.new()
-	cost_lbl.text = "Cost: FREE in Hangar  •  Undo ได้ 1 ครั้ง"
-	cost_lbl.add_theme_font_size_override("font_size", 10)
-	cost_lbl.add_theme_color_override("font_color", Color(0.55, 0.95, 0.6))
-	can_box.add_child(cost_lbl)
-
-	vbox.add_child(HSeparator.new())
+	vbox.add_child(_rule())
 
 	# ── Palette grid ──
-	var palette_title = Label.new()
-	palette_title.text = "MILITARY PALETTE — คลิกเพื่อพรีวิว"
-	palette_title.add_theme_font_size_override("font_size", 11)
-	palette_title.add_theme_color_override("font_color", Color(0.6, 0.75, 0.95))
-	vbox.add_child(palette_title)
-
+	vbox.add_child(_section_label("MILITARY PALETTE"))
 	var grid = GridContainer.new()
 	grid.columns = 8
-	grid.add_theme_constant_override("h_separation", 6)
-	grid.add_theme_constant_override("v_separation", 6)
+	grid.add_theme_constant_override("h_separation", 4)
+	grid.add_theme_constant_override("v_separation", 4)
 	vbox.add_child(grid)
-
 	for col in PALETTE:
 		var btn = Button.new()
-		btn.custom_minimum_size = Vector2(64, 32)
-		var sb = StyleBoxFlat.new()
-		sb.bg_color = col
-		sb.border_width_left = 2
-		sb.border_width_top = 2
-		sb.border_width_right = 2
-		sb.border_width_bottom = 2
-		sb.border_color = Color.WHITE if col.is_equal_approx(_selected_color) else Color(0.2, 0.2, 0.25)
-		sb.corner_radius_top_left = 3
-		sb.corner_radius_top_right = 3
-		sb.corner_radius_bottom_left = 3
-		sb.corner_radius_bottom_right = 3
-		btn.add_theme_stylebox_override("normal", sb)
-		var sb_h = sb.duplicate()
-		sb_h.border_color = Color(1.0, 0.9, 0.3)
-		sb_h.bg_color = col.lightened(0.12)
-		btn.add_theme_stylebox_override("hover", sb_h)
-		btn.add_theme_stylebox_override("pressed", sb_h)
+		btn.custom_minimum_size = Vector2(58, 28)
+		btn.tooltip_text = "#" + col.to_html(false).to_upper()
+		_style_swatch(btn, col, col.is_equal_approx(_selected_color))
 		btn.pressed.connect(_on_palette_pressed.bind(col, btn))
 		grid.add_child(btn)
 		_swatch_buttons.append(btn)
 
-	# Custom color picker row
-	var custom_row = HBoxContainer.new()
-	custom_row.add_theme_constant_override("separation", 10)
-	vbox.add_child(custom_row)
+	# ── Recently sprayed colors ──
+	vbox.add_child(_section_label("RECENT"))
+	var recent_row = HBoxContainer.new()
+	recent_row.name = "RecentRow"
+	recent_row.add_theme_constant_override("separation", 4)
+	vbox.add_child(recent_row)
+	_recent_row = recent_row
+	_rebuild_recent_row()
 
-	var custom_lbl = Label.new()
-	custom_lbl.text = "CUSTOM:"
-	custom_lbl.add_theme_font_size_override("font_size", 11)
-	custom_lbl.add_theme_color_override("font_color", Color(0.7, 0.78, 0.88))
-	custom_row.add_child(custom_lbl)
+	vbox.add_child(_rule())
 
-	var picker = ColorPickerButton.new()
+	# ── Embedded color wheel (always visible, no popup) ──
+	vbox.add_child(_section_label("CUSTOM COLOR"))
+	var picker = ColorPicker.new()
+	picker.name = "SprayColorPicker"
+	picker.edit_alpha = false
+	picker.picker_shape = ColorPicker.SHAPE_OKHSL_CIRCLE
+	picker.sliders_visible = false
+	picker.color_modes_visible = false
+	picker.presets_visible = false
+	picker.can_add_swatches = false
+	picker.sampler_visible = false
+	picker.hex_visible = true
 	picker.color = _selected_color
-	picker.custom_minimum_size = Vector2(160, 28)
+	picker.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	picker.color_changed.connect(_on_custom_color_changed)
-	custom_row.add_child(picker)
+	vbox.add_child(picker)
 	_custom_picker = picker
 
-	var custom_hint = Label.new()
-	custom_hint.text = "← เลือกสีอิสระ (hex / wheel)"
-	custom_hint.add_theme_font_size_override("font_size", 10)
-	custom_hint.add_theme_color_override("font_color", Color(0.55, 0.60, 0.68))
-	custom_row.add_child(custom_hint)
+	var adv = CheckButton.new()
+	adv.name = "AdvancedSliders"
+	adv.text = "ADVANCED  —  RGB / HSV"
+	adv.add_theme_font_override("font", MonoTacticalStyle.display_font_medium())
+	adv.add_theme_font_size_override("font_size", 11)
+	adv.toggled.connect(func(on: bool):
+		if _custom_picker:
+			_custom_picker.sliders_visible = on
+			_custom_picker.color_modes_visible = on
+	)
+	vbox.add_child(adv)
+	_advanced_toggle = adv
 
-	vbox.add_child(HSeparator.new())
+	vbox.add_child(_rule())
 
 	# ── Action buttons ──
 	var action_row = HBoxContainer.new()
-	action_row.add_theme_constant_override("separation", 10)
-	action_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	action_row.add_theme_constant_override("separation", 8)
 	vbox.add_child(action_row)
 
-	var spray = Button.new()
-	spray.text = "▶  SPRAY PAINT  !"
-	spray.custom_minimum_size = Vector2(220, 42)
-	var spray_style = StyleBoxFlat.new()
-	spray_style.bg_color = Color(0.15, 0.65, 0.35, 0.95)
-	spray_style.border_width_left = 1
-	spray_style.border_width_top = 1
-	spray_style.border_width_right = 1
-	spray_style.border_width_bottom = 1
-	spray_style.border_color = Color(0.4, 1.0, 0.6)
-	spray_style.corner_radius_top_left = 4
-	spray_style.corner_radius_top_right = 4
-	spray_style.corner_radius_bottom_left = 4
-	spray_style.corner_radius_bottom_right = 4
-	spray.add_theme_stylebox_override("normal", spray_style)
-	spray.add_theme_color_override("font_color", Color.WHITE)
-	spray.add_theme_font_size_override("font_size", 13)
+	var spray = _mono_button("SPRAY", "primary")
+	spray.name = "SprayButton"
+	spray.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	spray.pressed.connect(_on_spray_pressed)
 	action_row.add_child(spray)
 	_spray_btn = spray
 
-	var undo = Button.new()
-	undo.text = "↩ UNDO"
-	undo.custom_minimum_size = Vector2(110, 42)
+	var undo = _mono_button("UNDO", "normal")
+	undo.name = "UndoButton"
+	undo.custom_minimum_size = Vector2(110, 40)
 	undo.disabled = true
-	var undo_style = StyleBoxFlat.new()
-	undo_style.bg_color = Color(0.22, 0.24, 0.30, 0.95)
-	undo_style.border_width_left = 1
-	undo_style.border_width_top = 1
-	undo_style.border_width_right = 1
-	undo_style.border_width_bottom = 1
-	undo_style.border_color = Color(0.5, 0.55, 0.65)
-	undo_style.corner_radius_top_left = 4
-	undo_style.corner_radius_top_right = 4
-	undo_style.corner_radius_bottom_left = 4
-	undo_style.corner_radius_bottom_right = 4
-	undo.add_theme_stylebox_override("normal", undo_style)
-	undo.add_theme_color_override("font_color", Color(0.85, 0.88, 0.92))
 	undo.pressed.connect(_on_undo_pressed)
 	action_row.add_child(undo)
 	_undo_btn = undo
 
-	var close_btn = Button.new()
-	close_btn.text = "CLOSE"
-	close_btn.custom_minimum_size = Vector2(110, 42)
-	var close_style = StyleBoxFlat.new()
-	close_style.bg_color = Color(0.28, 0.18, 0.18, 0.95)
-	close_style.border_width_left = 1
-	close_style.border_width_top = 1
-	close_style.border_width_right = 1
-	close_style.border_width_bottom = 1
-	close_style.border_color = Color(0.85, 0.35, 0.35)
-	close_style.corner_radius_top_left = 4
-	close_style.corner_radius_top_right = 4
-	close_style.corner_radius_bottom_left = 4
-	close_style.corner_radius_bottom_right = 4
-	close_btn.add_theme_stylebox_override("normal", close_style)
-	close_btn.add_theme_color_override("font_color", Color(1.0, 0.85, 0.85))
+	var close_btn = _mono_button("CLOSE", "ghost")
+	close_btn.name = "CloseButton"
+	close_btn.custom_minimum_size = Vector2(110, 40)
 	close_btn.pressed.connect(close)
 	action_row.add_child(close_btn)
 
@@ -362,46 +327,124 @@ func _build_modal() -> void:
 	)
 
 
+# ── Mono Tactical helpers (look owned by MonoTacticalStyle) ──
+
+func _role_label(text: String, role: String, size: int = -1) -> Label:
+	var lbl := Label.new()
+	lbl.text = text
+	MonoTacticalStyle.style_label(lbl, role, size)
+	return lbl
+
+
+func _section_label(text: String) -> Label:
+	return _role_label(text, "section")
+
+
+func _rule() -> Control:
+	return MonoTacticalStyle.fade_rule(MonoTacticalStyle.HAIRLINE_STRONG)
+
+
+func _mono_button(text: String, kind: String) -> Button:
+	var btn := Button.new()
+	btn.text = text
+	btn.custom_minimum_size = Vector2(0, 40)
+	MonoTacticalStyle.style_button(btn, kind)
+	return btn
+
+
+## A swatch is the only place colour fills a surface: the paint itself.
+## Parallelogram like the buttons; the active one is framed in INVERT white.
+func _style_swatch(btn: Button, col: Color, active: bool) -> void:
+	var inset := MonoTacticalStyle.skew_inset_for(btn.custom_minimum_size.y)
+	var normal := MonoTacticalStyle.skewed(col, MonoTacticalStyle.INVERT if active else MonoTacticalStyle.HAIRLINE, inset)
+	if active:
+		normal.set_border_width_all(2)
+	var hover := MonoTacticalStyle.skewed(col, MonoTacticalStyle.INVERT, inset)
+	btn.add_theme_stylebox_override("normal", normal)
+	btn.add_theme_stylebox_override("hover", hover)
+	btn.add_theme_stylebox_override("pressed", hover)
+	btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+
+
 func _on_palette_pressed(col: Color, _btn: Button) -> void:
-	_selected_color = col
-	if _custom_picker:
-		_custom_picker.color = col
-	_refresh_preview()
+	select_color(col)
 
 
 func _on_custom_color_changed(col: Color) -> void:
+	col.a = 1.0
 	_selected_color = col
 	_refresh_preview()
+
+
+func _rebuild_recent_row() -> void:
+	if _recent_row == null or not is_instance_valid(_recent_row):
+		return
+	for child in _recent_row.get_children():
+		_recent_row.remove_child(child)
+		child.queue_free()
+	if _recent_colors.is_empty():
+		_recent_row.add_child(_role_label("—  NO SPRAYS YET", "muted", 11))
+		return
+	for col in _recent_colors:
+		var btn = Button.new()
+		btn.custom_minimum_size = Vector2(40, 24)
+		btn.tooltip_text = "#%s" % col.to_html(false).to_upper()
+		_style_swatch(btn, col, false)
+		btn.pressed.connect(select_color.bind(col))
+		_recent_row.add_child(btn)
 
 
 func _refresh_preview() -> void:
 	if _preview_rect:
 		_preview_rect.color = _selected_color
-	# Update hex label and preview frame border
 	if booth_panel:
-		var card = booth_panel.find_child("PanelContainer", true, false)
-		# Find hex label via traversal
 		for lbl in booth_panel.find_children("*", "Label", true, false):
 			if lbl.has_meta("is_hex_label"):
-				lbl.text = "#%02X%02X%02X" % [int(_selected_color.r * 255), int(_selected_color.g * 255), int(_selected_color.b * 255)]
+				lbl.text = "#" + _selected_color.to_html(false).to_upper()
 				break
-	# Highlight active swatch
+	# Highlight the active swatch with the INVERT frame
 	for i in range(_swatch_buttons.size()):
 		var btn = _swatch_buttons[i]
 		if not is_instance_valid(btn):
 			continue
 		var col = PALETTE[i] if i < PALETTE.size() else Color.WHITE
-		var is_active = col.is_equal_approx(_selected_color)
-		for state in ["normal", "hover", "pressed"]:
-			var sb = btn.get_theme_stylebox(state) as StyleBoxFlat
-			if sb:
-				sb.border_color = Color(1.0, 0.9, 0.3) if is_active else (Color.WHITE if state == "normal" and is_active else Color(0.2, 0.2, 0.25))
-	# Live 3D preview: tint the mech part in garage without saving yet
-	if controller and controller.garage_panel:
-		var preview_info = _current_info.duplicate(true)
-		preview_info["color"] = _selected_color
-		preview_info["part_color"] = _selected_color
-		controller.garage_panel.apply_armor_preview(_current_slot, preview_info)
+		_style_swatch(btn, col, col.is_equal_approx(_selected_color))
+	_queue_3d_preview()
+
+
+# Live 3D preview: tint the mech part in the garage without saving yet.
+# Debounced, because rebuilding the part on every wheel-drag event stalls.
+func _queue_3d_preview() -> void:
+	if controller == null or controller.garage_panel == null:
+		return
+	if _preview_pending:
+		return
+	_preview_pending = true
+	var tree = controller.get_tree() if controller is Node else null
+	if tree == null:
+		_flush_3d_preview()
+		return
+	tree.create_timer(PREVIEW_DEBOUNCE_SEC).timeout.connect(_flush_3d_preview)
+
+
+func _flush_3d_preview() -> void:
+	if not _preview_pending:
+		return
+	_preview_pending = false
+	if not is_open() or controller == null or controller.garage_panel == null:
+		return
+	var preview_info = _current_info.duplicate(true)
+	preview_info["color"] = _selected_color
+	preview_info["part_color"] = _selected_color
+	controller.garage_panel.apply_armor_preview(_current_slot, preview_info)
+	var saved: Color = _current_info.get("color", _current_info.get("part_color", _selected_color))
+	_preview_dirty = not saved.is_equal_approx(_selected_color)
+
+
+func _restore_saved_preview() -> void:
+	if controller == null or controller.garage_panel == null or _current_info.is_empty():
+		return
+	controller.garage_panel.apply_armor_preview(_current_slot, _current_info)
 
 
 func _on_spray_pressed() -> void:
@@ -425,11 +468,14 @@ func _on_spray_pressed() -> void:
 	GlobalData.save_run()
 
 	if controller:
-		controller.status_message_label.text = "SPRAYED: %s → #%02X%02X%02X" % [_current_slot.to_upper(), int(_selected_color.r*255), int(_selected_color.g*255), int(_selected_color.b*255)]
+		controller.status_message_label.text = "SPRAYED: %s → #%s" % [_current_slot.to_upper(), _selected_color.to_html(false).to_upper()]
 		if controller.has_method("show_toast"):
 			controller.show_toast("Spray paint applied!", false)
 		controller.refresh_after_part_mutation(_current_slot)
 
+	_preview_dirty = false
+	push_recent_color(_selected_color)
+	_rebuild_recent_row()
 	_spawn_spray_vfx()
 	_original_color = _selected_color
 

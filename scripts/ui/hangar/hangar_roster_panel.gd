@@ -61,7 +61,13 @@ func build_badge_header(hdr_box: HBoxContainer) -> void:
 	mech_slot_label.name = "MechSlotLabel"
 	mech_slot_label.text = "MECH SLOT 1/2"
 	mech_slot_label.add_theme_font_size_override("font_size", 14)
-	mech_slot_label.add_theme_color_override("font_color", Color(1.0, 0.8, 0.2))
+	mech_slot_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
+	# Long slot text ("MECH SLOT 1/2 · ... · PILOTING") shortens with "..." so
+	# the slot tabs after it stay on screen; the full text is the tooltip.
+	mech_slot_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mech_slot_label.custom_minimum_size = Vector2(140, 0)
+	mech_slot_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	mech_slot_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	mech_slot_label.visible = false
 	hdr_box.add_child(mech_slot_label)
 
@@ -86,17 +92,18 @@ func build(root: Control) -> void:
 	roster_panel.custom_minimum_size = Vector2(540, 0)
 	roster_panel.visible = false
 	self.roster_panel = roster_panel
+	roster_panel.add_to_group(HangarHeaderPanel.BELOW_HEADER_GROUP)
 	root.add_child(roster_panel)
 
 	var style_roster = StyleBoxFlat.new()
-	style_roster.bg_color = Color(0.09, 0.09, 0.09, 0.96)
+	style_roster.bg_color = Color(MonoTacticalStyle.SURFACE, 0.96)
 	style_roster.corner_radius_top_left = 0
 	style_roster.corner_radius_bottom_left = 0
 	style_roster.content_margin_left = 14
 	style_roster.content_margin_right = 14
 	style_roster.content_margin_top = 14
 	style_roster.content_margin_bottom = 14
-	roster_panel.add_theme_stylebox_override("panel", style_roster)
+	roster_panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style_roster))
 
 	var roster_box = VBoxContainer.new()
 	roster_box.add_theme_constant_override("separation", 8)
@@ -105,7 +112,8 @@ func build(root: Control) -> void:
 	roster_page_title = Label.new()
 	roster_page_title.text = "HANGAR ROSTER"
 	roster_page_title.add_theme_font_size_override("font_size", 16)
-	roster_page_title.add_theme_color_override("font_color", Color(1.0, 0.8, 0.2))
+	roster_page_title.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
+	roster_page_title.add_theme_font_override("font", MonoTacticalStyle.display_font_medium())
 	roster_box.add_child(roster_page_title)
 
 	var roster_desc = Label.new()
@@ -189,6 +197,7 @@ func refresh_badge() -> void:
 	if editing_id == GlobalData.hangar.active_hangar_mech_id:
 		driver_note = " · PILOTING"
 	mech_slot_label.text = "MECH SLOT %d/%d · %s · MODEL: %s · PILOT: %s%s" % [slot, capacity, name_str, HangarManager.body_model_name(), pilot_str, driver_note]
+	mech_slot_label.tooltip_text = mech_slot_label.text
 
 
 # Pages between parked mechs (wrap-around). This only changes which mech is
@@ -283,14 +292,14 @@ func build_slot_row(slot: int, mech: Dictionary, over_capacity: bool) -> void:
 	slot_lbl.text = "SLOT %02d" % slot
 	slot_lbl.custom_minimum_size = Vector2(70, 0)
 	slot_lbl.add_theme_font_size_override("font_size", 12)
-	slot_lbl.add_theme_color_override("font_color", Color(0.5, 0.6, 0.75))
+	slot_lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 	row.add_child(slot_lbl)
 
 	if mech.is_empty():
 		var empty_lbl := Label.new()
 		empty_lbl.text = "EMPTY BERTH"
 		empty_lbl.custom_minimum_size = Vector2(180, 0)
-		empty_lbl.add_theme_color_override("font_color", Color(0.45, 0.5, 0.6))
+		empty_lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 		row.add_child(empty_lbl)
 
 		# REGISTER assembles the currently built parts into this berth.
@@ -306,7 +315,7 @@ func build_slot_row(slot: int, mech: Dictionary, over_capacity: bool) -> void:
 		hint.text = "Assemble a frame from parts · free (needs a body + both leg frames)"
 		hint.custom_minimum_size = Vector2(200, 0)
 		hint.add_theme_font_size_override("font_size", 10)
-		hint.add_theme_color_override("font_color", Color(0.5, 0.55, 0.65))
+		hint.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 		row.add_child(hint)
 		return
 
@@ -320,7 +329,7 @@ func build_slot_row(slot: int, mech: Dictionary, over_capacity: bool) -> void:
 	]
 	name_lbl.custom_minimum_size = Vector2(150, 0)
 	name_lbl.add_theme_font_size_override("font_size", 12)
-	name_lbl.add_theme_color_override("font_color", Color(1.0, 0.9, 0.4) if is_active else Color(0.85, 0.9, 0.95))
+	name_lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN if is_active else MonoTacticalStyle.TEXT_MAIN)
 	row.add_child(name_lbl)
 
 	var pilot_id := str(mech.get("pilot", ""))
@@ -522,7 +531,7 @@ func build_pending_register_banner(slot: int) -> void:
 	modal.offset_bottom = banner_top + 168
 
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.09, 0.09, 0.09, 0.96)
+	style.bg_color = Color(MonoTacticalStyle.SURFACE, 0.96)
 	style.border_width_left = 1
 	style.border_width_top = 1
 	style.border_width_right = 1
@@ -532,14 +541,14 @@ func build_pending_register_banner(slot: int) -> void:
 	style.corner_radius_top_right = 0
 	style.corner_radius_bottom_left = 0
 	style.corner_radius_bottom_right = 0
-	modal.add_theme_stylebox_override("panel", style)
+	modal.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style))
 
 	var vbox := VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 6)
 	modal.add_child(vbox)
 
 	var title := Label.new()
-	title.text = "🔩 REGISTER — SLOT %02d" % slot
+	title.text = "REGISTER — SLOT %02d" % slot
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_color_override("font_color", controller._highlight_color)
 	title.add_theme_font_size_override("font_size", 15)
@@ -589,7 +598,7 @@ func build_pending_register_banner(slot: int) -> void:
 	btn_row.add_child(ok_btn)
 
 	var cancel_btn := Button.new()
-	cancel_btn.text = "✕"
+	cancel_btn.text = "×"
 	cancel_btn.custom_minimum_size = Vector2(34, 32)
 	cancel_btn.tooltip_text = "Abandon this assembly"
 	cancel_btn.pressed.connect(close_pending_register)
@@ -619,7 +628,7 @@ func refresh_pending_register() -> void:
 		var mark: Label = row.get("mark")
 		var name_lbl: Label = row.get("name")
 		if mark:
-			mark.text = "✓" if ok else "✗"
+			mark.text = "■" if ok else "×"
 			mark.add_theme_color_override("font_color", done_color if ok else missing_color)
 		if name_lbl:
 			name_lbl.add_theme_color_override("font_color", Color.WHITE if ok else dim_color)
@@ -685,7 +694,7 @@ func build_register_dialog(slot: int) -> void:
 	modal.offset_bottom = 125
 
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.09, 0.09, 0.09, 0.96)
+	style.bg_color = Color(MonoTacticalStyle.SURFACE, 0.96)
 	style.border_width_left = 1
 	style.border_width_top = 1
 	style.border_width_right = 1
@@ -695,14 +704,14 @@ func build_register_dialog(slot: int) -> void:
 	style.corner_radius_top_right = 0
 	style.corner_radius_bottom_left = 0
 	style.corner_radius_bottom_right = 0
-	modal.add_theme_stylebox_override("panel", style)
+	modal.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style))
 
 	var vbox := VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 10)
 	modal.add_child(vbox)
 
 	var title := Label.new()
-	title.text = "🔩 ASSEMBLE FRAME — SLOT %02d" % slot
+	title.text = "ASSEMBLE FRAME — SLOT %02d" % slot
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_color_override("font_color", controller._highlight_color)
 	title.add_theme_font_size_override("font_size", 15)
@@ -711,7 +720,7 @@ func build_register_dialog(slot: int) -> void:
 	var hint := Label.new()
 	hint.text = "Name the frame — registering it makes it your piloted mech."
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.add_theme_color_override("font_color", Color(0.5, 0.7, 0.9))
+	hint.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 	hint.add_theme_font_size_override("font_size", 11)
 	vbox.add_child(hint)
 
@@ -865,7 +874,7 @@ func build_rename_dialog(mech: Dictionary) -> void:
 	modal.offset_bottom = 110
 
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.09, 0.09, 0.09, 0.96)
+	style.bg_color = Color(MonoTacticalStyle.SURFACE, 0.96)
 	style.border_width_left = 1
 	style.border_width_top = 1
 	style.border_width_right = 1
@@ -875,14 +884,14 @@ func build_rename_dialog(mech: Dictionary) -> void:
 	style.corner_radius_top_right = 0
 	style.corner_radius_bottom_left = 0
 	style.corner_radius_bottom_right = 0
-	modal.add_theme_stylebox_override("panel", style)
+	modal.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style))
 
 	var vbox := VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 10)
 	modal.add_child(vbox)
 
 	var title := Label.new()
-	title.text = "✏️ RENAME MECH"
+	title.text = "RENAME MECH"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_color_override("font_color", controller._highlight_color)
 	title.add_theme_font_size_override("font_size", 15)
@@ -891,7 +900,7 @@ func build_rename_dialog(mech: Dictionary) -> void:
 	var hint := Label.new()
 	hint.text = "SLOT %02d · currently \"%s\"" % [int(mech.get("slot", 1)), str(mech.get("name", "Mech"))]
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.add_theme_color_override("font_color", Color(0.5, 0.7, 0.9))
+	hint.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 	hint.add_theme_font_size_override("font_size", 11)
 	vbox.add_child(hint)
 
@@ -1062,9 +1071,9 @@ func open_pilot_picker(mech_id: String, anchor_btn: Button) -> void:
 		var status := HangarManager.get_pilot_status(pilot_id)
 		var marker := ""
 		if status.contains("WOUNDED"):
-			marker = "⚠ "
+			marker = "▲ "
 		elif status.contains("DESTROYED"):
-			marker = "⛔ "
+			marker = "▲ "
 		# Wounded pilots stay ASSIGNABLE (the seat waits for them) but are
 		# flagged RECOVERING — they will not tag into combat until healed.
 		var suffix := ""

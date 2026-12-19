@@ -259,6 +259,7 @@ func _weapon_row_texts(ctrl: Node, wname: String) -> Array:
 	var result: Array = []
 	for i in range(ctrl.part_item_list.item_count):
 		var text: String = ctrl.part_item_list.get_item_text(i)
-		if text.contains(wname) and text.contains("(DUR:"):
+		# Weapon stash rows carry their durability in the row's grey info text.
+		if text.contains(wname) and PartTierStyle.row_meta(ctrl.part_item_list, i).begins_with("DUR "):
 			result.append(text)
 	return result

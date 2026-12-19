@@ -104,10 +104,11 @@ func populate(slot: String) -> void:
 			var dur_pct = instance_durability(slot, info)
 			var cur_fhp = fhp * dur_pct
 			var lost_fhp = fhp - cur_fhp
-			var hp_str = "HP: %.0f/%.0f (-%.0f)" % [cur_fhp, fhp, lost_fhp] if dur_pct < 0.999 else "HP: %.0f" % fhp
-			var label_str = "%s%s (%s, %.1fkg)%s" % [prefix, fname, hp_str, fwt, state_tag]
+			var hp_str = "HP %.0f/%.0f" % [cur_fhp, fhp] if dur_pct < 0.999 else "HP %.0f" % fhp
+			var label_str = "%s%s%s" % [prefix, fname, state_tag]
 			controller.part_item_list.add_item(label_str)
-			PartTierStyle.apply_itemlist_row(controller.part_item_list, controller.part_item_list.item_count - 1, PartTierStyle.frame_tier(info))
+			PartTierStyle.apply_itemlist_row(controller.part_item_list, controller.part_item_list.item_count - 1, PartTierStyle.frame_tier(info),
+				"%s · %.1f KG" % [hp_str, fwt])
 			controller.visible_frame_indices.append(f_idx)
 		if controller.part_item_list.item_count > 0:
 			controller.part_item_list.select(0)
@@ -151,9 +152,10 @@ func populate(slot: String) -> void:
 					status_tag = " [TECH LOCKED]"
 				elif not bool(validation.get("physically_compatible", true)):
 					status_tag = " [INCOMPATIBLE]"
-			var label_str = "%s%s (DUR: %.0f%%)%s" % [prefix, wname, wdur * 100.0, status_tag]
+			var label_str = "%s%s%s" % [prefix, wname, status_tag]
 			controller.part_item_list.add_item(label_str)
-			PartTierStyle.apply_itemlist_row(controller.part_item_list, controller.part_item_list.item_count - 1, PartTierStyle.weapon_tier(inv))
+			PartTierStyle.apply_itemlist_row(controller.part_item_list, controller.part_item_list.item_count - 1, PartTierStyle.weapon_tier(inv),
+				"DUR %.0f%%" % (wdur * 100.0))
 			var row_idx: int = int(controller.part_item_list.item_count) - 1
 			if not is_eq:
 				if not bool(validation.get("technology_allowed", true)):
@@ -218,10 +220,12 @@ func populate(slot: String) -> void:
 			var dur_pct = instance_durability(slot, inst)
 			var cur_hp = full_hp * dur_pct
 			var lost_hp = full_hp - cur_hp
-			var hp_str = "HP: %.0f/%.0f (-%.0f, %.0f%%)" % [cur_hp, full_hp, lost_hp, dur_pct * 100.0] if dur_pct < 0.999 else "HP: %.0f" % full_hp
-			var inst_label = "%s%s [%s] (%s)%s%s" % [prefix, inst.get("name", "Armor"), inst.get("type", "Instance"), hp_str, state_tag, tech_tag]
+			var hp_str = "HP %.0f/%.0f" % [cur_hp, full_hp] if dur_pct < 0.999 else "HP %.0f" % full_hp
+			var inst_label = "%s%s%s%s" % [prefix, inst.get("name", "Armor"), state_tag, tech_tag]
 			controller.part_item_list.add_item(inst_label)
-			PartTierStyle.apply_itemlist_row(controller.part_item_list, controller.part_item_list.item_count - 1, PartTierStyle.armor_tier(inst))
+			var type_str := str(inst.get("type", "")).to_upper().replace(" ARMOR", "")
+			PartTierStyle.apply_itemlist_row(controller.part_item_list, controller.part_item_list.item_count - 1, PartTierStyle.armor_tier(inst),
+				("%s · %s" % [type_str, hp_str]) if type_str != "" else hp_str)
 			var row_idx: int = int(controller.part_item_list.item_count) - 1
 			if not is_eq:
 				if not bool(validation.get("technology_allowed", true)):

@@ -82,15 +82,22 @@ func _verify_colors_distinct() -> void:
 
 func _verify_itemlist_styling() -> void:
 	var list := ItemList.new()
+	list.size = Vector2(400, 200)
 	add_child(list)
 	list.add_item("common row")
 	list.add_item("legendary row")
+	list.add_item("plain row")
 	PartTierStyle.apply_itemlist_row(list, 0, 0)
 	PartTierStyle.apply_itemlist_row(list, 1, 3)
-	_check(list.get_item_custom_bg_color(0) == PartTierStyle.tier_bg_color(0), "T0 row gets the T0 bg tint")
-	_check(list.get_item_custom_bg_color(1) == PartTierStyle.tier_bg_color(3), "T3 row gets the T3 bg tint")
-	_check(list.get_item_icon(0) != null and list.get_item_icon(1) != null, "tier rows get a stripe icon (border look)")
-	_check(list.get_item_icon(0) != list.get_item_icon(1), "T0 and T3 stripe icons differ")
+	_check(PartTierStyle.tier_of_spacer(list.get_item_icon(0)) == 0, "T0 row carries its tier on the spacer icon")
+	_check(PartTierStyle.tier_of_spacer(list.get_item_icon(1)) == 3, "T3 row carries its tier on the spacer icon")
+	_check(PartTierStyle.tier_of_spacer(list.get_item_icon(2)) == -1, "an untouched row has no tier")
+	_check(list.get_item_icon(0).get_width() >= int(TierRowStyle.BADGE_WIDTH), "spacer leaves room for the bar and code")
+	_check(not list.get_item_custom_fg_color(1).is_equal_approx(PartTierStyle.tier_color(3)), "row text is not tier-coloured")
+	var decor := list.get_meta(TierListDecor.META) as TierListDecor if list.has_meta(TierListDecor.META) else null
+	_check(decor != null and decor.show_behind_parent, "list gets one TierListDecor drawn behind its text")
+	PartTierStyle.apply_itemlist_row(list, 0, 2)
+	_check(list.get_meta(TierListDecor.META) == decor, "restyling a row reuses the same decor")
 	# Out-of-range rows are no-ops, never a crash.
 	PartTierStyle.apply_itemlist_row(list, 99, 2)
 	PartTierStyle.apply_itemlist_row(null, 0, 1)
@@ -102,8 +109,28 @@ func _verify_button_styling() -> void:
 	var btn := Button.new()
 	add_child(btn)
 	PartTierStyle.style_button(btn, 3)
-	var sb: StyleBoxFlat = btn.get_theme_stylebox("normal")
-	_check(sb != null and sb is StyleBoxFlat, "tier button gets a StyleBoxFlat border")
-	_check(sb != null and sb.border_color == PartTierStyle.tier_color(3), "T3 button border uses the T3 color")
-	_check(sb != null and (sb.border_width_left >= 2 or sb.border_width_top >= 2), "tier button border is visible (>=2px)")
+	var sb := btn.get_theme_stylebox("normal") as TierRowStyle
+	_check(sb != null and sb.tier == 3, "tier button uses the T3 row style")
+	_check(sb != null and sb.tier_code() == "T3", "row shows the tier code T3")
+	var sel := btn.get_theme_stylebox("pressed") as TierRowStyle
+	_check(sel != null and sel.state == TierRowStyle.State.SELECTED and sel.border_color().is_equal_approx(MonoTacticalStyle.TEXT_MAIN), "pressed row keeps a dark fill with a white hairline")
+	_check(btn.get_theme_color("font_color").is_equal_approx(MonoTacticalStyle.TEXT_MAIN), "row name stays white, not tier-coloured")
+	_check(sb != null and sb.get_margin(SIDE_LEFT) >= TierRowStyle.BADGE_WIDTH, "text starts after the bar and code")
+	# Future tiers: the code keeps counting even past the colour palette.
+	var t5 := PartTierStyle.row_style(5)
+	_check(t5.tier_code() == "T5" and PartTierStyle.tier_color(5) == PartTierStyle.tier_color(3), "T5 shows its own code and borrows the last colour")
+	# Contrast: every tier colour on the selected (dark) row fill stays >= 3:1.
+	for t in range(PartTierStyle.TIER_COLORS.size()):
+		_check(_contrast(PartTierStyle.tier_color(t), TierRowStyle.ROW_FILL_SELECTED) >= 3.0, "T%d colour readable on a selected row" % t)
 	btn.queue_free()
+
+
+func _lum(c: Color) -> float:
+	var f := func(v: float) -> float: return v / 12.92 if v <= 0.03928 else pow((v + 0.055) / 1.055, 2.4)
+	return 0.2126 * f.call(c.r) + 0.7152 * f.call(c.g) + 0.0722 * f.call(c.b)
+
+
+func _contrast(a: Color, b: Color) -> float:
+	var la := _lum(a)
+	var lb := _lum(b)
+	return (maxf(la, lb) + 0.05) / (minf(la, lb) + 0.05)

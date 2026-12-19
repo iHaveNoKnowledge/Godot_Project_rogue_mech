@@ -23,9 +23,9 @@ static func weapon_type_label(wtype) -> String:
 # against one, every shield plate resists one best.
 static func damage_type_label(dtype: String) -> String:
 	match str(dtype).to_lower():
-		"heat": return "HEAT 🔥"
-		"pierce": return "PIERCE 🗡️"
-		"blunt": return "BLUNT 🔨"
+		"heat": return "HEAT "
+		"pierce": return "PIERCE "
+		"blunt": return "BLUNT "
 	return "BALANCED"
 
 
@@ -214,7 +214,7 @@ static func technology_status_block(validation: Dictionary) -> String:
 	var is_legacy: bool = bool(validation.get("is_legacy_neutral", false))
 	var tid: String = str(validation.get("tech_id", ""))
 	if is_legacy or tid == "":
-		return "\n[color=#88aacc]TECHNOLOGY & COMPATIBILITY:[/color]\n  Technology: [color=#44ff77]CONVENTIONAL (Standard)[/color]\n  Frame Compatibility: [color=#44ff77]COMPATIBLE[/color]\n  Equip Status: [color=#44ff77]AVAILABLE[/color]"
+		return "\n[color=#8d939b]TECHNOLOGY & COMPATIBILITY:[/color]\n  Technology: [color=#44ff77]CONVENTIONAL (Standard)[/color]\n  Frame Compatibility: [color=#44ff77]COMPATIBLE[/color]\n  Equip Status: [color=#44ff77]AVAILABLE[/color]"
 
 	var tech_allowed: bool = bool(validation.get("technology_allowed", false))
 	var phys_compat: bool = bool(validation.get("physically_compatible", false))
@@ -236,7 +236,7 @@ static func technology_status_block(validation: Dictionary) -> String:
 			equip_status_str = "[color=#ff5555]LOCKED[/color]"
 
 	var lines: Array[String] = [
-		"\n[color=#88aacc]TECHNOLOGY & COMPATIBILITY:[/color]",
+		"\n[color=#8d939b]TECHNOLOGY & COMPATIBILITY:[/color]",
 		"  Technology (%s): %s" % [tid, tech_status_str],
 		"  Frame Compatibility: %s" % frame_status_str,
 		"  Equip Status: %s" % equip_status_str

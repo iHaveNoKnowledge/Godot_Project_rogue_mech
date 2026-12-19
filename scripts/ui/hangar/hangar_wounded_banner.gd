@@ -31,6 +31,7 @@ func build(root: Control) -> void:
 	panel.offset_right = 330
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.visible = false
+	panel.add_to_group(HangarHeaderPanel.BELOW_HEADER_GROUP)
 	root.add_child(panel)
 
 	var style = StyleBoxFlat.new()
@@ -48,12 +49,12 @@ func build(root: Control) -> void:
 	style.content_margin_right = 12
 	style.content_margin_top = 6
 	style.content_margin_bottom = 6
-	panel.add_theme_stylebox_override("panel", style)
+	panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style))
 
 	var label = Label.new()
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.8))
+	label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	label.add_theme_font_size_override("font_size", 12)
 	panel.add_child(label)
 
@@ -73,7 +74,7 @@ func refresh() -> void:
 		banner_label.text = ""
 		return
 	banner_panel.visible = true
-	banner_label.text = "⚠ WOUNDED PILOT ASSIGNED — %s" % "\n".join(lines)
+	banner_label.text = "▲ WOUNDED PILOT ASSIGNED — %s" % "\n".join(lines)
 
 
 # One short line per parked mech whose driver is a recovering fleet pilot,

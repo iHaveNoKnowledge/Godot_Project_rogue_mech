@@ -49,7 +49,7 @@ const FONT_MEDIUM = preload("res://resources/fonts/ChakraPetch-Medium.ttf")
 const FONT_REGULAR = preload("res://resources/fonts/ChakraPetch-Regular.ttf")
 
 const COLOR_BG = MonoTacticalStyle.BG
-const COLOR_PANEL_BG = Color(0.09, 0.09, 0.09, 0.97)
+const COLOR_PANEL_BG = Color(MonoTacticalStyle.SURFACE, 0.97)
 const COLOR_BORDER = MonoTacticalStyle.HAIRLINE
 const COLOR_BORDER_HIGHLIGHT = MonoTacticalStyle.HAIRLINE_STRONG
 const COLOR_TEXT_MAIN = MonoTacticalStyle.TEXT_MAIN
@@ -149,7 +149,7 @@ func _create_ui_structure() -> void:
 	header_style.content_margin_right = 16
 	header_style.content_margin_top = 8
 	header_style.content_margin_bottom = 8
-	header_panel.add_theme_stylebox_override("panel", header_style)
+	header_panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(header_style))
 	root_vbox.add_child(header_panel)
 
 	var header_hbox := HBoxContainer.new()
@@ -208,8 +208,8 @@ func _create_ui_structure() -> void:
 	var map_container := PanelContainer.new()
 	map_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	map_container.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var map_bg_style := _create_flat_stylebox(Color(0.04, 0.04, 0.05, 1.0), COLOR_BORDER, 0, 1)
-	map_container.add_theme_stylebox_override("panel", map_bg_style)
+	var map_bg_style := _create_flat_stylebox(MonoTacticalStyle.BG, COLOR_BORDER, 0, 1)
+	map_container.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(map_bg_style))
 	workspace_hbox.add_child(map_container)
 
 	_map_scroll = ScrollContainer.new()
@@ -239,7 +239,7 @@ func _create_ui_structure() -> void:
 	sidebar_style.content_margin_right = 18
 	sidebar_style.content_margin_top = 16
 	sidebar_style.content_margin_bottom = 16
-	sidebar_panel.add_theme_stylebox_override("panel", sidebar_style)
+	sidebar_panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(sidebar_style))
 	workspace_hbox.add_child(sidebar_panel)
 
 	var sidebar_scroll := ScrollContainer.new()
@@ -480,7 +480,7 @@ func _create_node_button(node_id: String, layout_info: Dictionary, player_node_i
 
 	var prefix := ""
 	if is_player_here:
-		prefix = "★ "
+		prefix = "◆ "
 	elif is_reachable:
 		prefix = "► "
 
@@ -547,7 +547,7 @@ func _hud_section_label(text: String) -> Label:
 	lbl.text = "// " + text
 	lbl.add_theme_font_override("font", FONT_SEMIBOLD)
 	lbl.add_theme_font_size_override("font_size", 11)
-	lbl.add_theme_color_override("font_color", Color(0.85, 0.85, 0.85, 1.0))
+	lbl.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	return lbl
 
 
@@ -616,7 +616,7 @@ func _on_map_canvas_draw() -> void:
 	if _selected_block_id != "":
 		for b in _map_blocks():
 			if str((b as Dictionary).get("id", "")) == _selected_block_id:
-				_draw_block_outline(b, Color(1.0, 1.0, 1.0, 0.95), 4.0)
+				_draw_block_outline(b, Color(MonoTacticalStyle.HAIRLINE_STRONG, 0.95), 4.0)
 
 	# Data core points (ADR 0006) and the arms dealer (ADR 0006) sit under the tokens.
 	_draw_data_core_markers()
@@ -793,13 +793,13 @@ func _update_info_panel() -> void:
 	_info_type.text = "TYPE: %s // SECTOR: %d" % [node_type, sector]
 
 	if is_player_here:
-		_info_presence_status.text = "STATUS: ★ CURRENT PLAYER LOCATION"
+		_info_presence_status.text = "STATUS: ◆ CURRENT PLAYER LOCATION"
 		_info_presence_status.add_theme_color_override("font_color", COLOR_CURRENT_PLAYER)
 	elif is_reachable:
 		_info_presence_status.text = "STATUS: ► REACHABLE (1 ROUTE HOP)"
 		_info_presence_status.add_theme_color_override("font_color", COLOR_REACHABLE)
 	else:
-		_info_presence_status.text = "STATUS: ✖ UNREACHABLE (NO DIRECT ROUTE)"
+		_info_presence_status.text = "STATUS: × UNREACHABLE (NO DIRECT ROUTE)"
 		_info_presence_status.add_theme_color_override("font_color", COLOR_UNREACHABLE)
 
 	# Territory & Base details
@@ -1235,9 +1235,9 @@ func _create_flat_stylebox(bg_color: Color, border_color: Color, corner_radius: 
 func _create_separator() -> HSeparator:
 	var sep := HSeparator.new()
 	var s := StyleBoxFlat.new()
-	s.bg_color = Color(0.18, 0.20, 0.22, 1.0)
+	s.bg_color = MonoTacticalStyle.SURFACE_RAISED
 	s.border_width_top = 1
-	s.border_color = Color(0.18, 0.20, 0.22, 1.0)
+	s.border_color = MonoTacticalStyle.HAIRLINE
 	sep.add_theme_stylebox_override("separator", s)
 	return sep
 

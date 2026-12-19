@@ -37,7 +37,7 @@ func _create_ui() -> void:
 	root_control.add_child(panel)
 
 	var style = StyleBoxFlat.new()
-	style.bg_color = Color(0.1, 0.2, 0.1, 0.95)
+	style.bg_color = Color(MonoTacticalStyle.SURFACE, 0.95)
 	style.corner_radius_top_left = 0
 	style.corner_radius_top_right = 0
 	style.corner_radius_bottom_left = 0
@@ -46,7 +46,7 @@ func _create_ui() -> void:
 	style.content_margin_right = 20
 	style.content_margin_top = 20
 	style.content_margin_bottom = 20
-	panel.add_theme_stylebox_override("panel", style)
+	panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style))
 
 	var vbox = VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 8)
@@ -159,7 +159,7 @@ func _refresh_parts_list() -> void:
 
 		var frame_dmg = GlobalData.weapons.part_damage.get(slot + "_frame", 0.0)
 		var status = "BROKEN" if frame_dmg >= 1.0 else "DAMAGED"
-		btn.text = "%s %s [%s] - Cost: %d credits" % [PartTierStyle.tier_tag(part_tier), part_name, status, cost]
+		btn.text = "%s [%s] - Cost: %d credits" % [part_name, status, cost]
 		PartTierStyle.style_button(btn, part_tier)
 		btn.pressed.connect(_on_repair_part_pressed.bind(slot))
 		parts_container.add_child(btn)

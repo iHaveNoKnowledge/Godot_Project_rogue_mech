@@ -345,7 +345,7 @@ func _verify_roster_panel() -> void:
 		pop = _find_popup(ctrl)
 		if pop:
 			picker_items = _popup_item_texts(pop)
-			_check(picker_items.any(func(t: String): return t.contains("⚠ Test Unit · WOUNDED (2T)")), "pilot picker shows the wounded countdown with a warning marker")
+			_check(picker_items.any(func(t: String): return t.contains("▲ Test Unit · WOUNDED (2T)")), "pilot picker shows the wounded countdown with a warning marker")
 			# The wounded item carries the same recovery explanation as the row.
 			var picker_tooltip := ""
 			var wounded_idx := -1
@@ -382,7 +382,7 @@ func _verify_roster_panel() -> void:
 		pop = _find_popup(ctrl)
 		if pop:
 			picker_items = _popup_item_texts(pop)
-			_check(picker_items.any(func(t: String): return t.contains("⛔ Test Unit · DESTROYED")), "pilot picker shows DESTROYED with a danger marker")
+			_check(picker_items.any(func(t: String): return t.contains("▲ Test Unit · DESTROYED")), "pilot picker shows DESTROYED with a danger marker")
 			var destroyed_idx := -1
 			for i in range(pop.item_count):
 				if pop.get_item_text(i).contains("Test Unit · DESTROYED"):
@@ -479,7 +479,7 @@ func _verify_roster_panel() -> void:
 	_check(not banner_text.contains("COST:"), "pending banner shows no assembly cost")
 	_check(banner_text.contains("BODY") and banner_text.contains("LEG UNIT"), "pending banner lists the required frames")
 	var pending_ok: Button = _find_button_by_text(rp.pending_register_banner, "REGISTER FRAME")
-	var pending_cancel: Button = _find_button_by_text(rp.pending_register_banner, "✕")
+	var pending_cancel: Button = _find_button_by_text(rp.pending_register_banner, "×")
 	_check(pending_ok != null, "pending banner builds the REGISTER FRAME button")
 	_check(pending_cancel != null, "pending banner builds the abandon button")
 	# The assembly starts from a blank slate: REGISTER wipes the current mech's
@@ -501,8 +501,8 @@ func _verify_roster_panel() -> void:
 	# — the banner re-evaluates and unlocks REGISTER FRAME.
 	GlobalData.weapons.equipped_frames["body"] = (GlobalData.frame_catalog["body"][0] as Dictionary).duplicate()
 	ctrl.persist_panel.commit_and_save()
-	_check(_checklist_mark(rp, "body") == "✓", "equipping BODY ticks its checklist row")
-	_check(_checklist_mark(rp, "leg") == "✗", "unequipped LEG UNIT stays unchecked")
+	_check(_checklist_mark(rp, "body") == "■", "equipping BODY ticks its checklist row")
+	_check(_checklist_mark(rp, "leg") == "×", "unequipped LEG UNIT stays unchecked")
 	_check(rp.pending_register_button != null and rp.pending_register_button.disabled, "single frame keeps REGISTER FRAME locked")
 	_equip_walking_chassis(true)
 	ctrl.persist_panel.commit_and_save()
@@ -512,7 +512,7 @@ func _verify_roster_panel() -> void:
 	gp.update_all_slots_preview()
 	await get_tree().process_frame
 	_check(rp.pending_register_button != null and not rp.pending_register_button.disabled, "equipping BODY + both legs unlocks REGISTER FRAME")
-	_check(_checklist_mark(rp, "body") == "✓" and _checklist_mark(rp, "leg") == "✓" and _checklist_mark(rp, "leg") == "✓", "banner ticks every required frame when the chassis is complete")
+	_check(_checklist_mark(rp, "body") == "■" and _checklist_mark(rp, "leg") == "■" and _checklist_mark(rp, "leg") == "■", "banner ticks every required frame when the chassis is complete")
 	# While the assembly preview is armed the equipped slot keeps its ghost
 	# overlay (it disappears only when the banner closes after registration).
 	_check(pmm.is_ghost_frame_visible("body"), "equipped BODY keeps its ghost overlay during the assembly preview")
@@ -682,7 +682,7 @@ func _verify_roster_panel() -> void:
 		_check(rp.pending_register_banner != null and is_instance_valid(rp.pending_register_banner), "REGISTER arms the banner without a walking chassis")
 		_check(rp.register_dialog == null, "incomplete chassis opens no name prompt")
 		_check(rp.pending_register_button != null and rp.pending_register_button.disabled, "REGISTER FRAME locked without a walking chassis")
-		_check(_checklist_mark(rp, "body") == "✗" and _checklist_mark(rp, "leg") == "✗" and _checklist_mark(rp, "leg") == "✗", "banner marks the missing frames")
+		_check(_checklist_mark(rp, "body") == "×" and _checklist_mark(rp, "leg") == "×" and _checklist_mark(rp, "leg") == "×", "banner marks the missing frames")
 		if rp.pending_register_button:
 			rp.pending_register_button.pressed.emit()
 			await get_tree().process_frame
@@ -694,7 +694,7 @@ func _verify_roster_panel() -> void:
 		_equip_walking_chassis()
 		rp.refresh_pending_register()
 		_check(rp.pending_register_button != null and not rp.pending_register_button.disabled, "restored chassis unlocks REGISTER FRAME")
-		_check(_checklist_mark(rp, "body") == "✓" and _checklist_mark(rp, "leg") == "✓" and _checklist_mark(rp, "leg") == "✓", "banner ticks every frame once restored")
+		_check(_checklist_mark(rp, "body") == "■" and _checklist_mark(rp, "leg") == "■" and _checklist_mark(rp, "leg") == "■", "banner ticks every frame once restored")
 		# Confirm a blank name -> falls back to "Mech 02" and charges the cost.
 		if rp.pending_register_button:
 			rp.pending_register_button.pressed.emit()

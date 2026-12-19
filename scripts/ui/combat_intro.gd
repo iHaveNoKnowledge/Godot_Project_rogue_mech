@@ -49,14 +49,14 @@ func _build_overlay() -> void:
 	title.text = "DEPLOYING"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 46)
-	title.add_theme_color_override("font_color", Color(0.55, 0.8, 1.0, 1.0))
+	title.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	vbox.add_child(title)
 
 	var hint := Label.new()
 	hint.text = "Drop pod inbound — hold position."
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.add_theme_font_size_override("font_size", 18)
-	hint.add_theme_color_override("font_color", Color(0.6, 0.65, 0.72, 1.0))
+	hint.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 	vbox.add_child(hint)
 
 	var bar := ColorRect.new()

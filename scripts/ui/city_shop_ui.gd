@@ -35,7 +35,7 @@ func _create_ui() -> void:
 	root_control.add_child(panel)
 
 	var style = StyleBoxFlat.new()
-	style.bg_color = Color(0.25, 0.15, 0.05, 0.95)
+	style.bg_color = Color(MonoTacticalStyle.SURFACE, 0.95)
 	style.corner_radius_top_left = 0
 	style.corner_radius_top_right = 0
 	style.corner_radius_bottom_left = 0
@@ -44,7 +44,7 @@ func _create_ui() -> void:
 	style.content_margin_right = 20
 	style.content_margin_top = 20
 	style.content_margin_bottom = 20
-	panel.add_theme_stylebox_override("panel", style)
+	panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style))
 
 	var vbox = VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 8)
@@ -151,7 +151,8 @@ func _refresh() -> void:
 	var fuel_hdr = Label.new()
 	fuel_hdr.text = "CONVOY FUEL CONSUMABLES (stored in stash, use in Inventory)"
 	fuel_hdr.add_theme_font_size_override("font_size", 12)
-	fuel_hdr.add_theme_color_override("font_color", Color(0.2, 0.9, 1.0))
+	fuel_hdr.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
+	fuel_hdr.add_theme_font_override("font", MonoTacticalStyle.display_font_medium())
 	stock_container.add_child(fuel_hdr)
 
 	for fc in GlobalData.FUEL_CONSUMABLES:
@@ -162,7 +163,7 @@ func _refresh() -> void:
 		var c_fuel: float = float(fc.get("convoy_fuel", 100.0))
 		var btn = Button.new()
 		btn.custom_minimum_size = Vector2(560, 34)
-		btn.text = "⛽ %s (+%.0f Convoy Fuel) — %d credits  [owned: %d]" % [
+		btn.text = "%s (+%.0f Convoy Fuel) — %d credits  [owned: %d]" % [
 			item_name, c_fuel, price, owned
 		]
 		btn.tooltip_text = str(fc.get("desc", ""))
@@ -176,13 +177,13 @@ func _refresh() -> void:
 	var dt_label = Label.new()
 	dt_label.text = "EXTERNAL DROP TANKS (bolt-on fuel canisters)"
 	dt_label.add_theme_font_size_override("font_size", 12)
-	dt_label.add_theme_color_override("font_color", Color(0.9, 0.6, 0.1))
+	dt_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 	stock_container.add_child(dt_label)
 	var dt_desc = Label.new()
 	dt_desc.text = "Adds +40 fuel capacity per tank. Tanks are fragile — enemy fire can detonate them."
 	dt_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	dt_desc.add_theme_font_size_override("font_size", 10)
-	dt_desc.add_theme_color_override("font_color", Color(0.7, 0.7, 0.7))
+	dt_desc.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 	stock_container.add_child(dt_desc)
 	var current_tanks: int = GlobalData.fuel.drop_tanks_attached
 	var max_tanks: int = GlobalData.DROP_TANK_MAX_ATTACHED
@@ -199,7 +200,7 @@ func _refresh() -> void:
 		var maxed_label = Label.new()
 		maxed_label.text = "All %d drop tank slots filled." % max_tanks
 		maxed_label.add_theme_font_size_override("font_size", 11)
-		maxed_label.add_theme_color_override("font_color", Color(0.5, 0.5, 0.5))
+		maxed_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MUTED)
 		stock_container.add_child(maxed_label)
 	if current_tanks > 0:
 		var detach_btn = Button.new()

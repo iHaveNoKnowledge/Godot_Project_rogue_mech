@@ -41,7 +41,7 @@ func _create_ui() -> void:
 	root_control.add_child(panel)
 
 	var style = StyleBoxFlat.new()
-	style.bg_color = Color(0.15, 0.1, 0.2, 0.95)
+	style.bg_color = Color(MonoTacticalStyle.SURFACE, 0.95)
 	style.corner_radius_top_left = 0
 	style.corner_radius_top_right = 0
 	style.corner_radius_bottom_left = 0
@@ -50,7 +50,7 @@ func _create_ui() -> void:
 	style.content_margin_right = 20
 	style.content_margin_top = 20
 	style.content_margin_bottom = 20
-	panel.add_theme_stylebox_override("panel", style)
+	panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style))
 
 	var vbox = VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 10)

@@ -25,7 +25,7 @@ func _build_ui() -> void:
 
 	var bg := ColorRect.new()
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.color = Color(0.02, 0.04, 0.06, 0.96)
+	bg.color = Color(MonoTacticalStyle.BG, 0.96)
 	bg.mouse_filter = Control.MOUSE_FILTER_STOP
 	_overlay.add_child(bg)
 
@@ -38,17 +38,17 @@ func _build_ui() -> void:
 	panel.custom_minimum_size = Vector2(720, 520)
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	var p_style := StyleBoxFlat.new()
-	p_style.bg_color = Color(0.06, 0.09, 0.12, 0.98)
+	p_style.bg_color = Color(MonoTacticalStyle.SURFACE, 0.98)
 	p_style.border_color = Color(0.2, 0.8, 0.4, 1.0)
 	p_style.border_width_left = 2
 	p_style.border_width_top = 2
 	p_style.border_width_right = 2
 	p_style.border_width_bottom = 2
-	p_style.corner_radius_top_left = 8
-	p_style.corner_radius_top_right = 8
-	p_style.corner_radius_bottom_left = 8
-	p_style.corner_radius_bottom_right = 8
-	panel.add_theme_stylebox_override("panel", p_style)
+	p_style.corner_radius_top_left = 0
+	p_style.corner_radius_top_right = 0
+	p_style.corner_radius_bottom_left = 0
+	p_style.corner_radius_bottom_right = 0
+	panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(p_style))
 	center.add_child(panel)
 
 	var margin := MarginContainer.new()
@@ -65,7 +65,7 @@ func _build_ui() -> void:
 	margin.add_child(vbox)
 
 	_title_label = Label.new()
-	_title_label.text = "🚁 EXTRACTION SUCCESSFUL!"
+	_title_label.text = "EXTRACTION SUCCESSFUL!"
 	_title_label.add_theme_font_size_override("font_size", 24)
 	_title_label.add_theme_color_override("font_color", Color(0.2, 0.9, 0.4))
 	vbox.add_child(_title_label)
@@ -73,7 +73,7 @@ func _build_ui() -> void:
 	_details_label = Label.new()
 	_details_label.text = "Operation Completed. Extraction dropship secured LZ perimeter."
 	_details_label.add_theme_font_size_override("font_size", 14)
-	_details_label.add_theme_color_override("font_color", Color(0.8, 0.85, 0.9))
+	_details_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	_details_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vbox.add_child(_details_label)
 
@@ -85,7 +85,7 @@ func _build_ui() -> void:
 	_loot_label = Label.new()
 	_loot_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_loot_label.add_theme_font_size_override("font_size", 13)
-	_loot_label.add_theme_color_override("font_color", Color(0.9, 0.9, 0.95))
+	_loot_label.add_theme_color_override("font_color", MonoTacticalStyle.TEXT_MAIN)
 	scroll.add_child(_loot_label)
 
 	_btn_extract = Button.new()
@@ -97,10 +97,10 @@ func _build_ui() -> void:
 func show_summary(contract: Dictionary, credits_gained: int, scrap_gained: int, heat_survived: int) -> void:
 	visible = true
 	var c_name := str(contract.get("name", "Sector Extraction"))
-	_title_label.text = "🚁 EXTRACTION SUCCESSFUL — %s" % c_name.to_upper()
+	_title_label.text = "EXTRACTION SUCCESSFUL — %s" % c_name.to_upper()
 
 	var summary_text := "════════════════════ MISSION REPORT ════════════════════\n\n"
-	summary_text += "• Sector Threat Peak: %d★ Wanted Stars\n" % heat_survived
+	summary_text += "• Sector Threat Peak: %d◆ Wanted Stars\n" % heat_survived
 	summary_text += "• Primary Objective: COMPLETED (Verified by HQ)\n"
 	summary_text += "• Contract Bounty: +%d Credits, +%d Scrap\n" % [credits_gained, scrap_scrap(contract)]
 	summary_text += "\n════════════════════ SECURED ASSETS ════════════════════\n"

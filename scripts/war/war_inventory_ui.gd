@@ -25,13 +25,13 @@ func _toggle() -> void:
 	panel.set_anchors_preset(Control.PRESET_CENTER)
 	panel.custom_minimum_size = Vector2(600, 400)
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.09, 0.09, 0.11, 0.96)
+	style.bg_color = Color(MonoTacticalStyle.SURFACE, 0.96)
 	style.border_width_left = 1
 	style.border_width_top = 1
 	style.border_width_right = 1
 	style.border_width_bottom = 1
-	style.border_color = Color(0.5, 0.55, 0.65, 1.0)
-	panel.add_theme_stylebox_override("panel", style)
+	style.border_color = MonoTacticalStyle.HAIRLINE_STRONG
+	panel.add_theme_stylebox_override("panel", MonoTacticalStyle.to_panel(style))
 	var lbl := Label.new()
 	lbl.text = "INVENTORY (I to close) — Parts / Modules / Backpack / Weapons"
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

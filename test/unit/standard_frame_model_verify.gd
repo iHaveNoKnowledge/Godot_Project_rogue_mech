@@ -27,9 +27,9 @@ func _ready() -> void:
 	var body := FrameVariantData.sockets_from_model(body_path, MechSocketLayout.BODY_REQUIRED)
 	_check(not body.is_empty(), "Standard body model carries every required body socket")
 	if not body.is_empty():
-		_check(_near(body["Socket_Neck"], Vector3(0.0, 0.794, -0.097)), "Standard neck socket matches the model (%s)" % str(body["Socket_Neck"]))
-		_check(_near(body["Socket_Shoulder_L"], Vector3(-1.314, 0.311, -0.02)), "Standard left shoulder socket matches the model (%s)" % str(body["Socket_Shoulder_L"]))
-		_check(_near(body["Socket_Shoulder_R"], Vector3(1.314, 0.311, -0.02)), "Standard right shoulder socket matches the model (%s)" % str(body["Socket_Shoulder_R"]))
+		_check(_near(body["Socket_Neck"], Vector3(0.0, 0.536, -0.16)), "Standard neck socket matches the model (%s)" % str(body["Socket_Neck"]))
+		_check(_near(body["Socket_Shoulder_L"], Vector3(-1.55, 0.42, 0.0)), "Standard left shoulder socket matches the model (%s)" % str(body["Socket_Shoulder_L"]))
+		_check(_near(body["Socket_Shoulder_R"], Vector3(1.55, 0.42, 0.0)), "Standard right shoulder socket matches the model (%s)" % str(body["Socket_Shoulder_R"]))
 
 	var leg_path: String = FrameVariantData.LEG_UNIT_MODEL_BY_FRAME_TYPE.get("Standard Frame", "")
 	_check(leg_path == "res://assets/models/frames/standard_frame_leg_unit.glb", "Standard leg unit model path (%s)" % leg_path)

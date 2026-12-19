@@ -100,11 +100,8 @@ func _ready() -> void:
 	_check(ShoulderSpan.of(mecha) == 0.0, "a. bare Standard has no armour push (%.3f)" % ShoulderSpan.of(mecha))
 	_check(absf(FrameVariantResolver.shoulder_fallback_for(mecha, "right").x - STANDARD_SPAN) < 0.001,
 		"a. the shoulder muzzle fallback stands at the default (%.4f)" % FrameVariantResolver.shoulder_fallback_for(mecha, "right").x)
-	var axles := mecha.get_node_or_null("Body/FrameMesh/ShoulderAxles") as Node3D
-	_check(axles != null, "a. the axles bridge the body to the arms at the default span")
-	if axles != null:
-		var end := ShoulderSpan.reach(axles.get_parent(), 1.0, 0.3, 0.5)
-		_check(absf(end - STANDARD_SPAN) < 0.01, "a. the axle reaches the joint (%.3f)" % end)
+	# The Standard body model's own shoulder bridge reaches its default span: no slid-out axle without a push.
+	_check(mecha.get_node_or_null("Body/FrameMesh/ShoulderAxles") == null, "a. bare Standard draws no slid-out axle (its bridge reaches the default span)")
 
 	# c. A narrow armour: push 0, the default as is.
 	pmm.refresh_from_loadout(_loadout("01", "wanzer_body_001", "wanzer_body_001"))
@@ -120,6 +117,11 @@ func _ready() -> void:
 	_check(absf(p - want) < 0.001 and want > 0.0 and want < ShoulderSpan.MAX_PUSH,
 		"b. a wide armour on Standard pushes %.2f, what is missing beyond %.3f (got %.3f)" % [want, STANDARD_SPAN, p])
 	_check(_arms_at(mecha, STANDARD_SPAN + want), "b. the arms stand at default + push %.3f (arm x %.4f)" % [STANDARD_SPAN + want, _arm_x(mecha)])
+	var axles := mecha.get_node_or_null("Body/FrameMesh/ShoulderAxles") as Node3D
+	_check(axles != null, "b. the axles bridge the push past the default span")
+	if axles != null:
+		var end := ShoulderSpan.reach(axles.get_parent(), 1.0, 0.3, 0.5)
+		_check(absf(end - STANDARD_SPAN - want) < 0.01, "b. the axle reaches the pushed joint (%.3f)" % end)
 
 	# e. Breaking the armour does not move the arms; rebuilding the loadout does.
 	pmm.call("_show_inner_frame", "body")

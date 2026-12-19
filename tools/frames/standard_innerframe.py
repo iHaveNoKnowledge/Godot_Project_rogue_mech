@@ -26,7 +26,8 @@ build_game() cuts the fitted rest pose into the pivot pieces the game draws (too
 contract), each in its own joint space with the bone's ~1 degree tilt taken out, and decimates them to the frame
 shapes spec 4.5 budgets. The pieces keep the reference's look: white limbs with dark and brass parts (StdFrame_*
 materials), not the gunmetal of the recipe-built frames. No head; the hand is the game's manipulator hand; the leg
-unit stays the shared pelvis (standard_leg_unit.glb, ADR 0008). The catalog does not point at these files yet.
+unit stays the shared pelvis (standard_leg_unit.glb, ADR 0008). build_game() then runs tools/frames/standard_fixups.py
+on the files (the rear-opening cockpit and the slim upper arm). The catalog's Standard frames (frame_*_01) draw them.
 """
 import os
 import sys
@@ -649,4 +650,10 @@ def build_game(out_dir: str) -> dict:
         lib._write_glb(path, doc, rest)
         bfm["assert_glb"](section, path, built["recipe"])
         paths[section] = (path, sum(lib.tri_count(o) for o in objs))
+    # The rear-opening cockpit and the slim upper arm (tools/frames/standard_fixups.py), on the files just written.
+    if FRAMES_DIR not in sys.path:
+        sys.path.insert(0, FRAMES_DIR)
+    sys.modules.pop("standard_fixups", None)
+    import standard_fixups
+    paths["fixups"] = standard_fixups.apply_all(out)
     return paths

@@ -1,8 +1,8 @@
 extends Node
 ## STANDARD ADR8 MODELS VERIFY — the Standard frame GLBs built from the owner's hand-made inner frame
 ## (tools/frames/standard_innerframe.py) meet the frame contract on the ADR 0008 layout, and a Standard mech drawn
-## with them stands and runs on the floor. The catalog does not point at them yet: the mech here gets them through
-## the frames' own model_path.
+## with them stands and runs on the floor. The catalog's Standard frames (frame_*_01) draw them; the mech here also
+## sets them through the frames' own model_path.
 ##  1. Files: each GLB loads with exactly its node names (no Blender ".001" suffix) and within the frame shapes
 ##     spec 4.5 budgets (body 4000, arm one side 2000, leg one side 2500 triangles). No head node.
 ##  2. Joints: the forearm ends at the wrist face (FRAME_MODEL_WRIST_Y), the foot's sole is 0.4625 m below the ankle,
@@ -20,8 +20,9 @@ const ARM_R := DIR + "standard_arm_right.glb"
 const LEGS := DIR + "standard_legs.glb"
 const RIG := DIR + "standard_rig_adr8.glb"
 const NODES := {
-	BODY: ["CenterHUD", "CockpitTub", "SlidingCarriage", "Socket_Neck", "Socket_Shoulder_L", "Socket_Shoulder_R",
-		"Socket_Waist", "WaistCore", "hatch_door", "seat_frame", "tub_shell"],
+	# CockpitSeat and shoulder_bridge: the rear-opening cockpit (tools/frames/standard_fixups.py).
+	BODY: ["CenterHUD", "CockpitSeat", "CockpitTub", "SlidingCarriage", "Socket_Neck", "Socket_Shoulder_L", "Socket_Shoulder_R",
+		"Socket_Waist", "WaistCore", "hatch_door", "seat_frame", "shoulder_bridge", "tub_shell"],
 	ARM_L: ["arm_forearm_L", "arm_upper_L"],
 	ARM_R: ["arm_forearm_R", "arm_upper_R"],
 	LEGS: ["leg_foot_L", "leg_foot_R", "leg_shin_L", "leg_shin_R", "leg_thigh_L", "leg_thigh_R"],

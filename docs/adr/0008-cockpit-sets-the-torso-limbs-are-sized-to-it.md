@@ -37,7 +37,9 @@ The shared joint layout, in mecha-local metres:
 - Every mech is 0.75 m taller at the hips. `TRUE_HEIGHT`, the scene capsule, the combat and hangar cameras
   and the hangar stance moved with it. `rest_lift` is 0 for every frame again.
 - Run cadence: `natural_speed` grew with the legs (Standard 10.625), so the feet do not slide.
-- Until the Standard frame has its own model (frame shapes spec, step 5) it shows the procedural frame.
+- The Standard frame draws its own model (2026-12-19): the owner's hand-made inner frame on this layout
+  (`standard_*.glb`, `tools/frames/standard_innerframe.py` then `tools/frames/standard_fixups.py`), with a
+  rear-opening cockpit like Heavy and Medium. It no longer shows the procedural frame.
 - The skinned drawing paths in `AttackRigDisplay` have no user in the game now. They are kept, with their
   tests registering a model themselves, until the Standard frame model lands.
 - Gameplay numbers (move speed, weapon and melee range) did not change.
@@ -73,8 +75,9 @@ The shoulder x 1.55 above is now the shared MINIMUM, for frames that have no def
 - An authored `ArmorPart.shoulder_push` is the push itself and goes on top of the frame's default (owner): on
   Standard an authored p stands the shoulders at 2.014 + p, capped at 0.3 m as before. Without an authored value the
   push is the measured room needed past the default.
-- The slid-out shoulder axles bridge the body to the arms whenever the joints stand past the body's socket, so a
-  bare Standard draws them out to its default span.
+- A body's own shoulder mount reaches its default span (the Standard body's hinged shoulder bridges end at
+  1.766 m, inside the arm's shoulder ball). The slid-out shoulder axles bridge only the push past it, so a bare
+  Standard draws none. The body armour wraps the cockpit, not the bridges.
 - Pinned by `standard_span_default_verify` and `shoulder_span_verify`.
 
 ## The pelvis (2026-12-16)

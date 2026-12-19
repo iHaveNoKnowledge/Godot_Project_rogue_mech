@@ -38,7 +38,9 @@ const BAND_HIGH := 0.5
 const AXLE_NODE := "ShoulderAxles"
 ## Where each body model's own shoulder mount ends (|x|, metres), by the body's catalog frame type (the Medium
 ## body, frame_body_03, is a "Medium Frame"; High-Mobility is only its legs); the procedural body's cup is the default.
-const MOUNT_END := {"Heavy Frame": 1.21, "Medium Frame": 1.126}
+## The Standard body's hinged shoulder bridge reaches out to its default span: its joint ball sits in the arm's
+## shoulder ball there.
+const MOUNT_END := {"Standard Frame": 1.766, "Heavy Frame": 1.21, "Medium Frame": 1.126}
 const MOUNT_END_DEFAULT := 1.39
 
 
@@ -125,8 +127,8 @@ static func pushed(body_sockets: Dictionary, offset: float) -> Dictionary:
 
 
 ## Draws the slid-out part of the shoulder axles in the body's FrameMesh: a rod out to the joint and a collar
-## against the arm. `offset` is how far the joints stand past the `shoulder` socket (offset_of). Nothing is drawn
-## at offset 0.
+## against the arm. `shoulder` is the joint at the frame's default span, where the body's own mount meets the arm;
+## `offset` is how far past it the joints stand (the push). Nothing is drawn at offset 0.
 static func draw_axles(frame: Node3D, frame_type: String, shoulder: Vector3, offset: float, rod_mat: Material, collar_mat: Material) -> void:
 	if frame == null:
 		return

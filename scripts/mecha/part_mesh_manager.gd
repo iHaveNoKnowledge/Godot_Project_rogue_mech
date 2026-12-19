@@ -119,6 +119,15 @@ func is_section_hidden(section: String) -> bool:
 	return bool(slot_hidden.get(section, false))
 
 
+## True when the frame's legs are drawn by a leg unit model that exists on disk. Only then do its leg
+## pivots skip the procedural frame; without the model the procedural legs are the fallback.
+func _leg_unit_model_drawn(frame_data: Variant) -> bool:
+	if frame_type_of(frame_data) != "Standard Frame":
+		return false
+	var path := FrameVariantData.leg_unit_model_for([frame_type_of(frame_data)])
+	return path != "" and ResourceLoader.exists(path)
+
+
 static func frame_type_of(frame_data: Variant) -> String:
 	if frame_data is Dictionary:
 		return String((frame_data as Dictionary).get("type", ""))
@@ -481,7 +490,7 @@ func initialize_slot(slot_name: String, part: ArmorPart, apply_player_damage: bo
 		frame_ok = _attach_frame_model(frame_mesh, frame_mesh_lower, arm_model, slot_name, frame_mesh_foot)
 	if not frame_ok and use_blender_models and part and (part.inner_frame_scene != null or part.inner_frame_scene_lower != null):
 		frame_ok = _attach_custom_mesh_scene(frame_mesh, frame_mesh_lower, part.inner_frame_scene, part.inner_frame_scene_lower, frame_mesh_foot)
-	if not frame_ok and slot_name.begins_with("leg_") and frame_type_of(frame_data) == "Standard Frame":
+	if not frame_ok and slot_name.begins_with("leg_") and _leg_unit_model_drawn(frame_data):
 		# The Standard legs are the leg unit model (LegUnit, with the pelvis): its pivots draw nothing,
 		# so no procedural leg frame is built under them (ADR 0008).
 		_clear_children(frame_mesh)

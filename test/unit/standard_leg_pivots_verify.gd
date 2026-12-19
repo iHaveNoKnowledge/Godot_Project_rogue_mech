@@ -46,5 +46,26 @@ func _ready() -> void:
 		_check(frame_meshes == 0, "%s draws no procedural frame (%d meshes)" % [leg, frame_meshes])
 	var unit_meshes := _visible_meshes(m.get_node("LegUnit"))
 	_check(unit_meshes.size() > 0, "LegUnit draws the leg unit model (%d meshes)" % unit_meshes.size())
+	# Without a leg unit model for the frame type, the legs fall back to the procedural leg frame.
+	var m2: CharacterBody3D = (load("res://scenes/mecha/mecha_base.tscn") as PackedScene).instantiate()
+	add_child(m2)
+	await get_tree().process_frame
+	var loadout2 := {}
+	for slot in GlobalData.MECHA_SLOTS:
+		var fid2 := "frame_%s_01" % (slot if slot != "leg" else "leg_left")
+		var entry2 = null
+		for e in GlobalData.frame_catalog.get(slot, []):
+			if e is Dictionary and String((e as Dictionary).get("id", "")) == fid2:
+				entry2 = (e as Dictionary).duplicate()
+		if slot == "leg_left" or slot == "leg_right" or slot == "leg":
+			if entry2 != null:
+				(entry2 as Dictionary)["type"] = "Medium Frame"
+		loadout2[slot] = {"frame": entry2, "armor": null}
+	m2.get_node("PartMeshManager").call("refresh_from_loadout", loadout2)
+	await get_tree().process_frame
+	var procedural := 0
+	for leg in ["LegLeft", "LegRight"]:
+		procedural += _visible_meshes(m2.get_node(leg)).size()
+	_check(procedural > 0, "a frame type with no leg unit model draws procedural legs (%d meshes)" % procedural)
 	print("STANDARD_LEG_PIVOTS_VERIFY: checks=%d fails=%d" % [_checks, _fails])
 	get_tree().quit(1 if _fails > 0 else 0)

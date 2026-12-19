@@ -1,6 +1,14 @@
 #!/bin/sh
 set -e
 
+# Lint: Godot 3 GDScript (yield(), string-based connect()) is not allowed in scripts/. See docs/gdscript_review_checklist.md.
+if grep -rnE --include=*.gd '(^|[^A-Za-z0-9_])yield\(|\.connect\("' scripts >/dev/null 2>&1; then
+	echo "LINT FAIL: Godot 3 syntax in scripts/ (yield() or string connect()); see docs/gdscript_review_checklist.md"
+	grep -rnE --include=*.gd '(^|[^A-Za-z0-9_])yield\(|\.connect\("' scripts
+	exit 1
+fi
+echo "LINT OK: no Godot 3 syntax in scripts/"
+
 # Several suites save the player's run (user://savegame.json). Keep the player's file as it was:
 # copy it before the run, and put it back when the run ends (C5-20). If there was no file, remove
 # the one the suites created.

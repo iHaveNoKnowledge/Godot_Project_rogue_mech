@@ -312,11 +312,100 @@ def slim_upper_arm(path: str) -> str:
     return "%s: upper arm member slimmed x%.3f (%d vertices)" % (path, ARM_SLIM, moved)
 
 
+# How far the toes reach in front of the ankle, metres: the Heavy and roller feet the pelvis grounding was tuned on
+# (0.716 and 0.717 m). The hand-made toe claws reached 0.94 m, and the trailing foot's claw tip, its ground contact
+# in a pulse dash, swung so far that the grounding left both feet 0.035 m in the air for two frames.
+FOOT_TOE_REACH_M = 0.717
+
+
+def fit_feet(path: str) -> str:
+    """Shortens the toe claws (each foot's vertices in front of the ankle, -z) to FOOT_TOE_REACH_M."""
+    doc, binary = _read(path)
+    if _done(doc, "standard_fixups_fit_feet"):
+        return "%s: feet already fitted" % path
+    out = []
+    for node in doc["nodes"]:
+        if not str(node.get("name", "")).startswith("leg_foot_") or "mesh" not in node:
+            continue
+        for prim in doc["meshes"][node["mesh"]]["primitives"]:
+            acc = doc["accessors"][prim["attributes"]["POSITION"]]
+            view = doc["bufferViews"][acc["bufferView"]]
+            stride = view.get("byteStride", 12)
+            base = view.get("byteOffset", 0) + acc.get("byteOffset", 0)
+            pos = _accessor(doc, binary, prim["attributes"]["POSITION"])
+            reach = -min(p[2] for p in pos) * LIMB_WORLD_SCALE
+            k = min(1.0, FOOT_TOE_REACH_M / reach)
+            for i, (x, y, z) in enumerate(pos):
+                if z < 0.0:
+                    pos[i] = (x, y, z * k)
+                    struct.pack_into("<3f", binary, base + i * stride, *pos[i])
+            acc["min"] = [min(p[k2] for p in pos) for k2 in range(3)]
+            acc["max"] = [max(p[k2] for p in pos) for k2 in range(3)]
+            out.append("%s toes %.3f -> %.3f m" % (node["name"], reach, reach * k))
+    _write(path, doc, binary)
+    return "%s: %s" % (path, ", ".join(out))
+
+
+LIMB_WORLD_SCALE = 2.1  # metres per limb container unit (MechaScaleSystem.LIMB_WORLD_SCALE)
+WORLD_SCALE = 1.68  # metres per body container unit (MechaScaleSystem.WORLD_SCALE)
+# The Standard default shoulder span (ShoulderSpan.DEFAULT_SPAN) and the shoulder joint height on the body, metres.
+STANDARD_SPAN_M = 2.014
+SHOULDER_Y_M = 0.42
+SHOULDER_BAND_M = 0.10  # frame_shapes_verify SHOULDER_BAND
+BRIDGE_ROOT_X = 0.38  # where the bridges leave the cockpit wall, container units
+BRIDGE_GAP_M = 0.005
+
+
+def fit_bridge(body_path: str, arm_path: str) -> str:
+    """The hinged shoulder bridges reached 0.137 m into the arm's shoulder ball at the default span (their end at
+    1.766 m, the ball's inner surface at 1.629 m). Each bridge shortens in x, from its root at the cockpit wall
+    (BRIDGE_ROOT_X) out, so its end at the shoulder height stops BRIDGE_GAP_M short of the ball's inner surface."""
+    doc, binary = _read(body_path)
+    if _done(doc, "standard_fixups_fit_bridge"):
+        return "%s: bridges already fitted" % body_path
+    adoc, abin = _read(arm_path)
+    inner = None
+    for node in adoc["nodes"]:
+        if str(node.get("name", "")).startswith("arm_upper_") and "mesh" in node:
+            for prim in adoc["meshes"][node["mesh"]]["primitives"]:
+                pts = _accessor(adoc, abin, prim["attributes"]["POSITION"])
+                left = node["name"].endswith("_L")
+                reach = min(-p[0] if left else p[0] for p in pts)  # inboard: +x for the left arm, -x for the right
+                inner = STANDARD_SPAN_M + reach * LIMB_WORLD_SCALE if inner is None else min(inner, STANDARD_SPAN_M + reach * LIMB_WORLD_SCALE)
+    end_cu = (inner - BRIDGE_GAP_M) / WORLD_SCALE
+    names = {n.get("name"): n for n in doc["nodes"]}
+    mesh = doc["meshes"][names[SHOULDER_BRIDGE]["mesh"]]
+    band_lo, band_hi = (SHOULDER_Y_M - SHOULDER_BAND_M) / WORLD_SCALE, (SHOULDER_Y_M + SHOULDER_BAND_M) / WORLD_SCALE
+    allpos = []
+    for prim in mesh["primitives"]:
+        allpos += _accessor(doc, binary, prim["attributes"]["POSITION"])
+    band_max = max(abs(p[0]) for p in allpos if band_lo <= p[1] <= band_hi)
+    k = (end_cu - BRIDGE_ROOT_X) / (band_max - BRIDGE_ROOT_X)
+    for prim in mesh["primitives"]:
+        acc = doc["accessors"][prim["attributes"]["POSITION"]]
+        view = doc["bufferViews"][acc["bufferView"]]
+        stride = view.get("byteStride", 12)
+        base = view.get("byteOffset", 0) + acc.get("byteOffset", 0)
+        pos = _accessor(doc, binary, prim["attributes"]["POSITION"])
+        for i, (x, y, z) in enumerate(pos):
+            if abs(x) > BRIDGE_ROOT_X:
+                x = (BRIDGE_ROOT_X + (abs(x) - BRIDGE_ROOT_X) * k) * (1.0 if x > 0.0 else -1.0)
+                pos[i] = (x, y, z)
+                struct.pack_into("<3f", binary, base + i * stride, x, y, z)
+        acc["min"] = [min(p[c] for p in pos) for c in range(3)]
+        acc["max"] = [max(p[c] for p in pos) for c in range(3)]
+    _write(body_path, doc, binary)
+    return "%s: ball inner surface %.3f m; bridge end at the shoulders %.3f -> %.3f m (x%.3f from the root)" % (
+        body_path, inner, band_max * WORLD_SCALE, end_cu * WORLD_SCALE, k)
+
+
 def apply_all(out_dir: str) -> list:
     import os
     out = [cockpit(os.path.join(out_dir, "standard_body_frame.glb"))]
     for side in ("left", "right"):
         out.append(slim_upper_arm(os.path.join(out_dir, "standard_arm_%s.glb" % side)))
+    out.append(fit_bridge(os.path.join(out_dir, "standard_body_frame.glb"), os.path.join(out_dir, "standard_arm_right.glb")))
+    out.append(fit_feet(os.path.join(out_dir, "standard_legs.glb")))
     return out
 
 

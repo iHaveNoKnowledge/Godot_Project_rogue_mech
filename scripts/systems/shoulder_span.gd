@@ -38,9 +38,9 @@ const BAND_HIGH := 0.5
 const AXLE_NODE := "ShoulderAxles"
 ## Where each body model's own shoulder mount ends (|x|, metres), by the body's catalog frame type (the Medium
 ## body, frame_body_03, is a "Medium Frame"; High-Mobility is only its legs); the procedural body's cup is the default.
-## The Standard body's hinged shoulder bridge reaches out to its default span: its joint ball sits in the arm's
-## shoulder ball there.
-const MOUNT_END := {"Standard Frame": 1.766, "Heavy Frame": 1.21, "Medium Frame": 1.126}
+## The Standard body's hinged shoulder bridges reach out to its default span: they end 0.005 m short of the arm's
+## shoulder ball there (tools/frames/standard_fixups.py fit_bridge).
+const MOUNT_END := {"Standard Frame": 1.624, "Heavy Frame": 1.21, "Medium Frame": 1.126}
 const MOUNT_END_DEFAULT := 1.39
 
 

@@ -324,15 +324,7 @@ func _test_thickness(widths: Dictionary) -> void:
 ## Heavy 1.210 m on the shared 1.55 span), so a Medium arm on a bare Heavy body reaches 0.084 m into the Heavy
 ## shoulder bearing. Open item of the frame shapes integration (one shoulder mount end for every body, or a drum
 ## per body). Pinned so it cannot grow. Armour that pushes the shoulders out (ShoulderSpan) clears it.
-## The Standard body's hinged shoulder bridge ends in a joint ball at 1.766 m, which sits inside its own arm's
-## shoulder ball (radius 0.386 m at the 2.014 default span): the owner's ball and socket, 0.137 m deep by design. The
-## Heavy and Medium drums reach the same bridge 0.092 and 0.176 m deep on a bare Standard body (same open item).
-const MIXED_KNOWN := {
-	"Medium arm on the Heavy body": 0.09,
-	"Standard arm on the Standard body": 0.14,
-	"Heavy arm on the Standard body": 0.10,
-	"Medium arm on the Standard body": 0.18,
-}
+const MIXED_KNOWN := {"Medium arm on the Heavy body": 0.09}
 
 
 func _test_mixed_shoulders() -> void:

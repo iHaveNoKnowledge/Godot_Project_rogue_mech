@@ -76,7 +76,7 @@ The shoulder x 1.55 above is now the shared MINIMUM, for frames that have no def
   Standard an authored p stands the shoulders at 2.014 + p, capped at 0.3 m as before. Without an authored value the
   push is the measured room needed past the default.
 - A body's own shoulder mount reaches its default span (the Standard body's hinged shoulder bridges end at
-  1.766 m, inside the arm's shoulder ball). The slid-out shoulder axles bridge only the push past it, so a bare
+  1.624 m, 0.005 m short of the arm's shoulder ball). The slid-out shoulder axles bridge only the push past it, so a bare
   Standard draws none. The body armour wraps the cockpit, not the bridges.
 - Pinned by `standard_span_default_verify` and `shoulder_span_verify`.
 

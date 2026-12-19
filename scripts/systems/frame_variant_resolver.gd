@@ -172,7 +172,7 @@ const HAND_FB_Z := -1.1
 
 static func hand_fallback_for(mecha: Node, side: String) -> Vector3:
 	var rest: Dictionary = get_variant_for(mecha).get("rest", {})
-	var armx := absf((rest.get("ArmLeft", Vector3.ZERO) as Vector3).x) + ShoulderSpan.of(mecha)
+	var armx := absf((rest.get("ArmLeft", Vector3.ZERO) as Vector3).x) + ShoulderSpan.offset_of(mecha)
 	var legy := absf((rest.get("LegLeft", Vector3.ZERO) as Vector3).y)
 	var s := -1.0 if side == "left" else 1.0
 	return Vector3(s * HAND_FB_XRATIO * armx, HAND_FB_YRATIO * legy, HAND_FB_Z)
@@ -183,7 +183,7 @@ static func shoulder_fallback_for(mecha: Node, side: String) -> Vector3:
 	var rest: Dictionary = v.get("rest", {})
 	var mounts: Dictionary = v.get("mounts", {})
 	var key := "ArmLeft" if side == "left" else "ArmRight"
-	var push := Vector3(-1.0 if side == "left" else 1.0, 0.0, 0.0) * ShoulderSpan.of(mecha)
+	var push := Vector3(-1.0 if side == "left" else 1.0, 0.0, 0.0) * ShoulderSpan.offset_of(mecha)
 	return (rest.get(key, Vector3.ZERO) as Vector3) + (mounts.get("shoulder", Vector3.ZERO) as Vector3) + push
 
 

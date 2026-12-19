@@ -1371,12 +1371,17 @@ func _apply_composed_rest() -> void:
 		[String(slot_frame_types.get("leg_left", "")), String(slot_frame_types.get("leg_right", ""))],
 		String(slot_frame_types.get("arm_left", "")),
 		String(slot_frame_types.get("arm_right", "")))
+	# The shoulders stand at the body frame's default span, pushed out past it only for armour that needs the room.
 	var shoulder: Vector3 = sockets["body"][MechSocketLayout.SHOULDER_L]
-	var push := _worn_shoulder_push(shoulder)
+	var body_type := String(slot_frame_types.get("body", ""))
+	var span := ShoulderSpan.default_span(body_type, shoulder)
+	var push := _worn_shoulder_push(shoulder, span)
+	var offset := span - absf(shoulder.x) + push
 	mecha.set_meta(ShoulderSpan.PUSH_KEY, push)
-	sockets["body"] = ShoulderSpan.pushed(sockets["body"], push)
+	mecha.set_meta(ShoulderSpan.OFFSET_KEY, offset)
+	sockets["body"] = ShoulderSpan.pushed(sockets["body"], offset)
 	if slot_meshes.has("body"):
-		ShoulderSpan.draw_axles(slot_meshes["body"]["frame"], String(slot_frame_types.get("body", "")), shoulder, push,
+		ShoulderSpan.draw_axles(slot_meshes["body"]["frame"], body_type, shoulder, offset,
 			_get_chrome_material(), _get_shared_dark_trim_mat())
 	var rest := MechSocketLayout.compose_rest(sockets["body"], sockets["legs"], sockets["limb"])
 	if rest.is_empty():
@@ -1407,8 +1412,8 @@ func fit_shoulders_to_preview(slot: String, part: ArmorPart) -> void:
 	_apply_composed_rest()
 
 
-## How far the armour now worn pushes the shoulders out (ShoulderSpan).
-func _worn_shoulder_push(shoulder: Vector3) -> float:
+## How far the armour now worn pushes the shoulders out past the frame's default `span` (ShoulderSpan).
+func _worn_shoulder_push(shoulder: Vector3, span := 0.0) -> float:
 	var armor := {}
 	var authored: Array = []
 	for slot in ["body", "arm_left", "arm_right"]:
@@ -1416,7 +1421,7 @@ func _worn_shoulder_push(shoulder: Vector3) -> float:
 		if _worn_armor.has(slot) and slot_meshes.has(slot):
 			armor[slot] = slot_meshes[slot]["armor"]
 			authored.append((_worn_armor[slot] as ArmorPart).shoulder_push)
-	return ShoulderSpan.push_for(armor["body"], [armor["arm_left"], armor["arm_right"]], shoulder, authored)
+	return ShoulderSpan.push_for(armor["body"], [armor["arm_left"], armor["arm_right"]], shoulder, authored, span)
 
 
 ## The LegUnit node (the pelvis and its sockets). Enemy and ally scenes without one get it here.

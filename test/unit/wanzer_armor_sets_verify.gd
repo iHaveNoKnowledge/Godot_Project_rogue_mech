@@ -20,7 +20,10 @@ const EXPECTED := {
 	"LegRight/ShinRight/ArmorMesh": ["ShinShell"],
 	"LegRight/ShinRight/FootRight/ArmorMesh": ["FootShell"],
 }
+## The ADR 0008 minimum: the sets fit it with daylight beside the upper arm.
 const SHOULDER_SPAN := 1.55
+## Standard's own default span (ADR 0008, per-frame default span): the sets push nothing past it.
+const STANDARD_SPAN := 2.014
 const HIP_SPAN := 0.95
 const FIXED_SHELL := ["BodySideL", "BodySideR", "BodyTop", "BodyWaist", "HatchFront"]
 
@@ -91,7 +94,8 @@ func _check_on_mech(suffix: String) -> void:
 		names.sort()
 		_check(names == EXPECTED[path], "set '%s' %s draws %s" % [suffix, path, names])
 	# Silhouette: the joints stand wide and daylight stays between torso, arms and legs.
-	_check(is_equal_approx(absf(mecha.get_node("Body/Socket_Shoulder_L").position.x), SHOULDER_SPAN), "set '%s' shoulders at 1.55" % suffix)
+	_check(is_equal_approx(absf(mecha.get_node("Body/Socket_Shoulder_L").position.x), STANDARD_SPAN) and ShoulderSpan.of(mecha) == 0.0,
+		"set '%s' shoulders at Standard's default 2.014, no push" % suffix)
 	_check(is_equal_approx(absf(mecha.get_node("LegRight").position.x), HIP_SPAN), "set '%s' hips at 0.95" % suffix)
 	_check(pmm.skinned_sections().is_empty(), "set '%s' draws on the pivot frames" % suffix)
 	for leg in ["LegLeft/ArmorMesh", "LegLeft/ShinLeft/ArmorMesh"]:

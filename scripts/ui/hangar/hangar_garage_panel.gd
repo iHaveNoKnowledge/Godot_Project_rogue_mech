@@ -472,13 +472,13 @@ func apply_tactical_idle_pose(mecha_node: Node3D) -> void:
 		shin_right.position = pose["shin_pos"]
 		shin_right.rotation = Vector3(-deg_to_rad(18.0), 0.0, -deg_to_rad(8.0))
 	if arm_left:
-		arm_left.position = pose["arm_left_pos"] - Vector3(ShoulderSpan.of(mecha_node), 0, 0)
+		arm_left.position = pose["arm_left_pos"] - Vector3(ShoulderSpan.offset_of(mecha_node), 0, 0)
 		arm_left.rotation = Vector3(deg_to_rad(12.0), deg_to_rad(6.0), -deg_to_rad(28.0))
 	if forearm_left:
 		forearm_left.position = pose["forearm_pos"]
 		forearm_left.rotation = Vector3(deg_to_rad(28.0), 0.0, deg_to_rad(14.0))
 	if arm_right:
-		arm_right.position = pose["arm_right_pos"] + Vector3(ShoulderSpan.of(mecha_node), 0, 0)
+		arm_right.position = pose["arm_right_pos"] + Vector3(ShoulderSpan.offset_of(mecha_node), 0, 0)
 		arm_right.rotation = Vector3(deg_to_rad(14.0), -deg_to_rad(6.0), deg_to_rad(28.0))
 	if forearm_right:
 		forearm_right.position = pose["forearm_pos"]

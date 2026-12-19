@@ -1,0 +1,15 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+[ext_resource type="Script" path="res://resources/mech/armor_part.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/mecha/parts/body/wanzer_body_002.glb" id="2"]
+[resource]
+script = ExtResource("1")
+part_name = "WA-52 Sentry Body"
+slot_id = "body"
+mesh_scene = ExtResource("2")
+use_authored_mesh = true
+max_hp = 55.0
+max_frame_hp = 55.0
+weight = 10.0
+armor_class = 40.0
+break_threshold = 0.3
+part_color = Color(0.62, 0.62, 0.62, 1)

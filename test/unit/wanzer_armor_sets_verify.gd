@@ -1,5 +1,5 @@
 extends Node3D
-## WA-45 Bulwark (wanzer_*_001) and WA-38 Drover (wanzer_*): the sets load, stay light, are in the
+## WA-45 Bulwark (wanzer_*_001), WA-38 Drover (wanzer_*) and WA-52 Sentry (wanzer_*_002): the sets load, stay light, are in the
 ## catalog, really draw on the mech (not the procedural stand-in), split at the joints, and keep
 ## the torso shell fixed while the rear hatch slides.
 
@@ -38,7 +38,7 @@ func _check(ok: bool, msg: String) -> void:
 
 
 func _ready() -> void:
-	for suffix in ["_001", ""]:
+	for suffix in ["_001", "", "_002"]:
 		_check_files(suffix)
 		await _check_on_mech(suffix)
 	print("wanzer_armor_sets_verify: %d checks, %d failures" % [_checks, _fails])

@@ -1,10 +1,11 @@
-"""Builds the WA-45 Bulwark and WA-38 Drover armour GLBs.
+"""Builds the WA-45 Bulwark, WA-38 Drover and WA-52 Sentry armour GLBs.
 
     pip install bpy==5.3.1
-    python tools/armor/build_armor.py [bulwark|drover] [body|head|arm_left|arm_right|leg_left] [--nobake] [--out DIR]
+    python tools/armor/build_armor.py [bulwark|drover|sentry] [body|head|arm_left|arm_right|leg_left] [--nobake] [--out DIR]
 
 Geometry comes from recipes.py. Colour, wear, occlusion and edge normals are baked to one
-atlas per GLB. Output replaces the model files behind wanzer_*_001 (Bulwark) and wanzer_* (Drover).
+atlas per GLB. Output replaces the model files behind wanzer_*_001 (Bulwark), wanzer_* (Drover) and wanzer_*_002 (Sentry,
+tools/armor/sentry.py).
 """
 import os
 import sys
@@ -14,16 +15,24 @@ import bpy
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import recipes  # noqa: E402
+import sentry  # noqa: E402
 from armor_kit import MATS  # noqa: E402
 
 PARTS_DIR = os.path.join(HERE, "..", "..", "scenes", "mecha", "parts")
 # recipes.py draws the limbs at 0.8 of their size; files are written in true metres (ADR 0008).
 LIMB_DRAWN_AT = 0.8
-SUFFIX = {"bulwark": "_001", "drover": ""}
+SUFFIX = {"bulwark": "_001", "drover": "", "sentry": "_002"}
+VARIANTS = tuple(SUFFIX)
+## Grey-only sets: no camo, no tinted dirt or glass. The dye system gives the colour.
+GREY = {"sentry"}
 PALETTE = {  # linear-ish sRGB triples: main camo x3, secondary paint, ochre
     "bulwark": [(0.235, 0.265, 0.165), (0.40, 0.425, 0.345), (0.62, 0.60, 0.50), (0.17, 0.19, 0.135), (0.50, 0.35, 0.13)],
     "drover": [(0.43, 0.385, 0.285), (0.60, 0.555, 0.44), (0.29, 0.285, 0.235), (0.235, 0.24, 0.225), (0.44, 0.31, 0.13)],
+    # paint, -, -, paint2 (mid grey), ochre (used as the white accent)
+    "sentry": [(0.62, 0.62, 0.62), (0.62, 0.62, 0.62), (0.62, 0.62, 0.62), (0.34, 0.34, 0.34), (0.80, 0.80, 0.80)],
 }
+FIXED_GREY = {"steel": ((0.20, 0.20, 0.20), 0.48), "dark": ((0.055, 0.055, 0.055), 0.75),
+              "lens": ((0.12, 0.12, 0.12), 0.12), "stencil": ((0.10, 0.10, 0.10), 0.75)}
 FIXED = {"steel": ((0.20, 0.20, 0.195), 0.48), "dark": ((0.055, 0.057, 0.06), 0.75),
          "lens": ((0.10, 0.17, 0.16), 0.15), "stencil": ((0.78, 0.77, 0.70), 0.75)}
 
@@ -35,6 +44,8 @@ def lin(c):
 def make_mats(v):
     """One node material per paint type; `mode` nodes let the bake switch between colour and ORM."""
     pal = PALETTE[v]
+    grey = v in GREY
+    fixed = FIXED_GREY if grey else FIXED
     out = []
     for name in MATS:
         m = bpy.data.materials.new(name)
@@ -47,7 +58,7 @@ def make_mats(v):
         paint = name in ("paint", "paint2", "ochre")
 
         # --- colour ---
-        if name == "paint":  # hard-edged blocky camo: Chebychev cells, three tones
+        if name == "paint" and not grey:  # hard-edged blocky camo: Chebychev cells, three tones
             mp = new("ShaderNodeMapping")
             mp.inputs["Rotation"].default_value = (0.5, 0.35, 0.6)
             L.new(geo.outputs["Position"], mp.inputs["Vector"])
@@ -67,7 +78,7 @@ def make_mats(v):
             col = rp.outputs[0]
         else:
             rgb = new("ShaderNodeRGB")
-            rgb.outputs[0].default_value = lin({"paint2": pal[3], "ochre": pal[4]}.get(name) or FIXED[name][0])
+            rgb.outputs[0].default_value = lin({"paint": pal[0], "paint2": pal[3], "ochre": pal[4]}.get(name) or fixed[name][0])
             col = rgb.outputs[0]
 
         # Dirt: large soft noise plus darkening in crevices.
@@ -77,8 +88,8 @@ def make_mats(v):
         L.new(geo.outputs["Position"], nz.inputs["Vector"])
         ao = new("ShaderNodeAmbientOcclusion", samples=8)
         ao.inputs["Distance"].default_value = 0.22
-        col = mix(nt, col, (0.10, 0.085, 0.06, 1), ramp(nt, nz.outputs[0], 0.48, 0.78, 0.0, 0.32))
-        col = mix(nt, col, (0.022, 0.020, 0.016, 1), ramp(nt, ao.outputs["AO"], 0.15, 0.85, 0.72, 0.0))
+        col = mix(nt, col, (0.09, 0.09, 0.09, 1) if grey else (0.10, 0.085, 0.06, 1), ramp(nt, nz.outputs[0], 0.48, 0.78, 0.0, 0.32))
+        col = mix(nt, col, (0.02, 0.02, 0.02, 1) if grey else (0.022, 0.020, 0.016, 1), ramp(nt, ao.outputs["AO"], 0.15, 0.85, 0.72, 0.0))
 
         # Edge wear: where the bevel normal leaves the face normal, broken up by fine noise.
         wear = None
@@ -97,7 +108,7 @@ def make_mats(v):
             L.new(edge, mul.inputs[0])
             L.new(ramp(nt, n2.outputs[0], 0.50, 0.60, 0.0, 0.85), mul.inputs[1])
             wear = mul.outputs[0]
-            col = mix(nt, col, lin((0.50, 0.49, 0.45)), wear)
+            col = mix(nt, col, lin((0.50, 0.50, 0.50) if grey else (0.50, 0.49, 0.45)), wear)
         em_col = new("ShaderNodeEmission", name="EM_COL")
         L.new(col, em_col.inputs[0])
 
@@ -106,7 +117,7 @@ def make_mats(v):
         ao2.inputs["Distance"].default_value = 0.6
         comb = new("ShaderNodeCombineColor")
         L.new(ramp(nt, ao2.outputs["AO"], 0.0, 0.9, 0.25, 1.0), comb.inputs[0])
-        rough = 0.72 if paint else FIXED[name][1]
+        rough = 0.72 if paint else fixed[name][1]
         L.new(ramp(nt, nz.outputs[0], 0.3, 0.7, max(0.05, rough - 0.07), min(1.0, rough + 0.10)), comb.inputs[1])
         comb.inputs[2].default_value = {"steel": 0.7, "dark": 0.3}.get(name, 0.0)
         em_orm = new("ShaderNodeEmission", name="EM_ORM")
@@ -222,8 +233,12 @@ def final_mat(stem, img):
 
 
 def build(v, do_bake, out_dir):
-    jobs = [("body", lambda: recipes.body(v), 2048), ("head", lambda: recipes.head(v), 1024), ("arm_left", lambda: recipes.arm(v, -1), 1024),
-            ("arm_right", lambda: recipes.arm(v, 1), 1024), ("leg_left", lambda: recipes.leg(v), 2048)]
+    if v == "sentry":
+        jobs = [("body", sentry.body, 2048), ("head", sentry.head, 1024), ("arm_left", lambda: sentry.arm(-1), 1024),
+                ("arm_right", lambda: sentry.arm(1), 1024), ("leg_left", sentry.leg, 2048)]
+    else:
+        jobs = [("body", lambda: recipes.body(v), 2048), ("head", lambda: recipes.head(v), 1024), ("arm_left", lambda: recipes.arm(v, -1), 1024),
+                ("arm_right", lambda: recipes.arm(v, 1), 1024), ("leg_left", lambda: recipes.leg(v), 2048)]
     only = {j[0] for j in jobs} & set(sys.argv)
     for slot, make, size in jobs:
         if only and slot not in only:
@@ -248,7 +263,7 @@ def build(v, do_bake, out_dir):
                 nt.nodes.clear()
                 o_ = nt.nodes.new("ShaderNodeOutputMaterial")
                 b = nt.nodes.new("ShaderNodeBsdfPrincipled")
-                c = {"paint": PALETTE[v][0], "paint2": PALETTE[v][3], "ochre": PALETTE[v][4]}.get(name) or FIXED[name][0]
+                c = {"paint": PALETTE[v][0], "paint2": PALETTE[v][3], "ochre": PALETTE[v][4]}.get(name) or (FIXED_GREY if v in GREY else FIXED)[name][0]
                 b.inputs["Base Color"].default_value = lin(c)
                 nt.links.new(b.outputs[0], o_.inputs[0])
         if slot.startswith(("arm", "leg")):
@@ -271,6 +286,6 @@ def build(v, do_bake, out_dir):
 if __name__ == "__main__":
     a = sys.argv[1:]
     out = os.path.abspath(a[a.index("--out") + 1] if "--out" in a else PARTS_DIR)
-    for v in ("bulwark", "drover"):
-        if v in a or not {"bulwark", "drover"} & set(a):
+    for v in VARIANTS:
+        if v in a or not set(VARIANTS) & set(a):
             build(v, "--nobake" not in a, out)

@@ -115,6 +115,7 @@ fi
 "$GODOT_EXE" --headless "res://test/unit/core_breach_window_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/generator_regen_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/standard_frame_model_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/standard_leg_pivots_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/armor_detail_contrast_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/roller_dash_sfx_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/melee_sfx_verify.tscn"

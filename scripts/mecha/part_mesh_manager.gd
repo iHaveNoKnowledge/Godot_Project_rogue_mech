@@ -481,7 +481,13 @@ func initialize_slot(slot_name: String, part: ArmorPart, apply_player_damage: bo
 		frame_ok = _attach_frame_model(frame_mesh, frame_mesh_lower, arm_model, slot_name, frame_mesh_foot)
 	if not frame_ok and use_blender_models and part and (part.inner_frame_scene != null or part.inner_frame_scene_lower != null):
 		frame_ok = _attach_custom_mesh_scene(frame_mesh, frame_mesh_lower, part.inner_frame_scene, part.inner_frame_scene_lower, frame_mesh_foot)
-	if not frame_ok:
+	if not frame_ok and slot_name.begins_with("leg_") and frame_type_of(frame_data) == "Standard Frame":
+		# The Standard legs are the leg unit model (LegUnit, with the pelvis): its pivots draw nothing,
+		# so no procedural leg frame is built under them (ADR 0008).
+		_clear_children(frame_mesh)
+		if frame_mesh_lower: _clear_children(frame_mesh_lower)
+		if frame_mesh_foot: _clear_children(frame_mesh_foot)
+	elif not frame_ok:
 		# Ensure a failed Blender attach leaves no half-built nodes behind.
 		_clear_children(frame_mesh)
 		if frame_mesh_lower: _clear_children(frame_mesh_lower)

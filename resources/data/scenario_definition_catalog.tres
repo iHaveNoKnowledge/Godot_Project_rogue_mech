@@ -1,8 +1,0 @@
-[gd_resource type="Resource" script_class="ScenarioCatalogData" load_steps=3 format=3]
-
-[ext_resource type="Script" path="res://resources/data/scenario_catalog_data.gd" id="1"]
-[ext_resource type="Resource" path="res://resources/data/scenarios/block_frontier.tres" id="2_block"]
-
-[resource]
-script = ExtResource("1")
-scenarios = [ExtResource("2_block")]

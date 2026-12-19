@@ -1,6 +1,0 @@
-[gd_scene format=3 uid="uid://dgxd3xwvd8kfw"]
-
-[ext_resource type="Script" path="res://test/unit/campaign_c3_faction_relationship_verify.gd" id="1_test"]
-
-[node name="CampaignC3FactionRelationshipVerify" type="Node"]
-script = ExtResource("1_test")

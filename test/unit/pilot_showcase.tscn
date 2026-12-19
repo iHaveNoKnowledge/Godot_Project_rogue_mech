@@ -1,6 +1,0 @@
-[gd_scene format=3 uid="uid://bxppjhqf420to"]
-
-[ext_resource type="Script" path="res://test/unit/pilot_showcase.gd" id="1"]
-
-[node name="PilotShowcase" type="Node"]
-script = ExtResource("1")

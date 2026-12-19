@@ -1,6 +1,0 @@
-[gd_scene format=3 uid="uid://b8j8ttu7exewi"]
-
-[ext_resource type="Script" path="res://test/unit/phase_2e_22_combat_reward_transition_boundary_verify.gd" id="1_test"]
-
-[node name="Phase2E22CombatRewardTransitionBoundaryVerify" type="Node"]
-script = ExtResource("1_test")

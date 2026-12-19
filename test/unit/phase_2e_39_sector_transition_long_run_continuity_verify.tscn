@@ -1,6 +1,0 @@
-[gd_scene format=3 uid="uid://e5blf2jkgjqi"]
-
-[ext_resource type="Script" path="res://test/unit/phase_2e_39_sector_transition_long_run_continuity_verify.gd" id="1_script"]
-
-[node name="Phase2E39SectorTransitionVerify" type="Node"]
-script = ExtResource("1_script")

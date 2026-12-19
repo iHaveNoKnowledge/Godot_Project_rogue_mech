@@ -1,0 +1,32 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://resources/mech/weapon_part.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+weapon_name = "Railgun"
+damage_type = "pierce"
+weapon_type = 6
+damage = 300.0
+fire_rate = 0.7
+max_ammo = 12
+ammo_per_shot = 1
+projectile_speed = 160.0
+spread = 0.0
+weight = 26.0
+range_distance = 110.0
+description = "ปืนเรลกันไฮเปอร์เวลอซิตี้ damage สูงสุด ยิงช้า หนักมาก ต้องถือสองมือ ยิงแล้วแรงดีดถอยหลัง มีเครื่องพิมพ์ slug ในตัว (ได้กระสุนคืนช้าๆ)"
+rarity = 3
+ammo_type = "spike"
+ammo_regen_per_sec = 0.12
+two_handed = true
+power_required = 18.0
+heat_capacity = 100.0
+heat_per_shot = 40.0
+heat_cool_rate = 18.0
+heat_release_ratio = 0.4
+recoil_force = 22.0
+recoil_shake = 0.55
+impact = 3.5
+reload_time = 4.0
+trigger_mode = 1

@@ -1,0 +1,27 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://resources/mech/weapon_part.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+weapon_name = "Assault Rifle"
+damage_type = "pierce"
+weapon_type = 1
+damage = 18.0
+fire_rate = 0.1
+max_ammo = 90
+ammo_per_shot = 1
+projectile_speed = 85.0
+spread = 0.02
+weight = 3.5
+range_distance = 65.0
+description = "ไรเฟิลจู่โจมขนาดกลาง อเนกประสงค์ทั้งระยะใกล้-กลาง ใช้กระสุนปานกลาง"
+rarity = 1
+ammo_type = "sidearm"
+reload_time = 1.8
+heat_capacity = 80.0
+heat_per_shot = 2.5
+heat_cool_rate = 18.0
+heat_release_ratio = 0.5
+trigger_mode = 2
+burst_count = 3

@@ -1,0 +1,25 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://resources/mech/weapon_part.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+weapon_name = "Missile Launcher"
+damage_type = "heat"
+weapon_type = 2
+damage = 100.0
+fire_rate = 2.0
+max_ammo = 8
+ammo_per_shot = 1
+projectile_speed = 25.0
+spread = 0.0
+weight = 14.0
+range_distance = 80.0
+description = "จรวดนำวิถี, แรงมาก, ยิงช้า, กระสุนน้อย"
+rarity = 1
+reload_time = 3.0
+heat_capacity = 100.0
+heat_per_shot = 12.0
+heat_cool_rate = 10.0
+heat_release_ratio = 0.5
+trigger_mode = 1

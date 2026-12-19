@@ -1,0 +1,21 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://resources/mech/weapon_part.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+weapon_name = "Pile Bunker"
+damage_type = "pierce"
+weapon_type = 4
+damage = 120.0
+fire_rate = 2.0
+max_ammo = 6
+ammo_per_shot = 1
+projectile_speed = 0.0
+spread = 0.0
+weight = 15.0
+range_distance = 6.0
+description = "ทะลวงเกราะ แรงสุด ใช้ปลอกกระสุนอัดจุดระเบิดต่อตอก"
+rarity = 2
+ammo_type = "spike"
+reload_time = 3.0

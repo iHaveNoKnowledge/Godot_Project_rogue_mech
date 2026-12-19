@@ -1,0 +1,25 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://resources/mech/weapon_part.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+weapon_name = "Shotgun"
+damage_type = "blunt"
+weapon_type = 3
+damage = 12.0
+fire_rate = 1.0
+max_ammo = 30
+ammo_per_shot = 1
+projectile_speed = 60.0
+spread = 0.15
+weight = 12.0
+range_distance = 20.0
+description = "ลูกซอง ยิงกระจาย 7 เม็ด แรง近距离"
+rarity = 1
+reload_time = 2.5
+heat_capacity = 100.0
+heat_per_shot = 12.0
+heat_cool_rate = 15.0
+heat_release_ratio = 0.5
+trigger_mode = 1

@@ -70,8 +70,9 @@ The shoulder x 1.55 above is now the shared MINIMUM, for frames that have no def
 - The push is worked out when a loadout is built, not when armour breaks in combat. When armour is destroyed the arms
   stay at their current span until a new frame is installed or the loadout is rebuilt. They go back to the frame's
   default only when no armour that sticks out sideways remains.
-- An authored `ArmorPart.shoulder_push` is the room that armour needs past the body's shoulder socket (the minimum),
-  so on Standard any authored push up to the 0.3 m cap fits inside the default and pushes 0.
+- An authored `ArmorPart.shoulder_push` is the push itself and goes on top of the frame's default (owner): on
+  Standard an authored p stands the shoulders at 2.014 + p, capped at 0.3 m as before. Without an authored value the
+  push is the measured room needed past the default.
 - The slid-out shoulder axles bridge the body to the arms whenever the joints stand past the body's socket, so a
   bare Standard draws them out to its default span.
 - Pinned by `standard_span_default_verify` and `shoulder_span_verify`.

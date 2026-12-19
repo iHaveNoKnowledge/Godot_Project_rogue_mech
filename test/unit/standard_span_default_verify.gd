@@ -88,9 +88,11 @@ func _ready() -> void:
 	for type in ["Heavy Frame", "Medium Frame", "Valkyrion Frame", "Pre-Cog Frame", ""]:
 		_check(ShoulderSpan.default_span(type, socket) == absf(socket.x), "'%s' has no default of its own: the minimum" % type)
 	_check(is_equal_approx(ShoulderSpan.default_span("Heavy Frame", Vector3(-1.7, 0.42, 0)), 1.7), "a body socket wider than the minimum is its own default")
-	# An authored shoulder_push is the room the armour needs past the socket: on Standard it fits inside the default.
+	# An authored shoulder_push is the push itself, on top of the frame's default span (owner, 2026-12-19).
 	_check(ShoulderSpan.push_for(null, [], socket, [0.25]) == 0.25, "an authored 0.25 pushes 0.25 on a frame at the minimum")
-	_check(ShoulderSpan.push_for(null, [], socket, [0.25], STANDARD_SPAN) == 0.0, "an authored 0.25 fits inside Standard's default: push 0")
+	_check(ShoulderSpan.push_for(null, [], socket, [0.25], STANDARD_SPAN) == 0.25, "an authored 0.25 pushes 0.25 on top of Standard's default")
+	_check(ShoulderSpan.push_for(null, [], socket, [0.9], STANDARD_SPAN) == ShoulderSpan.MAX_PUSH, "an authored push on Standard is capped")
+	_check(ShoulderSpan.push_for(null, [], socket, [0.0], STANDARD_SPAN) == 0.0, "an authored 0 keeps Standard at its default")
 
 	# a. Standard, no armour: the reference width.
 	pmm.refresh_from_loadout(_loadout("01", "", ""))
@@ -130,6 +132,14 @@ func _ready() -> void:
 		"e. rebuilding the loadout brings the arms back to the default (arm x %.4f)" % _arm_x(mecha))
 	pmm.refresh_from_loadout(_loadout("01", "", ""))
 	_check(_arms_at(mecha, STANDARD_SPAN), "e. with no armour left the arms stand at the default, not under it (arm x %.4f)" % _arm_x(mecha))
+
+	# An authored push on a worn armour goes on top of Standard's default.
+	var authored := ArmorPart.new()
+	authored.shoulder_push = 0.25
+	pmm.refresh_from_loadout(_loadout("01", "wanzer_body_001", ""))
+	pmm.fit_shoulders_to_preview("body", authored)
+	_check(is_equal_approx(ShoulderSpan.of(mecha), 0.25) and _arms_at(mecha, STANDARD_SPAN + 0.25),
+		"an authored 0.25 on Standard stands the arms at default + 0.25 (push %.3f, arm x %.4f)" % [ShoulderSpan.of(mecha), _arm_x(mecha)])
 
 	# d. Frames with no default of their own: the minimum.
 	for f in ["02", "03", "04"]:

@@ -11,9 +11,9 @@ extends RefCounted
 ## the torso armour and the inner face of the upper arm. The cockpit and the torso keep their size: only the
 ## shoulder axles get longer.
 ##
-## ArmorPart.shoulder_push >= 0 on a body or arm armour replaces the measurement: the armour needs that much room
-## past the body's shoulder socket (a spike or a vent that sticks out need not move the arms). The push is worked
-## out when a loadout is built and not when armour breaks, so the arms never jump in combat.
+## ArmorPart.shoulder_push >= 0 on a body or arm armour replaces the measurement: it is the push itself, on top of
+## the frame's default span (owner, 2026-12-19; a spike or a vent that sticks out need not move the arms). The push
+## is worked out when a loadout is built and not when armour breaks, so the arms never jump in combat.
 ## ---------------------------------------------------------------------------
 
 const MAX_PUSH := 0.3
@@ -61,14 +61,15 @@ static func default_span(frame_type: String, shoulder: Vector3) -> float:
 
 ## Push for the armour drawn under `body_armor` and `arm_armors` (the ArmorMesh containers, left then right).
 ## `shoulder` is the left shoulder joint on the body; `authored` the shoulder_push of the worn armours; `span` the
-## frame's default span (default_span): only the room the armour needs past it is pushed.
+## frame's default span (default_span): a measured push is only the room the armour needs past it; an authored push
+## goes on top of it as it is.
 static func push_for(body_armor: Node3D, arm_armors: Array, shoulder: Vector3, authored: Array, span := 0.0) -> float:
 	var base := maxf(absf(shoulder.x), span)
 	var fixed := -1.0
 	for a in authored:
 		fixed = maxf(fixed, float(a))
 	if fixed >= 0.0:
-		return clampf(minf(fixed, MAX_PUSH) - (base - absf(shoulder.x)), 0.0, MAX_PUSH)
+		return minf(fixed, MAX_PUSH)
 	if body_armor == null:
 		return 0.0
 	var torso := 0.0

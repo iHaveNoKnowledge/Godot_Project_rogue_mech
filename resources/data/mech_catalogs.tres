@@ -1296,7 +1296,6 @@ frame_catalog = {
 "carry_bonus": 4.0,
 "hp": 20.0,
 "id": "frame_leg_left_01",
-"model_path": "res://assets/models/frames/standard_legs.glb",
 "name": "Standard Actuator Leg Frame",
 "type": "Standard Frame",
 "weight": 4.0
@@ -1348,7 +1347,6 @@ frame_catalog = {
 "carry_bonus": 4.0,
 "hp": 20.0,
 "id": "frame_leg_right_01",
-"model_path": "res://assets/models/frames/standard_legs.glb",
 "name": "Standard Actuator Leg Frame",
 "type": "Standard Frame",
 "weight": 4.0

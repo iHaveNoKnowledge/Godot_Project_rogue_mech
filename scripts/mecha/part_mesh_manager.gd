@@ -601,6 +601,7 @@ func initialize_slot(slot_name: String, part: ArmorPart, apply_player_damage: bo
 				slot_meshes["body"]["frame"] as Node3D,
 				slot_meshes["body"]["armor"] as Node3D,
 				part.use_authored_mesh)
+			SideLamp.light_all(slot_meshes["body"]["armor"], get_parent())
 		_sync_cockpit_state()
 
 

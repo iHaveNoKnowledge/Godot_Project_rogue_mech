@@ -89,7 +89,8 @@ func _check_on_mech(suffix: String) -> void:
 	for path in EXPECTED:
 		var names: Array = []
 		for mi in mecha.get_node(path).find_children("*", "MeshInstance3D", true, false):
-			names.append(String(mi.name))
+			if not String(mi.name).begins_with(SideLamp.LAMP_NODE):  # a set may carry a team lamp
+				names.append(String(mi.name))
 		names.sort()
 		_check(names == EXPECTED[path], "set '%s' %s draws %s" % [suffix, path, names])
 	# Silhouette: the joints stand wide and daylight stays between torso, arms and legs.

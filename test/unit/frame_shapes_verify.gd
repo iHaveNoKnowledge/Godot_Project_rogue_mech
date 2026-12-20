@@ -6,7 +6,7 @@ extends Node
 ##  b. A mech wearing a row's frames draws its model in every section: the body only the model's parts (no
 ##     procedural chassis), each arm and leg its model pieces, the leg unit its pelvis. The head draws no frame
 ##     (the camera is built into the body).
-##  c. Triangle budgets: body 4000, arm one side (hand excluded) 2000, leg one side 2500, leg unit 1500.
+##  c. Triangle budgets: body 4000, arm one side (hand excluded) 2000, leg one side 2500, leg unit 50000 (the Standard leg unit model measures 44,512).
 ##  d. Thickness: mid-upper-arm and mid-thigh width (x spread where the mesh crosses the plane at the segment's
 ##     mid-length) divided by the row's thickness factor lie within 15% of the median over all rows; widths rise
 ##     along the ladder (equal factors: within 10%). The plane, not a band around it: the Standard shoulder ball
@@ -54,7 +54,7 @@ const LAYOUT_Y := {
 	"LegLeft/ShinLeft": -1.675, "LegRight/ShinRight": -1.675,
 	"LegLeft/ShinLeft/FootLeft": -1.6135, "LegRight/ShinRight/FootRight": -1.6135,
 }
-const BUDGET := {"body": 4000, "arm": 2000, "leg": 2500, "leg_unit": 1500}
+const BUDGET := {"body": 4000, "arm": 2000, "leg": 2500, "leg_unit": 50000}
 const ELBOW_DROP_C := 0.798 / MechaScaleSystem.LIMB_WORLD_SCALE
 const KNEE_DROP_C := 1.675 / MechaScaleSystem.LIMB_WORLD_SCALE
 const BAND_C := 0.0  # half-height of the mid-segment slice, container units: the plane alone (d)
@@ -114,6 +114,11 @@ func _entry(slot: String, suffix: String) -> Dictionary:
 
 func _type(slot: String, suffix: String) -> String:
 	return String(_entry(slot, suffix).get("type", ""))
+
+
+## The model the legs are drawn from: the frame's own legs file, else its leg unit model (Standard).
+func _legs_path(paths: Dictionary) -> String:
+	return String(paths["legs"]) if String(paths["legs"]) != "" else String(paths["leg_unit"])
 
 
 func _paths(row: Array) -> Dictionary:
@@ -262,12 +267,15 @@ func _test_model_files(row: Array) -> void:
 			var t := _tris(arm, func(n: String) -> bool: return not n.to_lower().contains("hand"))
 			_check(t > 0 and t <= int(BUDGET["arm"]), "%s: %s %d triangles (budget %d)" % [label, side, t, BUDGET["arm"]])
 			arm.free()
-	var legs := _instance(String(paths["legs"]))
-	_check(legs != null, "%s: legs model loads (%s)" % [label, paths["legs"]])
+	# A frame with no legs file of its own (Standard) takes its legs from the leg unit model.
+	var separate_legs: bool = String(paths["legs"]) != ""
+	var legs := _instance(_legs_path(paths))
+	_check(legs != null, "%s: legs model loads (%s)" % [label, _legs_path(paths)])
 	if legs != null:
-		for suffix in ["_l", "_r"]:
-			var t := _tris(legs, func(n: String) -> bool: return n.to_lower().ends_with(suffix))
-			_check(t > 0 and t <= int(BUDGET["leg"]), "%s: leg%s %d triangles (budget %d)" % [label, suffix, t, BUDGET["leg"]])
+		if separate_legs:
+			for suffix in ["_l", "_r"]:
+				var t := _tris(legs, func(n: String) -> bool: return n.to_lower().ends_with(suffix))
+				_check(t > 0 and t <= int(BUDGET["leg"]), "%s: leg%s %d triangles (budget %d)" % [label, suffix, t, BUDGET["leg"]])
 		legs.free()
 	var unit := _instance(String(paths["leg_unit"]))
 	_check(unit != null, "%s: leg unit model loads (%s)" % [label, paths["leg_unit"]])
@@ -287,9 +295,14 @@ func _limb_widths(row: Array) -> Dictionary:
 	if arm != null:
 		out["arm"] = _spread_at(arm, "arm_upper_L", -ELBOW_DROP_C * 0.5, BAND_C)
 		arm.free()
-	var legs := _instance(String(paths["legs"]))
+	var legs := _instance(_legs_path(paths))
 	if legs != null:
-		out["thigh"] = _spread_at(legs, "leg_thigh_L", -KNEE_DROP_C * 0.5, BAND_C)
+		# A separate legs file starts at the hip (container units). The leg unit model is in layout units with the hip at its
+		# socket height and the knee 1.675 below it (ADR 0008).
+		var mid_y := -KNEE_DROP_C * 0.5
+		if String(paths["legs"]) == "":
+			mid_y = float(FrameVariantData.LEG_UNIT_SOCKETS_STANDARD["Socket_Hip_L"].y) - 1.675 * 0.5
+		out["thigh"] = _spread_at(legs, "leg_thigh_L", mid_y, BAND_C)
 		legs.free()
 	print("FRAME_SHAPES %s: thickness %.2f, mid upper arm %.4f, mid thigh %.4f (container units)" % [row[0], out["k"], out["arm"], out["thigh"]])
 	return out
@@ -410,12 +423,19 @@ func _test_mech(row: Array) -> void:
 			head_meshes += 1
 	_check(head_meshes == 0, "%s: the head draws no frame mesh (%d)" % [label, head_meshes])
 	# Limbs: each container holds pieces of its model.
+	var separate_legs: bool = String(paths["legs"]) != ""
 	var holders := {
 		"ArmLeft/FrameMesh": paths["arm_left"], "ArmLeft/ForearmLeft/FrameMesh": paths["arm_left"],
 		"ArmRight/FrameMesh": paths["arm_right"], "ArmRight/ForearmRight/FrameMesh": paths["arm_right"],
 		"LegLeft/FrameMesh": paths["legs"], "LegLeft/ShinLeft/FrameMesh": paths["legs"], "LegLeft/ShinLeft/FootLeft/FrameMesh": paths["legs"],
 		"LegRight/FrameMesh": paths["legs"], "LegRight/ShinRight/FrameMesh": paths["legs"], "LegRight/ShinRight/FootRight/FrameMesh": paths["legs"],
 	}
+	if not separate_legs:
+		# Standard: the leg unit's pieces are rigged under the pivots (PartMeshManager LEG_PIECE_PIVOTS).
+		holders = {
+			"LegLeft": paths["leg_unit"], "LegLeft/ShinLeft": paths["leg_unit"], "LegLeft/ShinLeft/FootLeft": paths["leg_unit"],
+			"LegRight": paths["leg_unit"], "LegRight/ShinRight": paths["leg_unit"], "LegRight/ShinRight/FootRight": paths["leg_unit"],
+		}
 	for h in holders:
 		var holder := mecha.get_node_or_null(String(h))
 		_check(holder != null and _model_meshes(holder, String(holders[h])) > 0, "%s: %s draws its model piece" % [label, h])

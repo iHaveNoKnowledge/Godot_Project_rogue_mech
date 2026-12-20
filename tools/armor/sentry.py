@@ -9,7 +9,8 @@ Colour → plate, and the grey each is painted (the game's dye system gives the 
             slanting from under the lid back into the body, so the side view reads 7; orange frame round the red
             (paint2); outermost orange: vents; a team lamp in a small square on the left collarbone (SideLamp)
   shoulder  two plates front and back (II from above), each a D with its round end cut flat (paint), and a
-            smaller angular block between them at the outer corner that stands up past their tops (paint2)
+            angular block between them over the outer 60 % that stands up past their tops (paint2); the top closed
+            by a cap (paint)
   arm       upper arm and forearm: two small plates each, either side of the frame (paint)
   pelvis    crosshatch centre box (paint), crosshatch hip boxes (paint2)
   thigh     red upper and lower blocks (ochre) between orange side plates (paint2)
@@ -123,14 +124,26 @@ def body():
             hull(sh, [(x * s, y, z) for x, y, z in pts], mat, c)
         # Cyan, one plate per side, built from overlapping faceted blocks (no seam between them):
         # pectoral: its face turns in toward the centre and down toward the waist.
+        # Its lower edge runs as a V (low at the centre, high at the side) and the face under it is raked steeply
+        # back, so it shows from the front; the vents sit in that face, so they follow the V.
+        fi, fo = (0.42, 0.16, -1.58), (0.80, 0.50, -1.40)  # front-lower edge, inner and outer
+        bi, bo = (0.42, -0.16, -1.22), (0.80, 0.18, -1.08)  # where the raked face meets the flank
         h([(0.40, 0.90, -1.40), (0.80, 1.00, -1.22), (0.82, 1.00, -0.80), (0.40, 0.98, -1.10),
-           (0.42, 0.02, -1.56), (0.80, 0.18, -1.36), (0.82, 0.10, -0.80), (0.42, -0.02, -1.30)])
+           fi, fo, bi, bo, (0.82, 0.18, -0.80)])
+        sv = Vector((s, 1, 1))
+        r = (Vector(fo) - Vector(fi)) * sv
+        u = (Vector(fi) - Vector(bi)) * sv
+        mid = (Vector(fi) + Vector(fo) + Vector(bi) + Vector(bo)) / 4 * sv
+        if r.cross(u).z > 0:  # face the front on both sides
+            r = -r
+        f = frame((mid.x, mid.y, mid.z), r, u)
+        sh.vent(f, r.length * 0.82, u.length * 0.70, 6, 0.04, 0.025)
         # side wall, its top edge falling back and its lower edge tucking in toward the waist.
         h([(0.68, 1.00, -1.10), (0.82, 1.00, -1.10), (0.82, 0.94, 1.20), (0.68, 0.94, 1.26),
            (0.68, -0.62, -1.06), (0.76, -0.62, -1.00), (0.76, -0.62, 1.10), (0.68, -0.62, 1.20), (0.84, 0.30, 0.0)])
         # flank under the pectoral: a smaller plate stepping in toward the hips.
-        h([(0.52, 0.06, -1.40), (0.80, 0.14, -1.30), (0.80, 0.10, -0.90), (0.52, 0.04, -1.10),
-           (0.56, -0.62, -1.30), (0.74, -0.62, -1.22), (0.74, -0.62, -0.90), (0.56, -0.62, -1.06)])
+        h([(0.50, -0.14, -1.24), (0.80, 0.16, -1.10), (0.80, 0.10, -0.90), (0.50, -0.16, -1.00),
+           (0.56, -0.62, -1.26), (0.74, -0.62, -1.18), (0.74, -0.62, -0.90), (0.56, -0.62, -1.02)])
         # collar: a raised rim along the inner top edge, rising beside the head.
         h([(0.30, 0.98, -1.20), (0.46, 0.98, -1.26), (0.48, 0.98, -0.60), (0.32, 0.98, -0.60),
            (0.34, 1.22, -1.02), (0.44, 1.20, -1.06), (0.44, 1.14, -0.66), (0.34, 1.16, -0.64)], c=0.015)
@@ -139,9 +152,6 @@ def body():
         sh.bolts(frame((s * 0.84, 0.30, 0.30), *outer(s)), [(x, y) for x in (-0.40, 0.40) for y in (-0.50, 0.40)], 0.016)
         sh.handle(frame((s * 0.80, -0.30, 0.50), *outer(s)), 0.40, 0.06, 0.014)
         sh.text("52", frame((s * 0.835, 0.30, 0.55 * s), (0, 0, -s), (0, 1, 0)), 0.24)
-        # Orange, outermost: angled vents between the pectoral and the flank, turned with the plates.
-        f = frame((s * 0.43, -0.30, -1.38), (-1, 0, 0.3 * s), (0, 1, 0))
-        sh.vent(f, 0.20, 0.50, 5, 0.04, 0.025)
     # Team lamp on the left collarbone, in the pectoral's top.
     f = frame((-0.62, 0.90, -1.30), (-1, 0, 0), (0, 1, 0.25))
     left.prism([(-0.08, -0.08), (0.08, -0.08), (0.08, 0.08), (-0.08, 0.08)], -0.04, 0.01, "z", "dark", 0.0, m=f)
@@ -200,10 +210,15 @@ def arm(side):
     pod.text("52", frame((side * 0.34, 0.40, -0.565), (-1, 0, 0), (0, 1, 0)), 0.30)  # text is not mirrored
     # The smaller block between the plates at the outer corner.
     # It stands well above the plates (the sketch's block on the pod's outer top corner): angular, its top raked.
-    pod.prism([(0.42, 0.40), (0.42, 1.12), (0.54, 1.36), (0.76, 1.32), (0.90, 1.06), (0.88, 0.40)], -0.42 + GAP, 0.42 - GAP, "z", "paint2", 0.03)
-    pod.prism([(0.50, 1.00), (0.50, 1.18), (0.58, 1.30), (0.72, 1.27), (0.80, 1.10), (0.80, 1.00)], -0.46, 0.46, "z", "paint2", 0.02)
-    pod.vent(frame((0.89, 0.66, 0), SIDE_R, (0, 1, 0)), 0.52, 0.26, 4, 0.025, 0.02)
-    pod.bolts(frame((0.65, 1.33, 0), *TOP), [(x, 0) for x in (-0.26, 0.26)], 0.016)
+    # It takes the outer 60 % of the pod's width (x 0.19..0.92 of -0.30..0.92).
+    pod.prism([(0.19, 0.30), (0.19, 1.04), (0.34, 1.30), (0.70, 1.38), (0.86, 1.24), (0.92, 1.02), (0.90, 0.30)],
+              -0.42 + GAP, 0.42 - GAP, "z", "paint2", 0.03)
+    pod.prism([(0.30, 0.98), (0.30, 1.16), (0.40, 1.30), (0.68, 1.35), (0.82, 1.20), (0.84, 0.98)], -0.46, 0.46, "z", "paint2", 0.02)
+    pod.vent(frame((0.91, 0.66, 0), SIDE_R, (0, 1, 0)), 0.52, 0.30, 4, 0.025, 0.02)
+    pod.bolts(frame((0.55, 1.37, 0), *TOP), [(x, 0) for x in (-0.24, 0.24)], 0.016)
+    # The top is closed: a cap between the two plates from the inner edge to the block.
+    pod.box(-0.30, 0.19 - GAP, 0.74, 0.84, -0.46, 0.46, "paint", 0.02)
+    pod.bolts(frame((-0.05, 0.84, 0), *TOP), [(x, y) for x in (-0.16, 0.16) for y in (-0.30, 0.30)], 0.016)
 
     up = Part("UpperArmShell", side)
     for s in (1, -1):

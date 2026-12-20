@@ -39,6 +39,16 @@ var _target_offset_x: float = MECHA_OFFSET_X
 var _target_offset_y: float = MECHA_OFFSET_Y
 var _target_fov: float = MECHA_FOV
 
+# Armour clearance (issue #6): armour plates on the mech can sit between the camera and the crosshair.
+# While visible armour covers the crosshair zone, the camera slides further right (the mech slides
+# left on screen), up to CLEAR_EXTRA_MAX metres. It eases back once the zone is clear again. The
+# hysteresis band stops the camera from flickering at the edge of an armour plate.
+const CROSSHAIR_CLEAR_RADIUS_PX: float = 110.0
+const CROSSHAIR_CLEAR_HYSTERESIS_PX: float = 40.0
+const CLEAR_EXTRA_MAX: float = 3.0
+const CLEAR_EXTRA_SPEED: float = 2.0 # metres per second
+var _clear_extra_x: float = 0.0
+
 
 func _ready() -> void:
 	add_to_group("camera_rig")
@@ -127,6 +137,10 @@ func _physics_process(delta: float) -> void:
 	var eff_fov := _target_fov
 	if target and not target.is_in_group("pilot"):
 		eff_offset_y += float(target.get_meta(FrameVariantResolver.LIFT_KEY, 0.0))
+		_update_armor_clearance(delta)
+		eff_offset_x += _clear_extra_x
+	else:
+		_clear_extra_x = move_toward(_clear_extra_x, 0.0, CLEAR_EXTRA_SPEED * delta)
 
 	if target and target.is_in_group("pilot"):
 		if Input.is_action_pressed("fire_right"):
@@ -146,6 +160,63 @@ func _physics_process(delta: float) -> void:
 
 	_process_screen_shake(delta)
 	_check_lock_on()
+
+
+## Moves _clear_extra_x toward the wanted extra offset: max while armour covers the crosshair, zero
+## once the zone (plus hysteresis) is clear, and held in between.
+func _update_armor_clearance(delta: float) -> void:
+	if camera == null or not camera.is_inside_tree():
+		return
+	var centre: Vector2 = get_viewport().get_visible_rect().size / 2.0
+	var wanted: float = _clear_extra_x
+	if armor_covers_crosshair(camera, target, centre, CROSSHAIR_CLEAR_RADIUS_PX):
+		wanted = CLEAR_EXTRA_MAX
+	elif not armor_covers_crosshair(camera, target, centre, CROSSHAIR_CLEAR_RADIUS_PX + CROSSHAIR_CLEAR_HYSTERESIS_PX):
+		wanted = 0.0
+	_clear_extra_x = move_toward(_clear_extra_x, wanted, CLEAR_EXTRA_SPEED * delta)
+
+
+## True when any visible armour mesh under `mecha` projects to a screen rectangle that, grown by
+## `radius`, contains `centre`. Frame meshes and hidden armour do not count.
+static func armor_covers_crosshair(cam: Camera3D, mecha: Node3D, centre: Vector2, radius: float) -> bool:
+	if cam == null or mecha == null or not is_instance_valid(mecha):
+		return false
+	for mesh in _visible_armor_meshes(mecha):
+		var rect := _screen_rect_of(cam, mesh)
+		if rect.size != Vector2.ZERO and rect.grow(radius).has_point(centre):
+			return true
+	return false
+
+
+static func _visible_armor_meshes(root: Node) -> Array[MeshInstance3D]:
+	var out: Array[MeshInstance3D] = []
+	for child in root.get_children():
+		_collect_armor_meshes(child, false, out)
+	return out
+
+
+static func _collect_armor_meshes(node: Node, under_armor: bool, out: Array[MeshInstance3D]) -> void:
+	var is_armor := under_armor or node.name.to_lower().contains("armor")
+	if node is MeshInstance3D and is_armor and node.is_visible_in_tree():
+		out.append(node)
+	for child in node.get_children():
+		_collect_armor_meshes(child, is_armor, out)
+
+
+## Screen-space bounding rectangle of a mesh's local AABB. Zero-size when any corner is behind the camera.
+static func _screen_rect_of(cam: Camera3D, mesh: MeshInstance3D) -> Rect2:
+	var box := mesh.get_aabb()
+	var xf := mesh.global_transform
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	for i in 8:
+		var world := xf * box.get_endpoint(i)
+		if cam.is_position_behind(world):
+			return Rect2()
+		var p := cam.unproject_position(world)
+		lo = Vector2(minf(lo.x, p.x), minf(lo.y, p.y))
+		hi = Vector2(maxf(hi.x, p.x), maxf(hi.y, p.y))
+	return Rect2(lo, hi - lo)
 
 
 func _process_screen_shake(delta: float) -> void:

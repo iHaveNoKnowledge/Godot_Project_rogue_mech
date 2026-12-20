@@ -1,6 +1,7 @@
 extends Node
-## Verifies that the Standard frame is drawn by its own body and leg unit models, and that those models
-## carry the sockets the mech assembles from. Other leg frames keep the shared leg unit.
+## Verifies that the Standard frame is drawn by its own body model (the owner's hand-made frame on ADR 0008),
+## that the body carries the sockets the mech assembles from, and that the Standard legs share the leg unit.
+## Hips, shoulders and neck follow ADR 0008 (shoulder 1.55, hip 0.95, neck 0.536).
 
 var _checks := 0
 var _fails := 0
@@ -27,17 +28,17 @@ func _ready() -> void:
 	var body := FrameVariantData.sockets_from_model(body_path, MechSocketLayout.BODY_REQUIRED)
 	_check(not body.is_empty(), "Standard body model carries every required body socket")
 	if not body.is_empty():
-		_check(_near(body["Socket_Neck"], Vector3(0.0, 0.794, -0.097)), "Standard neck socket matches the model (%s)" % str(body["Socket_Neck"]))
-		_check(_near(body["Socket_Shoulder_L"], Vector3(-1.314, 0.311, -0.02)), "Standard left shoulder socket matches the model (%s)" % str(body["Socket_Shoulder_L"]))
-		_check(_near(body["Socket_Shoulder_R"], Vector3(1.314, 0.311, -0.02)), "Standard right shoulder socket matches the model (%s)" % str(body["Socket_Shoulder_R"]))
+		_check(_near(body["Socket_Neck"], Vector3(0.0, 0.536, -0.16)), "Standard neck socket matches the model (%s)" % str(body["Socket_Neck"]))
+		_check(_near(body["Socket_Shoulder_L"], Vector3(-1.55, 0.42, 0.0)), "Standard left shoulder socket matches the model (%s)" % str(body["Socket_Shoulder_L"]))
+		_check(_near(body["Socket_Shoulder_R"], Vector3(1.55, 0.42, 0.0)), "Standard right shoulder socket matches the model (%s)" % str(body["Socket_Shoulder_R"]))
 
 	var leg_path: String = FrameVariantData.LEG_UNIT_MODEL_BY_FRAME_TYPE.get("Standard Frame", "")
-	_check(leg_path == "res://assets/models/frames/standard_frame_leg_unit.glb", "Standard leg unit model path (%s)" % leg_path)
+	_check(leg_path == FrameVariantData.DEFAULT_LEG_UNIT_MODEL, "Standard leg unit is the shared leg unit (%s)" % leg_path)
 	var legs := FrameVariantData.sockets_from_model(leg_path, MechSocketLayout.LEG_UNIT_REQUIRED)
 	_check(not legs.is_empty(), "Standard leg unit carries every required leg socket")
 	if not legs.is_empty():
-		_check(_near(legs["Socket_Hip_L"], Vector3(-1.167, 2.972, 0.0)), "Standard left hip socket matches the model (%s)" % str(legs["Socket_Hip_L"]))
-		_check(_near(legs["Socket_Hip_R"], Vector3(1.167, 2.972, 0.0)), "Standard right hip socket matches the model (%s)" % str(legs["Socket_Hip_R"]))
+		_check(_near(legs["Socket_Hip_L"], Vector3(-0.95, 3.751, 0.0)), "Standard left hip socket matches the model (%s)" % str(legs["Socket_Hip_L"]))
+		_check(_near(legs["Socket_Hip_R"], Vector3(0.95, 3.751, 0.0)), "Standard right hip socket matches the model (%s)" % str(legs["Socket_Hip_R"]))
 
 	_check(FrameVariantData.LEG_UNIT_MODEL_BY_FRAME_TYPE.get("Valkyrion Frame", "") == FrameVariantData.DEFAULT_LEG_UNIT_MODEL, "Valkyrion keeps the shared leg unit")
 	_check(FrameVariantData.LEG_UNIT_MODEL_BY_FRAME_TYPE.get("Pre-Cog Frame", "") == FrameVariantData.DEFAULT_LEG_UNIT_MODEL, "Pre-Cog keeps the shared leg unit")

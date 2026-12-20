@@ -133,7 +133,7 @@ const DEFAULT_LEG_UNIT_MODEL := "res://assets/models/frames/standard_leg_unit.gl
 ## (recipes/pelvis.py) on the ADR 0008 layout, hips x 0.95, its top (4.316 m) below every model body's lowest point
 ## (controller ruling 8).
 const LEG_UNIT_MODEL_BY_FRAME_TYPE := {
-	"Standard Frame": "res://assets/models/frames/standard_frame_leg_unit.glb",
+	"Standard Frame": "res://assets/models/frames/standard_frame_leg_unit_table.glb",
 	"Valkyrion Frame": DEFAULT_LEG_UNIT_MODEL,
 	"Pre-Cog Frame": DEFAULT_LEG_UNIT_MODEL,
 	"Heavy Frame": "res://assets/models/frames/heavy_leg_unit.glb",

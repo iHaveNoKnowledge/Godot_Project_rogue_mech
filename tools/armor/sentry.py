@@ -126,12 +126,13 @@ def body():
         # pectoral: its face turns in toward the centre and down toward the waist.
         # Its lower edge runs as a V (low at the centre, high at the side) and the face under it is raked steeply
         # back, so it shows from the front; the vents sit in that face, so they follow the V.
-        # Seen from the side, that face opens 80 degrees from the upright body (owner, 2026-12-20): the chest
-        # stands far out over the flank.
-        bi, bo = (0.42, -0.16, -1.22), (0.80, 0.18, -1.08)  # where the raked face meets the flank
-        rake = math.tan(math.radians(90 - 80))
-        fi = (0.42, bi[1] + 0.74 * rake, bi[2] - 0.74)  # front-lower edge, inner and outer
-        fo = (0.80, bo[1] + 0.56 * rake, bo[2] - 0.56)  # same rake, so the raked face is one flat plane
+        # The chest stands far out over the flank (owner, 2026-12-20: 80 degrees out from the upright body), and
+        # the raked face under it is turned up toward the front so its vents show from ahead: it rises 35 degrees
+        # from the horizontal as it runs forward.
+        bi, bo = (0.42, -0.30, -1.30), (0.80, 0.04, -1.16)  # where the raked face meets the flank
+        rake = math.tan(math.radians(35))
+        fi = (0.42, bi[1] + 0.60 * rake, bi[2] - 0.60)  # front-lower edge, inner and outer
+        fo = (0.80, bo[1] + 0.54 * rake, bo[2] - 0.54)  # same rake, so the raked face is one flat plane
         h([(0.40, 0.90, -1.62), (0.80, 1.00, -1.42), (0.82, 1.00, -0.80), (0.40, 0.98, -1.10),
            fi, fo, bi, bo, (0.82, 0.18, -0.80)])
         sv = Vector((s, 1, 1))
@@ -146,7 +147,7 @@ def body():
         h([(0.68, 1.00, -1.10), (0.82, 1.00, -1.10), (0.82, 0.94, 1.20), (0.68, 0.94, 1.26),
            (0.68, -0.62, -1.06), (0.76, -0.62, -1.00), (0.76, -0.62, 1.10), (0.68, -0.62, 1.20), (0.84, 0.30, 0.0)])
         # flank under the pectoral: a smaller plate stepping in toward the hips.
-        h([(0.50, -0.14, -1.24), (0.80, 0.16, -1.10), (0.80, 0.10, -0.90), (0.50, -0.16, -1.00),
+        h([(0.50, -0.30, -1.30), (0.80, 0.04, -1.16), (0.80, 0.00, -0.90), (0.50, -0.32, -1.00),
            (0.56, -0.62, -1.26), (0.74, -0.62, -1.18), (0.74, -0.62, -0.90), (0.56, -0.62, -1.02)])
         # collar: a raised rim along the inner top edge, rising beside the head.
         h([(0.30, 0.98, -1.20), (0.46, 0.98, -1.26), (0.48, 0.98, -0.60), (0.32, 0.98, -0.60),

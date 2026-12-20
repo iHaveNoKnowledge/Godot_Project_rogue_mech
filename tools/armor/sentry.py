@@ -157,8 +157,16 @@ def body():
         sh.bolts(frame((s * 0.84, 0.30, 0.30), *outer(s)), [(x, y) for x in (-0.40, 0.40) for y in (-0.50, 0.40)], 0.016)
         sh.handle(frame((s * 0.80, -0.30, 0.50), *outer(s)), 0.40, 0.06, 0.014)
         sh.text("52", frame((s * 0.835, 0.30, 0.55 * s), (0, 0, -s), (0, 1, 0)), 0.24)
-    # Team lamp on the left collarbone, in the pectoral's top.
-    f = frame((-0.62, 0.90, -1.30), (-1, 0, 0), (0, 1, 0.25))
+    # Team lamp on the left collarbone: set into the pectoral's front face just under its top edge, so the plates
+    # never close over it.
+    ti, to = Vector((-0.40, 0.90, -1.62)), Vector((-0.80, 1.00, -1.42))  # the face's top edge (left side)
+    bl = Vector((-0.61, 0.27, -1.80))  # the face's bottom, under the lamp
+    top = (ti + to) / 2
+    down = (bl - top).normalized()
+    r, u = to - ti, top - bl
+    if r.cross(u).z > 0:
+        r = -r
+    f = frame(top + down * 0.20, r, u)
     left.prism([(-0.08, -0.08), (0.08, -0.08), (0.08, 0.08), (-0.08, 0.08)], -0.04, 0.01, "z", "dark", 0.0, m=f)
     lamp.prism([(-0.05, -0.05), (0.05, -0.05), (0.05, 0.05), (-0.05, 0.05)], -0.02, 0.03, "z", "lens", 0.01, m=f)
 

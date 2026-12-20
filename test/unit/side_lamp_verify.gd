@@ -49,6 +49,18 @@ func _ready() -> void:
 		var bulb := lamp.mesh.mesh.get_aabb()
 		var c: Vector3 = (ally.get_node("Body/ArmorMesh") as Node3D).global_transform.affine_inverse() * lamp.mesh.global_transform * bulb.get_center()
 		_check(c.x < 0.0, "the lamp sits on the left (x %.2f)" % c.x)
+		# Nothing of the armour stands in front of it: a ray from the bulb straight ahead hits no torso plate.
+		var armor := ally.get_node("Body/ArmorMesh") as Node3D
+		var inv := armor.global_transform.affine_inverse()
+		var start := c + Vector3(0, 0, -bulb.size.z * 0.5 - 0.01)
+		var covered := 0
+		for mi in armor.find_children("Body*", "MeshInstance3D", true, false):
+			var xf: Transform3D = inv * (mi as MeshInstance3D).global_transform
+			var faces: PackedVector3Array = (mi as MeshInstance3D).mesh.get_faces()
+			for k in range(0, faces.size(), 3):
+				if Geometry3D.ray_intersects_triangle(start, Vector3(0, 0, -1), xf * faces[k], xf * faces[k + 1], xf * faces[k + 2]) != null:
+					covered += 1
+		_check(covered == 0, "the lamp shows from the front (%d plates in front of it)" % covered)
 
 	var enemy := _mech(true)
 	await get_tree().process_frame

@@ -171,7 +171,8 @@ func _test_grip(pmm: Node, mech: Node3D) -> void:
 	# The hand is built in legacy metres and drawn in the limb unit.
 	var hand_unit := WeaponVisualFactory.ARM_MOUNT_SCALE
 	palm_box = AABB(palm_box.position * hand_unit, palm_box.size * hand_unit)
-	_check(mount.y >= palm_box.position.y and mount.y <= palm_box.end.y, "variant hand mount y=%.3f inside palm span [%.3f, %.3f]" % [mount.y, palm_box.position.y, palm_box.end.y])
+	# The Standard grip is the closed fist of its own hand model: fingers 1.27 to 1.45 m below the elbow.
+	_check(mount.y >= -1.45 and mount.y <= -1.27, "variant hand mount y=%.3f inside the closed Standard fist [-1.45, -1.27]" % mount.y)
 	_check(absf(mount.x) <= palm_box.size.x, "mount centered over palm width")
 
 
@@ -215,7 +216,7 @@ func _test_coexistence(mech: Node3D) -> void:
 	var w := WeaponPart.new()
 	w.weapon_type = WeaponPart.WeaponType.BEAM_RIFLE
 	var mount = WeaponVisualFactory.mount_hand(mech, "left", w, "HandCoex")
-	_check((mount as Node3D).position.is_equal_approx(WeaponVisualFactory.HAND_FOREARM_POS), "rifle mount local unchanged with hand present")
+	_check((mount as Node3D).position.is_equal_approx(FrameVariantResolver.hand_mount_local_for(mech)), "rifle mount local unchanged with hand present")
 	_check(WeaponVisualFactory.find_muzzle_node(mount) != null, "rifle muzzle resolves with hand present")
 	var blade := WeaponPart.new()
 	blade.weapon_type = WeaponPart.WeaponType.MELEE

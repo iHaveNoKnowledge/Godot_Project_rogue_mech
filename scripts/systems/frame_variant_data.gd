@@ -303,7 +303,7 @@ static func _variant_base(vid: String) -> Dictionary:
 		_:
 			return _variant(STANDARD_ID, "Standard Frame",
 				STANDARD_REST,
-				{"hand": Vector3(0, -0.90, 0), "shoulder": Vector3(0, 0.3125, 0)},
+				{"hand": Vector3(0, -1.36, 0), "shoulder": Vector3(0, 0.3125, 0)},
 				{"natural_speed": 10.625, "bob_scale": 1.0, "lift_scale": 1.0},
 				{"spacing": 0.475, "ray_height": 3.0, "ray_length": 4.125},
 				{"capsule_h": 6.31, "capsule_r": 0.96, "head_collar": Vector3(0, 0.536, -0.16)})

@@ -118,8 +118,8 @@ func _test_standard_parity(scene: PackedScene) -> void:
 			match_all = false
 			print("VARIANT rest-mismatch %s live=%s data=%s" % [String(path), str(n.position) if n != null else "NULL", str(rest[path])])
 	_check(match_all, "standard rest == production tscn pivots")
-	# Mount defaults reproduce the factory constants.
-	_check(FrameVariantResolver.hand_mount_local_for(mech).is_equal_approx(WeaponVisualFactory.HAND_FOREARM_POS), "standard hand mount == HAND_FOREARM_POS")
+	# Mount defaults: the Standard grip is the closed fist (ADR 0008, OPEN_ISSUES Issue 6), not the palm constant.
+	_check(FrameVariantResolver.hand_mount_local_for(mech).is_equal_approx(Vector3(0.0, -1.36, 0.0)), "standard hand mount == closed fist (-1.36)")
 	_check(FrameVariantResolver.shoulder_mount_local_for(mech).is_equal_approx(WeaponVisualFactory.SHOULDER_ARM_POS), "standard shoulder mount == SHOULDER_ARM_POS")
 	# FootIK / locomotion / collar defaults reproduce production constants.
 	var fk = mech.get_node_or_null("FootIKSystem")
@@ -138,7 +138,7 @@ func _test_standard_parity(scene: PackedScene) -> void:
 	var w := WeaponPart.new()
 	var mh = WeaponVisualFactory.mount_hand(mech, "left", w, "ParityHand")
 	var ms = WeaponVisualFactory.mount_shoulder(mech, "left", w, "ParityShoulder")
-	_check((mh as Node3D).position.is_equal_approx(WeaponVisualFactory.HAND_FOREARM_POS), "mounted hand at HAND_FOREARM_POS")
+	_check((mh as Node3D).position.is_equal_approx(FrameVariantResolver.hand_mount_local_for(mech)), "mounted hand at the variant hand mount")
 	_check((ms as Node3D).position.is_equal_approx(WeaponVisualFactory.SHOULDER_ARM_POS), "mounted shoulder at SHOULDER_ARM_POS")
 	mech.queue_free()
 	await get_tree().process_frame

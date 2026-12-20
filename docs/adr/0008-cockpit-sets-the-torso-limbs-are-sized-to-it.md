@@ -42,8 +42,9 @@ The shared joint layout, in mecha-local metres:
   rear-opening cockpit like Heavy and Medium. It no longer shows the procedural frame.
 - The Standard hand (2026-12-20) is the owner's hand-made hand with fingers (`tools/frames/standard_hand.py`), hanging
   from the forearm's wrist face at the reference's size. It closes to the reference's fist when it holds a weapon
-  (`FrameHandPose`). Weapons still mount at the fist point above (0.90), above the closed fingers (about 1.36): see
-  `docs/ai/OPEN_ISSUES.md` Issue 6.
+  (`FrameHandPose`). Owner decision (2026-12-20): the Standard weapon grip (`mounts.hand`) is the closed fist, 1.36 m
+  below the elbow, not the 0.90 fist point above. Muzzles and the melee strike point move with it; the melee reach
+  follows the grip (+0.46 m for Standard). See `docs/ai/OPEN_ISSUES.md` Issue 6.
 - The skinned drawing paths in `AttackRigDisplay` have no user in the game now. They are kept, with their
   tests registering a model themselves, until the Standard frame model lands.
 - Gameplay numbers (move speed, weapon and melee range) did not change.

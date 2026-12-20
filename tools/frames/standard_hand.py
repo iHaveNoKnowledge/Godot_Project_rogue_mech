@@ -34,8 +34,8 @@ finger by turning both its joints about local X by curl * fist_deg (FrameHandPos
 Triangles: the reference hand is 7224 triangles a side, most in nine hinge barrels of 640 faces with 64-sided end
 caps. Each barrel becomes a BARREL_SIDES-sided prism on its own axis and its caps go; the panels stay as they are.
 The hand stays under HAND_TRI_BUDGET (800) a side, outside the arm's own 2000.
-Materials: the hinge barrels are StdFrame_Dark and every panel StdFrame_White (the reference draws the whole hand one
-white; the dark barrels mark the joints, as on the procedural hand).
+Materials: the whole hand is StdFrame_White, hinge barrels included, as the reference draws it (owner, 2026-12-20:
+the dark barrels did not match the reference hand).
 """
 import json
 import math
@@ -307,7 +307,7 @@ def extract(out_path: str = DATA) -> str:
             axes = [j["cols"][0], j["cols"][1], j["cols"][2], [1, 0, 0], [0, 1, 0], [0, 0, 1]]
             ptris, centre, axis = _prism(plist, axes)
             for t, kind in ptris:
-                tris.append({"pts": t, "mat": "StdFrame_Dark", "smooth": (centre, axis) if kind == "side" else None})
+                tris.append({"pts": t, "mat": "StdFrame_White", "smooth": (centre, axis) if kind == "side" else None})
         # Into the joint's own space.
         pivot, cols = j["pivot"], j["cols"]
         local = []

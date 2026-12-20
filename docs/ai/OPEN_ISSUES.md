@@ -83,7 +83,7 @@ This document tracks unresolved investigations, technical debt, and known runtim
 
 ### Issue 6: The Standard hand closes below the weapon it holds (owner decision, 2026-12-20)
 - **Category:** Frame models / weapon mounts
-- **Status:** OPEN — needs the owner.
+- **Status:** RESOLVED 2026-12-20 by the owner's choice ("แก้เลย"): the Standard weapon grip moved to the closed fist (`mounts.hand` = -1.36). Barrels are white like the reference hand. Still open: the fist check below.
 - **What:** the Standard frame draws the owner's hand-made hand (`tools/frames/standard_hand.py`, from
   `scratch/innerframe_animation_handmade_pre_finger03.blend`) hanging from the forearm's wrist face with the
   reference's size, and `FrameHandPose` closes it to the reference's fist when the hand holds a weapon. The weapon still
@@ -92,7 +92,7 @@ This document tracks unresolved investigations, technical debt, and known runtim
   the elbow (centre 1.36 m), so a machine gun's grip is about 0.6 m above the fist.
 - **Choices:** move the Standard hand mount to the fist (about 1.36 m; an ADR 0008 number, and muzzles move with it), or
   keep the mount and the look (`standard_hand_hold_*_fix.png` in `.superpowers/sdd/2026-12-11-frame-shapes/t3-renders/`).
-- **Also to check in Blender:** in the reference's own fist (first joints 50 degrees, second 60, thumb 35 and 45) each
+- **Also to check in Blender (open):** in the reference's own fist (first joints 50 degrees, second 60, thumb 35 and 45) each
   first-joint hinge barrel goes 2.5 cm into the palm block and the thumb 3.0 cm (`standard_hand_verify` prints it; open,
   0.2 cm).
 

@@ -603,6 +603,8 @@ func initialize_slot(slot_name: String, part: ArmorPart, apply_player_damage: bo
 				part.use_authored_mesh)
 			SideLamp.light_all(slot_meshes["body"]["armor"], get_parent())
 		_sync_cockpit_state()
+	if slot_name == "head" and part != null and slot_meshes.has("head"):
+		SideLamp.light_all(slot_meshes["head"]["armor"], get_parent())
 
 
 ## Grows the body armour so it encloses the body frame model in width (X) and depth (Z): the armour pieces level

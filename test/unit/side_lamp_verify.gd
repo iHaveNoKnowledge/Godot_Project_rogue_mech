@@ -1,6 +1,7 @@
 extends Node
-## SIDE LAMP VERIFY — the team lamp in armour (SideLamp): blue for the player and allies, red for enemies, lit on
-## the WA-52 Sentry's left collarbone, and set again when the mech's side is known only after its armour.
+## SIDE LAMP VERIFY — team lamps in armour (SideLamp): blue for the player and allies, red for enemies. The main
+## lamp is on the head (required); the WA-52 Sentry adds an extra on its left collarbone. Both show from the front,
+## and are set again when the mech's side is known only after its armour.
 
 var _checks := 0
 var _fails := 0
@@ -34,6 +35,7 @@ func _mech(enemy_before: bool) -> Node3D:
 
 func _lamp(m: Node3D) -> SideLamp:
 	var found := m.get_node("Body/ArmorMesh").find_children("Lamp", "SideLamp", true, false)
+	found = found.filter(func(l): return not String(l.get_parent().name).contains("Head"))
 	return found[0] as SideLamp if found.size() > 0 else null
 
 
@@ -42,7 +44,8 @@ func _ready() -> void:
 	var ally := _mech(false)
 	await get_tree().process_frame
 	var lamp := _lamp(ally)
-	_check(lamp != null, "the Sentry body carries a lit lamp")
+	_check(SideLamp.has_main_lamp(ally), "the Sentry shows its main lamp on the head")
+	_check(lamp != null and String(lamp.get_parent().name) == "SideLampChest", "and an extra lit lamp on the chest")
 	if lamp != null:
 		_check(lamp.light.light_color == SideLamp.ALLY, "ally lamp is blue")
 		_check((lamp.mesh.material_override as StandardMaterial3D).emission == SideLamp.ALLY, "ally bulb glows blue")
@@ -62,10 +65,35 @@ func _ready() -> void:
 					covered += 1
 		_check(covered == 0, "the lamp shows from the front (%d plates in front of it)" % covered)
 
+	# The head carries a second lamp, lit the same, beside its glass.
+	var head_lamps: Array = ally.get_node("Body/ArmorMesh").find_children("Lamp", "SideLamp", true, false).filter(
+		func(l): return String(l.get_parent().name).contains("Head"))
+	_check(head_lamps.size() == 1 and (head_lamps[0] as SideLamp).light.light_color == SideLamp.ALLY, "the head lamp is lit blue")
+	var hl: SideLamp = head_lamps[0] if head_lamps.size() > 0 else null
+	if hl != null:
+		var hb := hl.mesh.mesh.get_aabb()
+		var armor2 := ally.get_node("Body/ArmorMesh") as Node3D
+		var inv2 := armor2.global_transform.affine_inverse()
+		var hc: Vector3 = inv2 * hl.mesh.global_transform * hb.get_center()
+		var hs := hc + Vector3(0, 0, -hb.size.z * 0.5 - 0.01)
+		var hits := 0
+		for mi in armor2.find_children("Body*", "MeshInstance3D", true, false):
+			var xf: Transform3D = inv2 * (mi as MeshInstance3D).global_transform
+			var faces: PackedVector3Array = (mi as MeshInstance3D).mesh.get_faces()
+			for k in range(0, faces.size(), 3):
+				if Geometry3D.ray_intersects_triangle(hs, Vector3(0, 0, -1), xf * faces[k], xf * faces[k + 1], xf * faces[k + 2]) != null:
+					hits += 1
+		_check(hits == 0 and hc.x < 0.0, "the head lamp shows from the front, on the left (%d plates in front)" % hits)
+	var head_part: Node = ally.get_node_or_null("Head/ArmorMesh")
+	if head_part != null and head_part.find_children("SideLamp*", "MeshInstance3D", true, false).size() > 0:
+		_check(head_part.find_children("Lamp", "SideLamp", true, false).size() == 1, "the head armour's own lamp is lit too")
+
 	var enemy := _mech(true)
 	await get_tree().process_frame
 	lamp = _lamp(enemy)
 	_check(lamp != null and lamp.light.light_color == SideLamp.ENEMY, "enemy lamp is red")
+	for l in enemy.find_children("Lamp", "SideLamp", true, false):
+		_check((l as SideLamp).light.light_color == SideLamp.ENEMY, "every enemy lamp is red (%s)" % l.get_parent().name)
 
 	# Side known only after the armour was built: the first frame puts it right.
 	var late := _mech(false)

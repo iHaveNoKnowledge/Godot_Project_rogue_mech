@@ -2,13 +2,18 @@ class_name SideLamp
 extends Node3D
 
 ## ---------------------------------------------------------------------------
-## SIDE LAMP — a small lamp in the armour that shows which side a mech fights for: blue for the player and
-## allies, red for enemies (the board's ally and enemy colours). Armour marks it with a mesh named LAMP_NODE;
-## PartMeshManager.light_side_lamps() lights it. The side is read from the mech's groups ("enemy"), which the
+## SIDE LAMP — small lamps in the armour that show which side a mech fights for: blue for the player and
+## allies, red for enemies (the board's ally and enemy colours).
+##
+## Like a function's arguments, one is required and the rest are optional: every set carries its MAIN lamp on
+## the head (a mesh named MAIN_NODE, in the head armour or in a body that carries its own head), and may add
+## extras anywhere else, each a mesh whose name starts with LAMP_NODE (SideLampChest, SideLampShoulder...).
+## PartMeshManager lights them all with light_all() when the body or head armour is built. The side is read from the mech's groups ("enemy"), which the
 ## mech joins in its own _ready, so the colour is set on the first frame after that and again on request.
 ## ---------------------------------------------------------------------------
 
 const LAMP_NODE := "SideLamp"
+const MAIN_NODE := "SideLampHead"
 const ALLY := Color(0.25, 0.6, 1.0)
 const ENEMY := Color(1.0, 0.22, 0.15)
 const ENERGY := 4.0
@@ -20,6 +25,16 @@ var _mat := StandardMaterial3D.new()
 
 static func color_for(mecha: Node) -> Color:
 	return ENEMY if mecha != null and mecha.is_in_group("enemy") else ALLY
+
+
+## Whether `mecha` shows its main (head) lamp.
+static func has_main_lamp(mecha: Node) -> bool:
+	if mecha == null:
+		return false
+	for n in mecha.find_children(MAIN_NODE, "MeshInstance3D", true, false):
+		if (n as MeshInstance3D).is_visible_in_tree() and n.get_node_or_null("Lamp") != null:
+			return true
+	return false
 
 
 ## Lights every lamp mesh under `armor` on `mecha`. Safe to call on every rebuild.

@@ -5,6 +5,7 @@ next. Details (bolts, vents, cells, stencils) stay inside a plate and add no sea
 
 Colour → plate, and the grey each is painted (the game's dye system gives the colour; no hue here):
   head      a small box running back, side view [____7; green ring (paint2) round a red glass (lens), a camera in it
+  lamps     team lamps (SideLamp): the main one on the head, beside the glass; an extra on the left collarbone
   chest     cyan side halves (paint); green lid standing out from the top (ochre); red three-faced column (paint)
             slanting from under the lid back into the body, so the side view reads 7; orange frame round the red
             (paint2); outermost orange: vents; a team lamp in a small square on the left collarbone (SideLamp)
@@ -86,10 +87,10 @@ def grille(p, f, w, h, pitch=0.11, rim=0.035, depth=0.045, rim_mat="paint"):
             c += pitch
 
 
-def turret(p):
+def turret(p, lamp):
     """Head: a small box that runs back from its front face, side view [____7 from front to back (the top runs
     further back than the bottom, the back slants down and forward). In the front: a green ring holding a red
-    glass with a camera inside it."""
+    glass with a camera inside it. Beside the glass, on the left, a team lamp facing ahead (into `lamp`)."""
     z0, y0, y1 = -1.06, 1.00, 1.27
     p.box(-0.20, 0.20, 0.96, 1.00, z0 + 0.10, z0 + 0.62, "dark", 0.01)  # seat on the roof (not a neck)
     side = [(z0, y0), (z0, y1), (z0 + 0.86, y1), (z0 + 0.86, y1 - 0.06), (z0 + 0.64, y0)]
@@ -103,13 +104,16 @@ def turret(p):
     p.cyl((0, yc, z0 - 0.02), (0, yc, z0 - 0.055), 0.095, n=16, mat="lens")  # red glass
     p.cyl((0, yc, z0 - 0.03), (0, yc, z0 - 0.075), 0.045, n=12, mat="steel")  # the camera inside
     p.cyl((0, yc, z0 - 0.06), (0, yc, z0 - 0.08), 0.03, n=12, mat="dark")
+    p.box(-0.27, -0.17, 1.10, 1.24, z0 - 0.03, z0 + 0.12, "dark", 0.01)  # lamp housing on the left cheek
+    lamp.box(-0.255, -0.185, 1.13, 1.21, z0 - 0.05, z0 - 0.01, "lens", 0.008)
 
 
 def head():
-    p = Part("HeadShell")
-    turret(p)
-    bmesh.ops.transform(p.bm, matrix=Matrix.Translation((0, -0.536, 0.16)), verts=p.bm.verts)
-    return [p]
+    p, lamp = Part("HeadShell"), Part("SideLampHead")  # the main lamp
+    turret(p, lamp)
+    for q in (p, lamp):
+        bmesh.ops.transform(q.bm, matrix=Matrix.Translation((0, -0.536, 0.16)), verts=q.bm.verts)
+    return [p, lamp]
 
 
 def body():
@@ -117,7 +121,7 @@ def body():
     and in front view, the torso tapering to the waist, a raised collar, a dark ribbed abdomen. The plates are
     still the sketch's colour patches: cyan halves, green lid, red column, orange frame, orange vents."""
     left, right, top_, waist = Part("BodySideL"), Part("BodySideR"), Part("BodyTop"), Part("BodyWaist")
-    door, rear, lamp = Part("HatchFront"), Part("HatchRear"), Part("SideLamp")
+    door, rear, lamp = Part("HatchFront"), Part("HatchRear"), Part("SideLampChest")  # an extra lamp
 
     for s, sh in ((1, right), (-1, left)):
         def h(pts, mat="paint", c=0.02):
@@ -191,7 +195,8 @@ def body():
 
     # Roof under the head, and the head.
     top_.box(-0.56, 0.56, 0.97, 1.03, -1.10, 1.20, "dark", 0.02)
-    turret(top_)
+    head_lamp = Part("SideLampHead")  # the main lamp, on the head this body carries
+    turret(top_, head_lamp)
 
     # Dark ribbed abdomen showing under the chest's V, then the waist collar.
     for k, y in enumerate((-0.58, -0.70, -0.82)):
@@ -207,7 +212,7 @@ def body():
         rear.cyl((s * 0.48, 0.78, 1.52), (s * 0.48, 1.24, 1.62), 0.07, n=10, mat="steel", c=0.01)
         rear.handle(frame((s * 0.34, -0.30, 1.59), *REAR), 0.20, 0.05)
     rear.text("CAUTION", frame((0, -0.18, 1.592), *REAR), 0.09)
-    return [left, right, top_, waist, door, rear, lamp]
+    return [left, right, top_, waist, door, rear, lamp, head_lamp]
 
 
 def arm(side):

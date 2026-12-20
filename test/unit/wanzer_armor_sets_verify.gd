@@ -98,7 +98,7 @@ func _check_on_mech(suffix: String) -> void:
 	# Silhouette: the joints stand wide and daylight stays between torso, arms and legs.
 	_check(is_equal_approx(absf(mecha.get_node("Body/Socket_Shoulder_L").position.x), STANDARD_SPAN) and ShoulderSpan.of(mecha) == 0.0,
 		"set '%s' shoulders at Standard's default 2.014, no push" % suffix)
-	_check(is_equal_approx(absf(mecha.get_node("LegRight").position.x), HIP_SPAN), "set '%s' hips at 0.95" % suffix)
+	_check(is_equal_approx(absf(mecha.get_node("LegRight").position.x), STANDARD_MODEL_HIP_X), "set '%s' hips at the Standard leg unit model (%.4f)" % [suffix, STANDARD_MODEL_HIP_X])
 	_check(pmm.skinned_sections().is_empty(), "set '%s' draws on the pivot frames" % suffix)
 	for leg in ["LegLeft/ArmorMesh", "LegLeft/ShinLeft/ArmorMesh"]:
 		_check(_half_width(mecha.get_node(leg)) <= HIP_SPAN - 0.3, "set '%s' %s leaves a gap between the legs" % [suffix, leg])

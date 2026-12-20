@@ -133,7 +133,7 @@ const DEFAULT_LEG_UNIT_MODEL := "res://assets/models/frames/standard_leg_unit.gl
 ## (recipes/pelvis.py) on the ADR 0008 layout, hips x 0.95, its top (4.316 m) below every model body's lowest point
 ## (controller ruling 8).
 const LEG_UNIT_MODEL_BY_FRAME_TYPE := {
-	"Standard Frame": "res://assets/models/frames/standard_frame_leg_unit.glb",
+	"Standard Frame": DEFAULT_LEG_UNIT_MODEL,
 	"Valkyrion Frame": DEFAULT_LEG_UNIT_MODEL,
 	"Pre-Cog Frame": DEFAULT_LEG_UNIT_MODEL,
 	"Heavy Frame": "res://assets/models/frames/heavy_leg_unit.glb",
@@ -169,12 +169,17 @@ static func sockets_from_model(path: String, required: Array[String]) -> Diction
 ## seat travels 0.79 so the pilot (front at z -0.205) ends 0.064 (0.107 m) behind it, and its hatch door travels
 ## 0.58, on rails over the cage's top beams, to stand 0.054 behind the open seat (tools/frames/recipes/heavy.py
 ## HATCH_TRAVEL and SEAT_TRAVEL; build_frame_models.check sweeps both slides). The Medium cage ends at z 0.510: its seat
-## travels 0.78 (the pilot ends 0.065 behind it) and its door 0.58 (tools/frames/recipes/medium.py).
+## travels 0.78 (the pilot ends 0.065 behind it) and its door 0.58 (tools/frames/recipes/medium.py). The Standard body
+## (the owner's hand-made cockpit, opened at the rear by tools/frames/standard_cockpit.py) ends at z 0.952: its seat
+## (pilot front at z -0.035) travels 1.05, so the pilot ends 0.063 behind it, and its door, which covers the opening
+## the seat passes through, travels 1.0 to stand 0.07 behind the open seat.
 const HATCH_TRAVEL_BY_MODEL := {
+	"res://assets/models/frames/standard_body_frame.glb": Vector3(0.0, 0.0, 1.0),
 	"res://assets/models/frames/heavy_body_frame.glb": Vector3(0.0, 0.0, 0.58),
 	"res://assets/models/frames/medium_body_frame.glb": Vector3(0.0, 0.0, 0.58),
 }
 const SEAT_TRAVEL_BY_MODEL := {
+	"res://assets/models/frames/standard_body_frame.glb": Vector3(0.0, 0.0, 1.05),
 	"res://assets/models/frames/heavy_body_frame.glb": Vector3(0.0, 0.0, 0.79),
 	"res://assets/models/frames/medium_body_frame.glb": Vector3(0.0, 0.0, 0.78),
 }
@@ -298,7 +303,7 @@ static func _variant_base(vid: String) -> Dictionary:
 		_:
 			return _variant(STANDARD_ID, "Standard Frame",
 				STANDARD_REST,
-				{"hand": Vector3(0, -0.90, 0), "shoulder": Vector3(0, 0.3125, 0)},
+				{"hand": Vector3(0, -1.36, 0), "shoulder": Vector3(0, 0.3125, 0)},
 				{"natural_speed": 10.625, "bob_scale": 1.0, "lift_scale": 1.0},
 				{"spacing": 0.475, "ray_height": 3.0, "ray_length": 4.125},
 				{"capsule_h": 6.31, "capsule_r": 0.96, "head_collar": Vector3(0, 0.536, -0.16)})

@@ -33,9 +33,7 @@ func _ready() -> void:
 	_check(roller.ends_with("roller_leg_unit.glb"), "High-Mobility legs bring the roller leg unit")
 	_check(FrameVariantData.leg_unit_model_for(["Heavy Frame", "Heavy Frame"]).ends_with("heavy_leg_unit.glb"),
 		"Heavy legs bring the Heavy leg unit")
-	_check(FrameVariantData.leg_unit_model_for(["Standard Frame", "Standard Frame"]).ends_with("standard_frame_leg_unit.glb"),
-		"Standard legs bring their own leg unit")
-	for type in ["Valkyrion Frame", "Pre-Cog Frame"]:
+	for type in ["Standard Frame", "Valkyrion Frame", "Pre-Cog Frame"]:
 		_check(FrameVariantData.leg_unit_model_for([type, type]).ends_with("standard_leg_unit.glb"),
 			"%s legs bring the standard pelvis" % type)
 

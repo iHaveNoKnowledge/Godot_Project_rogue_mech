@@ -1153,6 +1153,7 @@ frame_catalog = {
 "carry_bonus": 3.0,
 "hp": 15.0,
 "id": "frame_arm_left_01",
+"model_path": "res://assets/models/frames/standard_arm_left.glb",
 "name": "Standard Articulated Arm Frame",
 "type": "Standard Frame",
 "weight": 3.0
@@ -1204,6 +1205,7 @@ frame_catalog = {
 "carry_bonus": 3.0,
 "hp": 15.0,
 "id": "frame_arm_right_01",
+"model_path": "res://assets/models/frames/standard_arm_right.glb",
 "name": "Standard Articulated Arm Frame",
 "type": "Standard Frame",
 "weight": 3.0
@@ -1255,7 +1257,7 @@ frame_catalog = {
 "carry_bonus": 8.0,
 "hp": 40.0,
 "id": "frame_body_01",
-"model_path": "res://assets/models/mech_cockpit_tub.glb",
+"model_path": "res://assets/models/frames/standard_body_frame.glb",
 "name": "Standard Core Structure",
 "type": "Standard Frame",
 "weight": 6.0
@@ -1348,6 +1350,7 @@ frame_catalog = {
 "carry_bonus": 4.0,
 "hp": 20.0,
 "id": "frame_leg_left_01",
+"model_path": "res://assets/models/frames/standard_legs.glb",
 "name": "Standard Actuator Leg Frame",
 "type": "Standard Frame",
 "weight": 4.0
@@ -1399,6 +1402,7 @@ frame_catalog = {
 "carry_bonus": 4.0,
 "hp": 20.0,
 "id": "frame_leg_right_01",
+"model_path": "res://assets/models/frames/standard_legs.glb",
 "name": "Standard Actuator Leg Frame",
 "type": "Standard Frame",
 "weight": 4.0

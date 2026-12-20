@@ -1780,6 +1780,9 @@ func _melee_attack(hand: String, weapon: WeaponPart, is_loaded_blast: bool = tru
 			# (No animator at all keeps the legacy immediate path below.)
 			push_warning("WeaponManager._melee_attack: no swing started for hand '%s' weapon '%s'; skipping lunge and pending hit" % [hand, weapon.weapon_name if weapon != null else "BARE FIST"])
 			return
+	if weapon == _fist_weapon:
+		# A bare-fist punch closes a frame model's own hand for the swing (FrameHandPose).
+		FrameHandPose.clench(mecha.get_node_or_null("ArmLeft/ForearmLeft" if hand == "left" else "ArmRight/ForearmRight"))
 
 
 

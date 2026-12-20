@@ -9,6 +9,9 @@ extends Node
 ##  E. Aux joint: unmapped joints idle rigidly while animation runs.
 
 const JSON_CLIP := "res://tools/kimodo/samples/valkren_sprint_run.json"
+## Standard's default shoulder span (ADR 0008, per-frame default span): a mech wearing the Standard body frame
+## stands its arms here, not on the 1.55 minimum of the variant rest.
+const STANDARD_SPAN := 2.014
 
 var _fails := 0
 var _checks := 0
@@ -108,12 +111,15 @@ func _test_standard_parity(scene: PackedScene) -> void:
 	var match_all := true
 	for path in rest:
 		var n := mech.get_node_or_null(String(path)) as Node3D
-		if n == null or not (n.position as Vector3).is_equal_approx(rest[path]):
+		var want: Vector3 = rest[path]
+		if String(path) in ["ArmLeft", "ArmRight"]:
+			want.x = signf(want.x) * STANDARD_SPAN  # the player's Standard body frame: its own default span
+		if n == null or not (n.position as Vector3).is_equal_approx(want):
 			match_all = false
 			print("VARIANT rest-mismatch %s live=%s data=%s" % [String(path), str(n.position) if n != null else "NULL", str(rest[path])])
 	_check(match_all, "standard rest == production tscn pivots")
-	# Mount defaults reproduce the factory constants.
-	_check(FrameVariantResolver.hand_mount_local_for(mech).is_equal_approx(WeaponVisualFactory.HAND_FOREARM_POS), "standard hand mount == HAND_FOREARM_POS")
+	# Mount defaults: the Standard grip is the closed fist (ADR 0008, OPEN_ISSUES Issue 6), not the palm constant.
+	_check(FrameVariantResolver.hand_mount_local_for(mech).is_equal_approx(Vector3(0.0, -1.36, 0.0)), "standard hand mount == closed fist (-1.36)")
 	_check(FrameVariantResolver.shoulder_mount_local_for(mech).is_equal_approx(WeaponVisualFactory.SHOULDER_ARM_POS), "standard shoulder mount == SHOULDER_ARM_POS")
 	# FootIK / locomotion / collar defaults reproduce production constants.
 	var fk = mech.get_node_or_null("FootIKSystem")
@@ -132,7 +138,7 @@ func _test_standard_parity(scene: PackedScene) -> void:
 	var w := WeaponPart.new()
 	var mh = WeaponVisualFactory.mount_hand(mech, "left", w, "ParityHand")
 	var ms = WeaponVisualFactory.mount_shoulder(mech, "left", w, "ParityShoulder")
-	_check((mh as Node3D).position.is_equal_approx(WeaponVisualFactory.HAND_FOREARM_POS), "mounted hand at HAND_FOREARM_POS")
+	_check((mh as Node3D).position.is_equal_approx(FrameVariantResolver.hand_mount_local_for(mech)), "mounted hand at the variant hand mount")
 	_check((ms as Node3D).position.is_equal_approx(WeaponVisualFactory.SHOULDER_ARM_POS), "mounted shoulder at SHOULDER_ARM_POS")
 	mech.queue_free()
 	await get_tree().process_frame
@@ -216,7 +222,7 @@ func _test_lifecycle(scene: PackedScene) -> void:
 	_check(absf(h_arm + 1.55) < 0.001, "heavy shoulder rest intact after 90 live frames")
 	_check(absf(h_leg - s_leg) < 0.06 and absf(h_hip_x - s_hip_x) < 0.02,
 		"heavy hip keeps the shared stance and height")
-	_check(absf(h_arm - s_arm) < 0.02, "heavy and standard shoulders stay on the shared span under live drivers")
+	_check(absf(s_arm + STANDARD_SPAN) < 0.02, "standard shoulder stays on its default span under live drivers (%.4f)" % s_arm)
 	# Drivers actually ran (not a frozen null test): idle posture rotates limbs.
 	var moved := ((hvy_m.get_node_or_null("ArmLeft") as Node3D).rotation as Vector3).length() > 0.01
 	_check(moved, "live drivers posed the variant (rotations active, positions stable)")

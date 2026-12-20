@@ -180,6 +180,18 @@ func _sole(lf: Node3D, rf: Node3D, n: Vector3, anim: Node) -> float:
 			for k in 8:
 				var c: Vector3 = b.position + b.size * Vector3(k & 1, (k >> 1) & 1, (k >> 2) & 1)
 				low = minf(low, (mesh.global_transform * c).dot(n))
+	# A Standard leg unit model draws the feet under LegUnit, not under the pivots.
+	var mecha := lf.get_parent().get_parent().get_parent() as Node
+	var unit_model := mecha.get_node_or_null("LegUnit/LegUnitModel") if mecha != null else null
+	if unit_model != null:
+		for mi in unit_model.find_children("*", "MeshInstance3D", true, false):
+			var um := mi as MeshInstance3D
+			if not um.is_visible_in_tree() or um.mesh == null or not (String(um.name).begins_with("leg_foot") or String(um.get_parent().name).begins_with("leg_foot")):
+				continue
+			var ub := um.get_aabb()
+			for k in 8:
+				var uc: Vector3 = ub.position + ub.size * Vector3(k & 1, (k >> 1) & 1, (k >> 2) & 1)
+				low = minf(low, (um.global_transform * uc).dot(n))
 	if low == INF:
 		for side in ["left", "right"]:
 			var sk: Array = (anim.get("attack_display") as Node).call("skinned_leg_contact", side)

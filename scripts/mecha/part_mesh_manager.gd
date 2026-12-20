@@ -1416,6 +1416,14 @@ func _apply_composed_rest() -> void:
 	if rest.is_empty():
 		return
 	var before := _rest_snapshot(mecha, rest)
+	if _no_legs_standing():
+		# No legs: the body drops until its lowest visible part meets the floor. The gap is measured on the standing rest.
+		FrameVariantResolver.apply_rest(mecha, {"rest": rest})
+		var drop := _body_floor_gap(mecha)
+		mecha.set_meta(LEGLESS_DROP_KEY, drop)
+		rest = MechSocketLayout.compose_rest(sockets["body"], _with_waist_lowered(sockets["legs"], drop), sockets["limb"])
+	elif mecha.has_meta(LEGLESS_DROP_KEY):
+		mecha.remove_meta(LEGLESS_DROP_KEY)
 	FrameVariantResolver.apply_rest(mecha, {"rest": rest, "sockets": {"body": sockets["body"], "legs": sockets["legs"]}})
 	var body := mecha.get_node_or_null("Body") as Node3D
 	if body != null:
@@ -1549,6 +1557,37 @@ func _mount_leg_unit(mecha: Node3D, path: String) -> void:
 ## A leg unit model holds both sides in one file. Its `_L` pieces belong to leg_left and its `_R` pieces to
 ## leg_right, so a hidden leg slot hides its side of the model too (the procedural legs are hidden by
 ## hide_slot_completely, which does not reach the model).
+## Meta key: how far a legless mech's body dropped to meet the floor (metres, mech-local).
+const LEGLESS_DROP_KEY := "legless_drop"
+
+
+## True when neither leg stands: both leg frames are gone or hidden.
+func _no_legs_standing() -> bool:
+	return bool(slot_hidden.get("leg_left", false)) and bool(slot_hidden.get("leg_right", false))
+
+
+## Height of the lowest visible body part above the mech origin, the floor (mech-local metres).
+func _body_floor_gap(mecha: Node3D) -> float:
+	var body := mecha.get_node_or_null("Body") as Node3D
+	if body == null:
+		return 0.0
+	var inv := mecha.global_transform.affine_inverse()
+	var lo := INF
+	for mi in body.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if m.mesh == null or not m.is_visible_in_tree():
+			continue
+		lo = minf(lo, (inv * (m.global_transform * m.get_aabb())).position.y)
+	return 0.0 if lo == INF else lo
+
+
+## The leg sockets with the waist moved down by `drop`: the body hangs lower, the hips stay where they are.
+static func _with_waist_lowered(legs: Dictionary, drop: float) -> Dictionary:
+	var out := legs.duplicate()
+	out[MechSocketLayout.WAIST] = (legs[MechSocketLayout.WAIST] as Vector3) - Vector3(0.0, drop, 0.0)
+	return out
+
+
 func _sync_leg_unit_visibility(mecha: Node3D) -> void:
 	var inst := _leg_unit_node(mecha).get_node_or_null("LegUnitModel")
 	if inst == null:

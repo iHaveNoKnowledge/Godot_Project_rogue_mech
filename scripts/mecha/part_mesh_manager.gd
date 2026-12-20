@@ -1531,16 +1531,12 @@ func _mount_leg_unit(mecha: Node3D, path: String) -> void:
 	var unit := _leg_unit_node(mecha)
 	var current := unit.get_node_or_null("LegUnitModel")
 	if path == "" or not ResourceLoader.exists(path):
-		if current != null:
-			unit.remove_child(current)
-			current.free()
+		_release_leg_unit(mecha, current)
 		return
 	if current != null and String(current.get_meta("model_path", "")) == path:
 		_sync_leg_unit_visibility(mecha)
 		return
-	if current != null:
-		unit.remove_child(current)
-		current.free()
+	_release_leg_unit(mecha, current)
 	var packed := load(path) as PackedScene
 	if packed == null:
 		return
@@ -1551,7 +1547,50 @@ func _mount_leg_unit(mecha: Node3D, path: String) -> void:
 	inst.set_meta("model_path", path)
 	unit.add_child(inst)
 	_fill_frame_material(inst)
+	_rig_leg_pieces(mecha, inst)
 	_sync_leg_unit_visibility(mecha)
+
+
+## The leg unit's thigh, shin and foot pieces move under the leg pivots, so the walk animation moves the drawn legs.
+## The pelvis stays under LegUnit. Keys are the piece name prefixes in the model file.
+const LEG_PIECE_PIVOTS := {
+	"leg_thigh_L": "LegLeft",
+	"leg_shin_L": "LegLeft/ShinLeft",
+	"leg_foot_L": "LegLeft/ShinLeft/FootLeft",
+	"leg_thigh_R": "LegRight",
+	"leg_shin_R": "LegRight/ShinRight",
+	"leg_foot_R": "LegRight/ShinRight/FootRight",
+}
+
+
+func _rig_leg_pieces(mecha: Node3D, inst: Node3D) -> void:
+	for piece in inst.get_children():
+		var pivot_path := _leg_piece_pivot_path(String(piece.name))
+		var pivot := mecha.get_node_or_null(pivot_path) as Node3D if pivot_path != "" else null
+		if pivot != null and piece is Node3D:
+			(piece as Node3D).reparent(pivot, true)
+
+
+static func _leg_piece_pivot_path(piece_name: String) -> String:
+	for key in LEG_PIECE_PIVOTS:
+		if piece_name.begins_with(key):
+			return LEG_PIECE_PIVOTS[key]
+	return ""
+
+
+## Frees the current leg unit model, including the leg pieces that were moved under the pivots.
+func _release_leg_unit(mecha: Node3D, current: Node) -> void:
+	for key in LEG_PIECE_PIVOTS:
+		var pivot := mecha.get_node_or_null(LEG_PIECE_PIVOTS[key]) as Node3D
+		if pivot == null:
+			continue
+		for piece in pivot.get_children():
+			if String(piece.name).begins_with(key):
+				pivot.remove_child(piece)
+				piece.free()
+	if current != null:
+		_leg_unit_node(mecha).remove_child(current)
+		current.free()
 
 
 ## A leg unit model holds both sides in one file. Its `_L` pieces belong to leg_left and its `_R` pieces to
@@ -1592,18 +1631,18 @@ func _sync_leg_unit_visibility(mecha: Node3D) -> void:
 	var inst := _leg_unit_node(mecha).get_node_or_null("LegUnitModel")
 	if inst == null:
 		return
-	for piece in inst.get_children():
-		var n := String(piece.name)
-		var slot := ""
-		if n.ends_with("_L"):
-			slot = "leg_left"
-		elif n.ends_with("_R"):
-			slot = "leg_right"
-		if n == "leg_pelvis" and piece is Node3D:
-			# The pelvis sits between the legs: it hides with either leg, as the procedural pelvis does.
-			(piece as Node3D).visible = not (bool(slot_hidden.get("leg_left", false)) or bool(slot_hidden.get("leg_right", false)))
-		if slot != "" and piece is Node3D:
-			(piece as Node3D).visible = not bool(slot_hidden.get(slot, false))
+	# The pelvis sits between the legs: it hides with either leg, as the procedural pelvis does.
+	var pelvis := inst.get_node_or_null("leg_pelvis") as Node3D
+	if pelvis != null:
+		pelvis.visible = not (bool(slot_hidden.get("leg_left", false)) or bool(slot_hidden.get("leg_right", false)))
+	for key in LEG_PIECE_PIVOTS:
+		var slot := "leg_left" if String(key).ends_with("_L") else "leg_right"
+		var pivot := mecha.get_node_or_null(LEG_PIECE_PIVOTS[key]) as Node3D
+		if pivot == null:
+			continue
+		for piece in pivot.get_children():
+			if piece is Node3D and String(piece.name).begins_with(key):
+				(piece as Node3D).visible = not bool(slot_hidden.get(slot, false))
 
 
 ## Gives every mesh of a frame model the frame's dark gunmetal (the exported default material is not the

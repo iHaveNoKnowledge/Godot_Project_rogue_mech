@@ -126,9 +126,13 @@ def body():
         # pectoral: its face turns in toward the centre and down toward the waist.
         # Its lower edge runs as a V (low at the centre, high at the side) and the face under it is raked steeply
         # back, so it shows from the front; the vents sit in that face, so they follow the V.
-        fi, fo = (0.42, 0.16, -1.58), (0.80, 0.50, -1.40)  # front-lower edge, inner and outer
+        # Seen from the side, that face opens 80 degrees from the upright body (owner, 2026-12-20): the chest
+        # stands far out over the flank.
         bi, bo = (0.42, -0.16, -1.22), (0.80, 0.18, -1.08)  # where the raked face meets the flank
-        h([(0.40, 0.90, -1.40), (0.80, 1.00, -1.22), (0.82, 1.00, -0.80), (0.40, 0.98, -1.10),
+        rake = math.tan(math.radians(90 - 80))
+        fi = (0.42, bi[1] + 0.74 * rake, bi[2] - 0.74)  # front-lower edge, inner and outer
+        fo = (0.80, bo[1] + 0.56 * rake, bo[2] - 0.56)  # same rake, so the raked face is one flat plane
+        h([(0.40, 0.90, -1.62), (0.80, 1.00, -1.42), (0.82, 1.00, -0.80), (0.40, 0.98, -1.10),
            fi, fo, bi, bo, (0.82, 0.18, -0.80)])
         sv = Vector((s, 1, 1))
         r = (Vector(fo) - Vector(fi)) * sv

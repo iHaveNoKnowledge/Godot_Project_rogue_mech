@@ -1,12 +1,12 @@
 extends Node
-## CAMERA ARMOUR CROSSHAIR VERIFY (issue #6) — visible armour that covers the crosshair is detected,
-## and nothing else is.
+## CAMERA ARMOUR CROSSHAIR VERIFY (issue #6) — visible armour covering the crosshair is detected
+## (so the camera zooms out), and nothing else is.
 ##  1. An armour plate straddling the aim line at 9 m covers the crosshair.
 ##  2. An armour plate well off the aim line does not.
 ##  3. A frame mesh on the aim line does not count (only armour occludes).
 ##  4. A hidden armour plate on the aim line does not count.
 ##  5. An armour plate behind the camera does not count.
-##  6. The clearance push is bounded and non-zero.
+##  6. The zoom-out grows while covered, is bounded, and returns to zero when clear.
 
 const CameraRigScript := preload("res://scripts/camera/camera_rig.gd")
 
@@ -72,8 +72,14 @@ func _ready() -> void:
 	_check(not CameraRigScript.armor_covers_crosshair(cam, mecha, centre, radius), "armour behind the camera does not count")
 	plate.position = Vector3(0, 0, -9)
 
-	# 6. Clearance push is bounded and non-zero.
-	_check(CameraRigScript.CLEAR_EXTRA_MAX > 0.0 and CameraRigScript.CLEAR_EXTRA_MAX <= 4.0, "clearance push is bounded (0, 4] m")
+	# 6. Zoom-out: grows while covered, stays bounded, returns to zero when clear.
+	var grow: float = CameraRigScript.next_armor_zoom_extra(0.0, true, 0.1)
+	_check(grow > 0.0 and grow < CameraRigScript.ARMOR_ZOOM_OUT_MAX, "covered camera starts zooming out")
+	var settled: float = CameraRigScript.next_armor_zoom_extra(0.0, true, 60.0)
+	_check(is_equal_approx(settled, CameraRigScript.ARMOR_ZOOM_OUT_MAX), "zoom-out stops at the maximum")
+	var back: float = CameraRigScript.next_armor_zoom_extra(settled, false, 60.0)
+	_check(is_equal_approx(back, 0.0), "clear camera zooms back in to the default")
+	_check(CameraRigScript.ARMOR_ZOOM_OUT_MAX > 0.0 and CameraRigScript.ARMOR_ZOOM_OUT_MAX <= 6.0, "zoom-out maximum is bounded (0, 6] m")
 
 	print("CAM_ARMOR SUMMARY: %d checks, %d failures" % [_checks, _fails])
 	get_tree().quit(0 if _fails == 0 else 1)

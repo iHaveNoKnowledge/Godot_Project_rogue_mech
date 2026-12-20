@@ -40,14 +40,14 @@ var _target_offset_y: float = MECHA_OFFSET_Y
 var _target_fov: float = MECHA_FOV
 
 # Armour clearance (issue #6): armour plates on the mech can sit between the camera and the crosshair.
-# While visible armour covers the crosshair zone, the camera slides further right (the mech slides
-# left on screen), up to CLEAR_EXTRA_MAX metres. It eases back once the zone is clear again. The
-# hysteresis band stops the camera from flickering at the edge of an armour plate.
+# While visible armour covers the crosshair zone, the camera zooms out (spring length grows) up to
+# ARMOR_ZOOM_OUT_MAX metres, then eases back once the zone is clear. Offsets stay fixed, so the mech
+# keeps its place on screen. The hysteresis band stops the zoom from flickering at a plate's edge.
 const CROSSHAIR_CLEAR_RADIUS_PX: float = 110.0
 const CROSSHAIR_CLEAR_HYSTERESIS_PX: float = 40.0
-const CLEAR_EXTRA_MAX: float = 3.0
-const CLEAR_EXTRA_SPEED: float = 2.0 # metres per second
-var _clear_extra_x: float = 0.0
+const ARMOR_ZOOM_OUT_MAX: float = 4.0 # metres added to the spring length
+const ARMOR_ZOOM_SPEED: float = 3.0 # metres per second
+var _armor_zoom_extra: float = 0.0
 
 
 func _ready() -> void:
@@ -137,10 +137,7 @@ func _physics_process(delta: float) -> void:
 	var eff_fov := _target_fov
 	if target and not target.is_in_group("pilot"):
 		eff_offset_y += float(target.get_meta(FrameVariantResolver.LIFT_KEY, 0.0))
-		_update_armor_clearance(delta)
-		eff_offset_x += _clear_extra_x
-	else:
-		_clear_extra_x = move_toward(_clear_extra_x, 0.0, CLEAR_EXTRA_SPEED * delta)
+	_update_armor_zoom(delta)
 
 	if target and target.is_in_group("pilot"):
 		if Input.is_action_pressed("fire_right"):
@@ -150,6 +147,8 @@ func _physics_process(delta: float) -> void:
 			eff_offset_y = 1.48
 			eff_fov = 52.0
 
+	if target and not target.is_in_group("pilot"):
+		eff_spring += _armor_zoom_extra
 	if spring_arm:
 		spring_arm.spring_length = lerpf(spring_arm.spring_length, eff_spring, 10.0 * delta)
 	if camera_offset:
@@ -162,28 +161,35 @@ func _physics_process(delta: float) -> void:
 	_check_lock_on()
 
 
-## Moves _clear_extra_x toward the wanted extra offset: max while armour covers the crosshair, zero
-## once the zone (plus hysteresis) is clear, and held in between.
-func _update_armor_clearance(delta: float) -> void:
-	if camera == null or not camera.is_inside_tree():
-		return
-	var centre: Vector2 = get_viewport().get_visible_rect().size / 2.0
-	var wanted: float = _clear_extra_x
-	if armor_covers_crosshair(camera, target, centre, CROSSHAIR_CLEAR_RADIUS_PX):
-		wanted = CLEAR_EXTRA_MAX
-	elif not armor_covers_crosshair(camera, target, centre, CROSSHAIR_CLEAR_RADIUS_PX + CROSSHAIR_CLEAR_HYSTERESIS_PX):
-		wanted = 0.0
-	_clear_extra_x = move_toward(_clear_extra_x, wanted, CLEAR_EXTRA_SPEED * delta)
+## Zooms the camera out while armour covers the crosshair zone, and back in once it is clear.
+func _update_armor_zoom(delta: float) -> void:
+	var covered := false
+	if camera and camera.is_inside_tree() and target and is_instance_valid(target) and not target.is_in_group("pilot"):
+		var centre: Vector2 = get_viewport().get_visible_rect().size / 2.0
+		# Zoomed out already: only release once the wider band is clear (hysteresis).
+		var radius := CROSSHAIR_CLEAR_RADIUS_PX + (CROSSHAIR_CLEAR_HYSTERESIS_PX if _armor_zoom_extra > 0.001 else 0.0)
+		covered = armor_covers_crosshair(camera, target, centre, radius)
+	_armor_zoom_extra = next_armor_zoom_extra(_armor_zoom_extra, covered, delta)
 
 
-## True when any visible armour mesh under `mecha` projects to a screen rectangle that, grown by
-## `radius`, contains `centre`. Frame meshes and hidden armour do not count.
+## Spring-length extra after `delta`: grows toward ARMOR_ZOOM_OUT_MAX while covered, back to 0 when clear.
+## Pure, so the zoom can be verified without a running camera.
+static func next_armor_zoom_extra(current: float, covered: bool, delta: float) -> float:
+	var wanted: float = ARMOR_ZOOM_OUT_MAX if covered else 0.0
+	return move_toward(current, wanted, ARMOR_ZOOM_SPEED * delta)
+
+
+static func _mesh_covers_point(cam: Camera3D, mesh: MeshInstance3D, centre: Vector2, radius: float) -> bool:
+	var rect := _screen_rect_of(cam, mesh)
+	return rect.size != Vector2.ZERO and rect.grow(radius).has_point(centre)
+
+
+## True when any visible armour mesh under `mecha` covers the crosshair zone. Frame meshes and hidden armour do not count.
 static func armor_covers_crosshair(cam: Camera3D, mecha: Node3D, centre: Vector2, radius: float) -> bool:
 	if cam == null or mecha == null or not is_instance_valid(mecha):
 		return false
 	for mesh in _visible_armor_meshes(mecha):
-		var rect := _screen_rect_of(cam, mesh)
-		if rect.size != Vector2.ZERO and rect.grow(radius).has_point(centre):
+		if _mesh_covers_point(cam, mesh, centre, radius):
 			return true
 	return false
 

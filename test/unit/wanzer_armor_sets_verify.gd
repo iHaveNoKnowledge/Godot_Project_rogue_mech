@@ -144,6 +144,9 @@ func _check_on_mech(suffix: String) -> void:
 	pmm.refresh_from_loadout(loadout)
 	await get_tree().process_frame
 	_check(mecha.get_node("LegUnit/PelvisArmor").get_child_count() == 0, "set '%s' no leg armour, no pelvis armour" % suffix)
+	# Every set carries its main team lamp on the head (SideLamp), lit.
+	await get_tree().process_frame
+	_check(SideLamp.has_main_lamp(mecha), "set '%s' shows its main lamp on the head" % suffix)
 	mecha.queue_free()
 	await get_tree().process_frame
 

@@ -24,8 +24,9 @@ def outer(s):  # right/up of a surface facing outward on side s
     return ((0, 0, -s), (0, 1, 0))
 
 
-def sensor(shell, heavy):
-    """Sensor block: sits low in the collar, no neck (house rule)."""
+def sensor(shell, heavy, lamp):
+    """Sensor block: sits low in the collar, no neck (house rule). The main team lamp (SideLamp) sits on its
+    left cheek, facing ahead; its bulb goes into `lamp`."""
     hz = -0.46
     shell.prism([(hz - 0.30, 1.04), (hz - 0.34, 1.16), (hz - 0.20, 1.40), (hz + 0.20, 1.42), (hz + 0.42, 1.28), (hz + 0.46, 1.04)],
                 -0.25, 0.25, "x", "paint", 0.03)
@@ -45,14 +46,17 @@ def sensor(shell, heavy):
         shell.slab(frame((s * 0.25, 1.22, hz + 0.08), *outer(s)), 0.30, 0.18, 0.035, "paint2", cut=0.04)
     shell.cyl((0.18, 1.38, hz + 0.26), (0.18, 1.86, hz + 0.36), 0.012, 0.006, n=6)
     shell.cyl((0.18, 1.36, hz + 0.26), (0.18, 1.46, hz + 0.28), 0.028, n=8, mat="dark")
+    shell.box(-0.34, -0.23, 1.15, 1.29, hz - 0.32, hz - 0.14, "dark", 0.01)  # lamp housing, left cheek
+    lamp.box(-0.32, -0.25, 1.18, 1.26, hz - 0.34, hz - 0.30, "lens", 0.008)
 
 
 def head(v):
     """Stand-alone sensor block for the head slot. In the mech it is part of the body (ADR 0001)."""
-    p = Part("HeadShell")
-    sensor(p, v == "bulwark")
-    bmesh.ops.transform(p.bm, matrix=Matrix.Translation((0, -0.536, 0.16)), verts=p.bm.verts)
-    return [p]
+    p, lamp = Part("HeadShell"), Part("SideLampHead")
+    sensor(p, v == "bulwark", lamp)
+    for q in (p, lamp):
+        bmesh.ops.transform(q.bm, matrix=Matrix.Translation((0, -0.536, 0.16)), verts=q.bm.verts)
+    return [p, lamp]
 
 
 def body(v):
@@ -89,7 +93,8 @@ def body(v):
         top_.bolts(top, [(x, y) for x in (-0.09, 0.09) for y in (-0.28, 0, 0.28)], 0.016)
     top_.vent(frame((0, 1.16, 0.66), (1, 0, 0), (0, 0, -1)), 0.34, 0.56, 6, 0.035, 0.025)
 
-    sensor(top_, heavy)
+    head_lamp = Part("SideLampHead")  # the main team lamp
+    sensor(top_, heavy, head_lamp)
     # Collar guards on each side of the sensor.
     for s in (1, -1):
         g = [(-1.00, 0.98), (-0.90, 1.22), (-0.70, 1.40), (0.06, 1.40), (0.22, 1.20), (0.22, 0.98)]
@@ -160,7 +165,7 @@ def body(v):
             rear.cyl((s * 0.58, -0.10, 1.56), (s * 0.58, -0.10, 1.80), 0.07, n=10, mat="dark", c=0.01)
     if heavy:
         rear.text("CAUTION", frame((0, -0.27, 1.802), *REAR), 0.10)
-    return [left, right, top_, waist, door, rear]
+    return [left, right, top_, waist, door, rear, head_lamp]
 
 
 def arm(v, side):

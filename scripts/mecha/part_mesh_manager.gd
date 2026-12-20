@@ -1006,8 +1006,9 @@ func _frame_model_path(frame_data: Variant) -> String:
 
 ## Splits a frame model into the upper container (shoulder) and the lower container (elbow): children
 ## named forearm or hand go to the lower one. Positions are kept, so each part is authored where its
-## joint is. An arm model ends at a wrist cuff (FRAME_MODEL_WRIST_Y); the Standard manipulator hand,
-## scaled to the frame, is built below it. A leg model holds both sides in one file: a leg section keeps
+## joint is. An arm model ends at a wrist cuff (FRAME_MODEL_WRIST_Y). A model that carries its own hand (hand_L /
+## hand_R, the Standard frame) draws it, and FrameHandPose closes it on a held weapon; otherwise the Standard
+## manipulator hand, scaled to the frame, is built below the cuff. A leg model holds both sides in one file: a leg section keeps
 ## only the children whose name ends _l / _r (its side); shin names go to the lower container, foot or toe
 ## names to `foot`, the rest to the upper one. An arm's hand is the Standard hand times `hand_scale` (the
 ## frame's thickness, FrameVariantData.thickness_for_frame_type). Returns true when the upper container holds meshes.
@@ -1040,7 +1041,11 @@ func _attach_frame_model(upper: Node3D, lower: Node3D, path: String, slot_name: 
 		child.owner = null
 		target.add_child(child)
 	inst.free()
-	if slot_name == "arm_left" or slot_name == "arm_right":
+	if (slot_name == "arm_left" or slot_name == "arm_right") and FrameHandPose.find_hand(lower) != null:
+		# The model draws its own hand (Standard: tools/frames/standard_hand.py). It is built open; close it when the
+		# forearm already holds something (a loadout or armour refresh under a held weapon).
+		FrameHandPose.sync_grip(lower.get_parent())
+	elif slot_name == "arm_left" or slot_name == "arm_right":
 		var hand := Node3D.new()
 		hand.name = "ManipulatorHand"
 		hand.scale = Vector3.ONE * hand_scale

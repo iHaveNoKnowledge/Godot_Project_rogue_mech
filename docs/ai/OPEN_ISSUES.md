@@ -81,6 +81,21 @@ This document tracks unresolved investigations, technical debt, and known runtim
 - **Open questions:** why local location is consumed differently from rot/quat on this rig build (5.2), whether `armature.data.pose_position`, slot handle binding, or a hidden parent-conjugation path is involved, and whether other Blender 5.2 files reproduce it.
 - **Deliverable gate:** reopen only with a minimal repro blend showing a loc-only channel that DOES deform a vertex — or confirm by reversing the above. Ref authoring rule until then: pose quaternion only; positional changes in mesh data.
 
+### Issue 6: The Standard hand closes below the weapon it holds (owner decision, 2026-12-20)
+- **Category:** Frame models / weapon mounts
+- **Status:** OPEN — needs the owner.
+- **What:** the Standard frame draws the owner's hand-made hand (`tools/frames/standard_hand.py`, from
+  `scratch/innerframe_animation_handmade_pre_finger03.blend`) hanging from the forearm's wrist face with the
+  reference's size, and `FrameHandPose` closes it to the reference's fist when the hand holds a weapon. The weapon still
+  mounts at the ADR 0008 fist point, 0.90 m below the elbow (`FrameVariantData` Standard `mounts.hand`), which on this
+  arm is inside the forearm cuff (the cuff ends 0.9765 m below the elbow). The closed fingers sit 1.27 to 1.45 m below
+  the elbow (centre 1.36 m), so a machine gun's grip is about 0.6 m above the fist.
+- **Choices:** move the Standard hand mount to the fist (about 1.36 m; an ADR 0008 number, and muzzles move with it), or
+  keep the mount and the look (`standard_hand_hold_*_fix.png` in `.superpowers/sdd/2026-12-11-frame-shapes/t3-renders/`).
+- **Also to check in Blender:** in the reference's own fist (first joints 50 degrees, second 60, thumb 35 and 45) each
+  first-joint hinge barrel goes 2.5 cm into the palm block and the thumb 3.0 cm (`standard_hand_verify` prints it; open,
+  0.2 cm).
+
 ---
 
 ## 2. Resolved Issues (Reference)

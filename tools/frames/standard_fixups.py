@@ -406,6 +406,9 @@ def apply_all(out_dir: str) -> list:
         out.append(slim_upper_arm(os.path.join(out_dir, "standard_arm_%s.glb" % side)))
     out.append(fit_bridge(os.path.join(out_dir, "standard_body_frame.glb"), os.path.join(out_dir, "standard_arm_right.glb")))
     out.append(fit_feet(os.path.join(out_dir, "standard_legs.glb")))
+    # The owner's hand-made hand with fingers (tools/frames/standard_hand.py, from standard_hand_L.json).
+    import standard_hand
+    out += standard_hand.add_all(out_dir)
     return out
 
 

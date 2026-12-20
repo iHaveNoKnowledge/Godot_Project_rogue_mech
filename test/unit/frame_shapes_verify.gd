@@ -32,8 +32,10 @@ extends Node
 ##     surface on the front (-Z), back (+Z), left (-X) and right (+X), by at least ARMOUR_MARGIN (Body-local
 ##     metres, mesh vertices, both hatches closed). The shoulder hardware that runs out to the arms (slid-out axles,
 ##     the Standard body's shoulder_bridge) is not the cockpit the armour wraps.
-##  k. Hands: each model arm's manipulator hand draws with plain PBR materials (the master shader draws nothing
-##     while its PS2 snap is off), and every finger's root reaches into the palm.
+##  k. Hands: each model arm's hand draws with plain PBR materials (the master shader draws nothing while its PS2 snap
+##     is off), and every finger's root reaches into the palm. A model that carries its own hand (Standard: hand_L /
+##     hand_R, tools/frames/standard_hand.py) is checked on it, its four fingers and thumb; the others on the
+##     procedural ManipulatorHand.
 ##  l. Hatch armour: with a body armour on, armour rides the rear hatch (ArmorMesh/SlidingCarriage holds meshes),
 ##     none of it in front of the body origin; over three open/close cycles every rider moves exactly with the hatch
 ##     door, the rest of the armour stays put, and closing returns everything (Body-local metres, 0.001).
@@ -486,6 +488,10 @@ func _test_mech(row: Array) -> void:
 ## k. The model arms' hands: plain PBR materials, finger roots inside the palm (hand space).
 func _check_hands(mecha: Node3D, label: String) -> void:
 	for side in ["ArmLeft/ForearmLeft", "ArmRight/ForearmRight"]:
+		var own := FrameHandPose.find_hand(mecha.get_node_or_null(side))
+		if own != null:
+			_check_model_hand(own, label, side)
+			continue
 		var hand := mecha.get_node_or_null(side + "/FrameMesh/ManipulatorHand") as Node3D
 		_check(hand != null, "%s: %s carries the manipulator hand" % [label, side])
 		if hand == null:
@@ -506,6 +512,31 @@ func _check_hands(mecha: Node3D, label: String) -> void:
 			if fb.end.y >= pb.position.y and fb.position.x >= pb.position.x - 0.001 and fb.end.x <= pb.end.x + 0.001:
 				roots += 1
 		_check(roots == 4, "%s: %s: all four finger roots reach into the palm (%d)" % [label, side, roots])
+
+
+## k on a model's own hand (hand_L / hand_R): the palm is the hand node's mesh, each finger's root its first joint.
+func _check_model_hand(hand: Node3D, label: String, side: String) -> void:
+	var plain := true
+	var meshes: Array = hand.find_children("*", "MeshInstance3D", true, false)
+	meshes.append(hand)
+	for n in meshes:
+		var mi := n as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		for k in mi.mesh.get_surface_count():
+			plain = plain and mi.get_active_material(k) is BaseMaterial3D
+	_check(plain, "%s: %s model hand draws with plain PBR materials" % [label, side])
+	var palm := hand as MeshInstance3D
+	var pb := palm.get_aabb() if palm != null and palm.mesh != null else AABB()
+	var roots := 0
+	for f in FrameHandPose.FINGERS:
+		var j := FrameHandPose.joint(hand, f, 1) as MeshInstance3D
+		if j == null or j.mesh == null:
+			continue
+		var fb := ArmorFrameFitScript.xform_aabb(j.get_aabb(), j.transform)
+		if fb.end.y >= pb.position.y and fb.position.x >= pb.position.x - 0.001 and fb.end.x <= pb.end.x + 0.001:
+			roots += 1
+	_check(roots == 5, "%s: %s: all four finger roots and the thumb's reach into the model palm (%d)" % [label, side, roots])
 
 
 ## i. Counts body-model vertices inside either thigh piece (mech space) and keeps the worst sample.

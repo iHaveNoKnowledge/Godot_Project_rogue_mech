@@ -25,9 +25,10 @@ What fit() does, in armature space (metres, ground at z 0, front +Y):
 build_game() cuts the fitted rest pose into the pivot pieces the game draws (tools/frames/build_frame_models.py
 contract), each in its own joint space with the bone's ~1 degree tilt taken out, and decimates them to the frame
 shapes spec 4.5 budgets. The pieces keep the reference's look: white limbs with dark and brass parts (StdFrame_*
-materials), not the gunmetal of the recipe-built frames. No head; the hand is the game's manipulator hand; the leg
-unit stays the shared pelvis (standard_leg_unit.glb, ADR 0008). build_game() then runs tools/frames/standard_fixups.py
-on the files (the rear-opening cockpit and the slim upper arm). The catalog's Standard frames (frame_*_01) draw them.
+materials), not the gunmetal of the recipe-built frames. No head; the leg unit stays the shared pelvis
+(standard_leg_unit.glb, ADR 0008). build_game() then runs tools/frames/standard_fixups.py on the files (the rear-opening
+cockpit, the slim upper arm, and the owner's hand-made hand with fingers from tools/frames/standard_hand.py, whose data
+comes from scratch/innerframe_animation_handmade_pre_finger03.blend). The catalog's Standard frames (frame_*_01) draw them.
 """
 import os
 import sys

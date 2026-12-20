@@ -4,7 +4,8 @@ extends Node
 ## with them stands and runs on the floor. The catalog's Standard frames (frame_*_01) draw them; the mech here also
 ## sets them through the frames' own model_path.
 ##  1. Files: each GLB loads with exactly its node names (no Blender ".001" suffix) and within the frame shapes
-##     spec 4.5 budgets (body 4000, arm one side 2000, leg one side 2500 triangles). No head node.
+##     spec 4.5 budgets (body 4000, arm one side 2000 hand excluded, leg one side 2500 triangles; the hand, the owner's
+##     hand-made hand of tools/frames/standard_hand.py, 800 a side). No head node.
 ##  2. Joints: the forearm ends at the wrist face (FRAME_MODEL_WRIST_Y), the foot's sole is 0.4625 m below the ankle,
 ##     the thigh reaches the knee and the shin the ankle (limb container units, 0.005 / 0.02).
 ##  3. Body: its sockets are the Standard table (ADR 0008, 0.001 m); CockpitTub and SlidingCarriage hold meshes.
@@ -23,8 +24,11 @@ const NODES := {
 	# CockpitSeat and shoulder_bridge: the rear-opening cockpit (tools/frames/standard_fixups.py).
 	BODY: ["CenterHUD", "CockpitSeat", "CockpitTub", "SlidingCarriage", "Socket_Neck", "Socket_Shoulder_L", "Socket_Shoulder_R",
 		"Socket_Waist", "WaistCore", "hatch_door", "seat_frame", "shoulder_bridge", "tub_shell"],
-	ARM_L: ["arm_forearm_L", "arm_upper_L"],
-	ARM_R: ["arm_forearm_R", "arm_upper_R"],
+	# hand_*: the owner's hand-made hand with its finger joints (tools/frames/standard_hand.py, standard_hand_verify).
+	ARM_L: ["arm_forearm_L", "arm_upper_L", "hand_L", "hand_index_1_L", "hand_index_2_L", "hand_middle_1_L", "hand_middle_2_L",
+		"hand_pinky_1_L", "hand_pinky_2_L", "hand_ring_1_L", "hand_ring_2_L", "hand_thumb_1_L", "hand_thumb_2_L"],
+	ARM_R: ["arm_forearm_R", "arm_upper_R", "hand_R", "hand_index_1_R", "hand_index_2_R", "hand_middle_1_R", "hand_middle_2_R",
+		"hand_pinky_1_R", "hand_pinky_2_R", "hand_ring_1_R", "hand_ring_2_R", "hand_thumb_1_R", "hand_thumb_2_R"],
 	LEGS: ["leg_foot_L", "leg_foot_R", "leg_shin_L", "leg_shin_R", "leg_thigh_L", "leg_thigh_R"],
 }
 const WRIST_Y := -0.465
@@ -106,7 +110,10 @@ func _test_files() -> void:
 				_check(shin <= ANKLE_Y + 0.02, "leg_shin_%s reaches the ankle (lowest y %.4f, ankle %.4f)" % [side, shin, ANKLE_Y])
 		else:
 			var side := "L" if path == ARM_L else "R"
-			_check(_tris(root) <= 2000, "arm %s: %d triangles, budget 2000" % [side, _tris(root)])
+			var hand := root.find_child("hand_" + side, true, false)
+			var hand_tris := _tris(hand) if hand != null else 0
+			_check(_tris(root) - hand_tris <= 2000, "arm %s: %d triangles without the hand, budget 2000" % [side, _tris(root) - hand_tris])
+			_check(hand_tris > 0 and hand_tris <= 800, "hand %s: %d triangles, budget 800" % [side, hand_tris])
 			var wrist := _low_y(root.find_child("arm_forearm_" + side, true, false))
 			_check(absf(wrist - WRIST_Y) <= 0.005, "arm_forearm_%s ends at the wrist face (y %.4f, want %.3f)" % [side, wrist, WRIST_Y])
 		root.free()

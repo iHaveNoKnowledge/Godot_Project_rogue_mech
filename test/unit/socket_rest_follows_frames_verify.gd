@@ -24,7 +24,7 @@ func _check(cond: bool, name: String) -> void:
 		printerr("SOCKET_REST FAIL: " + name)
 
 
-const STANDARD_MODEL_HIP_X := 1.1665
+const STANDARD_MODEL_HIP_X := 0.95 # ADR 0008: the shared leg unit's hips, the Standard rest table
 
 
 func _ready() -> void:
@@ -34,9 +34,6 @@ func _ready() -> void:
 	var worst := 0.0
 	for k in FrameVariantData.STANDARD_REST:
 		var want := FrameVariantData.STANDARD_REST[k] as Vector3
-		# The Standard frame draws from its own leg unit model, whose hips sit wider than the table (x ±1.1665).
-		if k == "LegLeft" or k == "LegRight":
-			want.x = signf(want.x) * STANDARD_MODEL_HIP_X
 		worst = maxf(worst, (std_rest[k] as Vector3).distance_to(want))
 	_check(worst < 0.001, "Standard frames compose the Standard rest (worst %.5f)" % worst)
 

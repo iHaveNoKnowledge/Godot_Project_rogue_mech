@@ -18,6 +18,8 @@ const STOCK := {
 	"pile": "res://resources/mech/stock/weapon_pile_bunker.tres",
 	"rifle": "res://resources/mech/stock/weapon_beam_rifle.tres",
 }
+## Standard's default shoulder span (ADR 0008, per-frame default span): where a Standard body puts the arms.
+const STANDARD_SPAN := 2.014
 
 var _fails := 0
 var _checks := 0
@@ -72,14 +74,16 @@ func _test_muzzle_fallback() -> void:
 	var std_m := _variant_mech("standard")
 	var hvy_m := _variant_mech("heavy")
 	await get_tree().process_frame
-	# Standard reproduces the legacy design points exactly.
-	_check(FrameVariantResolver.hand_fallback_for(std_m, "left").distance_to(Vector3(-0.8819, 1.7499, -1.1)) < 0.001, "standard hand fallback keeps its ratios to the rest (-0.88,1.75,-1.1)")
-	_check(FrameVariantResolver.hand_fallback_for(std_m, "right").distance_to(Vector3(0.8819, 1.7499, -1.1)) < 0.001, "standard hand fallback mirrored")
-	_check(FrameVariantResolver.shoulder_fallback_for(std_m, "left").distance_to(Vector3(-1.55, 5.8235, 0)) < 0.0001, "standard shoulder fallback == SHOULDER_LEFT_POS")
+	# Standard keeps the legacy ratios to the rest. Both mechs wear the player's Standard body frame, so their
+	# shoulders stand at Standard's default span (ADR 0008, per-frame default span: x 2.014, not the 1.55 minimum).
+	var hand_x := FrameVariantResolver.HAND_FB_XRATIO * STANDARD_SPAN
+	_check(FrameVariantResolver.hand_fallback_for(std_m, "left").distance_to(Vector3(-hand_x, 1.7499, -1.1)) < 0.001, "standard hand fallback keeps its ratios to the rest (%.4f)" % FrameVariantResolver.hand_fallback_for(std_m, "left").x)
+	_check(FrameVariantResolver.hand_fallback_for(std_m, "right").distance_to(Vector3(hand_x, 1.7499, -1.1)) < 0.001, "standard hand fallback mirrored")
+	_check(FrameVariantResolver.shoulder_fallback_for(std_m, "left").distance_to(Vector3(-STANDARD_SPAN, 5.8235, 0)) < 0.0001, "standard shoulder fallback == arm at the default span + mount")
 	# Heavy derives from variant rest (independently computed values).
 	# Heavy stands on the shared joint layout (ADR 0007): its hips and shoulders are at the Standard heights.
-	_check(FrameVariantResolver.hand_fallback_for(hvy_m, "left").distance_to(Vector3(-0.8819, 1.7499, -1.1)) < 0.002, "heavy hand fallback derived (%.4f)" % FrameVariantResolver.hand_fallback_for(hvy_m, "left").x)
-	_check(FrameVariantResolver.shoulder_fallback_for(hvy_m, "left").distance_to(Vector3(-1.55, 5.886, 0)) < 0.0001, "heavy shoulder fallback == arm rest + mount")
+	_check(FrameVariantResolver.hand_fallback_for(hvy_m, "left").distance_to(Vector3(-hand_x, 1.7499, -1.1)) < 0.002, "heavy hand fallback derived (%.4f)" % FrameVariantResolver.hand_fallback_for(hvy_m, "left").x)
+	_check(FrameVariantResolver.shoulder_fallback_for(hvy_m, "left").distance_to(Vector3(-STANDARD_SPAN, 5.886, 0)) < 0.0001, "heavy shoulder fallback == arm rest + mount")
 	# Mounted visual muzzle stays authoritative (model marker, not fallback).
 	var rifle: WeaponPart = load(STOCK["rifle"])
 	var mount = WeaponVisualFactory.mount_hand(std_m, "right", rifle, "GeoRifle")
@@ -192,7 +196,7 @@ func _dummy_variant_probe(scene_path: String, kind: String) -> void:
 	for i in 3:
 		await get_tree().process_frame
 	var arm_s := (std_d.get_node_or_null("ArmLeft") as Node3D).position if std_d.get_node_or_null("ArmLeft") else Vector3(999, 999, 999)
-	_check((arm_s as Vector3).is_equal_approx(Vector3(-1.55, 5.511, 0)), kind + " standard ArmLeft untouched (-1.55,5.511,0)")
+	_check((arm_s as Vector3).is_equal_approx(Vector3(-STANDARD_SPAN, 5.511, 0)), kind + " standard ArmLeft at Standard's default span (%s)" % arm_s)
 	std_d.queue_free()
 	await get_tree().process_frame
 	for vid in ["heavy"]:

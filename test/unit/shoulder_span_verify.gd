@@ -80,8 +80,9 @@ func _ready() -> void:
 	_check(widest > 0.0, "some armour needs the push")
 
 	pmm.refresh_from_loadout(_loadout("01", "wanzer_body_001", "wanzer_body_001"))
-	_check(ShoulderSpan.of(mecha) == 0.0, "Bulwark on Standard has room at 1.55")
-	_check(mecha.get_node_or_null("Body/FrameMesh/ShoulderAxles") == null, "no slid-out axle without a push")
+	_check(ShoulderSpan.of(mecha) == 0.0, "Bulwark on Standard has room at its default span")
+	pmm.refresh_from_loadout(_loadout("04", "", ""))
+	_check(mecha.get_node_or_null("Body/FrameMesh/ShoulderAxles") == null, "no slid-out axle on a frame at the minimum without a push")
 
 	var loadout := _loadout("04", "wanzer_body_001", "wanzer_body_001")
 	pmm.refresh_from_loadout(loadout)

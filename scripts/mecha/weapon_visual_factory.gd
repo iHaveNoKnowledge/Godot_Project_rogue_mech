@@ -113,6 +113,10 @@ static func mount_hand(mecha: Node3D, hand: String, weapon: WeaponPart, node_nam
 
 	for child in mount.get_children():
 		child.queue_free()
+	if forearm != null:
+		# A frame model's own hand (FrameHandPose) closes on what it holds; a forearm-mounted weapon leaves it free.
+		mount.set_meta(FrameHandPose.GRIP_META, weapon != null and stance != WeaponPart.HoldStance.FOREARM_MOUNTED)
+		FrameHandPose.sync_grip(forearm)
 	if weapon == null:
 		return mount
 	# A reused mount may have been hidden by an earlier slot-mesh cleanup.

@@ -1241,11 +1241,11 @@ func _update_kneel_posture(delta: float) -> void:
 
 # Kneel pose targets. The drops only shape the pose; the pelvis grounding puts it on the floor.
 const KNEEL_BODY_DROP := -0.68
-const KNEEL_LEG_LEFT_DROP := -0.40
+const KNEEL_LEG_LEFT_DROP := -0.70
 const KNEEL_LEG_RIGHT_DROP := -0.68
 const KNEEL_THIGH_LEFT := 1.4835298641951802 # 85 deg
 const KNEEL_SHIN_LEFT := -1.6580627893946132 # -95 deg
-const KNEEL_THIGH_RIGHT := 0.3490658503988659 # 20 deg
+const KNEEL_THIGH_RIGHT := 0.6108652381980153 # 35 deg
 const KNEEL_SHIN_RIGHT := -2.2689280275926285 # -130 deg
 
 

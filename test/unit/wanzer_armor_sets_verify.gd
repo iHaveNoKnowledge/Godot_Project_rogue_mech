@@ -112,7 +112,7 @@ func _check_on_mech(suffix: String) -> void:
 		_check(is_equal_approx(drawn.y, 1.0), "set '%s' fitted limb armour keeps its length 1:1" % suffix)
 	else:
 		_check(drawn.is_equal_approx(Vector3.ONE), "set '%s' limb armour is drawn at scale 1.0" % suffix)
-	_check(is_equal_approx(mecha.get_node("ArmLeft/ForearmLeft").position.y, -0.798), "set '%s' elbow spacing" % suffix)
+	_check(is_equal_approx(mecha.get_node("ArmLeft/ForearmLeft").position.y, -1.25), "set '%s' elbow spacing" % suffix)
 	_check(is_equal_approx(mecha.get_node("LegLeft/ShinLeft").position.y, -1.675), "set '%s' knee spacing" % suffix)
 	_check(is_equal_approx(mecha.get_node("LegUnit/Socket_Waist").position.y, 4.251), "set '%s' the legs carry the waist" % suffix)
 	for limb in ["ArmLeft", "ArmRight/ForearmRight", "LegLeft", "LegRight/ShinRight", "LegLeft/ShinLeft/FootLeft"]:

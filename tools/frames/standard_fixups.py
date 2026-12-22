@@ -28,8 +28,12 @@ and the forearm keep their shape.
 Each step marks the file (asset extras) and does nothing the second time.
 """
 import json
+import os
 import struct
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import arm_length  # noqa: E402
 
 PILOT_AT = (0.0, 0.11, 0.17)
 SEAT_SHIFT = (0.0, 0.05, 0.10)
@@ -357,6 +361,41 @@ BRIDGE_ROOT_X = 0.38  # where the bridges leave the cockpit wall, container unit
 BRIDGE_GAP_M = 0.005
 
 
+ARM_BOLT_C = 0.05  # arm parts lower than this (bolts, pins) keep their shape when the arm gets longer
+
+
+def lengthen_arm(path: str) -> str:
+    """Longer arms (arm_length.py, 2026-12-22): the upper arm and forearm members stretch between their joints; the
+    shoulder ball, the elbow, the wrist face and the hand keep their hand-made shape."""
+    doc, binary = _read(path)
+    if _done(doc, "standard_fixups_lengthen_arm"):
+        return "%s: already long" % path
+    for node in doc["nodes"]:
+        name = str(node.get("name", ""))
+        if name in ("hand_L", "hand_R"):
+            x, y, z = node["translation"]
+            node["translation"] = [x, arm_length.stretch(y, arm_length.LOWER), z]
+        band = arm_length.UPPER if name.startswith("arm_upper_") else arm_length.LOWER if name.startswith("arm_forearm_") else None
+        if band is None or "mesh" not in node:
+            continue
+        for prim in doc["meshes"][node["mesh"]]["primitives"]:
+            acc = doc["accessors"][prim["attributes"]["POSITION"]]
+            view = doc["bufferViews"][acc["bufferView"]]
+            stride = view.get("byteStride", 12)
+            base = view.get("byteOffset", 0) + acc.get("byteOffset", 0)
+            pos = _accessor(doc, binary, prim["attributes"]["POSITION"])
+            for part in _parts(pos, [i[0] for i in _accessor(doc, binary, prim["indices"])]):
+                part = sorted(part)
+                for i, y in zip(part, arm_length.stretch_part([pos[i][1] for i in part], band, ARM_BOLT_C)):
+                    pos[i] = (pos[i][0], y, pos[i][2])
+                    struct.pack_into("<3f", binary, base + i * stride, *pos[i])
+            acc["min"] = [min(p[c] for p in pos) for c in range(3)]
+            acc["max"] = [max(p[c] for p in pos) for c in range(3)]
+    _write(path, doc, binary)
+    return "%s: elbow %.3f m below the shoulder, wrist %.3f m below the elbow" % (
+        path, arm_length.ELBOW_M, arm_length.WRIST_DROP_C * LIMB_WORLD_SCALE)
+
+
 def fit_bridge(body_path: str, arm_path: str) -> str:
     """The hinged shoulder bridges reached 0.137 m into the arm's shoulder ball at the default span (their end at
     1.766 m, the ball's inner surface at 1.629 m). Each bridge shortens in x, from its root at the cockpit wall
@@ -449,17 +488,25 @@ def split_bridge(body_path: str) -> str:
     return "%s: bridges split at the cockpit wall, moved back %.3f m onto the shoulder axis" % (body_path, -zc * WORLD_SCALE)
 
 
+def detail_all(out_dir: str) -> list:
+    import standard_details
+    return [standard_details.apply(sys.modules[__name__], os.path.join(out_dir, f)) for f in (
+        "standard_body_frame.glb", "standard_arm_left.glb", "standard_arm_right.glb", "standard_legs.glb")]
+
+
 def apply_all(out_dir: str) -> list:
-    import os
     out = [cockpit(os.path.join(out_dir, "standard_body_frame.glb"))]
     for side in ("left", "right"):
         out.append(slim_upper_arm(os.path.join(out_dir, "standard_arm_%s.glb" % side)))
+        out.append(lengthen_arm(os.path.join(out_dir, "standard_arm_%s.glb" % side)))
     out.append(fit_bridge(os.path.join(out_dir, "standard_body_frame.glb"), os.path.join(out_dir, "standard_arm_right.glb")))
     out.append(split_bridge(os.path.join(out_dir, "standard_body_frame.glb")))
     out.append(fit_feet(os.path.join(out_dir, "standard_legs.glb")))
     # The owner's hand-made hand with fingers (tools/frames/standard_hand.py, from standard_hand_L.json).
     import standard_hand
     out += standard_hand.add_all(out_dir)
+    # Steel colours and mechanical detail, last: it draws on the finished pieces.
+    out += detail_all(out_dir)
     return out
 
 

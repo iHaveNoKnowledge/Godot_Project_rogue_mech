@@ -17,14 +17,14 @@ Two steps:
          python tools/frames/standard_hand.py assets/models/frames
 
 Where the hand goes (the arm GLBs are limb container units, MechaScaleSystem.LIMB_WORLD_SCALE 2.1 m, the forearm
-piece's origin at the elbow and its wrist face at FRAME_MODEL_WRIST_Y -0.465): the hand keeps the reference's size
+piece's origin at the elbow and its wrist face at FRAME_MODEL_WRIST_Y -0.6554762): the hand keeps the reference's size
 and its place under the forearm's cuff. A reference point p goes to x = (p.x - elbow.x) / 2.1,
 y = (p.z - cuff bottom) / 2.1 - 0.465, z = -(p.y - elbow.y) / 2.1 (Blender +Y front -> -Z). The elbow is the forearm's
 elbow hub centre, measured as standard_innerframe.measure_joints() does; the cuff bottom is the forearm's lowest
 point. This is how standard_innerframe.plan() moves the hand meshes (rigidly with the cuff).
 
 Nodes (left; the right ends _R):
-  hand_L                  the palm and the wrist block, origin at the wrist face centre (0, -0.465, 0)
+  hand_L                  the palm and the wrist block, origin at the wrist face centre (0, -0.6554762, 0)
     hand_index_1_L        first joint at the knuckle, its child hand_index_2_L the second joint
     hand_middle_1_L / _2_L, hand_ring_1_L / _2_L, hand_pinky_1_L / _2_L, hand_thumb_1_L / _2_L
 Each joint node stands at its bone's head. Its local +X is the joint's hinge (the bone's local Z, signed so that a
@@ -48,7 +48,7 @@ HAND_OBJECT = "Arm_L_Hand"
 FOREARM_OBJECT = "Arm_L_Forearm"
 FIST_ACTION = "RunCycle"
 LIMB_WORLD_SCALE = 2.1
-WRIST_Y = -0.465
+WRIST_Y = -0.6554762
 HAND_TRI_BUDGET = 800
 BARREL_SIDES = 10
 BARREL_MIN_VERTS = 60  # components this big are hinge barrels or their caps

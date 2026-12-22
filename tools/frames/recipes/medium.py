@@ -49,7 +49,9 @@ Layout constraints this shape meets on the ADR 0008 layout (body container units
   - the foot is 0.56 long (heel beam to claw tips, as the Heavy), its sole flat at SOLE_DROP_C; the wheel treads
     touch the sole line.
 """
-from frame_lib import SOLE_DROP_C, WRIST_DROP_C
+from arm_length import OLD_WRIST_C as WRIST_DROP_C
+from arm_length import lengthen_recipe
+from frame_lib import SOLE_DROP_C
 
 from .pelvis import pelvis_unit
 
@@ -301,6 +303,9 @@ ARM_FEATURES += [
     strut("arm_forearm", "fore_brace_1", (-0.062, 0.044, -0.15), (0.055, 0.044, -0.37), k(0.0055)),
     strut("arm_forearm", "fore_brace_2", (0.04, 0.044, -0.15), (-0.077, 0.044, -0.37), k(0.0055)),
 ]
+
+# Drawn at the first arm lengths; the longer arms of 2026-12-22 stretch the members between the joints.
+ARM_MEMBERS, ARM_FEATURES = lengthen_recipe(ARM_MEMBERS), lengthen_recipe(ARM_FEATURES)
 
 # --- Leg (left; the right is its mirror) ----------------------------------------------------------------------
 SOLE = -SOLE_DROP_C

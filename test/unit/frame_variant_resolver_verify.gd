@@ -119,7 +119,7 @@ func _test_standard_parity(scene: PackedScene) -> void:
 			print("VARIANT rest-mismatch %s live=%s data=%s" % [String(path), str(n.position) if n != null else "NULL", str(rest[path])])
 	_check(match_all, "standard rest == production tscn pivots")
 	# Mount defaults: the Standard grip is the closed fist (ADR 0008, OPEN_ISSUES Issue 6), not the palm constant.
-	_check(FrameVariantResolver.hand_mount_local_for(mech).is_equal_approx(Vector3(0.0, -1.36, 0.0)), "standard hand mount == closed fist (-1.36)")
+	_check(FrameVariantResolver.hand_mount_local_for(mech).is_equal_approx(Vector3(0.0, -1.76, 0.0)), "standard hand mount == closed fist (-1.76)")
 	_check(FrameVariantResolver.shoulder_mount_local_for(mech).is_equal_approx(WeaponVisualFactory.SHOULDER_ARM_POS), "standard shoulder mount == SHOULDER_ARM_POS")
 	# FootIK / locomotion / collar defaults reproduce production constants.
 	var fk = mech.get_node_or_null("FootIKSystem")
@@ -170,7 +170,7 @@ func _test_heavy(scene: PackedScene) -> void:
 	var w := WeaponPart.new()
 	var ms = WeaponVisualFactory.mount_hand(std_m, "left", w, "HeavyStd")
 	var mh = WeaponVisualFactory.mount_hand(hvy_m, "left", w, "HeavyHvy")
-	_check((mh as Node3D).position.is_equal_approx(Vector3(0, -1.0, 0)), "heavy hand mount local == variant offset")
+	_check((mh as Node3D).position.is_equal_approx(Vector3(0, -1.40, 0)), "heavy hand mount local == variant offset")
 	for f in [0, 15, 30, 43]:
 		clip.cursor = float(f)
 		clip.apply_to_joints(js, _bases(js))

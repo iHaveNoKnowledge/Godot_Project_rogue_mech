@@ -56,8 +56,8 @@ func _ready() -> void:
 		"Heavy body keeps the shared shoulder span 1.55")
 	var heavy_arm := FrameVariantData.sockets_for_frames("Standard Frame", ["Standard Frame", "Standard Frame"], "Heavy Frame", "Standard Frame")
 	var ar := MechSocketLayout.compose_rest(heavy_arm["body"], heavy_arm["legs"], heavy_arm["limb"])
-	_check(absf((ar["ArmLeft/ForearmLeft"] as Vector3).y - (-0.798)) < 0.005, "Heavy left arm keeps the shared forearm length")
-	_check(absf((ar["ArmRight/ForearmRight"] as Vector3).y - (-0.798)) < 0.005, "Standard right arm keeps its forearm")
+	_check(absf((ar["ArmLeft/ForearmLeft"] as Vector3).y - (-1.25)) < 0.005, "Heavy left arm keeps the shared forearm length")
+	_check(absf((ar["ArmRight/ForearmRight"] as Vector3).y - (-1.25)) < 0.005, "Standard right arm keeps its forearm")
 
 	# 5. Real mech.
 	var mecha: Node3D = (load("res://scenes/mecha/mecha_base.tscn") as PackedScene).instantiate()

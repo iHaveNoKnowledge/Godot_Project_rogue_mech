@@ -4,7 +4,7 @@ extends Node
 ## with them stands and runs on the floor. The catalog's Standard frames (frame_*_01) draw them; the mech here also
 ## sets them through the frames' own model_path.
 ##  1. Files: each GLB loads with exactly its node names (no Blender ".001" suffix) and within the frame shapes
-##     spec 4.5 budgets (body 4000, arm one side 2000 hand excluded, leg one side 2500 triangles; the hand, the owner's
+##     spec 4.5 budgets (body 6000, arm one side 5000 hand excluded, leg one side 5500 triangles; the hand, the owner's
 ##     hand-made hand of tools/frames/standard_hand.py, 800 a side). No head node.
 ##  2. Joints: the forearm ends at the wrist face (FRAME_MODEL_WRIST_Y), the foot's sole is 0.4625 m below the ankle,
 ##     the thigh reaches the knee and the shin the ankle (limb container units, 0.005 / 0.02).
@@ -31,7 +31,7 @@ const NODES := {
 		"hand_pinky_1_R", "hand_pinky_2_R", "hand_ring_1_R", "hand_ring_2_R", "hand_thumb_1_R", "hand_thumb_2_R"],
 	LEGS: ["leg_foot_L", "leg_foot_R", "leg_shin_L", "leg_shin_R", "leg_thigh_L", "leg_thigh_R"],
 }
-const WRIST_Y := -0.465
+const WRIST_Y := -0.465 - ArmLength.LOWER_ADD
 const SOLE_Y := -0.4625 / MechaScaleSystem.LIMB_WORLD_SCALE
 const KNEE_Y := -1.675 / MechaScaleSystem.LIMB_WORLD_SCALE
 const ANKLE_Y := -1.6135 / MechaScaleSystem.LIMB_WORLD_SCALE
@@ -94,13 +94,13 @@ func _test_files() -> void:
 			head = head or String(n).to_lower().contains("head")
 		_check(not head, "%s has no head" % path.get_file())
 		if path == BODY:
-			_check(_tris(root) <= 4000, "body: %d triangles, budget 4000" % _tris(root))
+			_check(_tris(root) <= 6000, "body: %d triangles, budget 6000" % _tris(root))
 		elif path == LEGS:
 			for side in ["L", "R"]:
 				var t := 0
 				for piece in ["leg_thigh_", "leg_shin_", "leg_foot_"]:
 					t += _tris(root.find_child(piece + side, true, false))
-				_check(t <= 2500, "leg %s: %d triangles, budget 2500" % [side, t])
+				_check(t <= 5500, "leg %s: %d triangles, budget 5500" % [side, t])
 			for side in ["L", "R"]:
 				var sole := _low_y(root.find_child("leg_foot_" + side, true, false))
 				_check(absf(sole - SOLE_Y) <= 0.005, "leg_foot_%s: sole at y %.4f, 0.4625 m below the ankle is %.4f" % [side, sole, SOLE_Y])
@@ -112,7 +112,7 @@ func _test_files() -> void:
 			var side := "L" if path == ARM_L else "R"
 			var hand := root.find_child("hand_" + side, true, false)
 			var hand_tris := _tris(hand) if hand != null else 0
-			_check(_tris(root) - hand_tris <= 2000, "arm %s: %d triangles without the hand, budget 2000" % [side, _tris(root) - hand_tris])
+			_check(_tris(root) - hand_tris <= 5000, "arm %s: %d triangles without the hand, budget 5000" % [side, _tris(root) - hand_tris])
 			_check(hand_tris > 0 and hand_tris <= 800, "hand %s: %d triangles, budget 800" % [side, hand_tris])
 			var wrist := _low_y(root.find_child("arm_forearm_" + side, true, false))
 			_check(absf(wrist - WRIST_Y) <= 0.005, "arm_forearm_%s ends at the wrist face (y %.4f, want %.3f)" % [side, wrist, WRIST_Y])

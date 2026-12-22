@@ -44,7 +44,7 @@ func _ready() -> void:
 		and std.get_node_or_null("ArmLeft/ForearmLeft/FrameMesh/HandThumb") != null,
 		"the procedural arm still builds its fingers and thumb")
 	var std_finger := std.get_node_or_null("ArmLeft/ForearmLeft/FrameMesh/HandFinger1") as Node3D
-	_check(std_finger != null and std_finger.position.is_equal_approx(Vector3(-0.066, -0.76, -0.035)),
+	_check(std_finger != null and std_finger.position.is_equal_approx(Vector3(-0.066, -0.76 - ArmLength.LOWER_ADD, -0.035)),
 		"the procedural finger keeps its place")
 	std.queue_free()
 	await get_tree().physics_frame
@@ -109,7 +109,7 @@ func _ready() -> void:
 	if hand != null:
 		var palm := hand.get_node("HandPalm") as MeshInstance3D
 		var palm_top: float = hand.position.y + (palm.position.y + palm.get_aabb().end.y) * hand.scale.y
-		_check(absf(palm_top - (-0.465)) < 0.01, "the palm meets the wrist cuff (%.3f)" % palm_top)
+		_check(absf(palm_top - (-0.465 - ArmLength.LOWER_ADD)) < 0.01, "the palm meets the wrist cuff (%.3f)" % palm_top)
 
 	# 4b. Legs turned from the body (the hip yaw MechaLegsFacing gives a player running sideways):
 	# the pelvis turns with them and the hips stay on its sockets, while the body keeps the root yaw.

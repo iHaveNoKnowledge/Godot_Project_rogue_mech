@@ -21,7 +21,7 @@ const LEGACY := {
 	"standard": {
 		"Head": Vector3(0, 5.627, -0.16), "Body": Vector3(0, 5.091, 0),
 		"ArmLeft": Vector3(-1.55, 5.511, 0), "ArmRight": Vector3(1.55, 5.511, 0),
-		"ArmLeft/ForearmLeft": Vector3(0, -0.798, 0), "ArmRight/ForearmRight": Vector3(0, -0.798, 0),
+		"ArmLeft/ForearmLeft": Vector3(0, -1.25, 0), "ArmRight/ForearmRight": Vector3(0, -1.25, 0),
 		"LegLeft": Vector3(-0.95, 3.751, 0), "LegRight": Vector3(0.95, 3.751, 0),
 		"LegLeft/ShinLeft": Vector3(0, -1.675, 0), "LegRight/ShinRight": Vector3(0, -1.675, 0),
 		"LegLeft/ShinLeft/FootLeft": Vector3(0, -1.6135, 0), "LegRight/ShinRight/FootRight": Vector3(0, -1.6135, 0),
@@ -29,7 +29,7 @@ const LEGACY := {
 	"heavy": {
 		"Head": Vector3(0, 5.627, -0.16), "Body": Vector3(0, 5.091, 0),
 		"ArmLeft": Vector3(-1.55, 5.511, 0), "ArmRight": Vector3(1.55, 5.511, 0),
-		"ArmLeft/ForearmLeft": Vector3(0, -0.798, 0), "ArmRight/ForearmRight": Vector3(0, -0.798, 0),
+		"ArmLeft/ForearmLeft": Vector3(0, -1.25, 0), "ArmRight/ForearmRight": Vector3(0, -1.25, 0),
 		"LegLeft": Vector3(-0.95, 3.751, 0), "LegRight": Vector3(0.95, 3.751, 0),
 		"LegLeft/ShinLeft": Vector3(0, -1.675, 0), "LegRight/ShinRight": Vector3(0, -1.675, 0),
 		"LegLeft/ShinLeft/FootLeft": Vector3(0, -1.6135, 0), "LegRight/ShinRight/FootRight": Vector3(0, -1.6135, 0),

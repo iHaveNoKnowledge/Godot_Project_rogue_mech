@@ -80,13 +80,13 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.84, 0)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.55, 5.511, 0)
 
 [node name="ForearmLeft" type="Node3D" parent="ArmLeft" unique_id=1606698012]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.798, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.25, 0)
 
 [node name="ArmRight" type="Node3D" parent="." unique_id=2079032481]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.55, 5.511, 0)
 
 [node name="ForearmRight" type="Node3D" parent="ArmRight" unique_id=350185092]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.798, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.25, 0)
 
 [node name="LegLeft" type="Node3D" parent="." unique_id=2119342772]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.95, 3.751, 0)

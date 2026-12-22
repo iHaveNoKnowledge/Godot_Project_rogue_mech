@@ -487,6 +487,8 @@ func initialize_slot(slot_name: String, part: ArmorPart, apply_player_damage: bo
 		if frame_mesh_lower: _clear_children(frame_mesh_lower)
 		if frame_mesh_foot: _clear_children(frame_mesh_foot)
 		_build_procedural_inner_frame(slot_name, frame_mesh, frame_mesh_lower, frame_data, frame_mesh_foot)
+		if slot_name.begins_with("arm_"):
+			ArmLength.lengthen(frame_mesh, frame_mesh_lower)
 	if slot_name.to_lower() == "body":
 		_seat_cockpit(frame_mesh)
 	# Authored dark steel (metallic 0.92 / roughness 0.22) has nothing to reflect and renders
@@ -520,6 +522,8 @@ func initialize_slot(slot_name: String, part: ArmorPart, apply_player_damage: bo
 			if armor_mesh_lower: _clear_children(armor_mesh_lower)
 			if armor_mesh_foot: _clear_children(armor_mesh_foot)
 			_build_procedural_outer_armor(slot_name, armor_mesh, armor_mesh_lower, part, armor_mesh_foot)
+			if slot_name.begins_with("arm_"):
+				ArmLength.lengthen(armor_mesh, armor_mesh_lower)
 		if slot_name == "body" and FrameVariantData.has_body_model(frame_type_of(frame_data)):
 			_enclose_body_model(armor_mesh, frame_mesh)
 		if slot_name.begins_with("leg_"):
@@ -1068,7 +1072,7 @@ func _attach_frame_model(upper: Node3D, lower: Node3D, path: String, slot_name: 
 
 # Frame-model arms (container units): the wrist cuff's lower face. HAND_PALM_TOP_Y is the top of the
 # Standard palm (-0.66 + 0.11).
-const FRAME_MODEL_WRIST_Y := -0.465
+const FRAME_MODEL_WRIST_Y := -0.465 - ArmLength.LOWER_ADD
 const HAND_PALM_TOP_Y := -0.55
 
 

@@ -70,7 +70,7 @@ const HANGAR_POSE: Dictionary = {
 	"shin_pos": Vector3(0, -1.328, 0),
 	"arm_left_pos": Vector3(-1.7214, 5.8864, 0),
 	"arm_right_pos": Vector3(1.7214, 5.8864, 0),
-	"forearm_pos": Vector3(0, -0.918, 0),
+	"forearm_pos": Vector3(0, -1.37, 0),
 }
 
 # Hangar camera (low worm-eye + tight part framing) in MECHA-LOCAL space.

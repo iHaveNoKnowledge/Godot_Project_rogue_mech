@@ -4,7 +4,7 @@ extends Node
 ##  1. Files: standard_arm_left/right.glb carry hand_L / hand_R (the palm) and ten joint nodes, hand_<finger>_1_<side>
 ##     with its child hand_<finger>_2_<side> for index, middle, ring, pinky and thumb, each with the reference's fist
 ##     angle (glTF extras fist_deg: 50 and 60, the thumb 35 and 45). The hand is within its own budget (800 triangles a
-##     side), the arm pieces within theirs (2000, hand excluded).
+##     side), the arm pieces within theirs (5000, hand excluded).
 ##  2. On a Standard mech each forearm draws the model hand (FrameMesh/hand_L, hand_R) and no procedural
 ##     ManipulatorHand; the hand hangs from the wrist face (FRAME_MODEL_WRIST_Y).
 ##  3. FrameHandPose.set_curl: curl 1 moves every fingertip by at least 5 cm and turns each joint by its fist angle
@@ -22,10 +22,10 @@ const POSE_SCRIPT := "res://scripts/mecha/frame_hand_pose.gd"
 const FINGERS := ["index", "middle", "ring", "pinky", "thumb"]
 const FIST_DEG := {"index": [50.0, 60.0], "middle": [50.0, 60.0], "ring": [50.0, 60.0], "pinky": [50.0, 60.0], "thumb": [35.0, 45.0]}
 const HAND_BUDGET := 800
-const ARM_BUDGET := 2000
+const ARM_BUDGET := 5000
 const ROOT_DEPTH_M := 0.01
 const TIP_MOVE_M := 0.05
-const WRIST_Y := -0.465
+const WRIST_Y := -0.465 - ArmLength.LOWER_ADD
 const RAY_DIRS := [Vector3(1.0, 0.013, 0.007), Vector3(0.011, 1.0, 0.017), Vector3(0.009, 0.015, 1.0)]
 
 var _fails := 0

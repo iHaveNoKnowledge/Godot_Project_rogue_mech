@@ -7,6 +7,7 @@ extends Node
 ##     procedural chassis), each arm and leg its model pieces, the leg unit its pelvis. The head draws no frame
 ##     (the camera is built into the body).
 ##  c. Triangle budgets: body 4000, arm one side (hand excluded) 2000, leg one side 2500, leg unit 1500.
+##     The Standard frame carries its machinery (tools/frames/standard_details.py): BUDGET_DETAILED.
 ##  d. Thickness: mid-upper-arm and mid-thigh width (x spread where the mesh crosses the plane at the segment's
 ##     mid-length) divided by the row's thickness factor lie within 15% of the median over all rows; widths rise
 ##     along the ladder (equal factors: within 10%). The plane, not a band around it: the Standard shoulder ball
@@ -51,13 +52,14 @@ const SUFFIXES := ["01", "02", "03", "04", "vagrant"]
 const LAYOUT_Y := {
 	"Body": 5.091,
 	"ArmLeft": 5.511, "ArmRight": 5.511,
-	"ArmLeft/ForearmLeft": -0.798, "ArmRight/ForearmRight": -0.798,
+	"ArmLeft/ForearmLeft": -1.25, "ArmRight/ForearmRight": -1.25,
 	"LegLeft": 3.751, "LegRight": 3.751,
 	"LegLeft/ShinLeft": -1.675, "LegRight/ShinRight": -1.675,
 	"LegLeft/ShinLeft/FootLeft": -1.6135, "LegRight/ShinRight/FootRight": -1.6135,
 }
 const BUDGET := {"body": 4000, "arm": 2000, "leg": 2500, "leg_unit": 1500}
-const ELBOW_DROP_C := 0.798 / MechaScaleSystem.LIMB_WORLD_SCALE
+const BUDGET_DETAILED := {"body": 6000, "arm": 5000, "leg": 5500, "leg_unit": 1500}
+const ELBOW_DROP_C := 1.25 / MechaScaleSystem.LIMB_WORLD_SCALE
 const KNEE_DROP_C := 1.675 / MechaScaleSystem.LIMB_WORLD_SCALE
 const BAND_C := 0.0  # half-height of the mid-segment slice, container units: the plane alone (d)
 const SHOULDER_BAND := 0.10  # half-height of the shoulder slice, metres
@@ -106,6 +108,10 @@ func _ready() -> void:
 		await _test_mech(row)
 	print("FRAME_SHAPES SUMMARY: %d checks, %d failures" % [_checks, _fails])
 	get_tree().quit(0 if _fails == 0 else 1)
+
+
+func _budget(label: String) -> Dictionary:
+	return BUDGET_DETAILED if label == "Standard" else BUDGET
 
 
 # --- catalog helpers -----------------------------------------------------------------------------------------
@@ -255,27 +261,27 @@ func _test_model_files(row: Array) -> void:
 		var seat := body.find_child("CockpitSeat", true, false)
 		_check(seat != null and _mesh_tris(seat) > 0, "%s: the body carries a CockpitSeat with its seat frame (%d triangles)" % [label, _mesh_tris(seat)])
 		var t := _tris(body, func(_n: String) -> bool: return true)
-		_check(t <= int(BUDGET["body"]), "%s: body %d triangles (budget %d)" % [label, t, BUDGET["body"]])
+		_check(t <= int(_budget(label)["body"]), "%s: body %d triangles (budget %d)" % [label, t, _budget(label)["body"]])
 		body.free()
 	for side in ["arm_left", "arm_right"]:
 		var arm := _instance(String(paths[side]))
 		_check(arm != null, "%s: %s model loads" % [label, side])
 		if arm != null:
 			var t := _tris(arm, func(n: String) -> bool: return not n.to_lower().contains("hand"))
-			_check(t > 0 and t <= int(BUDGET["arm"]), "%s: %s %d triangles (budget %d)" % [label, side, t, BUDGET["arm"]])
+			_check(t > 0 and t <= int(_budget(label)["arm"]), "%s: %s %d triangles (budget %d)" % [label, side, t, _budget(label)["arm"]])
 			arm.free()
 	var legs := _instance(String(paths["legs"]))
 	_check(legs != null, "%s: legs model loads (%s)" % [label, paths["legs"]])
 	if legs != null:
 		for suffix in ["_l", "_r"]:
 			var t := _tris(legs, func(n: String) -> bool: return n.to_lower().ends_with(suffix))
-			_check(t > 0 and t <= int(BUDGET["leg"]), "%s: leg%s %d triangles (budget %d)" % [label, suffix, t, BUDGET["leg"]])
+			_check(t > 0 and t <= int(_budget(label)["leg"]), "%s: leg%s %d triangles (budget %d)" % [label, suffix, t, _budget(label)["leg"]])
 		legs.free()
 	var unit := _instance(String(paths["leg_unit"]))
 	_check(unit != null, "%s: leg unit model loads (%s)" % [label, paths["leg_unit"]])
 	if unit != null:
 		var t := _tris(unit, func(_n: String) -> bool: return true)
-		_check(t > 0 and t <= int(BUDGET["leg_unit"]), "%s: leg unit %d triangles (budget %d)" % [label, t, BUDGET["leg_unit"]])
+		_check(t > 0 and t <= int(_budget(label)["leg_unit"]), "%s: leg unit %d triangles (budget %d)" % [label, t, _budget(label)["leg_unit"]])
 		unit.free()
 
 

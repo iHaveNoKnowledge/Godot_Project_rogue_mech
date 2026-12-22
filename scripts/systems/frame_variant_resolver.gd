@@ -189,13 +189,13 @@ static func shoulder_fallback_for(mecha: Node, side: String) -> Vector3:
 
 ## Melee effective reach (arm + weapon extension at thrust peak).
 ## MELEE_BASE_REACH (1.6) already abstracts the Standard arm (shoulder to
-## grip: |forearm.y| + |hand mount.y| = 0.798 + 0.90 = MELEE_STD_ARM);
+## grip: |forearm.y| + |hand mount.y| = 1.25 + 1.30 = MELEE_STD_ARM);
 ## only the ARM delta varies per frame (blades/weapons are shared), scaled
 ## by live root scale. Standard delta is exactly 0. NOT a blind multiplier:
 ## reach grows only by measured extra arm length, and the lunge shrinks by
 ## the same amount so range_distance == lunge + reach is preserved.
 const MELEE_BASE_REACH := 1.6
-const MELEE_STD_ARM := 1.698
+const MELEE_STD_ARM := 2.55
 
 
 static func melee_hit_reach_for(mecha: Node) -> float:

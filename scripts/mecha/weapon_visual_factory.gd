@@ -22,7 +22,7 @@ const CARRY_OFFSET_STEP := 0.2222
 
 
 # Hand position in the forearm node's local space (bottom of the forearm mesh).
-const HAND_FOREARM_POS := Vector3(0.0, -0.90, 0.0)
+const HAND_FOREARM_POS := Vector3(0.0, -1.30, 0.0)
 ## Arm weapons are authored against the hand in limb container units, like the hand itself, so a mount
 ## on an arm uses the same unit and the grip fits the fist.
 const ARM_MOUNT_SCALE: float = MechaScaleSystem.LIMB_WORLD_SCALE / MechaScaleSystem.WORLD_SCALE
@@ -91,10 +91,10 @@ static func mount_hand(mecha: Node3D, hand: String, weapon: WeaponPart, node_nam
 				mount.position = FrameVariantResolver.hand_mount_local_for(mecha)
 				mount.rotation_degrees = Vector3(-80.0, 0.0, 0.0) # Horizontal underarm thrust
 			WeaponPart.HoldStance.FOREARM_MOUNTED:
-				mount.position = Vector3(0.0, -0.5625, -0.075) # Direct chassis hardpoint on forearm
+				mount.position = Vector3(0.0, -0.80, -0.075) # Direct chassis hardpoint on forearm
 				mount.rotation_degrees = Vector3(-80.0, 0.0, 0.0)
 			WeaponPart.HoldStance.SHIELD_SIDE:
-				mount.position = Vector3(-0.25 if hand == "left" else 0.25, -0.5625, 0.0)
+				mount.position = Vector3(-0.25 if hand == "left" else 0.25, -0.80, 0.0)
 				mount.rotation_degrees = Vector3(0.0, 0.0, 0.0)
 			_: # RANGED_RIFLE
 				mount.position = FrameVariantResolver.hand_mount_local_for(mecha)

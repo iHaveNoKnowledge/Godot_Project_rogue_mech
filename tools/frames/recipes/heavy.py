@@ -46,7 +46,9 @@ i.e. 0.95 m, 1.34 m below the body pivot; measured in FRAME_BUILD, 2026-12-17):
   - the foot is 0.56 long (1.18 m, heel to claw tip), the length the run's landing on a 12 degree slope allows
     (heavy_legs_motion_verify), and its sole is flat at SOLE_DROP_C.
 """
-from frame_lib import SOLE_DROP_C, WRIST_DROP_C
+from arm_length import OLD_WRIST_C as WRIST_DROP_C
+from arm_length import lengthen_recipe
+from frame_lib import SOLE_DROP_C
 
 from .pelvis import pelvis_unit
 
@@ -290,6 +292,9 @@ ARM_FEATURES += [
     strut("arm_forearm", "fore_brace_1", (-0.07, 0.05, -0.15), (0.062, 0.05, -0.37), k(0.006)),
     strut("arm_forearm", "fore_brace_2", (0.045, 0.05, -0.15), (-0.088, 0.05, -0.37), k(0.006)),
 ]
+
+# Drawn at the first arm lengths; the longer arms of 2026-12-22 stretch the members between the joints.
+ARM_MEMBERS, ARM_FEATURES = lengthen_recipe(ARM_MEMBERS), lengthen_recipe(ARM_FEATURES)
 
 # --- Leg (left; the right is its mirror) ----------------------------------------------------------------------
 SOLE = -SOLE_DROP_C

@@ -55,8 +55,8 @@ const LEG_UNIT_SOCKETS_HEAVY := LEG_UNIT_SOCKETS_STANDARD
 ## Joints inside the limb parts (elbow, knee, ankle). Every frame shares them (ADR 0007, numbers of ADR 0008):
 ## frames differ in thickness and shape, never in limb length, so the same clips give the same pose on every frame.
 const LIMB_JOINTS_STANDARD := {
-	"ArmLeft/ForearmLeft": Vector3(0, -0.798, 0),
-	"ArmRight/ForearmRight": Vector3(0, -0.798, 0),
+	"ArmLeft/ForearmLeft": Vector3(0, -1.25, 0),
+	"ArmRight/ForearmRight": Vector3(0, -1.25, 0),
 	"LegLeft/ShinLeft": Vector3(0, -1.675, 0),
 	"LegRight/ShinRight": Vector3(0, -1.675, 0),
 	"LegLeft/ShinLeft/FootLeft": Vector3(0, -1.6135, 0),
@@ -284,14 +284,14 @@ static func _variant_base(vid: String) -> Dictionary:
 		HEAVY_ID:
 			return _variant(HEAVY_ID, "Heavy Frame",
 				HEAVY_REST,
-				{"hand": Vector3(0, -1.0, 0), "shoulder": Vector3(0, 0.375, 0)},
+				{"hand": Vector3(0, -1.40, 0), "shoulder": Vector3(0, 0.375, 0)},
 				{"natural_speed": 8.75, "bob_scale": 1.15, "lift_scale": 1.2},
 				{"spacing": 0.5625, "ray_height": 3.25, "ray_length": 4.5},
 				{"capsule_h": 6.90, "capsule_r": 0.96, "head_collar": Vector3(0, 0.536, -0.16)})
 		VALKYRION_ID:
 			var vk := _variant(VALKYRION_ID, "Valkyrion Frame",
 				VALKYRION_REST,
-				{"hand": Vector3(0, -0.90, 0), "shoulder": Vector3(0, 0.3125, 0)},
+				{"hand": Vector3(0, -1.30, 0), "shoulder": Vector3(0, 0.3125, 0)},
 				{"natural_speed": 10.625, "bob_scale": 1.0, "lift_scale": 1.0},
 				{"spacing": 0.475, "ray_height": 3.0, "ray_length": 4.125},
 				{"capsule_h": 6.31, "capsule_r": 0.96, "head_collar": Vector3(0, 0.536, -0.16)})
@@ -303,7 +303,7 @@ static func _variant_base(vid: String) -> Dictionary:
 		_:
 			return _variant(STANDARD_ID, "Standard Frame",
 				STANDARD_REST,
-				{"hand": Vector3(0, -1.36, 0), "shoulder": Vector3(0, 0.3125, 0)},
+				{"hand": Vector3(0, -1.76, 0), "shoulder": Vector3(0, 0.3125, 0)},
 				{"natural_speed": 10.625, "bob_scale": 1.0, "lift_scale": 1.0},
 				{"spacing": 0.475, "ray_height": 3.0, "ray_length": 4.125},
 				{"capsule_h": 6.31, "capsule_r": 0.96, "head_collar": Vector3(0, 0.536, -0.16)})

@@ -14,6 +14,8 @@ import bpy
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+sys.path.append(os.path.join(HERE, "..", "frames"))  # after this folder: both hold a "recipes"
+import arm_length  # noqa: E402
 import recipes  # noqa: E402
 import sentry  # noqa: E402
 from armor_kit import MATS  # noqa: E402
@@ -249,6 +251,8 @@ def build(v, do_bake, out_dir):
         parts = make()
         cavities = [(p.name, p.fit_cavity) for p in parts if p.fit_cavity]
         objs = [p.finish(mats) for p in parts]
+        for o in objs:  # the plates were drawn for the first arm lengths
+            arm_length.lengthen_object(o, 1.0 / LIMB_DRAWN_AT)
         stem = f"wanzer_{slot}{SUFFIX[v]}"
         tris = sum(len(o.data.polygons) for o in objs)
         if do_bake:

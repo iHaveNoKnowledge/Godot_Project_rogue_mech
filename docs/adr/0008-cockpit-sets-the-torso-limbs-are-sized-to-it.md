@@ -20,8 +20,8 @@ The shared joint layout, in mecha-local metres:
 | Ankle | 1.6135 below the knee (0.4625 above the ground) |
 | Body pivot | y 5.091 (body waist -0.84, unchanged) |
 | Shoulders | y 0.42 on the body, x 1.55 (the minimum; see "Per-frame default span") |
-| Elbow | 0.798 below the shoulder |
-| Fist | 0.90 below the elbow (Heavy 1.00) |
+| Elbow | 1.25 below the shoulder (0.798 until 2026-12-22, see "Longer arms") |
+| Fist | 1.30 below the elbow (Heavy 1.40; Standard's closed fist 1.76) |
 
 - The cockpit tub, body frames and body armour keep their size.
 - Every frame uses these spans. A frame may only be wider, never narrower. (Still true after the per-frame
@@ -42,8 +42,8 @@ The shared joint layout, in mecha-local metres:
   rear-opening cockpit like Heavy and Medium. It no longer shows the procedural frame.
 - The Standard hand (2026-12-20) is the owner's hand-made hand with fingers (`tools/frames/standard_hand.py`), hanging
   from the forearm's wrist face at the reference's size. It closes to the reference's fist when it holds a weapon
-  (`FrameHandPose`). Owner decision (2026-12-20): the Standard weapon grip (`mounts.hand`) is the closed fist, 1.36 m
-  below the elbow, not the 0.90 fist point above. Muzzles and the melee strike point move with it; the melee reach
+  (`FrameHandPose`). Owner decision (2026-12-20): the Standard weapon grip (`mounts.hand`) is the closed fist, 1.76 m
+  below the elbow (1.36 before the longer arms), not the 1.30 fist point above. Muzzles and the melee strike point move with it; the melee reach
   follows the grip (+0.46 m for Standard). See `docs/ai/OPEN_ISSUES.md` Issue 6.
 - The skinned drawing paths in `AttackRigDisplay` have no user in the game now. They are kept, with their
   tests registering a model themselves, until the Standard frame model lands.
@@ -84,6 +84,22 @@ The shoulder x 1.55 above is now the shared MINIMUM, for frames that have no def
   1.624 m, 0.005 m short of the arm's shoulder ball). The slid-out shoulder axles bridge only the push past it, so a bare
   Standard draws none. The body armour wraps the cockpit, not the bridges.
 - Pinned by `standard_span_default_verify` and `shoulder_span_verify`.
+
+## Longer arms (2026-12-22)
+
+Owner: the arms looked short; they must be long enough to cup the crotch between the legs. The elbow drops from 0.798
+to 1.25 m below the shoulder and everything below the elbow moves 0.40 m further down.
+
+- Only the member between two joints gets longer. Shoulder ball, elbow, wrist, hand and thickness stay as drawn. One
+  map does it for the frame models and the armour (`tools/frames/arm_length.py`) and for the procedural arms
+  (`scripts/systems/arm_length.gd`).
+- Melee reach did not change: `MELEE_STD_ARM` moved with the arm. Muzzles and strike points follow the hand.
+
+## Standard frame colours and detail (2026-12-22)
+
+`tools/frames/standard_details.py`, the last step of `standard_fixups.py`, gives the hand-made Standard parts steel
+colours by job and adds machinery (rams, hoses, covers, grilles, bolts) as extra surfaces of the same nodes. Its
+triangle budgets are higher than the other frames': body 6000, arm 5000, leg 5500.
 
 ## The pelvis (2026-12-16)
 

@@ -19,7 +19,7 @@ var target: Node3D = null
 var shake_amount: float = 0.0
 var shake_decay: float = 4.5
 
-# Camera Presets - matches MechaScaleSystem.COMBAT_CAM (true 6.4m) — newest
+# Camera Presets - the only camera framing source. Every target change goes through _adopt_target().
 # Pulled in again (9.0 -> 7.0): the mech sat too far away. Positive offset_x puts the camera right of
 # the mech, so the mech sits on the left of the screen and the crosshair area stays clear.
 # Still farther than the close-combat preset (6.2) so that mode keeps its punch-in.
@@ -32,6 +32,12 @@ const PILOT_SPRING_LENGTH: float = 2.4 # Close tactical over-the-shoulder
 const PILOT_OFFSET_X: float = 0.55 # Right beside pilot shoulder
 const PILOT_OFFSET_Y: float = 1.45 # Human shoulder/eye height (1.45m)
 const PILOT_FOV: float = 75.0
+
+# Close-combat punch-in for the mech. Applied only while the target's MechaCombat is in close combat.
+const CLOSE_COMBAT_SPRING_LENGTH: float = 7.75
+const CLOSE_COMBAT_OFFSET_X: float = 3.5
+const CLOSE_COMBAT_OFFSET_Y: float = 5.85
+const CLOSE_COMBAT_FOV: float = 78.0
 
 # Combat Mode Camera Stances (High Over-The-Shoulder TPS Framing)
 var _target_spring_length: float = MECHA_SPRING_LENGTH
@@ -71,48 +77,62 @@ func _ready() -> void:
 		camera.fov = _target_fov
 
 	await get_tree().process_frame
-	target = GameManager.get_player_mecha()
-	if target and spring_arm:
+	_adopt_target(GameManager.get_player_mecha())
+
+
+## The only place the camera takes a follow target. Every entry point (boarding, eject, combat mode,
+## startup) routes here, so the same target always gets the same framing and no mode can skip it.
+func _adopt_target(new_target: Node3D) -> void:
+	if new_target == null or not is_instance_valid(new_target):
+		return
+	target = new_target
+	if spring_arm:
 		spring_arm.add_excluded_object(target.get_rid())
+	_apply_framing()
+
+
+## Framing is derived from the target alone: pilot preset, or mech preset (close-combat punch-in when
+## the target's own MechaCombat is in close combat). Reads the target's state, never a camera-side flag.
+func _apply_framing() -> void:
+	if target == null or not is_instance_valid(target):
+		return
+	if target.is_in_group("pilot"):
+		_set_framing(PILOT_SPRING_LENGTH, PILOT_OFFSET_X, PILOT_OFFSET_Y, PILOT_FOV)
+		pitch_limit = Vector2(-85, 75)
+		return
+	pitch_limit = Vector2(-80, 50)
+	if _is_close_combat(target):
+		_set_framing(CLOSE_COMBAT_SPRING_LENGTH, CLOSE_COMBAT_OFFSET_X, CLOSE_COMBAT_OFFSET_Y, CLOSE_COMBAT_FOV)
+	else:
+		_set_framing(MECHA_SPRING_LENGTH, MECHA_OFFSET_X, MECHA_OFFSET_Y, MECHA_FOV)
+
+
+func _set_framing(spring: float, offset_x: float, offset_y: float, fov: float) -> void:
+	_target_spring_length = spring
+	_target_offset_x = offset_x
+	_target_offset_y = offset_y
+	_target_fov = fov
+
+
+static func _is_close_combat(mecha: Node) -> bool:
+	var combat := mecha.get_node_or_null("MechaCombat")
+	return combat != null and combat.has_method("is_close_combat") and combat.is_close_combat()
 
 
 func _on_camera_target_changed(new_target: Node3D) -> void:
-	if new_target and is_instance_valid(new_target):
-		target = new_target
-		if spring_arm:
-			spring_arm.add_excluded_object(target.get_rid())
-		if target.is_in_group("pilot"):
-			_target_spring_length = PILOT_SPRING_LENGTH
-			_target_offset_x = PILOT_OFFSET_X
-			_target_offset_y = PILOT_OFFSET_Y
-			_target_fov = PILOT_FOV
-			pitch_limit = Vector2(-85, 75)
-		else:
-			_target_spring_length = MECHA_SPRING_LENGTH
-			_target_offset_x = MECHA_OFFSET_X
-			_target_offset_y = MECHA_OFFSET_Y
-			_target_fov = MECHA_FOV
-			pitch_limit = Vector2(-80, 50)
+	_adopt_target(new_target)
 
 
 func _on_combat_mode_toggled(mode: String) -> void:
-	if target and target.is_in_group("pilot"):
+	if target == null or not is_instance_valid(target) or target.is_in_group("pilot"):
 		return
 	if mode == "close_combat":
-		_target_spring_length = 7.75
-		_target_offset_x = 3.5
-		_target_offset_y = 5.85
-		_target_fov = 78.0
 		add_shake(0.25)
-	else:
-		_target_spring_length = MECHA_SPRING_LENGTH
-		_target_offset_x = MECHA_OFFSET_X
-		_target_offset_y = MECHA_OFFSET_Y
-		_target_fov = MECHA_FOV
+	_apply_framing()
 
 
 func _on_pilot_spawned(pilot_node: Node3D) -> void:
-	_on_camera_target_changed(pilot_node)
+	_adopt_target(pilot_node)
 
 
 func add_shake(amount: float) -> void:
@@ -308,7 +328,7 @@ func _on_camera_mode_changed(new_mode: String) -> void:
 		"exploration":
 			lock_on_ray.enabled = false
 		"combat":
-			target = GameManager.get_player_mecha()
+			_adopt_target(GameManager.get_player_mecha())
 			lock_on_ray.enabled = true
 		"eject", "pilot":
 			lock_on_ray.enabled = false

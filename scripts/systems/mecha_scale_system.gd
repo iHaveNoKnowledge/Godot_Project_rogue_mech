@@ -91,17 +91,6 @@ const HANGAR_CAM: Dictionary = {
 	"default": {"pos": Vector3(4.95, 3.1, -8.8), "look": Vector3(0, 5.5, 0)},
 }
 
-# Combat camera (pulled back so back doesn't block center)
-const COMBAT_CAM: Dictionary = {
-	"spring": 9.25,
-	"offset_x": 7.0,
-	"offset_y": 11.5,
-	"fov": 76.0,
-	"close_spring": 7.75,
-	"close_x": -3.5,
-	"close_y": 5.85,
-}
-
 # Helpers — use newest API: scale_vec / scale_val / true_height
 static func scale_vec(v: Vector3) -> Vector3:
 	return v * WORLD_SCALE
@@ -120,6 +109,3 @@ static func get_hangar_pose(slot: String) -> Dictionary:
 
 static func get_hangar_cam(slot: String) -> Dictionary:
 	return HANGAR_CAM.get(slot, HANGAR_CAM["default"])
-
-static func get_combat_cam() -> Dictionary:
-	return COMBAT_CAM.duplicate(true)

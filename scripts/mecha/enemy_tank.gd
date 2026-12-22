@@ -1,5 +1,6 @@
 extends CharacterBody3D
 const _NavAvoidance = preload("res://scripts/arena/nav_avoidance.gd")
+const _EnemySpacing = preload("res://scripts/mecha/enemy_spacing.gd")
 
 
 var _loot_script = preload("res://scripts/systems/loot_system.gd")
@@ -136,9 +137,18 @@ func _on_part_destroyed(slot_name: String) -> void:
 			_explode_and_destroy()
 
 
+## Room this tank keeps to other enemies (see enemy_spacing.gd).
+func spacing_radius() -> float:
+	if hull_destroyed or health_system == null or health_system.get("is_destroyed"):
+		return 0.0
+	return _EnemySpacing.TANK_RADIUS
+
+
 func _physics_process(delta: float) -> void:
 	if hull_destroyed or health_system.get("is_destroyed"):
 		return
+
+	_EnemySpacing.apply.call_deferred(self, delta)  # after every mover this frame, Beehave included
 
 	# Staggered: halt firing & movement while the impact shock plays out.
 	if stagger_timer > 0.0:

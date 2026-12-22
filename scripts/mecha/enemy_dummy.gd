@@ -1,4 +1,5 @@
 extends CharacterBody3D
+const _EnemySpacing = preload("res://scripts/mecha/enemy_spacing.gd")
 
 var _loot_script = preload("res://scripts/systems/loot_system.gd")
 
@@ -943,6 +944,8 @@ func _physics_process(delta: float) -> void:
 		velocity = Vector3.ZERO
 		return
 
+	_EnemySpacing.apply.call_deferred(self, delta)  # after every mover this frame, Beehave included
+
 	# Both legs blown off: the torso lies on the ground. If arms remain, the
 	# enemy can drag itself along at a slow crawl (25% speed); if both arms and
 	# legs are destroyed, the mech cannot move at all and sits inert.
@@ -986,6 +989,13 @@ func _physics_process(delta: float) -> void:
 	# Delegate to state machine
 	if state_machine:
 		state_machine._physics_process(delta)
+
+
+## Room this mech keeps to other enemies (see enemy_spacing.gd).
+func spacing_radius() -> float:
+	if health_system == null or health_system.get("is_destroyed"):
+		return 0.0
+	return _EnemySpacing.MECH_RADIUS * scale.x
 
 
 # Called by the player's weapons when they land an impact-heavy hit. Stall the

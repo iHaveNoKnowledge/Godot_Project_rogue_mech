@@ -173,6 +173,16 @@ def body():
         # collar: a raised rim along the inner top edge, rising beside the head.
         h([(0.30, 0.98, -1.20), (0.46, 0.98, -1.26), (0.48, 0.98, -0.60), (0.32, 0.98, -0.60),
            (0.34, 1.22, -1.02), (0.44, 1.20, -1.06), (0.44, 1.14, -0.66), (0.34, 1.16, -0.64)], c=0.015)
+        # Collar fins: two bent plates standing over the shoulder bridge, front, top and back, so nothing shows
+        # between the chest and the shoulder box (owner's reference, 2026-12-22).
+        for x0, x1, k, m in ((0.84, 0.93, 1.0, "paint2"), (0.97, 1.06, 0.92, "paint")):
+            for zs in (-1, 1):
+                sh.prism([(zs * 0.32, 0.06), (zs * 0.32, 0.98 * k), (zs * 0.50, 0.94 * k), (zs * 0.74 * k, 0.72), (zs * 0.80 * k, 0.40),
+                          (zs * 0.72 * k, -0.14), (zs * 0.52, -0.26), (zs * 0.36, -0.20)], *sorted((s * x0, s * x1)), "x", m, 0.025)
+            sh.box(*sorted((s * x0, s * x1)), 0.94, 1.04 * k + 0.02, -0.44, 0.44, m, 0.02)
+        for zs in (-1, 1):
+            sh.box(*sorted((s * 0.80, s * 1.03)), -0.10, 0.90, *sorted((zs * 0.34, zs * 0.58)), "dark", 0.01)
+        sh.box(*sorted((s * 0.80, s * 1.03)), 0.86, 0.95, -0.40, 0.40, "dark", 0.01)
         sh.cyl((s * 0.79, 0.46, 0), (s * 0.86, 0.46, 0), 0.30, n=8, mat="dark", c=0.02)
         sh.cyl((s * 0.85, 0.46, 0), (s * 0.95, 0.46, 0), 0.20, n=16, mat="steel", c=0.01)
         sh.bolts(frame((s * 0.84, 0.30, 0.30), *outer(s)), [(x, y) for x in (-0.40, 0.40) for y in (-0.50, 0.40)], 0.016)
@@ -237,23 +247,30 @@ def arm(side):
     block between them at the outer corner. Upper arm and forearm: two small plates each, either side of the
     frame."""
     pod = Part("pauldron_shell", side)
-    d = [(-0.30, 0.00), (-0.30, 0.82), (0.50, 0.84), (0.74, 0.78), (0.90, 0.64), (0.92, 0.18), (0.76, 0.02), (0.50, -0.04)]
+    # The box sits round the shoulder ball and is closed on every side but below (owner, 2026-12-22: it stood open and
+    # above the joint). It hangs to 0.40 m under the joint, clear of a raised arm's upper plates.
+    d = [(-0.40, -0.26), (-0.40, 0.50), (0.50, 0.54), (0.74, 0.48), (0.90, 0.34), (0.92, -0.14), (0.76, -0.30), (0.40, -0.34)]
     for z0, z1, zf in ((-0.56, -0.44, -1), (0.44, 0.56, 1)):
         pod.prism(d, z0, z1, "z", "paint", 0.03)
-        f = frame((0.30, 0.40, z0 if zf < 0 else z1), (zf, 0, 0), (0, 1, 0))
-        pod.bolts(f, [(-0.52, -0.30), (-0.52, 0.30), (0.50, -0.28), (0.50, 0.30)], 0.018)
-    pod.text("52", frame((side * 0.34, 0.40, -0.565), (-1, 0, 0), (0, 1, 0)), 0.30)  # text is not mirrored
-    # The smaller block between the plates at the outer corner.
-    # It stands well above the plates (the sketch's block on the pod's outer top corner): angular, its top raked.
-    # It takes the outer 60 % of the pod's width (x 0.19..0.92 of -0.30..0.92).
-    pod.prism([(0.19, 0.30), (0.19, 1.04), (0.34, 1.30), (0.70, 1.38), (0.86, 1.24), (0.92, 1.02), (0.90, 0.30)],
+        f = frame((0.26, 0.10, z0 if zf < 0 else z1), (zf, 0, 0), (0, 1, 0))
+        pod.bolts(f, [(-0.56, -0.28), (-0.56, 0.32), (0.52, -0.26), (0.52, 0.28)], 0.018)
+    pod.text("52", frame((side * 0.30, 0.12, -0.565), (-1, 0, 0), (0, 1, 0)), 0.30)  # text is not mirrored
+    # Inner wall, with a slot for the shoulder bridge: a panel in front of it, one behind it, a header over it.
+    for z0, z1 in ((-0.46, -0.20), (0.22, 0.46)):
+        pod.box(-0.40, -0.33, -0.24, 0.48, z0, z1, "paint2", 0.012)
+    pod.box(-0.40, -0.33, 0.37, 0.48, -0.22, 0.24, "paint2", 0.012)
+    # Outer wall, down to the plates' lower edge.
+    pod.prism([(0.80, 0.02), (0.90, 0.02), (0.90, -0.13), (0.76, -0.27), (0.68, -0.22)], -0.46, 0.46, "z", "paint2", 0.015)
+    # The smaller block between the plates at the outer corner: it stands above the plates (the sketch's block on the
+    # pod's outer top corner), angular, its top raked, over the outer 60 % of the pod's width.
+    pod.prism([(0.13, 0.36), (0.13, 0.66), (0.30, 0.82), (0.70, 0.86), (0.86, 0.74), (0.92, 0.58), (0.90, 0.00), (0.80, 0.00), (0.72, 0.36)],
               -0.42 + GAP, 0.42 - GAP, "z", "paint2", 0.03)
-    pod.prism([(0.30, 0.98), (0.30, 1.16), (0.40, 1.30), (0.68, 1.35), (0.82, 1.20), (0.84, 0.98)], -0.46, 0.46, "z", "paint2", 0.02)
-    pod.vent(frame((0.91, 0.66, 0), SIDE_R, (0, 1, 0)), 0.52, 0.30, 4, 0.025, 0.02)
-    pod.bolts(frame((0.55, 1.37, 0), *TOP), [(x, 0) for x in (-0.24, 0.24)], 0.016)
-    # The top is closed: a cap between the two plates from the inner edge to the block.
-    pod.box(-0.30, 0.19 - GAP, 0.74, 0.84, -0.46, 0.46, "paint", 0.02)
-    pod.bolts(frame((-0.05, 0.84, 0), *TOP), [(x, y) for x in (-0.16, 0.16) for y in (-0.30, 0.30)], 0.016)
+    pod.vent(frame((0.91, 0.28, 0), SIDE_R, (0, 1, 0)), 0.52, 0.30, 4, 0.025, 0.02)
+    pod.bolts(frame((0.50, 0.84, 0), *TOP), [(x, 0) for x in (-0.16, 0.16)], 0.016)
+    # The top is closed: a cap between the two plates from the inner wall to the block, a dark lining under it.
+    pod.box(-0.40, 0.13 - GAP, 0.42, 0.52, -0.46, 0.46, "paint", 0.02)
+    pod.box(-0.34, 0.74, 0.34, 0.43, -0.45, 0.45, "dark", 0.01)
+    pod.bolts(frame((-0.13, 0.52, 0), *TOP), [(x, y) for x in (-0.18, 0.18) for y in (-0.30, 0.30)], 0.016)
 
     up = fit(Part("UpperArmShell", side))
     up.box(-0.23, 0.23, -0.52, -0.14, -0.31, 0.31, "dark", 0.01)  # liner between the plates, deep enough for thick frames

@@ -23,7 +23,7 @@ const RIG := DIR + "standard_rig_adr8.glb"
 const NODES := {
 	# CockpitSeat and shoulder_bridge: the rear-opening cockpit (tools/frames/standard_fixups.py).
 	BODY: ["CenterHUD", "CockpitSeat", "CockpitTub", "SlidingCarriage", "Socket_Neck", "Socket_Shoulder_L", "Socket_Shoulder_R",
-		"Socket_Waist", "WaistCore", "hatch_door", "seat_frame", "shoulder_bridge", "tub_shell"],
+		"Socket_Waist", "WaistCore", "hatch_door", "seat_frame", "shoulder_bridge_L", "shoulder_bridge_R", "tub_shell"],
 	# hand_*: the owner's hand-made hand with its finger joints (tools/frames/standard_hand.py, standard_hand_verify).
 	ARM_L: ["arm_forearm_L", "arm_upper_L", "hand_L", "hand_index_1_L", "hand_index_2_L", "hand_middle_1_L", "hand_middle_2_L",
 		"hand_pinky_1_L", "hand_pinky_2_L", "hand_ring_1_L", "hand_ring_2_L", "hand_thumb_1_L", "hand_thumb_2_L"],

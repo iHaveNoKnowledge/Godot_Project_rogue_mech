@@ -15,7 +15,8 @@ On the exported GLB (container units, origin at the Body pivot) this step:
   - flattens the back of the dash plate, which reached 0.04 container units (0.066 m) into the cockpit tub volume
     every body holds (TUB_BOX), at the tub's front face;
   - moves the hinged shoulder bridges (shell parts reaching past BRIDGE_FROM_X) out of tub_shell into their own mesh,
-    SHOULDER_BRIDGE under CockpitTub, so the body armour wraps the cockpit and not the shoulder hardware.
+    SHOULDER_BRIDGE under CockpitTub, so the body armour wraps the cockpit and not the shoulder hardware;
+    split_bridge() later makes them two hinged bones on the shoulder axis.
   Both meshes get their own compact vertex data.
   FrameVariantData.HATCH_TRAVEL_BY_MODEL / SEAT_TRAVEL_BY_MODEL carry the travels for this GLB; frame_shapes_verify
   (check h) and cockpit_rear_access_verify prove the result.
@@ -399,12 +400,62 @@ def fit_bridge(body_path: str, arm_path: str) -> str:
         body_path, inner, band_max * WORLD_SCALE, end_cu * WORLD_SCALE, k)
 
 
+SHOULDER_Y_CU = SHOULDER_Y_M / WORLD_SCALE
+
+
+def split_bridge(body_path: str) -> str:
+    """The shoulder bridges become two bones, shoulder_bridge_L and _R, each hinged at the cockpit wall
+    (BRIDGE_ROOT_X, the shoulder height, z 0) so PartMeshManager can aim it at its arm's shoulder joint every frame
+    (ShoulderBridgeRig). The hand-made bridges sat 0.43 m in front of the shoulder axis (z -0.40..-0.11 container
+    units); each moves back so its middle lies on the axis, over the hips as seen from the side."""
+    doc, binary = _read(body_path)
+    if _done(doc, "standard_fixups_split_bridge"):
+        return "%s: bridges already split" % body_path
+    nodes = doc["nodes"]
+    old = next(n for n in nodes if n.get("name") == SHOULDER_BRIDGE)
+    mesh = doc["meshes"][old["mesh"]]
+    allpos = []
+    for prim in mesh["primitives"]:
+        allpos += _accessor(doc, binary, prim["attributes"]["POSITION"])
+    zc = (min(p[2] for p in allpos) + max(p[2] for p in allpos)) / 2.0
+    halves = {}
+    for side, tag in ((1.0, "R"), (-1.0, "L")):
+        root = (side * BRIDGE_ROOT_X, SHOULDER_Y_CU, 0.0)
+        prims = []
+        for prim in mesh["primitives"]:
+            pos = _accessor(doc, binary, prim["attributes"]["POSITION"])
+            idx = [i[0] for i in _accessor(doc, binary, prim["indices"])]
+            tris = [(idx[t], idx[t + 1], idx[t + 2]) for t in range(0, len(idx), 3) if pos[idx[t]][0] * side > 0.0]
+            if not tris:
+                continue
+            new = _primitive_of(doc, binary, prim, tris)
+            acc = doc["accessors"][new["attributes"]["POSITION"]]
+            view = doc["bufferViews"][acc["bufferView"]]
+            base = view.get("byteOffset", 0) + acc.get("byteOffset", 0)
+            moved = [(x - root[0], y - root[1], z - zc) for x, y, z in _accessor(doc, binary, new["attributes"]["POSITION"])]
+            for i, v in enumerate(moved):
+                struct.pack_into("<3f", binary, base + i * view.get("byteStride", 12), *v)
+            acc["min"] = [min(v[c] for v in moved) for c in range(3)]
+            acc["max"] = [max(v[c] for v in moved) for c in range(3)]
+            prims.append(new)
+        doc["meshes"].append({"name": SHOULDER_BRIDGE + "_" + tag, "primitives": prims})
+        halves[tag] = {"name": SHOULDER_BRIDGE + "_" + tag, "mesh": len(doc["meshes"]) - 1, "translation": list(root)}
+    old.clear()
+    old.update(halves["R"])  # the old node becomes the right bridge; the left one is new
+    nodes.append(halves["L"])
+    tub = next(n for n in nodes if n.get("name") == "CockpitTub")
+    tub["children"].append(len(nodes) - 1)
+    _write(body_path, doc, binary)
+    return "%s: bridges split at the cockpit wall, moved back %.3f m onto the shoulder axis" % (body_path, -zc * WORLD_SCALE)
+
+
 def apply_all(out_dir: str) -> list:
     import os
     out = [cockpit(os.path.join(out_dir, "standard_body_frame.glb"))]
     for side in ("left", "right"):
         out.append(slim_upper_arm(os.path.join(out_dir, "standard_arm_%s.glb" % side)))
     out.append(fit_bridge(os.path.join(out_dir, "standard_body_frame.glb"), os.path.join(out_dir, "standard_arm_right.glb")))
+    out.append(split_bridge(os.path.join(out_dir, "standard_body_frame.glb")))
     out.append(fit_feet(os.path.join(out_dir, "standard_legs.glb")))
     # The owner's hand-made hand with fingers (tools/frames/standard_hand.py, from standard_hand_L.json).
     import standard_hand

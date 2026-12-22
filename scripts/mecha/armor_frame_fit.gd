@@ -7,8 +7,12 @@ extends RefCounted
 ## CLEARANCE, one scale factor per axis, scaling about the joint pivot (the container origin)
 ## so shoulders, elbows, hips and knees stay aligned.
 ##
+## On an axis where the cavity is centred on the joint pivot (width and depth of a limb), the armour is symmetric
+## about the pivot, so it is fitted to the frame's furthest reach from the pivot on that axis: a frame offset to one
+## side is still enclosed. Elsewhere (a cavity hanging below the joint) the sizes are matched.
+##
 ## Factors are clamped to [MIN_SCALE, MAX_SCALE]: a frame far from the armour's design size
-## needs a different armour class, not a stretched one. Armour without the marker is never
+## needs a different armour class, not a stretched one. The range lets armour hug frames from thin to thick. Armour without the marker is never
 ## touched. fit_container always starts from the authored (pre-fit) transforms, so a fit can be
 ## redone against another frame (pivot frame <-> skinned frame) without compounding.
 ##
@@ -21,8 +25,8 @@ const FIT_CAVITY_NODE: String = "FitCavity"
 const EXEMPT_META: String = "armor_fit_exempt"
 ## Gap kept between the frame surface and the armour cavity on each side (metres).
 const CLEARANCE: float = 0.03
-const MIN_SCALE: float = 0.85
-const MAX_SCALE: float = 1.25
+const MIN_SCALE: float = 0.6
+const MAX_SCALE: float = 1.8
 const _MIN_SIZE: float = 0.0001
 ## Pre-fit transform of each armour child, stored the first time the container is fitted.
 const _AUTHORED_META: String = "_fit_authored"
@@ -47,7 +51,11 @@ static func compute_fit_transform(cavity: AABB, frame: AABB, clearance: float = 
 		var cavity_size: float = cavity.size[axis]
 		var frame_size: float = frame.size[axis]
 		if cavity_size > _MIN_SIZE and frame_size > _MIN_SIZE:
-			s[axis] = clampf((frame_size + 2.0 * clearance) / cavity_size, min_scale, max_scale)
+			if absf(cavity.get_center()[axis]) < 0.001:  # centred on the pivot: fit the furthest reach
+				var frame_half := maxf(-frame.position[axis], frame.end[axis])
+				s[axis] = clampf((frame_half + clearance) / (cavity_size * 0.5), min_scale, max_scale)
+			else:
+				s[axis] = clampf((frame_size + 2.0 * clearance) / cavity_size, min_scale, max_scale)
 	return Transform3D(Basis.from_scale(s), Vector3.ZERO)
 
 

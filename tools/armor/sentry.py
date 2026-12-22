@@ -34,14 +34,17 @@ TOP = ((1, 0, 0), (0, 0, -1))
 SIDE_R = (0, 0, -1)
 GAP = 0.025  # seam between plates
 
-# Fit cavities (ArmorFrameFit): the plates were drawn round the Medium frame, so each segment's cavity is the
-# Medium frame segment plus the fit clearance, as half width (x) and half depth (z) in true metres. On Medium
+# Fit cavities (ArmorFrameFit): the leg plates were drawn round the Medium frame, so each leg segment's cavity is
+# the Medium frame segment's furthest reach from the joint plus the fit clearance, as half width (x) and half depth
+# (z) in true metres. On Medium
 # the armour stays as drawn; thinner or thicker frames shrink or grow it (within ArmorFrameFit's clamp) in
 # width and depth so it always encloses the frame. A dark liner inside fills what is left between plates and
 # frame, so no gap shows on a thin frame.
-CAVITY = {"UpperArmShell": ((0.0, -0.40, 0.0), (0.41, 0.24)), "ForearmShell": ((0.0, -0.45, 0.0), (0.37, 0.26)),
-          "ThighShell": ((0.0, -0.80, 0.0), (0.35, 0.29)), "ShinShell": ((0.0, -0.75, 0.0), (0.40, 0.36)),
-          "FootShell": ((0.0, -0.05, -0.10), (0.39, 0.65))}
+# The arms hug their frame (owner, 2026-12-22: just a little past the frame): their cavity is the armour's own outer
+# width and depth, so the fit makes the armour's outside the frame plus the clearance.
+CAVITY = {"UpperArmShell": ((0.0, -0.40, 0.0), (0.4375, 0.3875)), "ForearmShell": ((0.0, -0.45, 0.0), (0.475, 0.40)),
+          "ThighShell": ((0.0, -0.80, 0.0), (0.378, 0.336)), "ShinShell": ((0.0, -0.75, 0.0), (0.42, 0.399)),
+          "FootShell": ((0.0, -0.05, -0.10), (0.399, 0.65))}
 
 
 def fit(part):

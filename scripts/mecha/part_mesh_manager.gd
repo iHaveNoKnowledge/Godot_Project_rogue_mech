@@ -1417,6 +1417,8 @@ func _apply_composed_rest() -> void:
 	# The leg unit model (pelvis and hip plates) is drawn under the LegUnit node while the legs are Heavy.
 	var unit_path := FrameVariantData.leg_unit_model_for([slot_frame_types.get("leg_left", ""), slot_frame_types.get("leg_right", "")])
 	_mount_leg_unit(mecha, unit_path)
+	# The Standard body's shoulder bridges run as bones out to the arms' shoulder joints (ShoulderBridgeRig).
+	ShoulderBridgeRig.attach(mecha)
 	if _rest_snapshot(mecha, rest) == before:
 		return
 	var anim = mecha.get_node_or_null("MechaAnimation")

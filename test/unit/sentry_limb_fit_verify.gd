@@ -3,7 +3,8 @@ extends Node
 ## segment in width and depth, thin or thick:
 ##  1. Each segment ships a FitCavity marker and is fitted (scaled) in width and depth only, never in length.
 ##  2. On every frame the shell (with its liner) is at least as wide and deep as the frame segment it covers.
-##  3. On the Medium frame, which the plates were drawn round, the armour keeps its drawn size.
+##  3. The arms hug the frame: their outside is only a little past it. The legs keep their drawn size on the Medium
+##     frame, which their plates were drawn round.
 ##  4. The floating pauldron is never scaled by the fit.
 
 const ArmorFrameFit = preload("res://scripts/mecha/armor_frame_fit.gd")
@@ -70,7 +71,11 @@ func _ready() -> void:
 				_check(lo <= 0.005 and hi <= 0.005,
 					"%s encloses the frame on %s (frame %.2f..%.2f, armour %.2f..%.2f)" % [what, "xz"[axis / 2],
 					frame_box.position[axis], frame_box.end[axis], shell_box.position[axis], shell_box.end[axis]])
-			if f == "03":
+			if seg.begins_with("Arm"):
+				for axis in [0, 2]:
+					var over := maxf(-shell_box.position[axis], shell_box.end[axis]) - maxf(-frame_box.position[axis], frame_box.end[axis])
+					_check(over <= 0.08, "%s hugs the frame on %s (%.3f past it)" % [what, "xz"[axis / 2], over])
+			elif f == "03":
 				_check(absf(s.x - 1.0) < 0.06 and absf(s.z - 1.0) < 0.06, what + " keeps its drawn size on Medium (%s)" % str(s))
 		var pivot := m.get_node("ArmLeft/ArmorMesh").find_child("PauldronPivot", true, false) as Node3D
 		_check(pivot != null and pivot.get_meta(ArmorFrameFit.EXEMPT_META, false), "frame %s pauldron is exempt from the fit" % f)

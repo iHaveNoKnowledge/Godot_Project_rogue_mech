@@ -52,6 +52,11 @@ func _ready() -> void:
 	var mixed := FrameVariantData.sockets_for_frames("Standard Frame", ["Heavy Frame", "Standard Frame"], "Standard Frame", "Standard Frame")
 	_check(mixed["legs"] == FrameVariantData.LEG_UNIT_SOCKETS_HEAVY, "one Heavy leg makes the leg unit Heavy")
 	_check(mixed["limb"] == FrameVariantData.LIMB_JOINTS_STANDARD, "every frame shares the limb joints (knee and ankle)")
+	# Only Standard Frame's own leg unit is drawn at the wider hips (x 1.1665); the other leg units keep 0.95.
+	var valk := FrameVariantData.sockets_for_frames("Standard Frame", ["Valkyrion Frame", "Valkyrion Frame"], "Standard Frame", "Standard Frame")
+	_check(absf(absf((valk["legs"]["Socket_Hip_L"] as Vector3).x) - 0.95) < 0.005, "Valkyrion legs keep the 0.95 hips (x %.4f)" % (valk["legs"]["Socket_Hip_L"] as Vector3).x)
+	var std_only := FrameVariantData.LEG_UNIT_SOCKETS_STANDARD_FRAME
+	_check(absf(absf((std_only["Socket_Hip_L"] as Vector3).x) - STANDARD_MODEL_HIP_X) < 0.0005, "Standard Frame's leg layout is at its model's hips")
 
 	var heavy_body := FrameVariantData.sockets_for_frames("Heavy Frame", ["Standard Frame", "Standard Frame"], "Standard Frame", "Standard Frame")
 	var br := MechSocketLayout.compose_rest(heavy_body["body"], heavy_body["legs"], heavy_body["limb"])

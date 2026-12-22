@@ -49,7 +49,14 @@ const LEG_UNIT_SOCKETS_STANDARD := {
 	"Socket_Hip_R": Vector3(0.95, 3.751, 0),
 }
 
-## Every leg unit shares the stance (ADR 0008); Heavy differs by thickness and shape.
+## Standard Frame's own leg unit (ADR 0008, "Hips width"): its hips stand at x 1.167, to match the owner's model.
+const LEG_UNIT_SOCKETS_STANDARD_FRAME := {
+	"Socket_Waist": Vector3(0, 4.251, 0),
+	"Socket_Hip_L": Vector3(-1.1665, 3.751, 0),
+	"Socket_Hip_R": Vector3(1.1665, 3.751, 0),
+}
+
+## Every other leg unit shares the stance (ADR 0008); Heavy differs by thickness and shape.
 const LEG_UNIT_SOCKETS_HEAVY := LEG_UNIT_SOCKETS_STANDARD
 
 ## Joints inside the limb parts (elbow, knee, ankle). Every frame shares them (ADR 0007, numbers of ADR 0008):
@@ -200,6 +207,7 @@ static func seat_travel_for_model(path: String, standard: Vector3) -> Vector3:
 ## Frame type names that pick the Heavy socket tables. Any other type (Standard, Medium, Valkyrion,
 ## Pre-Cog, or a missing frame) uses the Standard tables until its own sockets are written.
 const HEAVY_FRAME_TYPE := "Heavy Frame"
+const STANDARD_FRAME_TYPE := "Standard Frame"
 
 
 ## The leg unit model for these leg frames (the first leg type that has one), or "" for pivot legs.
@@ -225,7 +233,14 @@ static func sockets_for_frames(body_type: String, leg_types: Array, _arm_left_ty
 		var from_body := sockets_from_model(String(BODY_MODEL_BY_FRAME_TYPE[body_type]), MechSocketLayout.BODY_REQUIRED)
 		if not from_body.is_empty():
 			body_sockets = from_body
-	var leg_sockets: Dictionary = LEG_UNIT_SOCKETS_HEAVY if heavy_legs else LEG_UNIT_SOCKETS_STANDARD
+	var standard_legs := false
+	for t in leg_types:
+		if String(t) == STANDARD_FRAME_TYPE:
+			standard_legs = true
+	var leg_layout: Dictionary = LEG_UNIT_SOCKETS_HEAVY
+	if not heavy_legs:
+		leg_layout = LEG_UNIT_SOCKETS_STANDARD_FRAME if standard_legs else LEG_UNIT_SOCKETS_STANDARD
+	var leg_sockets: Dictionary = leg_layout
 	var leg_model := leg_unit_model_for(leg_types)
 	if leg_model != "":
 		var from_legs := sockets_from_model(leg_model, MechSocketLayout.LEG_UNIT_REQUIRED)
@@ -233,7 +248,7 @@ static func sockets_for_frames(body_type: String, leg_types: Array, _arm_left_ty
 			leg_sockets = from_legs
 	return {
 		"body": conform_to_layout(body_sockets, BODY_SOCKETS_STANDARD),
-		"legs": conform_to_layout(leg_sockets, LEG_UNIT_SOCKETS_STANDARD),
+		"legs": conform_to_layout(leg_sockets, leg_layout),
 		"limb": LIMB_JOINTS_STANDARD,
 	}
 

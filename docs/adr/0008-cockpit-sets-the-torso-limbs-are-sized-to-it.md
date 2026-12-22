@@ -14,7 +14,7 @@ The shared joint layout, in mecha-local metres:
 
 | Joint | Value |
 |---|---|
-| Hips | y 3.751, x 1.167 (see "Hips width") |
+| Hips | y 3.751, x 0.95 (Standard Frame: x 1.167, see "Hips width") |
 | Waist | y 4.251, 0.5 above the hips: the room for the pelvis |
 | Knee | 1.675 below the hip |
 | Ankle | 1.6135 below the knee (0.4625 above the ground) |
@@ -47,9 +47,12 @@ The shared joint layout, in mecha-local metres:
 
 ## Hips width (2026-12-22)
 
-The hips sit at x 1.167, not 0.95. The owner's Standard leg unit model (`standard_frame_leg_unit_table.glb`) is
-built on the table with its hip sockets at x ±1.167, and the table's hips row is set to match it. The frame rule
-still holds: a frame's horizontal spans may be wider than the layout's, never narrower.
+The Standard Frame's hips sit at x ±1.167, not 0.95. Its leg unit model (`standard_frame_leg_unit_table.glb`) is
+built with its hip sockets at that span, and `FrameVariantData.LEG_UNIT_SOCKETS_STANDARD_FRAME` matches it.
+Every other leg unit (Valkyrion, Pre-Cog, Heavy, High-Mobility roller) keeps the 0.95 hips of the table, because its
+model is built to them. So the table is no longer one row for every frame: the hips row is the default, and the
+Standard Frame is the exception. The frame rule still holds: a frame's horizontal spans may be wider than the
+layout's, never narrower.
 
 ## Shoulders follow the armour (2026-12-16)
 

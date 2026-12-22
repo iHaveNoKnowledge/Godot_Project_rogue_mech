@@ -733,9 +733,18 @@ static func get_chassis_stats() -> Dictionary:
 	result["water_traversal"] = result["movement_type"] == "hover"
 	# Power stat gates one-hand gripping of heavy two-hand weapons (rail/minigun).
 	# It comes from the chassis plus the strength of both arm frames.
-	if not result.has("power"):
-		result["power"] = {"standard": 12.0, "titan": 18.0, "vanguard": 8.0, "aegis": 14.0, "brawler": 13.0}.get(GlobalData.weapons.chassis_id, 12.0)
+	result["power"] = get_chassis_power()
 	return result
+
+
+## The chassis "power" alone. The grip check reads it every physics frame, so it must not pay for the module
+## scan that get_chassis_stats does for speed and load.
+static func get_chassis_power() -> float:
+	var chassis: Dictionary = GlobalData.chassis_catalog.get(GlobalData.weapons.chassis_id,
+			GlobalData.chassis_catalog.get("standard", {}))
+	if chassis.has("power"):
+		return float(chassis["power"])
+	return {"standard": 12.0, "titan": 18.0, "vanguard": 8.0, "aegis": 14.0, "brawler": 13.0}.get(GlobalData.weapons.chassis_id, 12.0)
 
 
 # -----------------------------------------------------------------------------

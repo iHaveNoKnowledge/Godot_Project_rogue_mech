@@ -864,7 +864,7 @@ func get_part_upgrade_cost(upgrade_level: int) -> int:
 
 
 func get_mech_power() -> float:
-	var power := float(LoadoutSystem.get_chassis_stats().get("power", 12.0))
+	var power := LoadoutSystem.get_chassis_power()
 	for arm in ["arm_left", "arm_right"]:
 		var f = weapons.equipped_frames.get(arm, {})
 		if f is Dictionary:
@@ -873,7 +873,7 @@ func get_mech_power() -> float:
 
 
 func get_arm_power(side: String) -> float:
-	var power := float(LoadoutSystem.get_chassis_stats().get("power", 12.0))
+	var power := LoadoutSystem.get_chassis_power()
 	if side != "left" and side != "right":
 		return power
 	var f = weapons.equipped_frames.get("arm_%s" % side, {})
@@ -883,7 +883,7 @@ func get_arm_power(side: String) -> float:
 
 
 func get_leg_power() -> float:
-	var power := float(LoadoutSystem.get_chassis_stats().get("power", 12.0))
+	var power := LoadoutSystem.get_chassis_power()
 	for leg in ["leg"]:
 		var f = weapons.equipped_frames.get(leg, {})
 		if f is Dictionary:

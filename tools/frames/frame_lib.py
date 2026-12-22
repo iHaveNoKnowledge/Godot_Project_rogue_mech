@@ -32,17 +32,17 @@ LAYOUT = {
     "leg_waist": (0.0, 4.251, 0.0),  # Socket_Waist
     "hip_y": 3.751,
     "hip_z": 0.0,
-    "hip_x": (0.95, 0.95),  # allowed |x| of Socket_Hip_L / Socket_Hip_R
+    "hip_x": (0.74, 0.74),  # allowed |x| of Socket_Hip_L / Socket_Hip_R
     "knee_drop": 1.675,  # knee below the hip
     "ankle_drop": 1.6135,  # ankle below the knee
     "ankle_height": 0.4625,  # ankle above the ground (sole of the foot)
     # Body: body-local metres, origin at the Body pivot.
     "body_waist": (0.0, -0.84, 0.0),  # Socket_Waist
-    "shoulder_y": 0.42,
+    "shoulder_y": 0.231,
     "shoulder_z": 0.0,
-    "shoulder_x": (1.55, 1.55),  # allowed |x| of Socket_Shoulder_L / Socket_Shoulder_R
-    "elbow_drop": 1.25,  # elbow below the shoulder
-    "neck": (0.0, 0.536, -0.16),  # Socket_Neck, an invisible marker
+    "shoulder_x": (1.42, 1.42),  # allowed |x| of Socket_Shoulder_L / Socket_Shoulder_R
+    "elbow_drop": 1.05,  # elbow below the shoulder
+    "neck": (0.0, 0.330, -0.16),  # Socket_Neck, an invisible marker
 }
 
 
@@ -56,7 +56,7 @@ ELBOW_DROP_C = to_container(LAYOUT["elbow_drop"])  # 0.3800
 KNEE_DROP_C = to_container(LAYOUT["knee_drop"])  # 0.7976
 ANKLE_DROP_C = to_container(LAYOUT["ankle_drop"])  # 0.7685
 SOLE_DROP_C = to_container(LAYOUT["ankle_height"])  # 0.2202, sole below the ankle
-WRIST_DROP_C = 0.465 + 0.40 / LIMB_WORLD_SCALE  # arm_length.py; wrist cuff face below the elbow (part_mesh_manager FRAME_MODEL_WRIST_Y)
+WRIST_DROP_C = 0.465 + 0.15 / LIMB_WORLD_SCALE  # arm_length.py; wrist cuff face below the elbow (part_mesh_manager FRAME_MODEL_WRIST_Y)
 
 # One frame colour for every model (gunmetal, as the Heavy GLBs).
 FRAME_MATERIAL = "FrameBuild_Gunmetal"

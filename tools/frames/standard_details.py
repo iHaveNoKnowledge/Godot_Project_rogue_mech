@@ -8,7 +8,7 @@ the exported GLBs:
     hydraulic cylinders, hoses with clamps, layered cover plates, cooling slats, bolt rings and brass pivot caps.
 Everything stays within the reach each piece already had, so armour is fitted and shoulders stand as before.
 
-Plain Python. Limb pieces are in limb container units, the body in body container units (Godot axes: +y up, -z front).
+Plain Python. Limb pieces are in limb container units (Godot axes: +y up, -z front). Kit also draws the bodies (torso.py).
 The left side is drawn, with -x outboard; the right side is its mirror."""
 import math
 
@@ -158,8 +158,10 @@ class Kit:
 
 
 # --- the pieces (left side) ------------------------------------------------------------------------------------------
-E_ = -arm_length.ELBOW_M / arm_length.LIMB_WORLD_SCALE  # elbow, below the shoulder
-W_ = -arm_length.WRIST_DROP_C  # wrist, below the elbow
+# The arm pieces are drawn at the lengths and width of the first detail pass and fitted to the arm by _fit_arm().
+E_ = -1.25 / 2.1  # elbow, below the shoulder
+W_ = -(0.465 + 0.40 / 2.1)  # wrist, below the elbow
+DRAWN_ADD = {"arm_upper": (1.25 - 0.798) / 2.1, "arm_forearm": 0.40 / 2.1}
 KNEE, ANKLE = -1.675 / 2.1, -1.6135 / 2.1
 
 
@@ -296,71 +298,8 @@ def leg_foot(k):
     k.slats((-0.085, -0.168, 0.222), (0.085, -0.108, 0.230), 3, "+z", 0.008)
 
 
-def tub_shell(k):
-    """The cockpit box from outside: front machinery (it has 0.035 of room before the armour), roof hatches, side inlays."""
-    f = -0.518
-    k.plate(STEEL, (-0.350, 0.300, f - 0.016), (0.350, 0.452, f + 0.004), "-z", 0.014)
-    k.slats((-0.300, 0.080, f - 0.008), (-0.115, 0.270, f + 0.002), 6, "-z", 0.014)
-    k.slats((0.115, 0.080, f - 0.008), (0.300, 0.270, f + 0.002), 6, "-z", 0.014)
-    k.plate(PANEL, (-0.090, -0.180, f - 0.022), (0.090, 0.272, f + 0.004), "-z", 0.018)
-    k.corners("-z", (-0.090, -0.180, f - 0.022), (0.090, 0.225, f), 0.032, 0.011, 0.005)
-    k.plate(MARK, (-0.060, 0.236, f - 0.0235), (0.060, 0.248, f - 0.0215))
-    for s in (-1, 1):
-        a, b = sorted((s * 0.115, s * 0.330))
-        k.plate(PANEL, (a, -0.180, f - 0.014), (b, 0.050, f + 0.004), "-z", 0.014)
-        k.corners("-z", (a, -0.180, f - 0.014), (b, 0.050, f), 0.030, 0.010, 0.005)
-        k.hose([(s * 0.345, 0.440, f - 0.010), (s * 0.352, 0.30, f - 0.018), (s * 0.352, 0.0, f - 0.018), (s * 0.345, -0.200, f - 0.008)], 0.012)
-        for y in (0.20, -0.08):
-            k.plate(JOINT, (s * 0.352 - 0.018, y - 0.013, f - 0.033), (s * 0.352 + 0.018, y + 0.013, f + 0.004))
-        k.rod(BRONZE, (s * 0.290, 0.376, f - 0.010), (s * 0.290, 0.376, f - 0.024), 0.017, 6)
-    # Roof.
-    t = 0.518
-    k.plate(PANEL, (-0.240, t - 0.004, -0.380), (0.240, t + 0.014, -0.060), "+y", 0.016)
-    k.plate(STEEL, (-0.240, t - 0.004, -0.020), (0.240, t + 0.012, 0.300), "+y", 0.016)
-    for i in range(7):
-        k.plate(JOINT, (-0.180, t + 0.010, 0.015 + i * 0.038), (0.180, t + 0.018, 0.033 + i * 0.038))
-    k.plate(PANEL, (-0.240, t - 0.004, 0.340), (0.240, t + 0.014, 0.780), "+y", 0.016)
-    k.corners("+y", (-0.240, t, -0.380), (0.240, t + 0.014, -0.060), 0.036, 0.012, 0.005)
-    k.corners("+y", (-0.240, t, 0.340), (0.240, t + 0.014, 0.780), 0.036, 0.012, 0.005)
-    for s in (-1, 1):
-        k.hose([(s * 0.290, t + 0.004, -0.420), (s * 0.292, t + 0.016, -0.25), (s * 0.292, t + 0.016, 0.45), (s * 0.290, t + 0.004, 0.800)], 0.012)
-        for z in (-0.18, 0.12, 0.42):
-            k.plate(JOINT, (s * 0.292 - 0.019, t - 0.004, z - 0.013), (s * 0.292 + 0.019, t + 0.031, z + 0.013))
-        # Side walls: the armour lies close to them, so these are inlays (the left wall stands 0.016 further in).
-        w = 0.384 if s < 0 else 0.400
-        a, b = sorted((s * (w - 0.004), s * (w + 0.0018)))
-        k.plate(PANEL, (a, 0.090, -0.050), (b, 0.420, 0.380))
-        k.plate(STEEL, (a, -0.400, -0.050), (b, 0.050, 0.380))
-        k.plate(PANEL, (a, -0.400, 0.420), (b, 0.420, 0.840))
-        a, b = sorted((s * (w - 0.004), s * (w + 0.0030)))
-        for i in range(8):
-            k.plate(JOINT, (a, -0.350 + i * 0.047, 0.010), (b, -0.326 + i * 0.047, 0.320))
-        k.plate(MARK, (a, 0.392, 0.450), (b, 0.404, 0.810))
-
-
-def hatch_door(k):
-    b = 0.951
-    for s in (-1, 1):
-        k.ram((s * 0.300, 0.400, b + 0.022), (s * 0.300, -0.360, b + 0.022), 0.020, 0.6)
-        for y in (0.33, -0.28):
-            k.plate(JOINT, (s * 0.300 - 0.034, y - 0.024, b - 0.004), (s * 0.300 + 0.034, y + 0.024, b + 0.030))
-        k.rod(ROD, (s * 0.250, -0.10, b + 0.020), (s * 0.250, 0.16, b + 0.020), 0.010, 6)
-
-
-def shoulder_bridge(k):
-    """Hinge at the wall (x 0), running out to -x; the rig stretches it a little in x."""
-    k.ram((-0.050, -0.020, -0.112), (-0.440, 0.004, -0.092), 0.022, 0.55)
-    for z in (0.020, 0.058):
-        k.hose([(-0.010, 0.170, z), (-0.10, 0.206, z), (-0.30, 0.206, z), (-0.455, 0.170, z)], 0.0115)
-    for x in (-0.150, -0.330):
-        k.plate(JOINT, (x - 0.014, 0.182, 0.000), (x + 0.014, 0.224, 0.078))
-    k.plate(PANEL, (-0.400, 0.050, -0.154), (-0.120, 0.170, -0.138), "-z", 0.012)
-    k.corners("-z", (-0.400, 0.050, -0.154), (-0.120, 0.170, -0.138), 0.024, 0.010)
-    k.corners("+z", (-0.133, -0.123, 0.0), (-0.003, 0.247, 0.147), 0.030, 0.010, 0.005)
-
-
 PIECES = {"arm_upper": arm_upper, "arm_forearm": arm_forearm, "leg_thigh": leg_thigh, "leg_shin": leg_shin,
-          "leg_foot": leg_foot, "shoulder_bridge": shoulder_bridge, "tub_shell": tub_shell, "hatch_door": hatch_door}
+          "leg_foot": leg_foot}
 
 
 def _job(piece, box):
@@ -390,6 +329,19 @@ def _job(piece, box):
             return STEEL
         return JOINT if w < 0.05 and d < 0.08 or w > 0.2 and h < 0.09 and d < 0.07 else STEEL
     return STEEL
+
+
+def _fit_arm(piece, p):
+    """A point of an arm drawing, moved to the arm's own lengths and width (arm_length.py)."""
+    band = arm_length.UPPER if piece == "arm_upper" else arm_length.LOWER
+    top, bottom, add = band
+    drawn = DRAWN_ADD[piece]
+    x, y, z = p
+    if y <= bottom - drawn:
+        y += drawn - add
+    elif y < top:
+        y = top + (y - top) * (top - bottom + add) / (top - bottom + drawn)
+    return x * arm_length.ARM_WIDTH, y, z * arm_length.ARM_WIDTH
 
 
 def _materials(doc):
@@ -456,6 +408,8 @@ def apply(fx, path: str) -> str:
         for m, tris in kit.tris.items():
             points, normals, uvs = [], [], []
             for pts, ns in tris:
+                if piece in DRAWN_ADD:
+                    pts = [_fit_arm(piece, q) for q in pts]
                 for i in ((0, 1, 2) if flip > 0 else (0, 2, 1)):
                     points.append((pts[i][0] * flip, pts[i][1], pts[i][2]))
                     normals.append((ns[i][0] * flip, ns[i][1], ns[i][2]))

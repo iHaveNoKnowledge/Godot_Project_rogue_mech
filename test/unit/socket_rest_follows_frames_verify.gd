@@ -2,7 +2,7 @@ extends Node
 ## SOCKET REST FOLLOWS FRAMES VERIFY (ADR 0006 phase 2, ADR 0007): the worn frames decide the rest pose, on the
 ## one shared joint layout.
 ##  1. Standard frames compose exactly the Standard rest (no change for the default mech).
-##  2. Heavy legs keep the shared height (body 5.091, hips 3.751) on the shared stance (hips x 0.95); the feet
+##  2. Heavy legs keep the shared height (body 5.091, hips 3.751) on the shared stance (hips x 0.74); the feet
 ##     plant (hip + shin + foot = 0.37, the Standard ankle height).
 ##  3. A Heavy leg on one side makes the whole leg unit Heavy; every frame shares the limb joints.
 ##  4. A Heavy body widens the shoulder sockets; a Heavy arm keeps the shared forearm length.
@@ -24,7 +24,7 @@ func _check(cond: bool, name: String) -> void:
 		printerr("SOCKET_REST FAIL: " + name)
 
 
-const STANDARD_MODEL_HIP_X := 0.95 # ADR 0008: the shared leg unit's hips, the Standard rest table
+const STANDARD_MODEL_HIP_X := 0.74 # ADR 0009: the shared leg unit's hips, the Standard rest table
 
 
 func _ready() -> void:
@@ -40,7 +40,7 @@ func _ready() -> void:
 	var heavy_legs := FrameVariantData.sockets_for_frames("Standard Frame", ["Heavy Frame", "Standard Frame"], "Standard Frame", "Standard Frame")
 	var hr := MechSocketLayout.compose_rest(heavy_legs["body"], heavy_legs["legs"], heavy_legs["limb"])
 	_check(absf((hr["Body"] as Vector3).y - 5.091) < 0.005, "Heavy legs keep the body at the shared 5.091 (got %.3f)" % (hr["Body"] as Vector3).y)
-	_check(absf((hr["LegLeft"] as Vector3).y - 3.751) < 0.005 and absf((hr["LegLeft"] as Vector3).x + 0.95) < 0.005,
+	_check(absf((hr["LegLeft"] as Vector3).y - 3.751) < 0.005 and absf((hr["LegLeft"] as Vector3).x + 0.74) < 0.005,
 		"Heavy legs put the hips at the shared 3.751  on the shared stance (x %.3f)" % (hr["LegLeft"] as Vector3).x)
 	var foot_h: float = (hr["LegLeft"] as Vector3).y + (hr["LegLeft/ShinLeft"] as Vector3).y + (hr["LegLeft/ShinLeft/FootLeft"] as Vector3).y
 	var foot_h_r: float = (hr["LegRight"] as Vector3).y + (hr["LegRight/ShinRight"] as Vector3).y + (hr["LegRight/ShinRight/FootRight"] as Vector3).y
@@ -52,12 +52,12 @@ func _ready() -> void:
 
 	var heavy_body := FrameVariantData.sockets_for_frames("Heavy Frame", ["Standard Frame", "Standard Frame"], "Standard Frame", "Standard Frame")
 	var br := MechSocketLayout.compose_rest(heavy_body["body"], heavy_body["legs"], heavy_body["limb"])
-	_check(absf(absf((br["ArmLeft"] as Vector3).x) - 1.55) < 0.005 and absf(absf((br["ArmRight"] as Vector3).x) - 1.55) < 0.005,
-		"Heavy body keeps the shared shoulder span 1.55")
+	_check(absf(absf((br["ArmLeft"] as Vector3).x) - 1.42) < 0.005 and absf(absf((br["ArmRight"] as Vector3).x) - 1.42) < 0.005,
+		"Heavy body keeps the shared shoulder span 1.42")
 	var heavy_arm := FrameVariantData.sockets_for_frames("Standard Frame", ["Standard Frame", "Standard Frame"], "Heavy Frame", "Standard Frame")
 	var ar := MechSocketLayout.compose_rest(heavy_arm["body"], heavy_arm["legs"], heavy_arm["limb"])
-	_check(absf((ar["ArmLeft/ForearmLeft"] as Vector3).y - (-1.25)) < 0.005, "Heavy left arm keeps the shared forearm length")
-	_check(absf((ar["ArmRight/ForearmRight"] as Vector3).y - (-1.25)) < 0.005, "Standard right arm keeps its forearm")
+	_check(absf((ar["ArmLeft/ForearmLeft"] as Vector3).y - (-1.05)) < 0.005, "Heavy left arm keeps the shared forearm length")
+	_check(absf((ar["ArmRight/ForearmRight"] as Vector3).y - (-1.05)) < 0.005, "Standard right arm keeps its forearm")
 
 	# 5. Real mech.
 	var mecha: Node3D = (load("res://scenes/mecha/mecha_base.tscn") as PackedScene).instantiate()
@@ -78,10 +78,10 @@ func _ready() -> void:
 	var bob: float = float(anim.get("bob_amount"))
 	_check(absf((mecha.get_node("Body") as Node3D).position.y - 5.091) <= bob + 0.01,
 		"real mech: body rides at the shared 5.091 with Heavy legs (bob %.3f)" % (mecha.get_node("Body") as Node3D).position.y)
-	_check(absf((mecha.get_node("LegLeft") as Node3D).position.y - 3.751) < 0.005 and absf((mecha.get_node("LegLeft") as Node3D).position.x + 0.95) < 0.005,
+	_check(absf((mecha.get_node("LegLeft") as Node3D).position.y - 3.751) < 0.005 and absf((mecha.get_node("LegLeft") as Node3D).position.x + 0.74) < 0.005,
 		"real mech: hips at 3.751 on the shared stance")
 	_check(absf((anim.get("_original_body_pos") as Vector3).y - 5.091) < 0.005, "animation keeps the body rest")
-	_check(absf((fk.get("_orig_leg_left_pos") as Vector3).x + 0.95) < 0.005, "foot IK recaptured the Heavy hip rest (x %.3f)" % (fk.get("_orig_leg_left_pos") as Vector3).x)
+	_check(absf((fk.get("_orig_leg_left_pos") as Vector3).x + 0.74) < 0.005, "foot IK recaptured the Heavy hip rest (x %.3f)" % (fk.get("_orig_leg_left_pos") as Vector3).x)
 	var rig := mecha.get_node_or_null("AttackRig") as Node3D
 	if display != null:
 		display.call("show_pivot_pose", mecha, {"original_body_pos": anim.get("_original_body_pos")})

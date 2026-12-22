@@ -22,10 +22,10 @@ const EXPECTED := {
 	"LegRight/ShinRight/FootRight/ArmorMesh": ["FootShell"],
 }
 ## The ADR 0008 minimum: the sets fit it with daylight beside the upper arm.
-const SHOULDER_SPAN := 1.55
+const SHOULDER_SPAN := 1.42
 ## Standard's own default span (ADR 0008, per-frame default span): the sets push nothing past it.
-const STANDARD_SPAN := 2.014
-const HIP_SPAN := 0.95
+const STANDARD_SPAN := 1.42
+const HIP_SPAN := 0.74
 const FIXED_SHELL := ["BodySideL", "BodySideR", "BodyTop", "BodyWaist", "HatchFront"]
 
 var _checks := 0
@@ -97,11 +97,11 @@ func _check_on_mech(suffix: String) -> void:
 		_check(names == EXPECTED[path], "set '%s' %s draws %s" % [suffix, path, names])
 	# Silhouette: the joints stand wide and daylight stays between torso, arms and legs.
 	_check(is_equal_approx(absf(mecha.get_node("Body/Socket_Shoulder_L").position.x), STANDARD_SPAN) and ShoulderSpan.of(mecha) == 0.0,
-		"set '%s' shoulders at Standard's default 2.014, no push" % suffix)
-	_check(is_equal_approx(absf(mecha.get_node("LegRight").position.x), HIP_SPAN), "set '%s' hips at 0.95" % suffix)
+		"set '%s' shoulders at Standard's default 1.42, no push" % suffix)
+	_check(is_equal_approx(absf(mecha.get_node("LegRight").position.x), HIP_SPAN), "set '%s' hips at 0.74" % suffix)
 	_check(pmm.skinned_sections().is_empty(), "set '%s' draws on the pivot frames" % suffix)
 	for leg in ["LegLeft/ArmorMesh", "LegLeft/ShinLeft/ArmorMesh"]:
-		_check(_half_width(mecha.get_node(leg)) <= HIP_SPAN - 0.3, "set '%s' %s leaves a gap between the legs" % [suffix, leg])
+		_check(_half_width(mecha.get_node(leg)) <= HIP_SPAN - 0.15, "set '%s' %s leaves a gap between the legs" % [suffix, leg])
 	var torso_half := maxf(_half_width(mecha.get_node("Body/ArmorMesh/").find_child("BodySideL", true, false)), 0.0)
 	_check(SHOULDER_SPAN - 0.39 - torso_half >= 0.1, "set '%s' upper arm clears the torso" % suffix)
 	# ADR 0008: models are authored in metres on the shared layout and drawn 1:1.
@@ -112,7 +112,7 @@ func _check_on_mech(suffix: String) -> void:
 		_check(is_equal_approx(drawn.y, 1.0), "set '%s' fitted limb armour keeps its length 1:1" % suffix)
 	else:
 		_check(drawn.is_equal_approx(Vector3.ONE), "set '%s' limb armour is drawn at scale 1.0" % suffix)
-	_check(is_equal_approx(mecha.get_node("ArmLeft/ForearmLeft").position.y, -1.25), "set '%s' elbow spacing" % suffix)
+	_check(is_equal_approx(mecha.get_node("ArmLeft/ForearmLeft").position.y, -1.05), "set '%s' elbow spacing" % suffix)
 	_check(is_equal_approx(mecha.get_node("LegLeft/ShinLeft").position.y, -1.675), "set '%s' knee spacing" % suffix)
 	_check(is_equal_approx(mecha.get_node("LegUnit/Socket_Waist").position.y, 4.251), "set '%s' the legs carry the waist" % suffix)
 	for limb in ["ArmLeft", "ArmRight/ForearmRight", "LegLeft", "LegRight/ShinRight", "LegLeft/ShinLeft/FootLeft"]:

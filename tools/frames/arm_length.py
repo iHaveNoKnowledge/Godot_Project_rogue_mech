@@ -1,15 +1,16 @@
-"""The arm lengths of 2026-12-22 (ADR 0008, "Longer arms"): the elbow drops from 0.798 to 1.25 m below the shoulder
-and the wrist by a further 0.40 m below the elbow, so a mech can cup its crotch between its legs.
+"""The arm lengths of 2026-12-22 (ADR 0009): the elbow drops from 0.798 to 1.05 m below the shoulder
+and the wrist by a further 0.15 m below the elbow, so a mech can cup its crotch between its legs.
 
 Every arm part was drawn at the old lengths. stretch() is the one map from old to new heights, shared by the frame
 models, the armour and (as scripts/systems/arm_length.gd) the procedural arms: a segment's joint ends keep their
 shape and only the member between them gets longer. Plain Python, limb container units (metres / 2.1)."""
 
 LIMB_WORLD_SCALE = 2.1
-OLD_ELBOW_M, ELBOW_M = 0.798, 1.25
+OLD_ELBOW_M, ELBOW_M = 0.798, 1.05
 OLD_WRIST_C = 0.465
 UPPER_ADD = (ELBOW_M - OLD_ELBOW_M) / LIMB_WORLD_SCALE
-LOWER_ADD = 0.40 / LIMB_WORLD_SCALE
+LOWER_ADD = 0.15 / LIMB_WORLD_SCALE
+ARM_WIDTH = 0.86  # arms are this much slimmer than first drawn (ADR 0009, with the narrower shoulders)
 WRIST_DROP_C = OLD_WRIST_C + LOWER_ADD
 # (top, bottom, added length): heights between top and bottom stretch, those below move down whole.
 UPPER = (-0.10, -0.30, UPPER_ADD)
@@ -45,13 +46,19 @@ def lengthen_recipe(items):
         kind, e = item if isinstance(item, tuple) else (None, item)
         band = LOWER if e["piece"] == "arm_forearm" else UPPER
         e = dict(e)
+        w = ARM_WIDTH
         for key in ("path", "pts"):
             if key in e:
-                e[key] = [(x, y, stretch(z, band)) for x, y, z in e[key]]
+                e[key] = [(x * w, y * w, stretch(z, band)) for x, y, z in e[key]]
         for key in ("a", "b"):
             if key in e:
                 x, y, z = e[key]
-                e[key] = (x, y, stretch(z, band))
+                e[key] = (x * w, y * w, stretch(z, band))
+        for key in ("r", "r_outer", "r_inner", "thickness"):
+            if key in e:
+                e[key] *= w
+        if "stations" in e:
+            e["stations"] = [(t, a * w, b * w) for t, a, b in e["stations"]]
         out.append((kind, e) if kind else e)
     return out
 

@@ -50,15 +50,13 @@ Layout constraints this shape meets on the ADR 0008 layout (body container units
     touch the sole line.
 """
 from arm_length import OLD_WRIST_C as WRIST_DROP_C
-from arm_length import lengthen_recipe
+from arm_length import ARM_WIDTH, lengthen_recipe
 from frame_lib import SOLE_DROP_C
 
 from .pelvis import pelvis_unit
 
 THICKNESS = 1.20
-SHOULDER_X = 1.55  # metres, |x| of Socket_Shoulder_L/R
-HATCH_TRAVEL = 0.58  # container units, straight back (Godot +Z)
-SEAT_TRAVEL = 0.78  # container units, straight back, after the hatch
+SHOULDER_X = 1.42  # metres, |x| of Socket_Shoulder_L/R
 OCTAGON = 0.586  # box chamfer that makes a regular octagon (joint housings)
 
 
@@ -132,142 +130,13 @@ def xy_plate(piece, name, z, pts_xy, thickness, mirror=False):
     return plate(piece, name, [(x, y, z) for x, y in pts_xy], thickness, mirror)
 
 
-# --- Body: the cockpit cage ------------------------------------------------------------------------------------
-# The cockpit tub box (frame_models_verify, Godot metres / 1.68, as Blender axes): x +-0.2393, y -0.4464..0.4792,
-# z +-0.3333. Every cage member stays outside it (GAP); the seat and the pilot move inside it.
-TUB_X, TUB_BACK, TUB_FRONT, TUB_Z = 0.2393, -0.4464, 0.4792, 0.3333
-GAP = 0.006
-B = k(0.024)  # cage beam half size
-PX = TUB_X + GAP + B  # cage side plane (posts and side beams)
-FY = TUB_FRONT + GAP + B  # front posts
-RY = -(-TUB_BACK + GAP + B)  # rear posts
-TOP_Z = 0.33  # top of the cage's top beams (the hatch rails ride on them)
-TOP_C = TOP_Z - B  # top beam centre line
-BOT_C = -0.36 + B  # bottom side beams: lowest at -0.36, above the hip top (ADR 0007 -0.381; ADR 0008 -0.679)
-SOCKET_Z = 0.25  # shoulder socket height (0.42 m)
-MOUNT_END = 0.67  # outer end of the body's shoulder ring (the arm's drum starts there)
-FLOOR_X = 0.15  # floor rails and seat runners
-LOW_X = 0.22  # members below the side beams stay within this |x| (under the tub floor), clear of the thighs
-CHIN_Z = -0.10  # the front face stops here; a 45-degree chin runs back down to CHIN_Y (heavy.py: the punch)
-CHIN_Y = 0.27
-FLOOR_FRONT = 0.32  # front end of the floor rails, the floor's front channel and the seat runners
-FLOOR_TOP = -0.353  # top of the floor rails and the bottom cross beams (the runners ride 3 mm above)
-RING_BOT = -0.425  # underside of the waist ring, the body's lowest point (4.377 m)
-# The wedge chest keel: the nose line KEEL_Y in front of the front face, from KEEL_LOW up to the top beams.
-KEEL_Y = FY + 0.19
-KEEL_LOW = 0.09  # the heel runs back down at 45 degrees from KEEL_LOW + B to the chin beam's top
-SENSOR_Z = 0.20  # the sensor block in the keel's nose
-
-BODY_MEMBERS = [
-    # Corner posts (front and rear) and the mid posts that carry the shoulder brackets.
-    post("CockpitTub", "post_front", -PX, FY, CHIN_Z, TOP_Z, B, B, mirror=True),
-    post("CockpitTub", "post_rear", -PX, RY, BOT_C - B, TOP_Z, B, B, mirror=True),
-    post("CockpitTub", "post_mid", -PX, 0.0, -0.36, TOP_Z, B, k(0.018), mirror=True),
-    # Top frame: box side beams the hatch rails ride on, I-beam cross beams front and rear, flush at TOP_Z.
-    beam("CockpitTub", "top_side", (-PX, RY - B, TOP_C), (-PX, FY + B, TOP_C), B, B, mirror=True),
-    beam("CockpitTub", "top_front", (-PX - B, FY, TOP_C), (PX + B, FY, TOP_C), B, B, profile="ibeam", roll=90.0),
-    beam("CockpitTub", "top_rear", (-PX - B, RY, TOP_C), (PX + B, RY, TOP_C), B, B, profile="ibeam", roll=90.0),
-    # Bottom frame (as the Heavy): side beams above the hip top; under the tub floor, within LOW_X, C-channel cross
-    # beams, the floor rails the seat runs on, floor ties and hangers; 45-degree corner braces.
-    beam("CockpitTub", "bottom_side", (-PX, RY, BOT_C), (-PX, CHIN_Y, BOT_C), B, B, mirror=True),
-    beam("CockpitTub", "chin_rail", (-PX, FY, CHIN_Z), (-PX, CHIN_Y - B, BOT_C), B, k(0.02), mirror=True),
-    beam("CockpitTub", "chin_beam", (-PX - B, FY, CHIN_Z), (PX + B, FY, CHIN_Z), 0.03, B, profile="ibeam", roll=90.0),
-    beam("CockpitTub", "bottom_front", (-0.20, FLOOR_FRONT, FLOOR_TOP - 0.03), (0.20, FLOOR_FRONT, FLOOR_TOP - 0.03), k(0.016), 0.03,
-         profile="channel", roll=90.0),
-    beam("CockpitTub", "bottom_rear", (-LOW_X, RY, FLOOR_TOP - 0.03), (LOW_X, RY, FLOOR_TOP - 0.03), B, 0.03,
-         profile="channel", roll=-90.0),
-    beam("CockpitTub", "floor_rail", (-FLOOR_X, RY, FLOOR_TOP - 0.018), (-FLOOR_X, FLOOR_FRONT, FLOOR_TOP - 0.018),
-         k(0.015), 0.018, mirror=True),
-    beam("CockpitTub", "floor_tie", (-LOW_X, 0.25, FLOOR_TOP - 0.018), (LOW_X, 0.25, FLOOR_TOP - 0.018), 0.018, k(0.012)),
-    beam("CockpitTub", "floor_tie_rear", (-LOW_X, -0.25, FLOOR_TOP - 0.018), (LOW_X, -0.25, FLOOR_TOP - 0.018), 0.018,
-         k(0.012)),
-    beam("CockpitTub", "corner_brace_front", (-PX, CHIN_Y - 0.02, BOT_C), (-0.17, FLOOR_FRONT - 0.045, FLOOR_TOP - 0.04), 0.02,
-         k(0.016), mirror=True),
-    beam("CockpitTub", "corner_brace_rear", (-PX, RY, BOT_C), (-LOW_X + 0.02, RY, FLOOR_TOP - 0.045), 0.02, k(0.016),
-         mirror=True),
-    beam("CockpitTub", "floor_hanger", (-PX, 0.25, BOT_C), (-LOW_X + 0.02, 0.25, FLOOR_TOP - 0.02), 0.016, k(0.010),
-         mirror=True),
-    beam("CockpitTub", "floor_hanger_rear", (-PX, -0.25, BOT_C), (-LOW_X + 0.02, -0.25, FLOOR_TOP - 0.02), 0.016,
-         k(0.010), mirror=True),
-    # Waist: the slewing ring the body turns on, under the floor, above the roller pelvis (ruling 8).
-    beam("CockpitTub", "waist_ring", (0.0, 0.0, RING_BOT), (0.0, 0.0, FLOOR_TOP - 0.036), 0.15, 0.15, chamfer=OCTAGON),
-    # Shoulder mount (left; mirrored), the base house bracket: one beam-and-strut bracket at the socket's plane on
-    # the mid post, a bearing block, the socket ring outboard.
-    beam("CockpitTub", "shoulder_block", (-0.53, 0.0, SOCKET_Z), (-0.615, 0.0, SOCKET_Z), 0.09, 0.12,
-         chamfer=0.45, mirror=True),
-    drum("CockpitTub", "shoulder_ring", -0.615, -MOUNT_END, 0.0, SOCKET_Z, k(0.05), mirror=True),
-    beam("CockpitTub", "mount_beam", (-PX - B + 0.01, 0.0, 0.30), (-0.55, 0.0, 0.30), 0.03, k(0.018), mirror=True),
-    beam("CockpitTub", "mount_strut", (-PX - B + 0.01, 0.0, -0.06), (-0.55, 0.0, 0.17), 0.026, k(0.016), mirror=True),
-    # The wedge chest keel: a diamond keel post on the nose line, raked beams top and bottom from the front posts,
-    # a 45-degree heel back down to the chin beam.
-    beam("CockpitTub", "keel_post", (0.0, KEEL_Y, KEEL_LOW), (0.0, KEEL_Y, TOP_Z), k(0.024), k(0.024), roll=45.0),
-    beam("CockpitTub", "keel_rake_top", (-PX, FY, TOP_C), (0.0, KEEL_Y, TOP_C), B, B, mirror=True),
-    beam("CockpitTub", "keel_rake_low", (-PX, FY, KEEL_LOW + B), (0.0, KEEL_Y, KEEL_LOW + B), B, k(0.02), mirror=True),
-    beam("CockpitTub", "keel_heel", (0.0, KEEL_Y, KEEL_LOW + B), (0.0, FY, CHIN_Z + 0.03), k(0.02), k(0.02)),
-    # Sensor block flush in the keel's nose, under the top rakes (the built-in camera; no head).
-    beam("CockpitTub", "sensor_block", (0.0, KEEL_Y - 0.06, SENSOR_Z), (0.0, KEEL_Y + 0.035, SENSOR_Z), 0.065, 0.042,
-         chamfer=0.45),
-    beam("CockpitTub", "sensor_lens", (0.0, KEEL_Y + 0.03, SENSOR_Z + 0.01), (0.0, KEEL_Y + 0.055, SENSOR_Z + 0.01), 0.024, 0.024,
-         chamfer=OCTAGON),
-]
-BODY_FEATURES = [
-    # Cross bracing: the side bays (front and rear of the mid post), the front face, and both faces of the keel.
-    strut("CockpitTub", "brace_side_f1", (-PX, 0.03, BOT_C + 0.03), (-PX, FY - 0.03, TOP_C - 0.04), k(0.009), mirror=True),
-    strut("CockpitTub", "brace_side_f2", (-PX, 0.03, TOP_C - 0.04), (-PX, FY - 0.10, CHIN_Z - 0.05), k(0.009), mirror=True),
-    strut("CockpitTub", "brace_side_r1", (-PX, -0.03, BOT_C + 0.03), (-PX, RY + 0.03, TOP_C - 0.04), k(0.009), mirror=True),
-    strut("CockpitTub", "brace_side_r2", (-PX, -0.03, TOP_C - 0.04), (-PX, RY + 0.03, BOT_C + 0.03), k(0.009), mirror=True),
-    strut("CockpitTub", "brace_front_1", (-PX + 0.03, FY, CHIN_Z + 0.03), (PX - 0.03, FY, TOP_C - 0.05), k(0.009)),
-    strut("CockpitTub", "brace_front_2", (PX - 0.03, FY, CHIN_Z + 0.03), (-PX + 0.03, FY, TOP_C - 0.05), k(0.009)),
-    strut("CockpitTub", "keel_brace_1", (-PX + 0.03, FY + 0.012, KEEL_LOW + 0.05), (-0.035, KEEL_Y - 0.02, TOP_C - 0.04), k(0.008),
-          mirror=True),
-    strut("CockpitTub", "keel_brace_2", (-PX + 0.03, FY + 0.012, TOP_C - 0.04), (-0.035, KEEL_Y - 0.02, KEEL_LOW + 0.05), k(0.008),
-          mirror=True),
-    # The keel's deck plate, between the top rakes.
-    xy_plate("CockpitTub", "keel_deck", TOP_Z - 0.008, [(-PX, FY), (PX, FY), (0.0, KEEL_Y)], 0.014),
-    # Gusset and web of each shoulder bracket, at the socket's plane.
-    xz_plate("CockpitTub", "mount_gusset", 0.0, [(-PX - B, 0.27), (-PX - B, 0.04), (-0.44, 0.27)], 0.014, mirror=True),
-    xz_plate("CockpitTub", "mount_web", 0.0, [(-0.47, 0.30), (-0.55, 0.30), (-0.55, 0.17), (-0.51, 0.13)], 0.012, mirror=True),
-    # Bolted brackets: the waist ring's lugs onto the floor ties.
-    yz_plate("CockpitTub", "waist_lug", -0.09, [(0.25, FLOOR_TOP - 0.036), (0.09, RING_BOT + 0.01), (-0.09, RING_BOT + 0.01), (-0.25, FLOOR_TOP - 0.036)], 0.014, mirror=True),
-]
-
-# --- Rear hatch (SlidingCarriage): the door on the rear face, the guide rails on the cage's top side beams -------
-DOOR_Y = RY - B - GAP - 0.016  # door plate centre, 6 mm behind the rear posts
-HATCH_MEMBERS = [
-    beam("SlidingCarriage", "door_plate", (0.0, DOOR_Y, FLOOR_TOP - 0.067), (0.0, DOOR_Y, TOP_Z + 0.035), 0.30,
-         0.016, chamfer=0.4),
-    beam("SlidingCarriage", "door_stiffener", (-0.19, DOOR_Y - 0.034, FLOOR_TOP - 0.04), (-0.19, DOOR_Y - 0.034, TOP_Z - 0.02),
-         k(0.015), 0.018, mirror=True),
-    beam("SlidingCarriage", "door_rib", (-0.19, DOOR_Y - 0.034, -0.03), (0.19, DOOR_Y - 0.034, -0.03), k(0.015), 0.018),
-    beam("SlidingCarriage", "door_header", (-PX - 0.022, DOOR_Y - 0.012, TOP_Z + 0.02), (PX + 0.022, DOOR_Y - 0.012, TOP_Z + 0.02),
-         0.016, 0.03),
-    beam("SlidingCarriage", "rail", (-PX, DOOR_Y, TOP_Z + 0.02), (-PX, 0.26, TOP_Z + 0.02), 0.022, 0.015,
-         mirror=True, mesh="hatch_rails"),
-]
-HATCH_FEATURES = [
-    strut("SlidingCarriage", "door_brace_1", (-0.17, DOOR_Y - 0.034, -0.01), (0.17, DOOR_Y - 0.034, TOP_Z - 0.04), k(0.008)),
-    strut("SlidingCarriage", "door_brace_2", (0.17, DOOR_Y - 0.034, -0.01), (-0.17, DOOR_Y - 0.034, TOP_Z - 0.04), k(0.008)),
-    xz_plate("SlidingCarriage", "door_latch", DOOR_Y - 0.03, [(-0.06, -0.12), (0.06, -0.12), (0.06, -0.20), (-0.06, -0.20)], 0.03),
-]
-
-# --- Seat (CockpitSeat): the pilot sits at its origin; runners over the floor rails (as the Heavy's) -------------
-RUNNER_C = FLOOR_TOP + 0.003 + 0.014
-SEAT_MEMBERS = [
-    beam("CockpitSeat", "runner", (-FLOOR_X, -0.20, RUNNER_C), (-FLOOR_X, FLOOR_FRONT, RUNNER_C), 0.02, 0.014, mirror=True),
-    beam("CockpitSeat", "footrest", (-0.13, 0.18, RUNNER_C + 0.02), (0.13, 0.18, RUNNER_C + 0.02), 0.006, 0.055),
-    beam("CockpitSeat", "pan", (0.0, -0.0943, -0.1941), (0.0, 0.0309, -0.1383), 0.10, 0.012, chamfer=0.5),
-    beam("CockpitSeat", "backrest", (0.0, -0.1116, -0.1798), (0.0, -0.2255, 0.076), 0.095, 0.012, chamfer=0.5),
-    post("CockpitSeat", "headrest", 0.0, -0.240, 0.13, 0.235, 0.06, 0.012),
-    beam("CockpitSeat", "upright", (-0.105, -0.19, RUNNER_C), (-0.105, -0.252, 0.20), 0.012, 0.012, mirror=True),
-    post("CockpitSeat", "pan_post", -0.10, -0.05, RUNNER_C, -0.19, 0.012, 0.014, mirror=True),
-    beam("CockpitSeat", "head_bar", (-0.117, -0.252, 0.19), (0.117, -0.252, 0.19), 0.012, 0.012),
-    beam("CockpitSeat", "runner_tie", (-FLOOR_X, -0.19, RUNNER_C), (FLOOR_X, -0.19, RUNNER_C), 0.012, 0.012),
-]
+# The body is built by tools/frames/torso.py (ADR 0009).
+MOUNT_END = 0.643  # outer end of the body's shoulder ring, container units (torso.BUILDS): the arm's drum starts there
 
 # --- Arm (left; the right is its mirror) ----------------------------------------------------------------------
 ARM_MEMBERS = [
     # Shoulder joint housing: an octagonal drum turning in the body's shoulder ring, a face plate outboard.
-    drum("arm_upper", "shoulder_drum", (SHOULDER_X - MOUNT_END * 1.68) / 2.1, -0.105, 0.0, 0.0, k(0.056)),
+    drum("arm_upper", "shoulder_drum", (SHOULDER_X - MOUNT_END * 1.68) / 2.1 / ARM_WIDTH, -0.105, 0.0, 0.0, k(0.056)),
     drum("arm_upper", "shoulder_face", -0.105, -0.118, 0.0, 0.0, k(0.042)),
     # Two side rails (box sections) from under the drum to the elbow lugs, tapering 45 degrees at the foot.
     beam("arm_upper", "rail_outer", (-0.108, 0.0, -0.05), (-0.08, 0.0, -0.30), 0.019, k(0.037),
@@ -407,13 +276,12 @@ LEG_FEATURES += [
 
 # --- Leg unit (metres from the ground): the shared pelvis (recipes/pelvis.py) at this frame's thickness -------
 # Its top stays below the body's lowest point, the waist ring, 4.377 m.
-PELVIS_TOP = 4.316
+PELVIS_TOP = 4.20  # under every body's waist core (tools/frames/torso.py)
 
 RECIPE = {
     "id": "medium",
     "thickness": THICKNESS,
-    "body": {"shoulder_x": SHOULDER_X, "mesh_units": "container", "hatch_travel": HATCH_TRAVEL, "seat_travel": SEAT_TRAVEL,
-             "members": BODY_MEMBERS + HATCH_MEMBERS + SEAT_MEMBERS, "features": BODY_FEATURES + HATCH_FEATURES},
+    "body": {"shoulder_x": SHOULDER_X},
     "arm": {"members": ARM_MEMBERS, "features": ARM_FEATURES},
     "leg": {"members": LEG_MEMBERS, "features": LEG_FEATURES},
     "leg_unit": pelvis_unit(THICKNESS, PELVIS_TOP),

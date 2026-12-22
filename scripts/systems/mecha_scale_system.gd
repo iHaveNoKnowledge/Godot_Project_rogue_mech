@@ -64,13 +64,13 @@ const PIVOTS: Dictionary = {
 # HANGAR_CAM framing, and break the resolver data contract. (Verified E2-F1.)
 const HANGAR_POSE: Dictionary = {
 	"body_pos": Vector3(0, 5.4034, 0),
-	"head_pos": Vector3(0, 6.408, -0.0966),
-	"leg_left_pos": Vector3(-1.2, 4.034, 0),
-	"leg_right_pos": Vector3(1.2, 4.034, 0),
+	"head_pos": Vector3(0, 6.202, -0.0966),
+	"leg_left_pos": Vector3(-0.99, 4.034, 0),
+	"leg_right_pos": Vector3(0.99, 4.034, 0),
 	"shin_pos": Vector3(0, -1.328, 0),
-	"arm_left_pos": Vector3(-1.7214, 5.8864, 0),
-	"arm_right_pos": Vector3(1.7214, 5.8864, 0),
-	"forearm_pos": Vector3(0, -1.37, 0),
+	"arm_left_pos": Vector3(-1.5914, 5.6974, 0),
+	"arm_right_pos": Vector3(1.5914, 5.6974, 0),
+	"forearm_pos": Vector3(0, -1.17, 0),
 }
 
 # Hangar camera (low worm-eye + tight part framing) in MECHA-LOCAL space.

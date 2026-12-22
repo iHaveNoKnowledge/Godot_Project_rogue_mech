@@ -160,7 +160,7 @@ static func hangar_pose_for(vid: String) -> Dictionary:
 ## Muzzle-fallback geometry (weapon_manager INF paths: no visual mounted).
 ## The Standard design points are preserved exactly:
 ## - shoulder fallback == arm rest + shoulder mount local
-##   ((-1.55, 5.511, 0) + (0, 0.3125, 0) == SHOULDER_LEFT_POS).
+##   ((-1.42, 5.322, 0) + (0, 0.3125, 0) == SHOULDER_LEFT_POS).
 ## - hand fallback keeps the Standard ratios to the rest table
 ##   (x = 0.5690 * |armX| -> 0.88; y = 0.46651 * legY -> 1.75; z = -1.1).
 ## Values are mecha-local (pre-root-scale), matching the fallback usage
@@ -189,13 +189,13 @@ static func shoulder_fallback_for(mecha: Node, side: String) -> Vector3:
 
 ## Melee effective reach (arm + weapon extension at thrust peak).
 ## MELEE_BASE_REACH (1.6) already abstracts the Standard arm (shoulder to
-## grip: |forearm.y| + |hand mount.y| = 1.25 + 1.30 = MELEE_STD_ARM);
+## grip: |forearm.y| + |hand mount.y| = 1.05 + 1.05 = MELEE_STD_ARM);
 ## only the ARM delta varies per frame (blades/weapons are shared), scaled
 ## by live root scale. Standard delta is exactly 0. NOT a blind multiplier:
 ## reach grows only by measured extra arm length, and the lunge shrinks by
 ## the same amount so range_distance == lunge + reach is preserved.
 const MELEE_BASE_REACH := 1.6
-const MELEE_STD_ARM := 2.55
+const MELEE_STD_ARM := 2.10
 
 
 static func melee_hit_reach_for(mecha: Node) -> float:

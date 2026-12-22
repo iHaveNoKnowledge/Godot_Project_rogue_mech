@@ -15,7 +15,7 @@ import bpy
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.append(os.path.join(HERE, "..", "frames"))  # after this folder: both hold a "recipes"
-import arm_length  # noqa: E402
+import proportions  # noqa: E402
 import recipes  # noqa: E402
 import sentry  # noqa: E402
 from armor_kit import MATS  # noqa: E402
@@ -251,8 +251,8 @@ def build(v, do_bake, out_dir):
         parts = make()
         cavities = [(p.name, p.fit_cavity) for p in parts if p.fit_cavity]
         objs = [p.finish(mats) for p in parts]
-        for o in objs:  # the plates were drawn for the first arm lengths
-            arm_length.lengthen_object(o, 1.0 / LIMB_DRAWN_AT)
+        for o in objs:  # the plates were drawn round the first torso and limbs
+            proportions.refit(o, slot, v, LIMB_DRAWN_AT)
         stem = f"wanzer_{slot}{SUFFIX[v]}"
         tris = sum(len(o.data.polygons) for o in objs)
         if do_bake:
@@ -278,7 +278,8 @@ def build(v, do_bake, out_dir):
                     continue  # drawn at full size
                 for vert in o.data.vertices:
                     vert.co /= LIMB_DRAWN_AT
-        for name, ((cx, cy, cz), (hx, hz)) in cavities:  # true metres: after the LIMB_DRAWN_AT step
+        for name, ((cx, cy, cz), half) in cavities:  # true metres: after the LIMB_DRAWN_AT step
+            hx, hz = proportions.cavity(name, half)
             e = bpy.data.objects.new("FitCavity_" + name, None)
             e.empty_display_type = "CUBE"
             e.location = (cx, -cz, cy)

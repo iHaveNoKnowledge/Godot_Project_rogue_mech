@@ -16,21 +16,21 @@ var _fails := 0
 var _checks := 0
 
 ## Expected rest tables. Standard: the hand-typed table that existed before sockets (verbatim copy).
-## Heavy: the shared joint layout (ADR 0008), shoulders x 1.55 and hips x 0.95, as Standard.
+## Heavy: the shared joint layout (ADR 0009), shoulders x 1.42 and hips x 0.74, as Standard.
 const LEGACY := {
 	"standard": {
-		"Head": Vector3(0, 5.627, -0.16), "Body": Vector3(0, 5.091, 0),
-		"ArmLeft": Vector3(-1.55, 5.511, 0), "ArmRight": Vector3(1.55, 5.511, 0),
-		"ArmLeft/ForearmLeft": Vector3(0, -1.25, 0), "ArmRight/ForearmRight": Vector3(0, -1.25, 0),
-		"LegLeft": Vector3(-0.95, 3.751, 0), "LegRight": Vector3(0.95, 3.751, 0),
+		"Head": Vector3(0, 5.421, -0.16), "Body": Vector3(0, 5.091, 0),
+		"ArmLeft": Vector3(-1.42, 5.322, 0), "ArmRight": Vector3(1.42, 5.322, 0),
+		"ArmLeft/ForearmLeft": Vector3(0, -1.05, 0), "ArmRight/ForearmRight": Vector3(0, -1.05, 0),
+		"LegLeft": Vector3(-0.74, 3.751, 0), "LegRight": Vector3(0.74, 3.751, 0),
 		"LegLeft/ShinLeft": Vector3(0, -1.675, 0), "LegRight/ShinRight": Vector3(0, -1.675, 0),
 		"LegLeft/ShinLeft/FootLeft": Vector3(0, -1.6135, 0), "LegRight/ShinRight/FootRight": Vector3(0, -1.6135, 0),
 	},
 	"heavy": {
-		"Head": Vector3(0, 5.627, -0.16), "Body": Vector3(0, 5.091, 0),
-		"ArmLeft": Vector3(-1.55, 5.511, 0), "ArmRight": Vector3(1.55, 5.511, 0),
-		"ArmLeft/ForearmLeft": Vector3(0, -1.25, 0), "ArmRight/ForearmRight": Vector3(0, -1.25, 0),
-		"LegLeft": Vector3(-0.95, 3.751, 0), "LegRight": Vector3(0.95, 3.751, 0),
+		"Head": Vector3(0, 5.421, -0.16), "Body": Vector3(0, 5.091, 0),
+		"ArmLeft": Vector3(-1.42, 5.322, 0), "ArmRight": Vector3(1.42, 5.322, 0),
+		"ArmLeft/ForearmLeft": Vector3(0, -1.05, 0), "ArmRight/ForearmRight": Vector3(0, -1.05, 0),
+		"LegLeft": Vector3(-0.74, 3.751, 0), "LegRight": Vector3(0.74, 3.751, 0),
 		"LegLeft/ShinLeft": Vector3(0, -1.675, 0), "LegRight/ShinRight": Vector3(0, -1.675, 0),
 		"LegLeft/ShinLeft/FootLeft": Vector3(0, -1.6135, 0), "LegRight/ShinRight/FootRight": Vector3(0, -1.6135, 0),
 	},

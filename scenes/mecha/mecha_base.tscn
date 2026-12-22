@@ -43,21 +43,21 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.155, 0)
 shape = SubResource("FullBodyShape")
 
 [node name="Head" type="Node3D" parent="." unique_id=916399513]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.627, -0.16)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.421, -0.16)
 
 [node name="Body" type="Node3D" parent="." unique_id=2068096301]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.091, 0)
 
 [node name="Backpack" type="Node3D" parent="Body" unique_id=1953738518]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.252, 0.58799996)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.36, 0.95)
 
 [node name="ThrusterL" type="MeshInstance3D" parent="Body/Backpack" unique_id=1865716046]
-transform = Transform3D(1, 0, 0, 0, 0.866, 0.5, 0, -0.5, 0.866, -0.42, -0.336, 0.42)
+transform = Transform3D(1, 0, 0, 0, 0.866, 0.5, 0, -0.5, 0.866, -0.3, -2.16, 0.2)
 material_override = SubResource("FlameMat")
 mesh = SubResource("ThrusterNozzle")
 
 [node name="ThrusterR" type="MeshInstance3D" parent="Body/Backpack" unique_id=2137049225]
-transform = Transform3D(1, 0, 0, 0, 0.866, 0.5, 0, -0.5, 0.866, 0.42, -0.336, 0.42)
+transform = Transform3D(1, 0, 0, 0, 0.866, 0.5, 0, -0.5, 0.866, 0.3, -2.16, 0.2)
 material_override = SubResource("FlameMat")
 mesh = SubResource("ThrusterNozzle")
 
@@ -65,31 +65,31 @@ mesh = SubResource("ThrusterNozzle")
 script = ExtResource("drop_tank_visuals")
 
 [node name="Socket_Shoulder_L" type="Marker3D" parent="Body"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.55, 0.42, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.42, 0.231, 0)
 
 [node name="Socket_Shoulder_R" type="Marker3D" parent="Body"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.55, 0.42, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.42, 0.231, 0)
 
 [node name="Socket_Neck" type="Marker3D" parent="Body"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.536, -0.16)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.33, -0.16)
 
 [node name="Socket_Waist" type="Marker3D" parent="Body"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.84, 0)
 
 [node name="ArmLeft" type="Node3D" parent="." unique_id=163684479]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.55, 5.511, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.42, 5.322, 0)
 
 [node name="ForearmLeft" type="Node3D" parent="ArmLeft" unique_id=1606698012]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.25, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.05, 0)
 
 [node name="ArmRight" type="Node3D" parent="." unique_id=2079032481]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.55, 5.511, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.42, 5.322, 0)
 
 [node name="ForearmRight" type="Node3D" parent="ArmRight" unique_id=350185092]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.25, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.05, 0)
 
 [node name="LegLeft" type="Node3D" parent="." unique_id=2119342772]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.95, 3.751, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.74, 3.751, 0)
 
 [node name="ShinLeft" type="Node3D" parent="LegLeft" unique_id=350567621]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.675, 0)
@@ -98,7 +98,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.675, 0)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.6135, 0)
 
 [node name="LegRight" type="Node3D" parent="." unique_id=1846650816]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.95, 3.751, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.74, 3.751, 0)
 
 [node name="ShinRight" type="Node3D" parent="LegRight" unique_id=625551916]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.675, 0)
@@ -156,7 +156,7 @@ script = ExtResource("11_footik")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.251, 0)
 
 [node name="Socket_Hip_L" type="Marker3D" parent="LegUnit"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.95, 3.751, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.74, 3.751, 0)
 
 [node name="Socket_Hip_R" type="Marker3D" parent="LegUnit"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.95, 3.751, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.74, 3.751, 0)

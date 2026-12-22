@@ -11,6 +11,7 @@ import bmesh
 from mathutils import Matrix, Vector
 
 from armor_kit import Part, frame
+from proportions import grow_head
 
 FRONT = ((-1, 0, 0), (0, 1, 0))  # right/up of a surface facing -Z
 REAR = ((1, 0, 0), (0, 1, 0))
@@ -74,6 +75,7 @@ def body(v):
     walls([(-1.12, -0.06), (-0.92, -0.24), (-0.44, -0.24), (-0.54, 0.16), (-0.66, 0.56), (-1.12, 0.50)], 0.74, 0.80, c=0.02)
     walls([(0.54, -0.24), (1.02, -0.24), (1.22, -0.04), (1.22, 0.60), (0.66, 0.60), (0.56, 0.16)], 0.74, 0.80, c=0.02)
     walls([(-0.98, -0.70), (0.98, -0.70), (1.02, -0.40), (-1.04, -0.40)], 0.685, 0.715, mat="paint2", c=0.015)
+    walls([(0.90, -0.70), (1.24, -0.70), (1.29, -0.64), (1.29, -0.06), (1.04, -0.32), (0.90, -0.32)], 0.685, 0.735, mat="paint2", c=0.015)  # over the cabin's lower rear corner
     # Shoulder axle collar.
     for s, shell in ((1, right), (-1, left)):
         shell.cyl((s * 0.74, 0.46, 0), (s * 0.84, 0.46, 0), 0.36, 0.32, n=8, mat="paint2", c=0.02)
@@ -94,7 +96,9 @@ def body(v):
     top_.vent(frame((0, 1.16, 0.66), (1, 0, 0), (0, 0, -1)), 0.34, 0.56, 6, 0.035, 0.025)
 
     head_lamp = Part("SideLampHead")  # the main team lamp
+    before = [set(top_.bm.verts), set(head_lamp.bm.verts)]
     sensor(top_, heavy, head_lamp)
+    grow_head((top_, head_lamp), before, (0, 1.02, -0.55), (1.55, 1.45, 1.6))
     # Collar guards on each side of the sensor.
     for s in (1, -1):
         g = [(-1.00, 0.98), (-0.90, 1.22), (-0.70, 1.40), (0.06, 1.40), (0.22, 1.20), (0.22, 0.98)]

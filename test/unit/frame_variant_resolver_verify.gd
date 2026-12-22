@@ -10,8 +10,8 @@ extends Node
 
 const JSON_CLIP := "res://tools/kimodo/samples/valkren_sprint_run.json"
 ## Standard's default shoulder span (ADR 0008, per-frame default span): a mech wearing the Standard body frame
-## stands its arms here, not on the 1.55 minimum of the variant rest.
-const STANDARD_SPAN := 2.014
+## stands its arms here, not on the 1.42 minimum of the variant rest.
+const STANDARD_SPAN := 1.42
 
 var _fails := 0
 var _checks := 0
@@ -119,7 +119,7 @@ func _test_standard_parity(scene: PackedScene) -> void:
 			print("VARIANT rest-mismatch %s live=%s data=%s" % [String(path), str(n.position) if n != null else "NULL", str(rest[path])])
 	_check(match_all, "standard rest == production tscn pivots")
 	# Mount defaults: the Standard grip is the closed fist (ADR 0008, OPEN_ISSUES Issue 6), not the palm constant.
-	_check(FrameVariantResolver.hand_mount_local_for(mech).is_equal_approx(Vector3(0.0, -1.76, 0.0)), "standard hand mount == closed fist (-1.76)")
+	_check(FrameVariantResolver.hand_mount_local_for(mech).is_equal_approx(Vector3(0.0, -1.51, 0.0)), "standard hand mount == closed fist (-1.51)")
 	_check(FrameVariantResolver.shoulder_mount_local_for(mech).is_equal_approx(WeaponVisualFactory.SHOULDER_ARM_POS), "standard shoulder mount == SHOULDER_ARM_POS")
 	# FootIK / locomotion / collar defaults reproduce production constants.
 	var fk = mech.get_node_or_null("FootIKSystem")
@@ -161,16 +161,16 @@ func _test_heavy(scene: PackedScene) -> void:
 	var js := _joints(std_m)
 	var jh := _joints(hvy_m)
 	# Rest differs per data.
-	_check(absf((jh["arm_left"] as Node3D).position.x + 1.55) < 0.0001, "heavy shoulders on the shared span (-1.55)")
-	_check(absf((jh["leg_left"] as Node3D).position.y - 3.751) < 0.0001 and absf((jh["leg_left"] as Node3D).position.x + 0.95) < 0.0001,
-		"heavy hips at the shared height on the shared stance (-0.95, 3.751)")
+	_check(absf((jh["arm_left"] as Node3D).position.x + 1.42) < 0.0001, "heavy shoulders on the shared span (-1.42)")
+	_check(absf((jh["leg_left"] as Node3D).position.y - 3.751) < 0.0001 and absf((jh["leg_left"] as Node3D).position.x + 0.74) < 0.0001,
+		"heavy hips at the shared height on the shared stance (-0.74, 3.751)")
 	# Same JSON clip -> identical rotations on every joint, own bases.
 	var clip: MechaJsonClip = MechaJsonClip.load_file(JSON_CLIP)
 	_check(clip.is_loaded(), "sprint JSON clip loads")
 	var w := WeaponPart.new()
 	var ms = WeaponVisualFactory.mount_hand(std_m, "left", w, "HeavyStd")
 	var mh = WeaponVisualFactory.mount_hand(hvy_m, "left", w, "HeavyHvy")
-	_check((mh as Node3D).position.is_equal_approx(Vector3(0, -1.40, 0)), "heavy hand mount local == variant offset")
+	_check((mh as Node3D).position.is_equal_approx(Vector3(0, -1.15, 0)), "heavy hand mount local == variant offset")
 	for f in [0, 15, 30, 43]:
 		clip.cursor = float(f)
 		clip.apply_to_joints(js, _bases(js))
@@ -219,7 +219,7 @@ func _test_lifecycle(scene: PackedScene) -> void:
 	var s_hip_x: float = (std_m.get_node_or_null("LegLeft") as Node3D).position.x
 	var h_hip_x: float = (hvy_m.get_node_or_null("LegLeft") as Node3D).position.x
 	print("VARIANT lifecycle std arm=%.4f leg=%.4f | hvy arm=%.4f leg=%.4f" % [s_arm, s_leg, h_arm, h_leg])
-	_check(absf(h_arm + 1.55) < 0.001, "heavy shoulder rest intact after 90 live frames")
+	_check(absf(h_arm + 1.42) < 0.001, "heavy shoulder rest intact after 90 live frames")
 	_check(absf(h_leg - s_leg) < 0.06 and absf(h_hip_x - s_hip_x) < 0.02,
 		"heavy hip keeps the shared stance and height")
 	_check(absf(s_arm + STANDARD_SPAN) < 0.02, "standard shoulder stays on its default span under live drivers (%.4f)" % s_arm)

@@ -27,6 +27,7 @@ import bmesh
 from mathutils import Matrix, Vector
 
 from armor_kit import Part, frame
+from proportions import grow_head
 
 FRONT = ((-1, 0, 0), (0, 1, 0))
 REAR = ((1, 0, 0), (0, 1, 0))
@@ -221,9 +222,15 @@ def body():
                [(x, y) for x in (-0.07, 0.07) for y in (0.30, d.length - 0.30)], 0.016)
 
     # Roof under the head, and the head.
-    top_.box(-0.56, 0.56, 0.97, 1.03, -1.10, 1.20, "dark", 0.02)
+    top_.box(-0.74, 0.74, 0.93, 1.02, -1.08, 1.22, "paint", 0.02)
+    top_.box(-0.40, 0.40, 1.00, 1.06, 0.46, 1.10, "paint2", 0.02)  # service hatch over the cabin
+    top_.vent(frame((0, 1.06, 0.78), *TOP), 0.56, 0.44, 5, 0.03, 0.025)
+    for s in (1, -1):
+        top_.bolts(frame((s * 0.58, 1.02, 0.78), *TOP), [(0, y) for y in (-0.30, 0.0, 0.30)], 0.018)
     head_lamp = Part("SideLampHead")  # the main lamp, on the head this body carries
+    before = [set(top_.bm.verts), set(head_lamp.bm.verts)]
     turret(top_, head_lamp)
+    grow_head((top_, head_lamp), before, (0, 0.96, -0.95), (2.0, 1.75, 1.6))
 
     # Dark ribbed abdomen showing under the chest's V, then the waist collar.
     for k, y in enumerate((-0.58, -0.70, -0.82)):

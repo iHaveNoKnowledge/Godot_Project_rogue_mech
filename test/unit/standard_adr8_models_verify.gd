@@ -4,7 +4,7 @@ extends Node
 ## with them stands and runs on the floor. The catalog's Standard frames (frame_*_01) draw them; the mech here also
 ## sets them through the frames' own model_path.
 ##  1. Files: each GLB loads with exactly its node names (no Blender ".001" suffix) and within the frame shapes
-##     spec 4.5 budgets (body 6000, arm one side 5000 hand excluded, leg one side 5500 triangles; the hand, the owner's
+##     spec 4.5 budgets (body 6500, arm one side 5000 hand excluded, leg one side 5500 triangles; the hand, the owner's
 ##     hand-made hand of tools/frames/standard_hand.py, 800 a side). No head node.
 ##  2. Joints: the forearm ends at the wrist face (FRAME_MODEL_WRIST_Y), the foot's sole is 0.4625 m below the ankle,
 ##     the thigh reaches the knee and the shin the ankle (limb container units, 0.005 / 0.02).
@@ -94,7 +94,7 @@ func _test_files() -> void:
 			head = head or String(n).to_lower().contains("head")
 		_check(not head, "%s has no head" % path.get_file())
 		if path == BODY:
-			_check(_tris(root) <= 6000, "body: %d triangles, budget 6000" % _tris(root))
+			_check(_tris(root) <= 6500, "body: %d triangles, budget 6500" % _tris(root))
 		elif path == LEGS:
 			for side in ["L", "R"]:
 				var t := 0

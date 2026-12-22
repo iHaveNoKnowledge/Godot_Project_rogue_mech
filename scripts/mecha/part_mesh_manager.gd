@@ -34,8 +34,6 @@ static var _shared_chrome_mat: Material = null
 static var _shared_plain_trim_mat: Material = null
 static var _shared_eye_mat: Material = null
 static var _shared_holo_mat: StandardMaterial3D = null
-static var _shared_pilot_mat: StandardMaterial3D = null
-static var _shared_visor_mat: StandardMaterial3D = null
 
 ## Cockpit Tub & Sliding Carriage state
 const COCKPIT_BLENDER_GLB := "res://assets/models/mech_cockpit_tub.glb"
@@ -149,7 +147,7 @@ func hide_slot_completely(slot_name: String) -> void:
 ## both track identically so hatch armor inherits the exact motion of the hatch (no per-armor offsets).
 ## SEAT_OPEN_POS is the seat travel. Both are the Standard travel in Body/FrameMesh container units; a body model
 ## can set its own (HATCH_TRAVEL_BY_MODEL and SEAT_TRAVEL_BY_MODEL in FrameVariantData).
-const HATCH_OPEN_POS := Vector3(0.0, 0.0, 0.44)
+const HATCH_OPEN_POS := Vector3(0.0, 0.0, 1.10)
 const SEAT_OPEN_POS := Vector3(0.0, 0.0, 1.05)
 const HATCH_SLIDE_TIME := 0.75
 const SEAT_SLIDE_TIME := 0.6
@@ -339,7 +337,7 @@ func _fit_hatch_rod(piv_car: Node3D, g_tub: Vector3, g_car: Vector3, side: Strin
 		rod.position = local_dir.normalized() * (need * 0.5)
 
 
-## Sets whether the pilot mannequin on the cockpit seat is visible.
+## Sets whether the pilot on the cockpit seat is visible.
 func set_cockpit_pilot_seated(seated: bool) -> void:
 	is_cockpit_pilot_seated = seated
 	var seat := _cockpit_seat()
@@ -476,7 +474,7 @@ func initialize_slot(slot_name: String, part: ArmorPart, apply_player_damage: bo
 		frame_ok = true
 	elif (slot_name == "arm_left" or slot_name == "arm_right") and arm_model != "" and frame_mesh_lower != null:
 		frame_ok = _attach_frame_model(frame_mesh, frame_mesh_lower, arm_model, slot_name, null,
-			FrameVariantData.thickness_for_frame_type(frame_type_of(frame_data)))
+			FrameVariantData.thickness_for_frame_type(frame_type_of(frame_data)) * ArmLength.ARM_WIDTH)
 	elif slot_name.begins_with("leg_") and arm_model != "" and frame_mesh_lower != null and frame_mesh_foot != null:
 		frame_ok = _attach_frame_model(frame_mesh, frame_mesh_lower, arm_model, slot_name, frame_mesh_foot)
 	if not frame_ok and use_blender_models and part and (part.inner_frame_scene != null or part.inner_frame_scene_lower != null):
@@ -2191,93 +2189,22 @@ func _get_shared_holo_mat() -> StandardMaterial3D:
 	return _shared_holo_mat
 
 
-func _get_shared_pilot_mat() -> StandardMaterial3D:
-	if _shared_pilot_mat == null:
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color(0.18, 0.22, 0.28)
-		mat.metallic = 0.1
-		mat.roughness = 0.75
-		_shared_pilot_mat = mat
-	return _shared_pilot_mat
+## The pilot in the seat: the same model that walks out of the mech (scenes/pilot/pilot_pistol_kit.glb), posed sitting
+## and saved as one static mesh by tools/pilot/seat_pilot.py. True metres from the hips, facing -Z; it hangs under the
+## body container, so it takes the container's scale back.
+const SEATED_PILOT_PATH := "res://scenes/pilot/pilot_seated.glb"
+## Where the hips sit on a generated seat (a body without a model: its seat stands at the body origin), container units.
+const GENERATED_SEAT_HIPS := Vector3(0.0, -0.22, 0.17)
 
 
-func _get_shared_visor_mat() -> StandardMaterial3D:
-	if _shared_visor_mat == null:
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color(0.95, 0.75, 0.15)
-		mat.metallic = 0.85
-		mat.roughness = 0.2
-		mat.emission_enabled = true
-		mat.emission = Color(0.95, 0.75, 0.15)
-		mat.emission_energy_multiplier = 1.2
-		_shared_visor_mat = mat
-	return _shared_visor_mat
-
-
-func _create_cockpit_pilot_mannequin() -> Node3D:
-	var pilot_mannequin = Node3D.new()
-	pilot_mannequin.name = "CockpitPilot"
-	# VALKREN STANDARD FRAME FIT (audit 2026-10-03): the mannequin is authored
-	# in human meters (torso 0.42, head r 0.09, limbs ~0.3) but hangs under the
-	# WORLD_SCALE (1.68) FrameMesh container, so it used to render x1.932 and a
-	# SEATED pilot stood 2.09 m tall - taller than the 1.8 m on-foot pilot. The
-	# counter-scale restores true-meter rendering (net root 1.15, the same
-	# convention Blender "true meter" armor uses), giving a ~1.25 m seated
-	# pilot that fits the tub instead of bursting through it.
-	pilot_mannequin.scale = Vector3.ONE * INV_WORLD_SCALE
-	var pilot_mat = _get_shared_pilot_mat()
-	var visor_mat = _get_shared_visor_mat()
-
-	# Reclined Torso (24° natural mecha combat seating toward +Z)
-	var pilot_torso = MeshInstance3D.new()
-	var pt_box = BoxMesh.new()
-	pt_box.size = Vector3(0.28, 0.42, 0.18)
-	pilot_torso.mesh = pt_box
-	pilot_torso.rotation_degrees.x = 24.0
-	pilot_torso.position = Vector3(0, -0.06, 0.16)
-	pilot_torso.material_override = pilot_mat
-	pilot_mannequin.add_child(pilot_torso)
-
-	# Head resting on 24° reclined headrest (Z=0.28, Y=0.32)
-	var pilot_head = MeshInstance3D.new()
-	var ph_sph = SphereMesh.new()
-	ph_sph.radius = 0.09
-	ph_sph.height = 0.18
-	pilot_head.mesh = ph_sph
-	pilot_head.rotation_degrees.x = 24.0
-	pilot_head.position = Vector3(0, 0.32, 0.28)
-	pilot_head.material_override = pilot_mat
-	pilot_mannequin.add_child(pilot_head)
-
-	var pilot_visor = MeshInstance3D.new()
-	var pv_box = BoxMesh.new()
-	pv_box.size = Vector3(0.13, 0.04, 0.06)
-	pilot_visor.mesh = pv_box
-	pilot_visor.rotation_degrees.x = 24.0
-	pilot_visor.position = Vector3(0, 0.32, 0.20)
-	pilot_visor.material_override = visor_mat
-	pilot_mannequin.add_child(pilot_visor)
-
-	# Arms reaching down-forward to HOTAS sticks, legs dropping into sunken footwell
-	for arm_sign in [-1.0, 1.0]:
-		var pilot_arm = MeshInstance3D.new()
-		var pa_box = BoxMesh.new()
-		pa_box.size = Vector3(0.06, 0.06, 0.26)
-		pilot_arm.mesh = pa_box
-		pilot_arm.position = Vector3(arm_sign * 0.20, -0.08, -0.04)
-		pilot_arm.rotation_degrees.x = 18.0
-		pilot_arm.material_override = pilot_mat
-		pilot_mannequin.add_child(pilot_arm)
-
-		var pilot_leg = MeshInstance3D.new()
-		var pl_box = BoxMesh.new()
-		pl_box.size = Vector3(0.08, 0.07, 0.38)
-		pilot_leg.mesh = pl_box
-		pilot_leg.position = Vector3(arm_sign * 0.12, -0.32, -0.24)
-		pilot_leg.rotation_degrees.x = -68.0
-		pilot_leg.material_override = pilot_mat
-		pilot_mannequin.add_child(pilot_leg)
-	return pilot_mannequin
+func _create_cockpit_pilot() -> Node3D:
+	var pilot := Node3D.new()
+	pilot.name = "CockpitPilot"
+	pilot.scale = Vector3.ONE * INV_WORLD_SCALE
+	var packed := load(SEATED_PILOT_PATH) as PackedScene
+	if packed != null:
+		pilot.add_child(packed.instantiate())
+	return pilot
 
 
 # ==============================================================================
@@ -2352,7 +2279,7 @@ func _attach_body_model(upper_container: Node3D, path: String) -> bool:
 
 ## Gives a body frame its rear hatch and its seat (frame shapes spec 4.7), the same for every body: a body model's
 ## own SlidingCarriage and CockpitSeat when it carries them, otherwise generated holders at the body origin (closed
-## at zero). The pilot mannequin rides the seat, at the seat's origin.
+## at zero). The pilot rides the seat, hips at the seat's origin.
 func _seat_cockpit(container: Node3D) -> void:
 	if container.get_node_or_null("SlidingCarriage") == null:
 		var hatch := Node3D.new()
@@ -2363,9 +2290,11 @@ func _seat_cockpit(container: Node3D) -> void:
 		seat = Node3D.new()
 		seat.name = "CockpitSeat"
 		container.add_child(seat)
-	var pilot_mannequin := _create_cockpit_pilot_mannequin()
-	pilot_mannequin.visible = is_cockpit_pilot_seated
-	seat.add_child(pilot_mannequin)
+	var pilot := _create_cockpit_pilot()
+	pilot.visible = is_cockpit_pilot_seated
+	if seat.find_child("seat_frame", true, false) == null:
+		pilot.position = GENERATED_SEAT_HIPS
+	seat.add_child(pilot)
 
 
 func _build_procedural_inner_frame(slot_name: String, upper_container: Node3D, lower_container: Node3D = null, frame_data: Variant = null, foot_container: Node3D = null) -> void:

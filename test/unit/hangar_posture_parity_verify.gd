@@ -172,7 +172,7 @@ func _test_combat_unchanged(scene: PackedScene) -> void:
 	_check(legs_ok, "combat leg drops still zero (positions at rest)")
 	# Gameplay keeps REST foot spacing: hangar showroom spread must not leak.
 	var lL := mech.get_node_or_null("LegLeft") as Node3D
-	_check(absf(absf(lL.position.x) - 0.95) < 0.0001, "gameplay foot X still rest ±0.95 (not hangar ±1.2)")
+	_check(absf(absf(lL.position.x) - 0.74) < 0.0001, "gameplay foot X still rest ±0.74 (not hangar ±0.99)")
 	# FootIK contract untouched.
 	var fk = mech.get_node_or_null("FootIKSystem")
 	_check(fk != null and absf(float(fk.get("foot_spacing_x")) - 0.475) < 0.0001 and absf(float(fk.get("ray_height")) - 3.0) < 0.0001 and absf(float(fk.get("ray_length")) - 4.125) < 0.0001, "FootIK defaults intact (0.475/3.0/4.125)")

@@ -34,9 +34,9 @@ const VALKYRION_ID := "valkyrion"
 
 ## The torso is sized by the cockpit, the limbs are sized to the torso (ADR 0008).
 const BODY_SOCKETS_STANDARD := {
-	"Socket_Shoulder_L": Vector3(-1.55, 0.42, 0),
-	"Socket_Shoulder_R": Vector3(1.55, 0.42, 0),
-	"Socket_Neck": Vector3(0, 0.536, -0.16),
+	"Socket_Shoulder_L": Vector3(-1.42, 0.231, 0),
+	"Socket_Shoulder_R": Vector3(1.42, 0.231, 0),
+	"Socket_Neck": Vector3(0, 0.330, -0.16),
 	"Socket_Waist": Vector3(0, -0.84, 0),
 }
 
@@ -45,8 +45,8 @@ const BODY_SOCKETS_HEAVY := BODY_SOCKETS_STANDARD
 
 const LEG_UNIT_SOCKETS_STANDARD := {
 	"Socket_Waist": Vector3(0, 4.251, 0),
-	"Socket_Hip_L": Vector3(-0.95, 3.751, 0),
-	"Socket_Hip_R": Vector3(0.95, 3.751, 0),
+	"Socket_Hip_L": Vector3(-0.74, 3.751, 0),
+	"Socket_Hip_R": Vector3(0.74, 3.751, 0),
 }
 
 ## Every leg unit shares the stance (ADR 0008); Heavy differs by thickness and shape.
@@ -55,8 +55,8 @@ const LEG_UNIT_SOCKETS_HEAVY := LEG_UNIT_SOCKETS_STANDARD
 ## Joints inside the limb parts (elbow, knee, ankle). Every frame shares them (ADR 0007, numbers of ADR 0008):
 ## frames differ in thickness and shape, never in limb length, so the same clips give the same pose on every frame.
 const LIMB_JOINTS_STANDARD := {
-	"ArmLeft/ForearmLeft": Vector3(0, -1.25, 0),
-	"ArmRight/ForearmRight": Vector3(0, -1.25, 0),
+	"ArmLeft/ForearmLeft": Vector3(0, -1.05, 0),
+	"ArmRight/ForearmRight": Vector3(0, -1.05, 0),
 	"LegLeft/ShinLeft": Vector3(0, -1.675, 0),
 	"LegRight/ShinRight": Vector3(0, -1.675, 0),
 	"LegLeft/ShinLeft/FootLeft": Vector3(0, -1.6135, 0),
@@ -117,6 +117,8 @@ const BODY_MODEL_BY_FRAME_TYPE := {
 	"Standard Frame": "res://assets/models/frames/standard_body_frame.glb",
 	"Heavy Frame": "res://assets/models/frames/heavy_body_frame.glb",
 	"Medium Frame": "res://assets/models/frames/medium_body_frame.glb",
+	"Valkyrion Frame": "res://assets/models/frames/light_body_frame.glb",
+	"Pre-Cog Frame": "res://assets/models/frames/light_body_frame.glb",
 }
 
 
@@ -164,24 +166,22 @@ static func sockets_from_model(path: String, required: Array[String]) -> Diction
 ## The cockpit opens at the rear (frame shapes spec 4.7): the hatch (SlidingCarriage) slides straight back (+Z) on its
 ## rails, then the CockpitSeat slides straight back out through the opening with the pilot on it. Travel is in
 ## Body/FrameMesh container units, per body model; models not listed keep the Standard travel
-## (PartMeshManager.HATCH_OPEN_POS and SEAT_OPEN_POS). The seat travels far enough that the pilot on it sits behind
-## the body (the Standard cockpit ends at z 0.75), where the pilot steps off. The Heavy cage ends at z 0.522: its
-## seat travels 0.79 so the pilot (front at z -0.205) ends 0.064 (0.107 m) behind it, and its hatch door travels
-## 0.58, on rails over the cage's top beams, to stand 0.054 behind the open seat (tools/frames/recipes/heavy.py
-## HATCH_TRAVEL and SEAT_TRAVEL; build_frame_models.check sweeps both slides). The Medium cage ends at z 0.510: its seat
-## travels 0.78 (the pilot ends 0.065 behind it) and its door 0.58 (tools/frames/recipes/medium.py). The Standard body
-## (the owner's hand-made cockpit, opened at the rear by tools/frames/standard_cockpit.py) ends at z 0.952: its seat
-## (pilot front at z -0.035) travels 1.05, so the pilot ends 0.063 behind it, and its door, which covers the opening
-## the seat passes through, travels 1.0 to stand 0.07 behind the open seat.
+## (PartMeshManager.HATCH_OPEN_POS and SEAT_OPEN_POS). Every body model shares one cockpit, sized by the seated pilot
+## (ADR 0009, tools/frames/torso.py SEAT_TRAVEL and HATCH_TRAVEL): open, the pilot sits clear behind the cabin and the
+## door stands behind the seat.
+const COCKPIT_HATCH_TRAVEL := Vector3(0.0, 0.0, 0.8244)
+const COCKPIT_SEAT_TRAVEL := Vector3(0.0, 0.0, 0.7887)
 const HATCH_TRAVEL_BY_MODEL := {
-	"res://assets/models/frames/standard_body_frame.glb": Vector3(0.0, 0.0, 1.0),
-	"res://assets/models/frames/heavy_body_frame.glb": Vector3(0.0, 0.0, 0.58),
-	"res://assets/models/frames/medium_body_frame.glb": Vector3(0.0, 0.0, 0.58),
+	"res://assets/models/frames/standard_body_frame.glb": COCKPIT_HATCH_TRAVEL,
+	"res://assets/models/frames/heavy_body_frame.glb": COCKPIT_HATCH_TRAVEL,
+	"res://assets/models/frames/medium_body_frame.glb": COCKPIT_HATCH_TRAVEL,
+	"res://assets/models/frames/light_body_frame.glb": COCKPIT_HATCH_TRAVEL,
 }
 const SEAT_TRAVEL_BY_MODEL := {
-	"res://assets/models/frames/standard_body_frame.glb": Vector3(0.0, 0.0, 1.05),
-	"res://assets/models/frames/heavy_body_frame.glb": Vector3(0.0, 0.0, 0.79),
-	"res://assets/models/frames/medium_body_frame.glb": Vector3(0.0, 0.0, 0.78),
+	"res://assets/models/frames/standard_body_frame.glb": COCKPIT_SEAT_TRAVEL,
+	"res://assets/models/frames/heavy_body_frame.glb": COCKPIT_SEAT_TRAVEL,
+	"res://assets/models/frames/medium_body_frame.glb": COCKPIT_SEAT_TRAVEL,
+	"res://assets/models/frames/light_body_frame.glb": COCKPIT_SEAT_TRAVEL,
 }
 
 
@@ -284,17 +284,17 @@ static func _variant_base(vid: String) -> Dictionary:
 		HEAVY_ID:
 			return _variant(HEAVY_ID, "Heavy Frame",
 				HEAVY_REST,
-				{"hand": Vector3(0, -1.40, 0), "shoulder": Vector3(0, 0.375, 0)},
+				{"hand": Vector3(0, -1.15, 0), "shoulder": Vector3(0, 0.375, 0)},
 				{"natural_speed": 8.75, "bob_scale": 1.15, "lift_scale": 1.2},
 				{"spacing": 0.5625, "ray_height": 3.25, "ray_length": 4.5},
-				{"capsule_h": 6.90, "capsule_r": 0.96, "head_collar": Vector3(0, 0.536, -0.16)})
+				{"capsule_h": 6.90, "capsule_r": 0.96, "head_collar": Vector3(0, 0.330, -0.16)})
 		VALKYRION_ID:
 			var vk := _variant(VALKYRION_ID, "Valkyrion Frame",
 				VALKYRION_REST,
-				{"hand": Vector3(0, -1.30, 0), "shoulder": Vector3(0, 0.3125, 0)},
+				{"hand": Vector3(0, -1.05, 0), "shoulder": Vector3(0, 0.3125, 0)},
 				{"natural_speed": 10.625, "bob_scale": 1.0, "lift_scale": 1.0},
 				{"spacing": 0.475, "ray_height": 3.0, "ray_length": 4.125},
-				{"capsule_h": 6.31, "capsule_r": 0.96, "head_collar": Vector3(0, 0.536, -0.16)})
+				{"capsule_h": 6.31, "capsule_r": 0.96, "head_collar": Vector3(0, 0.330, -0.16)})
 			vk["family"] = "valkren"
 			vk["type"] = "valkyrion"
 			vk["rest_status"] = "placeholder"
@@ -303,10 +303,10 @@ static func _variant_base(vid: String) -> Dictionary:
 		_:
 			return _variant(STANDARD_ID, "Standard Frame",
 				STANDARD_REST,
-				{"hand": Vector3(0, -1.76, 0), "shoulder": Vector3(0, 0.3125, 0)},
+				{"hand": Vector3(0, -1.51, 0), "shoulder": Vector3(0, 0.3125, 0)},
 				{"natural_speed": 10.625, "bob_scale": 1.0, "lift_scale": 1.0},
 				{"spacing": 0.475, "ray_height": 3.0, "ray_length": 4.125},
-				{"capsule_h": 6.31, "capsule_r": 0.96, "head_collar": Vector3(0, 0.536, -0.16)})
+				{"capsule_h": 6.31, "capsule_r": 0.96, "head_collar": Vector3(0, 0.330, -0.16)})
 
 
 ## SUPPLY multiplier for professional repair. Standard and unknown ids are 1.0.

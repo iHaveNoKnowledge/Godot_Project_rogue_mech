@@ -3,6 +3,9 @@
 Status: Accepted (owner, 2026-12-16). Replaces the numbers in ADR 0007. Its rule stays: one joint layout
 for every frame.
 
+> **Changed by ADR 0009 (2026-12-22):** the cockpit moved behind the spine and got smaller; shoulders 1.42, hips 0.74,
+> elbow 1.05, fist 1.05. The torso, shoulder and arm numbers below are history.
+
 ## Context
 A pilot has to fit in the cockpit, so its tub has one fixed size (about 1.35 m wide and 2.6 m deep in
 mecha-local metres). On ADR 0007's limb lengths the torso around it looked too big for the arms and legs.

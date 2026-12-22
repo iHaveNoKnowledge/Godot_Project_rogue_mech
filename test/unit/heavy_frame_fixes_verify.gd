@@ -7,7 +7,7 @@ extends Node
 ##  3. A swing never hides a pivot-drawn mech: sockets and frame meshes stay, the skinned rig stays
 ##     hidden and the arm pivot carries the clip pose.
 ##  4. Pelvis (Leg Unit): waist and hip sockets on the shared joint layout (4.251 and 3.751, ADR 0008), the hips on its
-##     flanks (x 0.95); the torso clears the hip joints by its own shape. When the legs turn away from the
+##     flanks (x 0.74); the torso clears the hip joints by its own shape. When the legs turn away from the
 ##     body, the pelvis turns with them and the hips stay on its sockets.
 
 const MechaActionAnimatorScript := preload("res://scripts/mecha/mecha_action_animator.gd")
@@ -44,7 +44,7 @@ func _ready() -> void:
 		and std.get_node_or_null("ArmLeft/ForearmLeft/FrameMesh/HandThumb") != null,
 		"the procedural arm still builds its fingers and thumb")
 	var std_finger := std.get_node_or_null("ArmLeft/ForearmLeft/FrameMesh/HandFinger1") as Node3D
-	_check(std_finger != null and std_finger.position.is_equal_approx(Vector3(-0.066, -0.76 - ArmLength.LOWER_ADD, -0.035)),
+	_check(std_finger != null and std_finger.position.is_equal_approx(Vector3(-0.066 * ArmLength.ARM_WIDTH, -0.76 - ArmLength.LOWER_ADD, -0.035 * ArmLength.ARM_WIDTH)),
 		"the procedural finger keeps its place")
 	std.queue_free()
 	await get_tree().physics_frame
@@ -69,7 +69,7 @@ func _ready() -> void:
 	# 4. Pelvis sockets.
 	var waist := mecha.get_node("LegUnit/Socket_Waist") as Node3D
 	var hip_l := mecha.get_node("LegUnit/Socket_Hip_L") as Node3D
-	_check(absf(waist.position.y - 4.251) < 0.005 and absf(hip_l.position.y - 3.751) < 0.005 and absf(hip_l.position.x + 0.95) < 0.005,
+	_check(absf(waist.position.y - 4.251) < 0.005 and absf(hip_l.position.y - 3.751) < 0.005 and absf(hip_l.position.x + 0.74) < 0.005,
 		"pelvis: waist socket (%.3f) and hips on its flanks (%.3f, x %.2f) on the shared layout" % [waist.position.y, hip_l.position.y, hip_l.position.x])
 	# The rest height comes from the waist socket; standing, the grounding lowers the whole pelvis from it.
 	_check(absf((mecha.get_node("MechaAnimation").get("_original_body_pos") as Vector3).y - 5.091) < 0.005,

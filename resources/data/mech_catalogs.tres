@@ -1266,6 +1266,7 @@ frame_catalog = {
 "carry_bonus": 12.0,
 "hp": 50.0,
 "id": "frame_body_02",
+"model_path": "res://assets/models/frames/light_body_frame.glb",
 "name": "Alaya-Vijnana Core Spine",
 "type": "Valkyrion Frame",
 "weight": 6.0
@@ -1292,6 +1293,7 @@ frame_catalog = {
 "carry_bonus": 14.0,
 "hp": 65.0,
 "id": "frame_body_vagrant",
+"model_path": "res://assets/models/frames/light_body_frame.glb",
 "name": "Scrap Pilgrim Resonant Torso Spine",
 "type": "Pre-Cog Frame",
 "weight": 5.0

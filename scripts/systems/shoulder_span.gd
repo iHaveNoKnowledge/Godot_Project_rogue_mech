@@ -21,27 +21,25 @@ const CLEARANCE := 0.1
 const STEP := 0.01
 ## The least span (|x| of the shoulder joint, metres): the shared joint layout of ADR 0008
 ## (FrameVariantData.BODY_SOCKETS_STANDARD). A frame with no default of its own stands here.
-const MIN_SPAN := 1.55
-## Each frame's own shoulder span without armour (|x| of the shoulder joint, metres), by the body's catalog frame
-## type (owner, 2026-12-19). Standard: the owner's hand-made inner frame, its shoulder ball measured at x 2.0138 on
-## the reference (tools/frames/standard_innerframe.py, measure_joints()).
-const DEFAULT_SPAN := {"Standard Frame": 2.014}
+const MIN_SPAN := 1.42
+## A frame type's own shoulder span without armour (|x| of the shoulder joint, metres), when wider than MIN_SPAN. Empty
+## since ADR 0009: every frame stands at 1.42 (Standard stood at the reference's 2.014, which read as too wide).
+const DEFAULT_SPAN := {}
 ## Set on the mech root: the armour push its shoulders stand at, past the frame's default span.
 const PUSH_KEY := "shoulder_push"
 ## Set on the mech root: how far both shoulder joints stand out past the body's sockets (default span + push).
 const OFFSET_KEY := "shoulder_offset"
 ## The upper arm's half width without armour, metres.
-const BARE_ARM_HALF := 0.36
+const BARE_ARM_HALF := 0.33
 ## Heights around the shoulder joint where torso and upper arm pass each other, metres.
 const BAND_LOW := -1.1
 const BAND_HIGH := 0.5
 const AXLE_NODE := "ShoulderAxles"
-## Where each body model's own shoulder mount ends (|x|, metres), by the body's catalog frame type (the Medium
-## body, frame_body_03, is a "Medium Frame"; High-Mobility is only its legs); the procedural body's cup is the default.
-## The Standard body's hinged shoulder bridges reach out to its default span: they end 0.005 m short of the arm's
-## shoulder ball there (tools/frames/standard_fixups.py fit_bridge).
-const MOUNT_END := {"Standard Frame": 1.624, "Heavy Frame": 1.21, "Medium Frame": 1.126}
-const MOUNT_END_DEFAULT := 1.39
+## Where each body model's own shoulder mount ends (|x|, metres), by the body's catalog frame type (tools/frames/torso.py
+## BUILDS; the Medium body, frame_body_03, is a "Medium Frame"; High-Mobility is only its legs); the procedural body's
+## cup is the default. The Standard body's hinged shoulder bridges end 0.005 m short of the arm's shoulder ball.
+const MOUNT_END := {"Standard Frame": 1.083, "Heavy Frame": 1.08, "Medium Frame": 1.08, "Valkyrion Frame": 1.08, "Pre-Cog Frame": 1.08}
+const MOUNT_END_DEFAULT := 1.26
 
 
 static func of(mecha: Node) -> float:

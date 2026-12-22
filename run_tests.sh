@@ -119,6 +119,7 @@ fi
 "$GODOT_EXE" --headless "res://test/unit/roller_dash_sfx_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/melee_sfx_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/training_room_valkren_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/dual_wield_frame_cost_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/aim_authority_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/attack_clip_playback_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/sword_attack_baked_route_verify.tscn"

@@ -24,8 +24,8 @@ var shake_decay: float = 4.5
 # the mech, so the mech sits on the left of the screen and the crosshair area stays clear.
 # Still farther than the close-combat preset (6.2) so that mode keeps its punch-in.
 const MECHA_SPRING_LENGTH: float = 9.25
-const MECHA_OFFSET_X: float = 5.5 # Sight line sits beyond the arm's reach so the arm does not cover the crosshair (issue #6)
-const MECHA_OFFSET_Y: float = 6.25
+const MECHA_OFFSET_X: float = 7.0 # Mech sits left of the crosshair; the right arm stays clear of the aim zone (issue #6)
+const MECHA_OFFSET_Y: float = 11.5 # Camera height so the bottom edge of the view falls at the mech's upper thigh (issue #6)
 const MECHA_FOV: float = 76.0
 
 const PILOT_SPRING_LENGTH: float = 2.4 # Close tactical over-the-shoulder

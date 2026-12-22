@@ -655,6 +655,14 @@ func _plant_contact(i: int, contact: Array) -> float:
 			return 0.0
 		var rest := at.y - g
 		if not is_nan(last_rest) and absf(rest) > absf(last_rest) * 0.8:
+			if (rest >= 0.0) != (last_rest >= 0.0):
+				# The solve overshot the floor. Keep only the fraction of it that lands the sole on the floor
+				# (a straight-line guess; the last solve is linear enough for it), rather than undoing the
+				# whole step, which left the foot up and then dropped the pelvis onto it in one frame.
+				var k := last_rest / (last_rest - rest)
+				var f := k - 1.0
+				_turn_leg(i, (last_sol[0] as Vector3) * f, (last_sol[1] as Vector3) * f, float(last_sol[2]) * f)
+				return 0.0
 			_turn_leg(i, -(last_sol[0] as Vector3), -(last_sol[1] as Vector3), -float(last_sol[2]))
 			return last_rest
 		if absf(rest) <= 0.003 or pass_i == 4:

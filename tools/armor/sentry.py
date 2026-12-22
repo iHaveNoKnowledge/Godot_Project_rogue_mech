@@ -34,6 +34,20 @@ TOP = ((1, 0, 0), (0, 0, -1))
 SIDE_R = (0, 0, -1)
 GAP = 0.025  # seam between plates
 
+# Fit cavities (ArmorFrameFit): the plates were drawn round the Medium frame, so each segment's cavity is the
+# Medium frame segment plus the fit clearance, as half width (x) and half depth (z) in true metres. On Medium
+# the armour stays as drawn; thinner or thicker frames shrink or grow it (within ArmorFrameFit's clamp) in
+# width and depth so it always encloses the frame. A dark liner inside fills what is left between plates and
+# frame, so no gap shows on a thin frame.
+CAVITY = {"UpperArmShell": ((0.0, -0.40, 0.0), (0.41, 0.24)), "ForearmShell": ((0.0, -0.45, 0.0), (0.37, 0.26)),
+          "ThighShell": ((0.0, -0.80, 0.0), (0.35, 0.29)), "ShinShell": ((0.0, -0.75, 0.0), (0.40, 0.36)),
+          "FootShell": ((0.0, -0.05, -0.10), (0.39, 0.65))}
+
+
+def fit(part):
+    part.fit_cavity = CAVITY[part.name]
+    return part
+
 
 def hull(p, pts, mat="paint", c=0.02, mirror=False):
     """A faceted solid: the convex hull of the given corners, edges chamfered. mirror=True adds the -X twin."""
@@ -238,13 +252,15 @@ def arm(side):
     pod.box(-0.30, 0.19 - GAP, 0.74, 0.84, -0.46, 0.46, "paint", 0.02)
     pod.bolts(frame((-0.05, 0.84, 0), *TOP), [(x, y) for x in (-0.16, 0.16) for y in (-0.30, 0.30)], 0.016)
 
-    up = Part("UpperArmShell", side)
+    up = fit(Part("UpperArmShell", side))
+    up.box(-0.23, 0.23, -0.52, -0.14, -0.31, 0.31, "dark", 0.01)  # liner between the plates, deep enough for thick frames
     for s in (1, -1):
-        up.prism([(-0.20, -0.14), (0.18, -0.14), (0.22, -0.20), (0.22, -0.46), (0.16, -0.52), (-0.18, -0.52), (-0.22, -0.46), (-0.22, -0.20)],
-                 *sorted((s * 0.23, s * 0.29)), "x", "paint", 0.02)
-        up.bolts(frame((s * 0.29, -0.33, 0), *outer(s)), [(x, y) for x in (-0.12, 0.12) for y in (-0.10, 0.10)], 0.014)
+        up.prism([(-0.24, -0.14), (0.22, -0.14), (0.26, -0.20), (0.26, -0.46), (0.20, -0.52), (-0.22, -0.52), (-0.26, -0.46), (-0.26, -0.20)],
+                 *sorted((s * 0.23, s * 0.35)), "x", "paint", 0.02)
+        up.bolts(frame((s * 0.35, -0.33, 0), *outer(s)), [(x, y) for x in (-0.12, 0.12) for y in (-0.10, 0.10)], 0.014)
 
-    lo = Part("ForearmShell", side)
+    lo = fit(Part("ForearmShell", side))
+    lo.box(-0.29, 0.29, -0.70, -0.06, -0.26, 0.28, "dark", 0.01)  # liner between the plates
     for s in (1, -1):
         lo.prism([(-0.30, -0.04), (0.22, -0.04), (0.30, -0.12), (0.30, -0.64), (0.20, -0.72), (-0.24, -0.72), (-0.32, -0.62), (-0.32, -0.14)],
                  *sorted((s * 0.29, s * 0.38)), "x", "paint", 0.02)
@@ -256,7 +272,8 @@ def arm(side):
 def leg():
     """Thigh: red upper and lower blocks between orange side plates. Shin: red knee, orange side plates under
     red caps, pink front. Foot: a red cover with two prongs."""
-    th = Part("ThighShell")
+    th = fit(Part("ThighShell"))
+    th.box(-0.25, 0.25, -1.06, -0.24, -0.36, 0.36, "dark", 0.01)  # liner: shows only in the seams
     for y0, y1 in ((-0.20, -0.62), (-0.62 - GAP * 2, -1.10)):  # red upper, red lower
         th.prism([(-0.36, y0), (-0.42, y0 - 0.06), (-0.42, y1 + 0.06), (-0.36, y1), (0.36, y1), (0.42, y1 + 0.06), (0.42, y0 - 0.06), (0.36, y0)],
                  -0.27, 0.27, "x", "ochre", 0.03)
@@ -267,7 +284,8 @@ def leg():
         th.bolts(frame((s * 0.37, -0.66, 0), *outer(s)), [(x, y) for x in (-0.30, 0.30) for y in (-0.30, 0.30)], 0.018)
     th.vent(frame((0, -0.86, 0.42), *REAR), 0.30, 0.22, 3, 0.03)
 
-    sh = Part("ShinShell")
+    sh = fit(Part("ShinShell"))
+    sh.box(-0.24, 0.24, -1.04, -0.30, -0.46, 0.36, "dark", 0.01)  # liner behind the front and side plates
     # Red knee.
     sh.prism([(-0.26, 0.26), (-0.44, 0.22), (-0.58, 0.04), (-0.58, -0.24), (-0.44, -0.34), (-0.26, -0.30)], -0.24, 0.24, "x", "ochre", 0.03)
     sh.bolts(frame((0, -0.06, -0.58), *FRONT), [(x, 0) for x in (-0.14, 0.14)], 0.018)
@@ -285,7 +303,7 @@ def leg():
     sh.bolts(frame((0, -0.70, -0.60), *FRONT), [(x, y) for x in (-0.13, 0.13) for y in (-0.26, 0.26)], 0.018)
     sh.vent(frame((0, -0.72, -0.60), *FRONT), 0.20, 0.24, 3, 0.025, 0.02)
 
-    ft = Part("FootShell")  # rides the frame's foot pivot, so it turns and rolls with the frame's foot
+    ft = fit(Part("FootShell"))  # rides the frame's foot pivot, so it turns and rolls with the frame's foot
     ft.prism([(-0.40, -0.18), (-0.48, -0.04), (-0.28, 0.14), (-0.04, 0.16), (0.22, 0.08), (0.34, -0.10), (0.32, -0.20)], -0.26, 0.26, "x", "ochre", 0.028)
     # Two prongs, no more.
     prong = [(-0.30, -0.25), (-0.32, 0.06), (-0.70, 0.08), (-1.14, -0.06), (-1.42, -0.25)]

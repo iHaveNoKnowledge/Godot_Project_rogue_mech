@@ -171,6 +171,11 @@ class Part:
         bpy.data.objects.remove(ob)
         bpy.data.meshes.remove(me)
 
+    # Optional fit cavity (ArmorFrameFit): ((cx, cy, cz), (hx, hz)) in true metres, Godot axes, from the joint
+    # pivot. The builder exports it as an empty "FitCavity_<name>" parented to this mesh. Its height is left
+    # flat on purpose: a flat axis keeps scale 1, so the armour is fitted in width and depth, never in length.
+    fit_cavity = None
+
     def finish(self, mats):
         bmesh.ops.transform(self.bm, matrix=Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1))),
                             verts=self.bm.verts)

@@ -720,6 +720,7 @@ func _float_pauldron(armor_mesh: Node3D) -> void:
 		return
 	var pivot := FloatingPauldron.new()
 	pivot.name = "PauldronPivot"
+	pivot.set_meta(ArmorFrameFit.EXEMPT_META, true)  # it follows the shoulder, not the arm frame
 	armor_mesh.add_child(pivot)
 	pod.reparent(pivot, false)
 	# The GLB root carries the container counter-scale; the pivot does not.
@@ -818,7 +819,7 @@ func _aabb_to_local(aabb: AABB, target: Node3D) -> AABB:
 func _fit_armor_to_frame(armor_container: Node3D, frame_container: Node3D) -> bool:
 	if armor_container == null or frame_container == null:
 		return false
-	if armor_container.find_child(ArmorFrameFit.FIT_CAVITY_NODE, true, false) == null:
+	if ArmorFrameFit.find_cavity(armor_container) == null:
 		return false
 	return ArmorFrameFit.fit_container(armor_container,
 		ArmorFrameFit.subtree_local_aabb(frame_container, armor_container))
@@ -3784,6 +3785,7 @@ func _ensure_arm_pauldron(slot_name: String, armor_mesh: Node3D) -> void:
 	var side := "L" if sign_x < 0.0 else "R"
 	var pivot := FloatingPauldron.new()
 	pivot.name = "PauldronPivot"
+	pivot.set_meta(ArmorFrameFit.EXEMPT_META, true)  # it follows the shoulder, not the arm frame
 	armor_mesh.add_child(pivot)
 	var holder := Node3D.new()
 	holder.name = "Pauldron%s" % side

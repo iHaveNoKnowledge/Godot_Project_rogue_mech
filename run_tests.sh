@@ -140,6 +140,7 @@ fi
 "$GODOT_EXE" --headless "res://test/unit/standard_leg_pelvis_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/shoulder_span_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/side_lamp_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/sentry_limb_fit_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/standard_span_default_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/leg_unit_models_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/leg_two_bone_ik_verify.tscn"

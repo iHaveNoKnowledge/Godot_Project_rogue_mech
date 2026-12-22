@@ -3,6 +3,7 @@ extends Node3D
 ## catalog, really draw on the mech (not the procedural stand-in), split at the joints, and keep
 ## the torso shell fixed while the rear hatch slides.
 
+const ArmorFrameFit = preload("res://scripts/mecha/armor_frame_fit.gd")
 const SECTIONS := ["body", "head", "arm_left", "arm_right", "leg_left", "leg_right"]
 ## The leg budget includes the pelvis armour, which both leg files carry (drawn once).
 const MAX_TRIS := {"body": 8000, "head": 1500, "arm_left": 4000, "arm_right": 4000, "leg_left": 5500, "leg_right": 5500}
@@ -105,7 +106,12 @@ func _check_on_mech(suffix: String) -> void:
 	_check(SHOULDER_SPAN - 0.39 - torso_half >= 0.1, "set '%s' upper arm clears the torso" % suffix)
 	# ADR 0008: models are authored in metres on the shared layout and drawn 1:1.
 	var shin_mesh := mecha.get_node("LegLeft/ShinLeft/ArmorMesh").find_child("ShinShell", true, false) as Node3D
-	_check((shin_mesh.global_transform.basis.get_scale() / mecha.scale).is_equal_approx(Vector3.ONE), "set '%s' limb armour is drawn at scale 1.0" % suffix)
+	# Armour with a fit cavity (ArmorFrameFit) is fitted to the frame in width and depth; its length stays 1:1.
+	var drawn := shin_mesh.global_transform.basis.get_scale() / mecha.scale
+	if ArmorFrameFit.find_cavity(mecha.get_node("LegLeft/ShinLeft/ArmorMesh")) != null:
+		_check(is_equal_approx(drawn.y, 1.0), "set '%s' fitted limb armour keeps its length 1:1" % suffix)
+	else:
+		_check(drawn.is_equal_approx(Vector3.ONE), "set '%s' limb armour is drawn at scale 1.0" % suffix)
 	_check(is_equal_approx(mecha.get_node("ArmLeft/ForearmLeft").position.y, -0.798), "set '%s' elbow spacing" % suffix)
 	_check(is_equal_approx(mecha.get_node("LegLeft/ShinLeft").position.y, -1.675), "set '%s' knee spacing" % suffix)
 	_check(is_equal_approx(mecha.get_node("LegUnit/Socket_Waist").position.y, 4.251), "set '%s' the legs carry the waist" % suffix)

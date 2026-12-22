@@ -16,6 +16,9 @@ extends RefCounted
 ## Standard Frame segment, and back to the pivot frame when leaving skinned mode).
 
 const FIT_CAVITY_NODE: String = "FitCavity"
+## A container child with this meta set to true is never scaled (a floating pauldron lives in the upper-arm
+## container but follows the shoulder, not the arm frame).
+const EXEMPT_META: String = "armor_fit_exempt"
 ## Gap kept between the frame surface and the armour cavity on each side (metres).
 const CLEARANCE: float = 0.03
 const MIN_SCALE: float = 0.85
@@ -23,6 +26,15 @@ const MAX_SCALE: float = 1.25
 const _MIN_SIZE: float = 0.0001
 ## Pre-fit transform of each armour child, stored the first time the container is fitted.
 const _AUTHORED_META: String = "_fit_authored"
+
+
+## The cavity marker under `container`: a node named FIT_CAVITY_NODE, or starting with it (a GLB with several
+## segments names them FitCavity_ForearmShell, FitCavity_ShinShell...). Null when the armour has none.
+static func find_cavity(container: Node) -> Node3D:
+	if container == null:
+		return null
+	var exact := container.find_child(FIT_CAVITY_NODE, true, false) as Node3D
+	return exact if exact != null else container.find_child(FIT_CAVITY_NODE + "*", true, false) as Node3D
 
 
 ## Per-axis scale (about the origin) that makes `cavity` hold `frame` with `clearance` on
@@ -51,11 +63,11 @@ static func cavity_local_aabb(marker: Node3D, space: Node3D) -> AABB:
 static func fit_container(container: Node3D, frame_local: AABB) -> bool:
 	if container == null or frame_local.size == Vector3.ZERO:
 		return false
-	var marker := container.find_child(FIT_CAVITY_NODE, true, false) as Node3D
+	var marker := find_cavity(container)
 	if marker == null:
 		return false
 	for child in container.get_children():
-		if child is Node3D:
+		if child is Node3D and not child.get_meta(EXEMPT_META, false):
 			var n := child as Node3D
 			if n.has_meta(_AUTHORED_META):
 				n.transform = n.get_meta(_AUTHORED_META)
@@ -63,7 +75,7 @@ static func fit_container(container: Node3D, frame_local: AABB) -> bool:
 				n.set_meta(_AUTHORED_META, n.transform)
 	var fit := compute_fit_transform(cavity_local_aabb(marker, container), frame_local)
 	for child in container.get_children():
-		if child is Node3D:
+		if child is Node3D and not child.get_meta(EXEMPT_META, false):
 			var n := child as Node3D
 			n.transform = fit * n.transform
 	return true

@@ -246,7 +246,9 @@ def build(v, do_bake, out_dir):
         bpy.ops.wm.read_factory_settings(use_empty=True)
         bpy.context.scene.world = bpy.data.worlds.new("w")
         mats = make_mats(v)
-        objs = [p.finish(mats) for p in make()]
+        parts = make()
+        cavities = [(p.name, p.fit_cavity) for p in parts if p.fit_cavity]
+        objs = [p.finish(mats) for p in parts]
         stem = f"wanzer_{slot}{SUFFIX[v]}"
         tris = sum(len(o.data.polygons) for o in objs)
         if do_bake:
@@ -272,6 +274,13 @@ def build(v, do_bake, out_dir):
                     continue  # drawn at full size
                 for vert in o.data.vertices:
                     vert.co /= LIMB_DRAWN_AT
+        for name, ((cx, cy, cz), (hx, hz)) in cavities:  # true metres: after the LIMB_DRAWN_AT step
+            e = bpy.data.objects.new("FitCavity_" + name, None)
+            e.empty_display_type = "CUBE"
+            e.location = (cx, -cz, cy)
+            e.scale = (hx, hz, 1e-5)  # Blender z is Godot y: flat, see Part.fit_cavity
+            bpy.context.collection.objects.link(e)
+            e.parent = bpy.data.objects[name]
         slots = [slot] if slot != "leg_left" else ["leg_left", "leg_right"]
         for s in slots:
             d = os.path.join(out_dir, s)

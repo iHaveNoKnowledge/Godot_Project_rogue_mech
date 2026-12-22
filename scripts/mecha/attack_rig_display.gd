@@ -644,7 +644,7 @@ func release_armor(mecha: Node3D) -> void:
 ## Fits `armor` (FitCavity only) to the skinned meshes named in `names`, in the armour's rest space:
 ## where the container sits when the bone is at rest.
 func _fit_armor_to_skin(mecha: Node3D, armor: Node3D, idx: int, authored: Transform3D, names: Array) -> void:
-	if armor.find_child(ArmorFrameFit.FIT_CAVITY_NODE, true, false) == null:
+	if ArmorFrameFit.find_cavity(armor) == null:
 		return
 	var seg := _skin_segment_world_aabb(names)
 	if seg.size == Vector3.ZERO:

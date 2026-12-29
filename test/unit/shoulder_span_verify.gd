@@ -7,7 +7,7 @@ extends Node
 ##  4. Taking the armour off brings the shoulders back; breaking it does not.
 ##  5. ArmorPart.shoulder_push replaces the measurement.
 
-const SPAN := 1.55
+const SPAN := 1.42
 const FRAMES := ["01", "02", "03", "04", "05"]
 
 var _checks := 0
@@ -42,7 +42,7 @@ func _loadout(frame: String, body_armor: String, arm_armor: String) -> Dictionar
 
 
 func _gap(mecha: Node3D) -> float:
-	var y := 0.42
+	var y := 0.231
 	var torso := ShoulderSpan.reach(mecha.get_node("Body/ArmorMesh"), -1.0, y + ShoulderSpan.BAND_LOW, y + ShoulderSpan.BAND_HIGH)
 	var arm := maxf(ShoulderSpan.BARE_ARM_HALF, ShoulderSpan.reach(mecha.get_node("ArmLeft/ArmorMesh"), 1.0, ShoulderSpan.BAND_LOW, ShoulderSpan.BAND_HIGH))
 	return absf((mecha.get_node("Body/Socket_Shoulder_L") as Node3D).position.x) - torso - arm
@@ -61,6 +61,7 @@ func _ready() -> void:
 	_check(frames.size() >= 4, "frames found: %s" % str(frames))
 	var tub := Vector3.ZERO
 	var widest := 0.0
+	var wide_id := ""  # an armour that needs the push on a Heavy body
 	for f in frames:
 		pmm.refresh_from_loadout(_loadout(f, "", ""))
 		_check(ShoulderSpan.of(mecha) == 0.0, "bare frame %s stands at its own span" % f)
@@ -72,6 +73,8 @@ func _ready() -> void:
 				pmm.refresh_from_loadout(_loadout(f, id, arms))
 				var push := ShoulderSpan.of(mecha)
 				widest = maxf(widest, push)
+				if f == "04" and push > 0.0 and wide_id == "" and arms == id:
+					wide_id = id
 				var what := "frame %s, %s with %s arms (push %.2f)" % [f, id, arms, push]
 				_check(push <= ShoulderSpan.MAX_PUSH, what + " stays under the cap")
 				_check(_gap(mecha) >= ShoulderSpan.CLEARANCE - 0.002, what + " leaves %.3f m beside the arm" % _gap(mecha))
@@ -84,10 +87,10 @@ func _ready() -> void:
 	pmm.refresh_from_loadout(_loadout("04", "", ""))
 	_check(mecha.get_node_or_null("Body/FrameMesh/ShoulderAxles") == null, "no slid-out axle on a frame at the minimum without a push")
 
-	var loadout := _loadout("04", "wanzer_body_001", "wanzer_body_001")
+	var loadout := _loadout("04", wide_id, wide_id)
 	pmm.refresh_from_loadout(loadout)
 	var p := ShoulderSpan.of(mecha)
-	_check(p > 0.0, "Bulwark on Heavy pushes the shoulders out (%.2f)" % p)
+	_check(p > 0.0, "%s on Heavy pushes the shoulders out (%.2f)" % [wide_id, p])
 	_check(is_equal_approx((mecha.get_node("ArmLeft") as Node3D).position.x, -SPAN - p) and is_equal_approx((mecha.get_node("ArmRight") as Node3D).position.x, SPAN + p),
 		"both arms stand on the pushed sockets")
 	_check((mecha.get_node("Body/Socket_Neck") as Node3D).position.x == 0.0, "the neck stays")
@@ -95,7 +98,7 @@ func _ready() -> void:
 	var axles := mecha.get_node_or_null("Body/FrameMesh/ShoulderAxles") as Node3D
 	_check(axles != null and axles.find_children("*", "MeshInstance3D", true, false).size() == 6, "the axles are drawn")
 	if axles != null:
-		var end := ShoulderSpan.reach(axles.get_parent(), 1.0, 0.3, 0.5)
+		var end := ShoulderSpan.reach(axles.get_parent(), 1.0, 0.13, 0.33)
 		_check(absf(end - SPAN - p) < 0.01, "the axle reaches the joint (%.3f)" % end)
 
 	pmm.call("_show_inner_frame", "body")
@@ -114,14 +117,14 @@ func _ready() -> void:
 
 	var part := ArmorPart.new()
 	part.shoulder_push = 0.2
-	_check(is_equal_approx(ShoulderSpan.push_for(null, [], Vector3(-SPAN, 0.42, 0), [-1.0, part.shoulder_push]), 0.2), "an authored push replaces the measurement")
-	_check(ShoulderSpan.push_for(mecha.get_node("Body/ArmorMesh"), [], Vector3(-SPAN, 0.42, 0), [0.0]) == 0.0, "an authored 0 keeps the arms in")
-	_check(ShoulderSpan.push_for(null, [], Vector3(-SPAN, 0.42, 0), [0.9]) == ShoulderSpan.MAX_PUSH, "an authored push is capped")
+	_check(is_equal_approx(ShoulderSpan.push_for(null, [], Vector3(-SPAN, 0.231, 0), [-1.0, part.shoulder_push]), 0.2), "an authored push replaces the measurement")
+	_check(ShoulderSpan.push_for(mecha.get_node("Body/ArmorMesh"), [], Vector3(-SPAN, 0.231, 0), [0.0]) == 0.0, "an authored 0 keeps the arms in")
+	_check(ShoulderSpan.push_for(null, [], Vector3(-SPAN, 0.231, 0), [0.9]) == ShoulderSpan.MAX_PUSH, "an authored push is capped")
 
 	pmm.refresh_from_loadout(loadout)
 	var t := Time.get_ticks_usec()
 	for i in 10:
-		pmm.call("_worn_shoulder_push", Vector3(-SPAN, 0.42, 0))
+		pmm.call("_worn_shoulder_push", Vector3(-SPAN, 0.231, 0))
 	print("SPAN measuring takes %.2f ms" % ((Time.get_ticks_usec() - t) / 10000.0))
 	print("SPAN SUMMARY: %d checks, %d failures" % [_checks, _fails])
 	get_tree().quit(0 if _fails == 0 else 1)

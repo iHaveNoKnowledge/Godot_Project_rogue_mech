@@ -58,12 +58,12 @@ func _ready() -> void:
 	var box := xf * mesh_node.mesh.get_aabb()
 	# The body mesh is authored in container units; the FrameMesh container scales it by WORLD_SCALE.
 	var across := box.size.x * MechaScaleSystem.WORLD_SCALE
-	_check(across >= 2.4, "body is wide enough for the seat (%.2f mecha units across)" % across)
+	_check(across >= 0.86, "body is wide enough for the seated pilot (ADR 0009) (%.2f mecha units across)" % across)
 
 	var faces: PackedVector3Array = mesh_node.mesh.get_faces()
 	# The tub box, in the same container units as the body mesh (uniform scaling keeps containment).
 	var k := 1.0 / MechaScaleSystem.WORLD_SCALE
-	var tub := [Vector3(-0.402, -0.56, -0.805) * k, Vector3(0.402, 0.56, 0.75) * k]
+	var tub := [Vector3(-0.36, -0.62, 0.40) * k, Vector3(0.36, 0.80, 1.33) * k]
 	var inside := []
 	for x in [tub[0].x, tub[1].x]:
 		for y in [tub[0].y, tub[1].y]:

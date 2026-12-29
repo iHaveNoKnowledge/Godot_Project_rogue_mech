@@ -61,9 +61,12 @@ func _ready() -> void:
 				shell = c as MeshInstance3D
 	_check(shell != null, "Heavy body frame draws its shell as the cockpit")
 	if shell != null:
-		var mat := shell.get_active_material(0)
-		_check(mat != null and String(mat.resource_name) == "FrameBuild_Gunmetal", "the shell carries the frame's gunmetal material from its model")
-		_check(shell.get_aabb().size.x * MechaScaleSystem.WORLD_SCALE >= 2.4, "the shell is 2.4 m across in mecha units (%.2f)" % (shell.get_aabb().size.x * MechaScaleSystem.WORLD_SCALE))
+		var gunmetal := false
+		for s in shell.mesh.get_surface_count():
+			var mat := shell.get_active_material(s)
+			gunmetal = gunmetal or (mat != null and String(mat.resource_name) == "FrameBuild_Gunmetal")
+		_check(gunmetal, "the shell carries the frame's gunmetal material from its model")
+		_check(shell.get_aabb().size.x * MechaScaleSystem.WORLD_SCALE >= 0.86, "the shell is the cabin's 0.86 m across in mecha units (%.2f)" % (shell.get_aabb().size.x * MechaScaleSystem.WORLD_SCALE))
 	var span := 0.0
 	var inv_m: Transform3D = mecha.global_transform.affine_inverse()
 	for path in ["ArmLeft/FrameMesh/arm_upper_L", "ArmRight/FrameMesh/arm_upper_R"]:

@@ -67,7 +67,7 @@ func _ready() -> void:
 	_check(stance_arm == WeaponPart.HoldStance.FOREARM_MOUNTED, "Manual override to FOREARM_MOUNTED respected")
 
 	var mount_arm = WeaponVisualFactory.mount_hand(mecha, "right", arm_bunker, "TestArmDrill")
-	_check(mount_arm != null and mount_arm.position.y > -0.55, "FOREARM_MOUNTED attaches directly to mid-forearm chassis")
+	_check(mount_arm != null and mount_arm.position.y > -0.85, "FOREARM_MOUNTED attaches directly to mid-forearm chassis")
 
 	print("--- Hold Stance Verification Finished: %d passed, %d failed ---" % [_checks - _fails, _fails])
 	if _fails == 0:

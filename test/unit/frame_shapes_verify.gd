@@ -6,7 +6,8 @@ extends Node
 ##  b. A mech wearing a row's frames draws its model in every section: the body only the model's parts (no
 ##     procedural chassis), each arm and leg its model pieces, the leg unit its pelvis. The head draws no frame
 ##     (the camera is built into the body).
-##  c. Triangle budgets: body 4000, arm one side (hand excluded) 2000, leg one side 2500, leg unit 1500.
+##  c. Triangle budgets: body 5000, arm one side (hand excluded) 2000, leg one side 2500, leg unit 1500.
+##     The Standard frame carries its machinery (tools/frames/standard_details.py): BUDGET_DETAILED.
 ##  d. Thickness: mid-upper-arm and mid-thigh width (x spread where the mesh crosses the plane at the segment's
 ##     mid-length) divided by the row's thickness factor lie within 15% of the median over all rows; widths rise
 ##     along the ladder (equal factors: within 10%). The plane, not a band around it: the Standard shoulder ball
@@ -50,14 +51,15 @@ const SUFFIXES := ["01", "02", "03", "04", "vagrant"]
 ## The shared joint layout (mecha-local metres): pivot heights, and limb joints below their parent.
 const LAYOUT_Y := {
 	"Body": 5.091,
-	"ArmLeft": 5.511, "ArmRight": 5.511,
-	"ArmLeft/ForearmLeft": -0.798, "ArmRight/ForearmRight": -0.798,
+	"ArmLeft": 5.322, "ArmRight": 5.322,
+	"ArmLeft/ForearmLeft": -1.05, "ArmRight/ForearmRight": -1.05,
 	"LegLeft": 3.751, "LegRight": 3.751,
 	"LegLeft/ShinLeft": -1.675, "LegRight/ShinRight": -1.675,
 	"LegLeft/ShinLeft/FootLeft": -1.6135, "LegRight/ShinRight/FootRight": -1.6135,
 }
-const BUDGET := {"body": 4000, "arm": 2000, "leg": 2500, "leg_unit": 1500}
-const ELBOW_DROP_C := 0.798 / MechaScaleSystem.LIMB_WORLD_SCALE
+const BUDGET := {"body": 5000, "arm": 2000, "leg": 2500, "leg_unit": 1500}
+const BUDGET_DETAILED := {"body": 6500, "arm": 5000, "leg": 5500, "leg_unit": 1500}
+const ELBOW_DROP_C := 1.05 / MechaScaleSystem.LIMB_WORLD_SCALE
 const KNEE_DROP_C := 1.675 / MechaScaleSystem.LIMB_WORLD_SCALE
 const BAND_C := 0.0  # half-height of the mid-segment slice, container units: the plane alone (d)
 const SHOULDER_BAND := 0.10  # half-height of the shoulder slice, metres
@@ -68,7 +70,7 @@ const ARMOUR_MARGIN := 0.015  # metres, half of ArmorFrameFit.CLEARANCE
 const ArmorFrameFitScript := preload("res://scripts/mecha/armor_frame_fit.gd")
 const PartMeshManagerScript := preload("res://scripts/mecha/part_mesh_manager.gd")
 ## The cockpit tub box frame_models_verify seats (Body-local metres, min and max corners).
-const TUB_BOX_M := [Vector3(-0.402, -0.56, -0.805), Vector3(0.402, 0.56, 0.75)]
+const TUB_BOX_M := [Vector3(-0.36, -0.62, 0.40), Vector3(0.36, 0.80, 1.33)]
 const SLIDE_STEPS := 8
 ## Skewed rays for the inside test (axis rays graze the faces of axis-aligned beams).
 const RAY_DIRS := [Vector3(1.0, 0.013, 0.007), Vector3(0.011, 1.0, 0.017), Vector3(0.009, 0.015, 1.0)]
@@ -106,6 +108,10 @@ func _ready() -> void:
 		await _test_mech(row)
 	print("FRAME_SHAPES SUMMARY: %d checks, %d failures" % [_checks, _fails])
 	get_tree().quit(0 if _fails == 0 else 1)
+
+
+func _budget(label: String) -> Dictionary:
+	return BUDGET_DETAILED if label == "Standard" else BUDGET
 
 
 # --- catalog helpers -----------------------------------------------------------------------------------------
@@ -255,27 +261,27 @@ func _test_model_files(row: Array) -> void:
 		var seat := body.find_child("CockpitSeat", true, false)
 		_check(seat != null and _mesh_tris(seat) > 0, "%s: the body carries a CockpitSeat with its seat frame (%d triangles)" % [label, _mesh_tris(seat)])
 		var t := _tris(body, func(_n: String) -> bool: return true)
-		_check(t <= int(BUDGET["body"]), "%s: body %d triangles (budget %d)" % [label, t, BUDGET["body"]])
+		_check(t <= int(_budget(label)["body"]), "%s: body %d triangles (budget %d)" % [label, t, _budget(label)["body"]])
 		body.free()
 	for side in ["arm_left", "arm_right"]:
 		var arm := _instance(String(paths[side]))
 		_check(arm != null, "%s: %s model loads" % [label, side])
 		if arm != null:
 			var t := _tris(arm, func(n: String) -> bool: return not n.to_lower().contains("hand"))
-			_check(t > 0 and t <= int(BUDGET["arm"]), "%s: %s %d triangles (budget %d)" % [label, side, t, BUDGET["arm"]])
+			_check(t > 0 and t <= int(_budget(label)["arm"]), "%s: %s %d triangles (budget %d)" % [label, side, t, _budget(label)["arm"]])
 			arm.free()
 	var legs := _instance(String(paths["legs"]))
 	_check(legs != null, "%s: legs model loads (%s)" % [label, paths["legs"]])
 	if legs != null:
 		for suffix in ["_l", "_r"]:
 			var t := _tris(legs, func(n: String) -> bool: return n.to_lower().ends_with(suffix))
-			_check(t > 0 and t <= int(BUDGET["leg"]), "%s: leg%s %d triangles (budget %d)" % [label, suffix, t, BUDGET["leg"]])
+			_check(t > 0 and t <= int(_budget(label)["leg"]), "%s: leg%s %d triangles (budget %d)" % [label, suffix, t, _budget(label)["leg"]])
 		legs.free()
 	var unit := _instance(String(paths["leg_unit"]))
 	_check(unit != null, "%s: leg unit model loads (%s)" % [label, paths["leg_unit"]])
 	if unit != null:
 		var t := _tris(unit, func(_n: String) -> bool: return true)
-		_check(t > 0 and t <= int(BUDGET["leg_unit"]), "%s: leg unit %d triangles (budget %d)" % [label, t, BUDGET["leg_unit"]])
+		_check(t > 0 and t <= int(_budget(label)["leg_unit"]), "%s: leg unit %d triangles (budget %d)" % [label, t, _budget(label)["leg_unit"]])
 		unit.free()
 
 
@@ -322,11 +328,8 @@ func _test_thickness(widths: Dictionary) -> void:
 
 # --- g. mixed shoulders ------------------------------------------------------------------------------------
 
-## Known overlap, metres: each arm's shoulder drum is built to meet its own body's shoulder mount (Medium 1.126 m,
-## Heavy 1.210 m on the shared 1.55 span), so a Medium arm on a bare Heavy body reaches 0.084 m into the Heavy
-## shoulder bearing. Open item of the frame shapes integration (one shoulder mount end for every body, or a drum
-## per body). Pinned so it cannot grow. Armour that pushes the shoulders out (ShoulderSpan) clears it.
-const MIXED_KNOWN := {"Medium arm on the Heavy body": 0.09}
+## Known overlaps, metres. None since ADR 0009: every body's shoulder mount ends at 1.08 m (tools/frames/torso.py).
+const MIXED_KNOWN := {}
 
 
 func _test_mixed_shoulders() -> void:

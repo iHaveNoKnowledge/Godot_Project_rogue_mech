@@ -4,7 +4,7 @@ extends Node3D
 ## ---------------------------------------------------------------------------
 ## SHOULDER BRIDGE RIG — the Standard frame's shoulder bridges as bones from the body to the upper arms.
 ##
-## Each bridge (shoulder_bridge_L / _R, split by tools/frames/standard_fixups.split_bridge) is hinged at the
+## Each bridge (shoulder_bridge_L / _R, built by tools/frames/torso.py) is hinged at the
 ## cockpit wall at shoulder height, on the shoulder axis. Every frame it is aimed at its arm's shoulder joint and
 ## stretched to it, so it stays joined to the arm when the shoulders slide out for wide armour (ShoulderSpan), and it
 ## rolls with part of the arm's swing, so it works with the arm when the mech runs.
@@ -15,7 +15,7 @@ const BRIDGE_PREFIX := "shoulder_bridge_"
 ## Share of the upper arm's forward/back swing the bridge rolls with.
 const ROLL_SHARE := 0.35
 ## Root to joint at the Standard default span, in the bridge's parent's units: the length the mesh was made for.
-const REST_SPAN_M := 2.014
+const REST_SPAN_M := 1.42
 const BODY_UNIT := 1.68
 
 var _bridges: Array = []  # [{node, arm, side, root}]

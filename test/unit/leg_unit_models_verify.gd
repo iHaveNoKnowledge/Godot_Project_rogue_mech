@@ -12,7 +12,7 @@ extends Node
 ##     (frame_body_03, the roller legs' own set) and the Heavy body (frame_body_04). The Standard body has no body
 ##     model yet (ADR 0008: it shows the procedural frame); it joins this check with its model (frame shapes step 5).
 
-const ROLLER_HIP_X := 0.95
+const ROLLER_HIP_X := 0.74
 
 var _fails := 0
 var _checks := 0

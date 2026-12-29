@@ -4,20 +4,18 @@ extends RefCounted
 ## ---------------------------------------------------------------------------
 ## MECHA SCALE SYSTEM — Single source of truth for true world scale (1.0 = 1m)
 ##
-## MechaBase root at ROOT_SCALE (1.382), FrameMesh/ArmorMesh containers at
-## WORLD_SCALE (1.68), so procedural geometry renders at a global 2.32176
-## factor. Measured rest-pose frame height (v2 measurement 2026-11-01,
-## headless world AABB, mech at origin): ~6.4 m (Blender silhouette 6.643 m).
-## ROOT_SCALE is the single uniform dial: rest/pose pivots stay mecha-local and
-## the root scales skeleton + frame + armor + collision together. The old 1.15
-## root (~5.33 m) was the pre-Blender-match "5 m" target figure.
+## Every mech root is at ROOT_SCALE (1.0); FrameMesh/ArmorMesh containers are at WORLD_SCALE (1.68).
+## ROOT_SCALE is the single uniform dial, written by ValkrenSpawner.dress on every mech of every side:
+## rest/pose pivots stay mecha-local and the root scales skeleton + frame + armor + collision together.
+## (Until 2026-12-27 mecha_base.tscn carried 1.382 while battle maps, enemies and allies overrode it with
+## their own numbers, so the same mech was 8.4 m in the Training Room and 6.1 m in battle.)
 ## All legacy 1.6-era constants (2.8125 capsule, 2.30 head, etc.) are kept for
 ## readability but converted via WORLD_SCALE at runtime. This is the ONLY place
 ## that holds 1.68 — every other file uses these helpers, so future template
 ## authoring at 1 unit=1m stays consistent.
 ## ---------------------------------------------------------------------------
 
-const ROOT_SCALE: float = 1.382
+const ROOT_SCALE: float = 1.0
 const WORLD_SCALE: float = 1.68
 const INV_WORLD_SCALE: float = 1.0 / 1.68
 ## Unit of the arm and leg containers (FrameMesh / ArmorMesh under an arm or leg joint): metres per
@@ -26,8 +24,7 @@ const INV_WORLD_SCALE: float = 1.0 / 1.68
 ## model authored in metres is drawn 1:1. Not a size knob: limb lengths live in FrameVariantData.
 const LIMB_WORLD_SCALE: float = 2.1
 const INV_LIMB_WORLD_SCALE: float = 1.0 / 2.1
-## Standard frame height at the game's own scale (1.0): the player Mecha in game_world.tscn is
-## instanced at identity, which overrides the 1.382 root in mecha_base.tscn. Measured 2026-12-10.
+## Standard frame height at the game's own scale (1.0). Measured 2026-12-10.
 const TRUE_HEIGHT: float = 6.31
 const LEGACY_CAPSULE_HEIGHT: float = 2.8125
 const LEGACY_CAPSULE_RADIUS: float = 0.625

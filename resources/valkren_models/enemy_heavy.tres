@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="MassProductionModel" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/valkren/mass_production_model.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+model_id = "enemy_heavy"
+display_name = "Valkren Heavy"
+chassis_id = "standard"
+archetype = 2
+damage_scale = 0.6666667
+frames = {"body": "frame_body_04", "arm_left": "frame_arm_left_04", "arm_right": "frame_arm_right_04", "leg": "frame_leg_left_04"}
+modules = {}
+armor = {}
+backpack_id = ""
+weapons = {"right": "res://resources/mech/stock/weapon_assault_cannon.tres"}
+carry = []

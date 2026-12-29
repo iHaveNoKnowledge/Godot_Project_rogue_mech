@@ -1,23 +1,23 @@
 class_name FrameHandPose
 extends RefCounted
-## The fingers of a frame model's own hand (the Standard frame: tools/frames/standard_hand.py, the owner's hand-made
-## hand). The hand is FrameMesh/hand_L or hand_R under a forearm pivot; each finger (index, middle, ring, pinky,
-## thumb) has two joints, hand_<finger>_1_<side> and its child hand_<finger>_2_<side>. A finger's curl goes from 0
-## (open, the model's rest pose) to 1 (the fist): each of its joints turns about its local X by curl * fist_deg, the
-## reference's fist angle that the model carries in the joint's glTF extras.
+## The fingers of a frame's hand (tools/frames/frame_hands.py; ADR 0016). The hand is FrameMesh/hand_L or hand_R under a
+## forearm pivot; each finger (index, middle, ring, pinky, thumb) is a chain of three joints, hand_<finger>_1_<side> with
+## its children _2_ and _3_. The model's rest pose is the open hand, and each joint carries two angles about its local X in
+## its glTF extras: grip_deg, closed round a handle (curl 1), and fist_deg, an empty fist (owner, 2026-12-28 and 29: the
+## fingertips on the palm's heel, the thumb over the middle blocks of the index and middle finger).
 ##
-## The hand closes on what it holds. The grip state is the hand's weapon mount (Forearm*/WeaponMesh_<hand>):
-## WeaponVisualFactory.mount_hand marks it (GRIP_META) and calls sync_grip; PartMeshManager calls sync_grip when it
-## builds a model hand under a forearm that already holds something. A bare-fist punch closes the hand for the swing
-## (clench, WeaponManager._melee_attack). Frames without a model hand (the procedural ManipulatorHand) are untouched.
+## The hand closes on what it holds, and is a fist when it holds nothing. The grip state is the hand's weapon mount
+## (Forearm*/WeaponMesh_<hand>): WeaponVisualFactory.mount_hand marks it (GRIP_META) and calls sync_grip; PartMeshManager
+## calls sync_grip when it builds a hand under a forearm that already holds something. A bare-fist punch closes the hand
+## for the swing (clench, WeaponManager._melee_attack).
 
 const FINGERS: Array[String] = ["index", "middle", "ring", "pinky", "thumb"]
-## When a model has no extras: the reference's fist (first joint, second joint), degrees.
-const FALLBACK_FIST_DEG := {"index": [50.0, 60.0], "middle": [50.0, 60.0], "ring": [50.0, 60.0], "pinky": [50.0, 60.0], "thumb": [35.0, 45.0]}
+const JOINTS := 3
 ## On a hand weapon mount: true when the hand grips what is mounted (a forearm-mounted weapon leaves it free).
 const GRIP_META := &"hand_grips"
 const MOUNT_PREFIX := "WeaponMesh_"
 const CLENCH_SECONDS := 0.6
+const _FIST_META := &"frame_hand_fist"
 const _REST_META := &"frame_hand_rest"
 const _CURL_META := &"frame_hand_curl"
 
@@ -45,42 +45,66 @@ static func _side(hand: Node3D) -> String:
 	return String(hand.name).substr(5)
 
 
-## A finger joint (k 1 or 2) of a model hand, or null.
+## A finger joint (k 1 to JOINTS) of a model hand, or null.
 static func joint(hand: Node3D, finger: String, k: int) -> Node3D:
-	var side := _side(hand)
-	var j1 := hand.get_node_or_null("hand_%s_1_%s" % [finger, side]) as Node3D
-	if k == 1 or j1 == null:
-		return j1
-	return j1.get_node_or_null("hand_%s_2_%s" % [finger, side]) as Node3D
+	var j := hand
+	for i in range(1, k + 1):
+		if j == null:
+			return null
+		j = j.get_node_or_null("hand_%s_%d_%s" % [finger, i, _side(hand)]) as Node3D
+	return j
 
 
-## The joint's fist angle in degrees: the model's extras (fist_deg), else the reference's numbers.
-static func fist_deg(j: Node3D) -> float:
-	var ex = j.get_meta("extras", null)
-	if ex is Dictionary and (ex as Dictionary).has("fist_deg"):
-		return float((ex as Dictionary)["fist_deg"])
-	var parts := String(j.name).split("_")  # hand_<finger>_<k>_<side>
-	if parts.size() == 4 and FALLBACK_FIST_DEG.has(parts[1]):
-		return float(FALLBACK_FIST_DEG[parts[1]][clampi(int(parts[2]) - 1, 0, 1)])
-	return 0.0
+## One of a joint's angles, degrees: "grip_deg" or "fist_deg".
+static func angle(j: Node3D, key: String) -> float:
+	return float((j.get_meta("extras", {}) as Dictionary).get(key, 0.0))
 
 
-## Curls one finger of a model hand (0 open .. 1 fist). False when the hand has no such finger.
+## Curls one finger of a model hand (0 open .. 1 round a handle). False when the hand has no such finger.
 static func set_finger_curl(hand: Node3D, finger: String, curl: float) -> bool:
 	if hand == null:
 		return false
 	curl = clampf(curl, 0.0, 1.0)
-	var joints := [joint(hand, finger, 1), joint(hand, finger, 2)]
-	if joints[0] == null or joints[1] == null:
+	if not _bend(hand, finger, 0.0, curl):
 		return false
-	for j: Node3D in joints:
-		if not j.has_meta(_REST_META):
-			j.set_meta(_REST_META, j.basis)
-		j.basis = (j.get_meta(_REST_META) as Basis) * Basis(Vector3.RIGHT, deg_to_rad(fist_deg(j) * curl))
+	hand.set_meta(_FIST_META, false)
 	var curls: Dictionary = hand.get_meta(_CURL_META, {})
 	curls[finger] = curl
 	hand.set_meta(_CURL_META, curls)
 	return true
+
+
+## Bends a finger's joints between its fist (`fist` 1) and `curl` of its grip (`fist` 0).
+static func _bend(hand: Node3D, finger: String, fist: float, curl: float) -> bool:
+	if joint(hand, finger, JOINTS) == null:
+		return false
+	for k in range(1, JOINTS + 1):
+		var j := joint(hand, finger, k)
+		if not j.has_meta(_REST_META):
+			j.set_meta(_REST_META, j.basis)
+		var deg := lerpf(angle(j, "grip_deg") * curl, angle(j, "fist_deg"), fist)
+		j.basis = (j.get_meta(_REST_META) as Basis) * Basis(Vector3.RIGHT, deg_to_rad(deg))
+	return true
+
+
+## Closes the model hand of `node` to a fist. `loosen` above 0 opens it that far (0..1) toward `curl` of its grip: an empty
+## hand reaching for a gun's fore-end (TwoHandHold). False when it has no model hand.
+static func close_fist(node: Node, loosen: float = 0.0, curl: float = 1.0) -> bool:
+	var hand := find_hand(node)
+	if hand == null:
+		return false
+	var curls := {}
+	for f in FINGERS:
+		_bend(hand, f, 1.0 - loosen, curl)
+		curls[f] = lerpf(1.0, curl, loosen)
+	hand.set_meta(_CURL_META, curls)
+	hand.set_meta(_FIST_META, loosen <= 0.0)
+	return true
+
+
+static func is_fist(node: Node) -> bool:
+	var hand := find_hand(node)
+	return hand != null and bool(hand.get_meta(_FIST_META, false))
 
 
 ## Curls every finger of the model hand of `node` (a forearm pivot, its FrameMesh or the hand). False when it has none.
@@ -94,7 +118,7 @@ static func set_curl(node: Node, curl: float) -> bool:
 	return ok
 
 
-## A finger's curl (0 open .. 1 fist); 0 when there is no model hand.
+## A finger's curl (0 open .. 1 round a handle); 0 when there is no model hand.
 static func get_curl(node: Node, finger: String = "index") -> float:
 	var hand := find_hand(node)
 	if hand == null:
@@ -118,14 +142,17 @@ static func holds_item(forearm: Node) -> bool:
 	return false
 
 
-## Closes the forearm's model hand when it holds something, opens it otherwise.
+## Closes the forearm's model hand on what it holds; an empty hand is a fist.
 static func sync_grip(forearm: Node) -> void:
-	set_curl(forearm, 1.0 if holds_item(forearm) else 0.0)
+	if holds_item(forearm):
+		set_curl(forearm, 1.0)
+	else:
+		close_fist(forearm)
 
 
-## A bare-fist punch: closes the hand now and gives it back its grip state after `seconds`.
+## A bare-fist punch: a fist now, whatever the hand was doing, and its grip state back after `seconds`.
 static func clench(forearm: Node, seconds: float = CLENCH_SECONDS) -> void:
-	if not set_curl(forearm, 1.0) or not forearm.is_inside_tree():
+	if not close_fist(forearm) or not forearm.is_inside_tree():
 		return
 	var id := forearm.get_instance_id()
 	forearm.get_tree().create_timer(seconds).timeout.connect(func() -> void:

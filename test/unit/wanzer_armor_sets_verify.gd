@@ -1,9 +1,8 @@
 extends Node3D
-## WA-45 Bulwark (wanzer_*_001), WA-38 Drover (wanzer_*) and WA-52 Sentry (wanzer_*_002): the sets load, stay light, are in the
+## WA-45 Bulwark (wanzer_*_001), WA-38 Drover (wanzer_*), WA-52 Sentry (wanzer_*_002) and TM-71 Anvil (tankmech_*): the sets load, stay light, are in the
 ## catalog, really draw on the mech (not the procedural stand-in), split at the joints, and keep
 ## the torso shell fixed while the rear hatch slides.
 
-const ArmorFrameFit = preload("res://scripts/mecha/armor_frame_fit.gd")
 const SECTIONS := ["body", "head", "arm_left", "arm_right", "leg_left", "leg_right"]
 ## The leg budget includes the pelvis armour, which both leg files carry (drawn once).
 const MAX_TRIS := {"body": 8000, "head": 1500, "arm_left": 4000, "arm_right": 4000, "leg_left": 5500, "leg_right": 5500}
@@ -16,15 +15,17 @@ const EXPECTED := {
 	"LegUnit/PelvisArmor": ["PelvisShell"],
 	"LegLeft/ArmorMesh": ["ThighShell"],
 	"LegLeft/ShinLeft/ArmorMesh": ["ShinShell"],
-	"LegLeft/ShinLeft/FootLeft/ArmorMesh": ["FootShell"],
+	"LegLeft/ShinLeft/FootLeft/ArmorMesh": ["FootShell", "ToeShell"],
 	"LegRight/ArmorMesh": ["ThighShell"],
 	"LegRight/ShinRight/ArmorMesh": ["ShinShell"],
-	"LegRight/ShinRight/FootRight/ArmorMesh": ["FootShell"],
+	"LegRight/ShinRight/FootRight/ArmorMesh": ["FootShell", "ToeShell"],
 }
 ## The ADR 0008 minimum: the sets fit it with daylight beside the upper arm.
 const SHOULDER_SPAN := 1.42
-## Standard's own default span (ADR 0008, per-frame default span): the sets push nothing past it.
+## Standard's own default span (ADR 0008, per-frame default span).
 const STANDARD_SPAN := 1.42
+## ArmorPart.shoulder_push of each set's arms: room for limbs in the reference's proportion (ADR 0015).
+const PUSH := {"_001": 0.25, "": 0.2, "_002": 0.15, "tankmech": 0.25}
 const HIP_SPAN := 0.74
 const FIXED_SHELL := ["BodySideL", "BodySideR", "BodyTop", "BodyWaist", "HatchFront"]
 
@@ -40,20 +41,24 @@ func _check(ok: bool, msg: String) -> void:
 
 
 func _ready() -> void:
-	for suffix in ["_001", "", "_002"]:
+	for suffix in ["_001", "", "_002", "tankmech"]:
 		_check_files(suffix)
 		await _check_on_mech(suffix)
 	print("wanzer_armor_sets_verify: %d checks, %d failures" % [_checks, _fails])
 	get_tree().quit(1 if _fails > 0 else 0)
 
 
+func _part_id(section: String, suffix: String) -> String:
+	return "tankmech_" + section if suffix == "tankmech" else "wanzer_%s%s" % [section, suffix]
+
+
 func _part_path(section: String, suffix: String) -> String:
-	return "res://resources/mech/parts/%s/wanzer_%s%s.tres" % [section, section, suffix]
+	return "res://resources/mech/parts/%s/%s.tres" % [section, _part_id(section, suffix)]
 
 
 func _check_files(suffix: String) -> void:
 	for section in SECTIONS:
-		var id := "wanzer_%s%s" % [section, suffix]
+		var id := _part_id(section, suffix)
 		var part := load(_part_path(section, suffix)) as ArmorPart
 		_check(part != null and part.mesh_scene != null and part.use_authored_mesh, "%s loads its authored mesh" % id)
 		_check(not GlobalData.get_armor_catalog_entry(id).is_empty(), "%s is in the catalog" % id)
@@ -81,7 +86,7 @@ func _check_on_mech(suffix: String) -> void:
 		var section := "leg_left" if slot == "leg" else String(slot)
 		var frame: Dictionary = GlobalData.get_frame_catalog_entry("frame_%s_01" % section).duplicate()
 		frame["equipped"] = true
-		var armor: Dictionary = GlobalData.get_armor_catalog_entry("wanzer_%s%s" % [section, suffix]).duplicate()
+		var armor: Dictionary = GlobalData.get_armor_catalog_entry(_part_id(section, suffix)).duplicate()
 		armor["equipped"] = true
 		loadout[slot] = {"frame": frame, "armor": armor}
 	pmm.refresh_from_loadout(loadout)
@@ -94,24 +99,22 @@ func _check_on_mech(suffix: String) -> void:
 			if not String(mi.name).begins_with(SideLamp.LAMP_NODE):  # a set may carry a team lamp
 				names.append(String(mi.name))
 		names.sort()
-		_check(names == EXPECTED[path], "set '%s' %s draws %s" % [suffix, path, names])
+		var expected: Array = EXPECTED[path]
+		_check(names == expected, "set '%s' %s draws %s" % [suffix, path, names])
 	# Silhouette: the joints stand wide and daylight stays between torso, arms and legs.
-	_check(is_equal_approx(absf(mecha.get_node("Body/Socket_Shoulder_L").position.x), STANDARD_SPAN) and ShoulderSpan.of(mecha) == 0.0,
-		"set '%s' shoulders at Standard's default 1.42, no push" % suffix)
+	var push: float = PUSH[suffix]
+	_check(is_equal_approx(absf(mecha.get_node("Body/Socket_Shoulder_L").position.x), STANDARD_SPAN + push) and is_equal_approx(ShoulderSpan.of(mecha), push),
+		"set '%s' shoulders at Standard's default 1.42, pushed out %.2f" % [suffix, push])
 	_check(is_equal_approx(absf(mecha.get_node("LegRight").position.x), HIP_SPAN), "set '%s' hips at 0.74" % suffix)
 	_check(pmm.skinned_sections().is_empty(), "set '%s' draws on the pivot frames" % suffix)
 	for leg in ["LegLeft/ArmorMesh", "LegLeft/ShinLeft/ArmorMesh"]:
-		_check(_half_width(mecha.get_node(leg)) <= HIP_SPAN - 0.15, "set '%s' %s leaves a gap between the legs" % [suffix, leg])
+		_check(_half_width(mecha.get_node(leg)) <= HIP_SPAN - 0.15, "set '%s' %s leaves a gap between the legs (%.2f m half width)" % [suffix, leg, _half_width(mecha.get_node(leg))])
 	var torso_half := maxf(_half_width(mecha.get_node("Body/ArmorMesh/").find_child("BodySideL", true, false)), 0.0)
 	_check(SHOULDER_SPAN - 0.39 - torso_half >= 0.1, "set '%s' upper arm clears the torso" % suffix)
 	# ADR 0008: models are authored in metres on the shared layout and drawn 1:1.
 	var shin_mesh := mecha.get_node("LegLeft/ShinLeft/ArmorMesh").find_child("ShinShell", true, false) as Node3D
-	# Armour with a fit cavity (ArmorFrameFit) is fitted to the frame in width and depth; its length stays 1:1.
 	var drawn := shin_mesh.global_transform.basis.get_scale() / mecha.scale
-	if ArmorFrameFit.find_cavity(mecha.get_node("LegLeft/ShinLeft/ArmorMesh")) != null:
-		_check(is_equal_approx(drawn.y, 1.0), "set '%s' fitted limb armour keeps its length 1:1" % suffix)
-	else:
-		_check(drawn.is_equal_approx(Vector3.ONE), "set '%s' limb armour is drawn at scale 1.0" % suffix)
+	_check(drawn.is_equal_approx(Vector3.ONE), "set '%s' limb armour is drawn at scale 1.0" % suffix)
 	_check(is_equal_approx(mecha.get_node("ArmLeft/ForearmLeft").position.y, -1.05), "set '%s' elbow spacing" % suffix)
 	_check(is_equal_approx(mecha.get_node("LegLeft/ShinLeft").position.y, -1.675), "set '%s' knee spacing" % suffix)
 	_check(is_equal_approx(mecha.get_node("LegUnit/Socket_Waist").position.y, 4.251), "set '%s' the legs carry the waist" % suffix)
@@ -145,7 +148,7 @@ func _check_on_mech(suffix: String) -> void:
 	var shell := mecha.get_node("LegUnit/PelvisArmor").find_child("PelvisShell", true, false) as MeshInstance3D
 	var hips_y: float = (mecha.get_node("LegUnit/Socket_Hip_L") as Node3D).position.y
 	var waist_y: float = (mecha.get_node("LegUnit/Socket_Waist") as Node3D).position.y
-	_check(hips_y + shell.mesh.get_aabb().end.y < waist_y, "set '%s' pelvis armour stays below the waist" % suffix)
+	_check(hips_y + shell.mesh.get_aabb().end.y < waist_y, "set '%s' pelvis armour stays below the waist (%.2f m to spare)" % [suffix, waist_y - hips_y - shell.mesh.get_aabb().end.y])
 	pmm.call("_show_inner_frame", "leg_left")
 	_check(not shell.is_visible_in_tree(), "set '%s' broken leg armour takes the pelvis armour with it" % suffix)
 	loadout["leg"]["armor"] = null

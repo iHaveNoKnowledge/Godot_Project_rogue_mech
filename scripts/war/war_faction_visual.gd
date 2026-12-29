@@ -97,18 +97,31 @@ static func get_faction_archetype(team: String, tier: String = "line") -> Dictio
 		}
 
 
-## Live Fitting: Apply faction armor and team tint to mecha
+## The faction's mech as a Valkren: Standard frames, the archetype's armor, chassis and weapons.
+static func faction_valkren(team: String, tier: String = "line") -> Valkren:
+	var arch := get_faction_archetype(team, tier)
+	var v := Valkren.mass_produce("standard_mk1")
+	if v == null:
+		return null
+	v.chassis_id = str(arch.get("chassis", "standard"))
+	var slots: Dictionary = arch.get("slots", {})
+	for slot: String in GlobalData.MECHA_SLOTS:
+		# The catalogs hold leg armor per side; the leg slot wears the left entry (ADR 0001).
+		var part_id := str(slots.get("legs", "")).replace("legs_", "leg_left_") if slot == "leg" else str(slots.get(slot, ""))
+		var item := ArmorItem.from_catalog(part_id)
+		if item != null:
+			v.unequip_armor(slot)
+			v.equip_armor(slot, item)
+	var arms: Dictionary = arch.get("weapons", {})
+	for hand: String in arms:
+		v.equip_weapon(hand, WeaponItem.from_path(str(arms[hand])))
+	v.settle_hands()
+	return v
+
+
+## Live Fitting: dresses a war mech as its faction's Valkren (the same ValkrenSpawner as every mech) and tints it.
 static func apply_faction_archetype(mecha: Node3D, team: String, tier: String = "line") -> void:
 	if mecha == null:
 		return
-	var pmm = mecha.get_node_or_null("PartMeshManager")
-	var arch := get_faction_archetype(team, tier)
-	var slots: Dictionary = arch.get("slots", {})
-	if pmm and pmm.has_method("initialize_slot"):
-		for slot in GlobalData.MECHA_SLOTS:
-			var part_id: String = str(slots.get(slot, ""))
-			if part_id != "":
-				var part = pmm.build_part_for_slot({"id": part_id, "slot": slot})
-				pmm.initialize_slot(slot, part, false)
+	ValkrenSpawner.dress(mecha, faction_valkren(team, tier))
 	apply_team_tint(mecha, team)
-

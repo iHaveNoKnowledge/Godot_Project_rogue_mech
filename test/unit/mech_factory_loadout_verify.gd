@@ -129,14 +129,11 @@ func _test_paint_and_blueprint_filter() -> void:
 
 
 func _test_body_scale() -> void:
-	_check(is_equal_approx(MechBlueprint.enemy_body_scale(2), 1.10), "heavy body scale is 1.10")
-	_check(is_equal_approx(MechBlueprint.enemy_body_scale(3), 1.03), "support body scale is 1.03")
-	_check(is_equal_approx(MechBlueprint.enemy_body_scale(0), 1.0), "rusher body scale is 1.0")
 	var scene: PackedScene = load("res://scenes/mecha/enemy_dummy.tscn")
 	var d: Node3D = scene.instantiate()
 	d.set("archetype", 2)
 	add_child(d)
 	await get_tree().process_frame
-	_check(is_equal_approx(d.scale.x, 1.10), "a heavy enemy node is scaled by the blueprint")
+	_check(is_equal_approx(d.scale.x, MechaScaleSystem.ROOT_SCALE), "a heavy enemy node has the one mech scale")
 	d.queue_free()
 	await get_tree().process_frame

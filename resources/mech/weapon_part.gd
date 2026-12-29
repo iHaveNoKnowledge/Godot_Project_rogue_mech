@@ -50,9 +50,12 @@ enum DamageType { HEAT, PIERCE, BLUNT }
 # ----
 # GRIP / TWO-HAND REQUIREMENT
 # ----
-# `two_handed` marks big weapons (railgun / minigun). When two_handed is true the
-# weapon NEEDS both hands UNLESS the mech's Power stat meets `power_required`.
-# With enough Power it can be gripped one-handed like a normal weapon.
+# Every hand weapon follows one rule: the arm holding it needs grip_load() of arm power
+# (GlobalData.get_arm_power) to hold it alone; a weaker arm needs the other hand too.
+# The load comes from the weapon's weight. `power_required` on a `two_handed` weapon, or
+# `arm_load`, sets it by hand instead.
+## Arm power per unit of weapon weight. The hand-set guns already sat on it: railgun 26 -> 18, minigun 20 -> 14.
+const GRIP_LOAD_PER_WEIGHT := 0.7
 @export var two_handed: bool = false
 @export var power_required: float = 0.0
 
@@ -60,8 +63,8 @@ enum DamageType { HEAT, PIERCE, BLUNT }
 # HANDLING REQUIREMENTS (resolved by HandlingResolver, scripts/mecha/handling_resolver.gd)
 # ----
 # `arm_load` = how much arm capability is required to directly control/support
-# the weapon (compared against GlobalData.get_arm_power). 0.0 = no requirement
-# (all 31 stock weapons), so existing weapons behave exactly as before.
+# the weapon (compared against GlobalData.get_arm_power). 0.0 = taken from the
+# weight (see grip_load).
 @export var arm_load: float = 0.0
 # `stability_requirement` = required whole-body stability for controlled use
 # (compared against leg power + recoil_resistance). 0.0 = no requirement.
@@ -138,10 +141,21 @@ func can_fire(current_ammo: int) -> bool:
 	return current_ammo >= ammo_per_shot
 
 
-# True when the weapon must be grabbed with both hands because the equipped mech
-# does NOT have the Power required to one-hand it.
+## Arm power needed to hold this weapon in one hand. A shield is strapped to the forearm, not gripped,
+## so its weight asks for no second hand.
+func grip_load() -> float:
+	if arm_load > 0.0:
+		return arm_load
+	if two_handed and power_required > 0.0:
+		return power_required
+	if weapon_type == WeaponType.SHIELD:
+		return 0.0
+	return maxf(weight, 0.0) * GRIP_LOAD_PER_WEIGHT
+
+
+## True when an arm with this much power cannot hold the weapon alone and needs the other hand.
 func requires_two_hand(power: float) -> bool:
-	return two_handed and (power < power_required)
+	return power < grip_load()
 
 
 func get_damage_type() -> String:

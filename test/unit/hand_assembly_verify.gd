@@ -1,12 +1,17 @@
 extends Node
-## HAND ASSEMBLY VERIFY — modular manipulator visual (no new joints).
-##
-## Pins the procedural hand contract from the hand/wrist audit:
-##  1. Each Forearm container carries palm + 4 fingers + thumb (visual only).
-##  2. Continuous chain wrist stub -> palm -> fingers (no floating gaps).
-##  3. The variant-aware hand mount lands inside the palm span (grip).
-##  4. Thumbs mirror L/R; structure identical across frame variants.
-##  5. No new pivots, no animation/mount/combat changes (covered by suites).
+## HAND ASSEMBLY VERIFY — every frame has a hand of its own that closes (tools/frames/frame_hands.py).
+##  1. On each frame both forearms carry hand_L / hand_R with fifteen finger joints, hung on the wrist face.
+##  2. The closed fist has one size on every frame and is longer than it is wide (owner, 2026-12-29).
+##  3. The two hands mirror each other. The thumb's last block lies on the palm side of the index and the middle finger.
+##  5. Every block is solid: no open edge anywhere but on the dark pins inside the hinges (owner: the fingers looked like plates).
+##  4. The weapon mount lands inside the fist, and a held gun closes the hand to a grip.
+
+const FRAMES := ["01", "02", "03", "04"]
+const WRIST_Y := (-0.465 - ArmLength.LOWER_ADD) * MechaScaleSystem.LIMB_WORLD_SCALE
+## Over the four fingers, front to back, metres.
+const FIST_WIDTH := Vector2(0.55, 0.61)
+## From the wrist face to the end of the fist, over its width.
+const LONGER_THAN_WIDE := 1.2
 
 var _fails := 0
 var _checks := 0
@@ -21,205 +26,106 @@ func _check(cond: bool, name: String) -> void:
 		printerr("HAND FAIL: " + name)
 
 
-func _freeze(n: Node) -> void:
-	n.set_process(false)
-	n.set_physics_process(false)
-	for c in n.get_children():
-		_freeze(c)
-
-
-func _hand_parts(container: Node) -> Dictionary:
-	var out := {"palm": null, "fingers": [], "thumb": null}
-	if container == null:
-		return out
-	for c in container.get_children():
-		if not (c is MeshInstance3D):
-			continue
-		var n := String((c as Node).name)
-		if n == "HandPalm":
-			out["palm"] = c
-		elif n.begins_with("HandFinger"):
-			(out["fingers"] as Array).append(c)
-		elif n == "HandThumb":
-			out["thumb"] = c
-	return out
-
-
-func _local_aabb(mi: MeshInstance3D) -> AABB:
-	return (mi as Node3D).transform * (mi.mesh as BoxMesh).get_aabb() if mi != null and mi.mesh is BoxMesh else AABB()
-
-
-func _build_arms(vid: String) -> Array:
-	var scene: PackedScene = load("res://scenes/mecha/mecha_base.tscn")
-	var mech: Node3D = scene.instantiate()
-	if vid != "":
-		FrameVariantResolver.apply_variant(mech, vid)
-	_freeze(mech)
-	add_child(mech)
-	_freeze(mech)
-	return [mech]
-
-
 func _ready() -> void:
 	await get_tree().process_frame
+	for fr in FRAMES:
+		await _test_frame(fr)
+	print("HAND_ASSEMBLY_VERIFY: checks=%d fails=%d" % [_checks, _fails])
+	get_tree().quit(1 if _fails > 0 else 0)
+
+
+func _test_frame(fr: String) -> void:
+	var mech: Node3D = (load("res://scenes/mecha/mecha_base.tscn") as PackedScene).instantiate()
+	add_child(mech)
+	mech.process_mode = Node.PROCESS_MODE_DISABLED
 	await get_tree().process_frame
-	var pmm_owner := _build_arms("")
-	var mech: Node3D = pmm_owner[0]
-	var pmm = mech.get_node_or_null("PartMeshManager")
-	_check(pmm != null, "PartMeshManager exists")
-	for slot in ["arm_left", "arm_right"]:
-		var part := ArmorPart.new()
-		part.slot_id = slot
-		pmm.initialize_slot(slot, part, false)
-	await get_tree().process_frame
-	_test_structure(pmm)
-	_test_chain(pmm)
-	_test_grip(pmm, mech)
-	_test_mirror(pmm)
-	await _test_variants()
-	await _test_coexistence(mech)
+	var loadout := {}
+	for slot in GlobalData.MECHA_SLOTS:
+		var entry := GlobalData.get_frame_catalog_entry("frame_%s_%s" % ["leg_left" if slot == "leg" else slot, fr])
+		loadout[slot] = {"frame": entry.duplicate() if not entry.is_empty() else null, "armor": null}
+	mech.get_node("PartMeshManager").call("refresh_from_loadout", loadout)
+	var boxes := {}
+	for side in ["Left", "Right"]:
+		var fore := mech.get_node("Arm%s/Forearm%s" % [side, side]) as Node3D
+		WeaponVisualFactory.mount_hand(mech, side.to_lower(), null, FrameHandPose.MOUNT_PREFIX + side.to_lower())
+		var hand := FrameHandPose.find_hand(fore)
+		_check(hand != null, "frame %s, %s: the forearm carries a model hand" % [fr, side])
+		if hand == null:
+			continue
+		var joints := 0
+		for f in FrameHandPose.FINGERS:
+			for k in range(1, FrameHandPose.JOINTS + 1):
+				joints += 1 if FrameHandPose.joint(hand, f, k) != null else 0
+		_check(joints == 15, "frame %s, %s: fifteen finger joints (%d)" % [fr, side, joints])
+		_check(absf((fore.global_transform.affine_inverse() * hand.global_position).y - WRIST_Y) < 0.002, "frame %s, %s: it hangs on the wrist face" % [fr, side])
+		_check(FrameHandPose.is_fist(fore), "frame %s, %s: empty, it is a fist" % [fr, side])
+		var fist := _bounds(hand, fore, ["index", "middle", "ring", "pinky"])
+		var thumb := _bounds(hand, fore, ["thumb"])
+		_check(fist.size.z > FIST_WIDTH.x and fist.size.z < FIST_WIDTH.y, "frame %s, %s: the fist is %.2f m wide" % [fr, side, fist.size.z])
+		_check(thumb.position.z < fist.position.z, "frame %s, %s: the thumb stands on the front of the palm" % [fr, side])
+		var length := WRIST_Y - fist.position.y
+		_check(length > fist.size.z * LONGER_THAN_WIDE, "frame %s, %s: the fist is longer (%.2f m) than wide" % [fr, side, length])
+		var tip := _of([FrameHandPose.joint(hand, "thumb", 3)], fore)
+		var under := _of([FrameHandPose.joint(hand, "index", 2), FrameHandPose.joint(hand, "middle", 2)], fore)
+		var inward := 1.0 if side == "Left" else -1.0
+		_check(tip.get_center().z > under.position.z and tip.end.z < under.end.z + 0.02 and inward * (tip.get_center().x - under.get_center().x) > 0.08
+				and tip.position.y < under.end.y and tip.end.y > under.position.y, "frame %s, %s: the thumb's tip lies over the index and middle finger" % [fr, side])
+		var open_edges := 0
+		for mi: MeshInstance3D in [hand] + hand.find_children("*", "MeshInstance3D", true, false):
+			open_edges += _open_edges(mi.mesh)
+		_check(open_edges == 0, "frame %s, %s: every block is closed on all sides (%d open edges)" % [fr, side, open_edges])
+		var mount := FrameVariantResolver.hand_mount_local_for(mech)
+		_check(_bounds(hand, fore, FrameHandPose.FINGERS, true).grow(0.02).has_point(mount), "frame %s, %s: the weapon mount is inside the fist" % [fr, side])
+		boxes[side] = fist
+	if boxes.size() == 2:
+		var l: AABB = boxes["Left"]
+		var r: AABB = boxes["Right"]
+		_check(absf(l.position.x + r.end.x) < 0.005 and absf(l.position.y - r.position.y) < 0.005 and absf(l.size.z - r.size.z) < 0.005, "frame %s: the hands mirror each other" % fr)
+	var gun := load("res://resources/mech/stock/weapon_machine_gun.tres") as WeaponPart
+	var held := WeaponVisualFactory.mount_hand(mech, "right", gun, "WeaponMesh_right")
+	var fore_r := mech.get_node("ArmRight/ForearmRight")
+	_check(held.position.is_equal_approx(FrameVariantResolver.hand_mount_local_for(mech)) and WeaponVisualFactory.find_muzzle_node(held) != null, "frame %s: the gun sits on the mount" % fr)
+	_check(FrameHandPose.get_curl(fore_r) == 1.0 and not FrameHandPose.is_fist(fore_r), "frame %s: the hand grips the gun" % fr)
 	mech.queue_free()
 	await get_tree().process_frame
-	print("HAND_ASSEMBLY_VERIFY: checks=%d fails=%d" % [_checks, _fails])
-	if _fails > 0:
-		printerr("HAND_ASSEMBLY_VERIFY_FAILED")
-		get_tree().quit(1)
-	else:
-		print("ALL_HAND_ASSEMBLY_TESTS_PASSED")
-		get_tree().quit(0)
 
 
-# --- 1. structure & articulation --------------------------------------------------
-func _test_structure(pmm: Node) -> void:
-	for slot in ["arm_left", "arm_right"]:
-		var entry: Dictionary = pmm.slot_meshes.get(slot, {})
-		var cont: Node3D = entry.get("frame_lower")
-		var hp := _hand_parts(cont)
-		_check(hp["palm"] != null, slot + " palm present")
-		_check((hp["fingers"] as Array).size() == 4, slot + " has 4 fingers")
-		_check(hp["thumb"] != null, slot + " thumb present")
-		# No new pivots: hand pieces are meshes under the Forearm container.
-		var pivots := 0
-		for c in (entry.get("frame_lower") as Node).get_children():
-			if c is Node3D and not (c is MeshInstance3D):
-				pivots += 1
-		_check(pivots == 0, slot + " adds no pivots (meshes only)")
-
-		# Articulated finger segment verification:
-		for fi in range((hp["fingers"] as Array).size()):
-			var f: Node3D = hp["fingers"][fi]
-			var j1 = f.get_node_or_null("Joint1") as MeshInstance3D
-			var mid = f.get_node_or_null("Middle") as MeshInstance3D
-			var j2 = f.get_node_or_null("Joint2") as MeshInstance3D
-			var tip = f.get_node_or_null("Tip") as MeshInstance3D
-			var arm = f.get_node_or_null("ArmorPlate") as MeshInstance3D
-			_check(j1 != null and j1.mesh is CylinderMesh, "%s finger %d has mechanical hinge Joint1" % [slot, fi + 1])
-			_check(mid != null and mid.mesh is BoxMesh, "%s finger %d has intermediate Middle segment" % [slot, fi + 1])
-			_check(j2 != null and j2.mesh is CylinderMesh, "%s finger %d has distal hinge Joint2" % [slot, fi + 1])
-			_check(tip != null and tip.mesh is BoxMesh, "%s finger %d has distal Tip gripper" % [slot, fi + 1])
-			_check(arm != null and arm.mesh is BoxMesh, "%s finger %d has dorsal armor plate" % [slot, fi + 1])
-
-		# Articulated thumb verification:
-		var th: Node3D = hp["thumb"]
-		var th_j1 = th.get_node_or_null("Joint1") as MeshInstance3D
-		var th_tip = th.get_node_or_null("Tip") as MeshInstance3D
-		var th_arm = th.get_node_or_null("ArmorPlate") as MeshInstance3D
-		_check(th_j1 != null and th_j1.mesh is CylinderMesh, slot + " thumb has mechanical Joint1")
-		_check(th_tip != null and th_tip.mesh is BoxMesh, slot + " thumb has distal Tip pad")
-		_check(th_arm != null and th_arm.mesh is BoxMesh, slot + " thumb has lateral armor plate")
-
-		# Knuckle bar and back armor guard verification:
-		var kb = cont.get_node_or_null("CH_KnuckleBar") as MeshInstance3D
-		var ba = cont.get_node_or_null("CH_HandBackArmor") as MeshInstance3D
-		_check(kb != null and kb.mesh is BoxMesh, slot + " knuckle bar present")
-		_check(ba != null and ba.mesh is BoxMesh, slot + " hand back armor present")
+## Bounds of the named fingers' meshes (and the palm's) in forearm space.
+func _bounds(hand: Node3D, fore: Node3D, fingers: Array, palm := false) -> AABB:
+	var nodes: Array = [hand] if palm else []
+	for f in fingers:
+		for k in range(1, FrameHandPose.JOINTS + 1):
+			nodes.append(FrameHandPose.joint(hand, f, k))
+	return _of(nodes, fore)
 
 
-# --- 2. continuous chain, no gaps ----------------------------------------------------
-func _test_chain(pmm: Node) -> void:
-	for slot in ["arm_left", "arm_right"]:
-		var entry: Dictionary = pmm.slot_meshes.get(slot, {})
-		var cont: Node3D = entry.get("frame_lower")
-		var stub: MeshInstance3D = null
-		for c in cont.get_children():
-			if c is MeshInstance3D and (c as MeshInstance3D).mesh is BoxMesh:
-				var s: Vector3 = ((c as MeshInstance3D).mesh as BoxMesh).size
-				# Unnamed wrist stub block authored as (0.20, 0.18, 0.22).
-				if s.is_equal_approx(Vector3(0.20, 0.18, 0.22)):
-					stub = c
-		_check(stub != null, slot + " wrist stub retained")
-		var hp := _hand_parts(cont)
-		# AABB.position.y = lowest point, .end.y = highest (Y-up, parts hang down).
-		var stub_low: float = _local_aabb(stub).position.y
-		var palm_high: float = _local_aabb(hp["palm"]).end.y
-		# Overlap of at least 5mm: stub bottom -0.56, palm top -0.55.
-		var ov: float = palm_high - stub_low
-		_check(ov >= 0.005 and ov <= 0.05, slot + " palm overlaps wrist stub (no gap, ov=%.3f)" % ov)
-		var palm_low: float = _local_aabb(hp["palm"]).position.y
-		var finger_low := 999.0
-		for f in (hp["fingers"] as Array):
-			finger_low = minf(finger_low, _local_aabb(f).position.y)
-		_check(finger_low < palm_low, slot + " fingers extend below palm (gripping mass)")
+## Edges that belong to an odd number of triangles, over all surfaces but the hinges' dark pins.
+func _open_edges(mesh: Mesh) -> int:
+	var seen := {}
+	for s in mesh.get_surface_count():
+		if String(mesh.surface_get_material(s).resource_name).contains("Joint"):
+			continue
+		var a := mesh.surface_get_arrays(s)
+		var pos: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		for i in range(0, idx.size(), 3):
+			for k in 3:
+				var p := (pos[idx[i + k]] * 1.0e5).round()
+				var q := (pos[idx[i + (k + 1) % 3]] * 1.0e5).round()
+				var key := [p, q] if p < q else [q, p]
+				seen[key] = int(seen.get(key, 0)) + 1
+	return seen.values().filter(func(n: int) -> bool: return n % 2 == 1).size()
 
 
-# --- 3. mount lands inside the palm -----------------------------------------------------
-func _test_grip(pmm: Node, mech: Node3D) -> void:
-	var entry: Dictionary = pmm.slot_meshes.get("arm_left", {})
-	var hp := _hand_parts(entry.get("frame_lower"))
-	var palm_box := _local_aabb(hp["palm"])
-	var mount: Vector3 = FrameVariantResolver.hand_mount_local_for(mech)
-	# The hand is built in legacy metres and drawn in the limb unit.
-	var hand_unit := WeaponVisualFactory.ARM_MOUNT_SCALE
-	palm_box = AABB(palm_box.position * hand_unit, palm_box.size * hand_unit)
-	# The Standard grip is the closed fist of its own hand model: fingers 1.27 to 1.45 m below the elbow.
-	_check(mount.y >= -1.45 and mount.y <= -1.27, "variant hand mount y=%.3f inside the closed Standard fist [-1.45, -1.27]" % mount.y)
-	_check(absf(mount.x) <= palm_box.size.x, "mount centered over palm width")
-
-
-# --- 4. mirror --------------------------------------------------------------------------------
-func _test_mirror(pmm: Node) -> void:
-	var el: Dictionary = pmm.slot_meshes.get("arm_left", {})
-	var er: Dictionary = pmm.slot_meshes.get("arm_right", {})
-	var tl: Node3D = (_hand_parts(el.get("frame_lower"))["thumb"] as Node3D)
-	var tr: Node3D = (_hand_parts(er.get("frame_lower"))["thumb"] as Node3D)
-	_check(tl != null and tr != null and tl.position.x < 0.0 and tr.position.x > 0.0, "thumbs on outer sides")
-	_check(absf(absf(tl.position.x) - absf(tr.position.x)) < 0.0001, "thumbs mirrored exactly")
-	var pl: BoxMesh = (_hand_parts(el.get("frame_lower"))["palm"] as MeshInstance3D).mesh
-	var pr: BoxMesh = (_hand_parts(er.get("frame_lower"))["palm"] as MeshInstance3D).mesh
-	_check((pl.size as Vector3).is_equal_approx(pr.size), "palms identical L/R")
-
-
-# --- 5. variants carry the same structure --------------------------------------------------
-func _test_variants() -> void:
-	for vid in ["heavy"]:
-		var holder := _build_arms(vid)
-		var mech: Node3D = holder[0]
-		var pmm = mech.get_node_or_null("PartMeshManager")
-		for slot in ["arm_left", "arm_right"]:
-			var part := ArmorPart.new()
-			part.slot_id = slot
-			pmm.initialize_slot(slot, part, false)
-		await get_tree().process_frame
-		var ok := true
-		for slot in ["arm_left", "arm_right"]:
-			var entry: Dictionary = pmm.slot_meshes.get(slot, {})
-			var hp := _hand_parts(entry.get("frame_lower"))
-			if hp["palm"] == null or (hp["fingers"] as Array).size() != 4 or hp["thumb"] == null:
-				ok = false
-		_check(ok, vid + " variant carries identical hand structure (via pivots, no new data)")
-		mech.queue_free()
-		await get_tree().process_frame
-
-
-# --- 6. weapon coexistence ------------------------------------------------------------------
-func _test_coexistence(mech: Node3D) -> void:
-	var w := WeaponPart.new()
-	w.weapon_type = WeaponPart.WeaponType.BEAM_RIFLE
-	var mount = WeaponVisualFactory.mount_hand(mech, "left", w, "HandCoex")
-	_check((mount as Node3D).position.is_equal_approx(FrameVariantResolver.hand_mount_local_for(mech)), "rifle mount local unchanged with hand present")
-	_check(WeaponVisualFactory.find_muzzle_node(mount) != null, "rifle muzzle resolves with hand present")
-	var blade := WeaponPart.new()
-	blade.weapon_type = WeaponPart.WeaponType.MELEE
-	blade.weapon_name = "Heat Blade"
-	var mount2 = WeaponVisualFactory.mount_hand(mech, "right", blade, "HandCoexBlade")
-	_check(mount2 != null and WeaponVisualFactory.find_muzzle_node(mount2) != null, "melee coexists with hand (grip origin intact)")
+func _of(nodes: Array, fore: Node3D) -> AABB:
+	var out := AABB()
+	var any := false
+	for n in nodes:
+		var mi := n as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		var t := fore.global_transform.affine_inverse() * mi.global_transform
+		for p in mi.mesh.get_faces():
+			out = out.expand(t * p) if any else AABB(t * p, Vector3.ZERO)
+			any = true
+	return out

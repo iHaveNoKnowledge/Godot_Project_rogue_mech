@@ -170,7 +170,11 @@ func _check_layout(mech: Node, slots: Dictionary, body_p: Node3D, head_p: Node3D
 	# measured validated behavior (generous bands on a 5 m mech).
 	var bab := _slot_box(slots, "body")
 	var fbb := _frame_box(slots, "body")
-	var d: Vector3 = (bab.get_center() - fbb.get_center()).abs()
+	# The roof piece carries the head and its antenna above the frame, so the hull is measured without it.
+	var hull: Array = []
+	_meshes(slots["body"]["armor"], hull)
+	hull = hull.filter(func(m: Node) -> bool: return m.name != &"BodyTop")
+	var d: Vector3 = (_box(hull).get_center() - fbb.get_center()).abs()
 	_check(d.x < 0.3 and d.y < 0.3 and d.z < 0.3, "body armor centered on frame (d=%s)" % str(d))
 	# ADR 0001: the head is part of the body, so it has no armour of its own. The head
 	# pivot must sit inside the body armour, which must reach above it (helm coverage).
@@ -181,7 +185,8 @@ func _check_layout(mech: Node, slots: Dictionary, body_p: Node3D, head_p: Node3D
 	var pr := _named_center(mech, "ArmRight", "pauldron")
 	_check(pl.x < 900.0 and pr.x < 900.0, "pauldrons present both sides")
 	if pl.x < 900.0 and pr.x < 900.0:
-		_check(absf(pl.y - armL.global_position.y) < 0.35, "pauldron L centered on shoulder")
+		# A shoulder box may rise past the head (tankmech's does), but it must cover the joint it hangs on.
+		_check(pl.y > armL.global_position.y - 0.35 and pl.y < armL.global_position.y + 0.8, "pauldron L sits on the shoulder (%.2f above the joint)" % (pl.y - armL.global_position.y))
 		_check(absf(absf(pr.x) - absf(pl.x)) < 0.1, "pauldrons mirrored L/R")
 		_check(absf(pl.y - pr.y) < 0.1, "pauldrons level L/R")
 	# Hatch boundary: compartment never hatch-owned; body armor under a

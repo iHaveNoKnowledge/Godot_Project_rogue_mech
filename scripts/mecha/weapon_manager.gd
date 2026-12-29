@@ -2251,7 +2251,8 @@ func _mech_power() -> float:
 # a strong arm can one-hand a railgun while a weak arm still needs the other
 # hand to brace it.
 func _hand_power(hand: String) -> float:
-	return GlobalData.get_arm_power(hand)
+	var v := ValkrenSpawner.valkren_of(get_parent())
+	return v.arm_power(hand) if v != null else GlobalData.get_arm_power(hand)
 
 
 func weapon_needs_both_hands(weapon: WeaponPart, hand: String = "") -> bool:
@@ -2264,13 +2265,7 @@ func weapon_needs_both_hands(weapon: WeaponPart, hand: String = "") -> bool:
 			hand = "left"
 		elif right_hand == weapon:
 			hand = "right"
-	if weapon.two_handed:
-		return weapon.requires_two_hand(_hand_power(hand))
-	# Capability-based grip (HandlingResolver): a heavy arm_load forces the
-	# second hand even without the explicit two_handed flag. Defaults
-	# (arm_load == 0) resolve ONE_HAND, preserving current behavior.
-	var res := HandlingResolver.resolve(weapon, "hand", _handling_powers(hand))
-	return str(res.get("grip_mode", HandlingResolver.GRIP_ONE_HAND)) in [HandlingResolver.GRIP_TWO_HAND, HandlingResolver.GRIP_BRACED]
+	return weapon.requires_two_hand(_hand_power(hand))
 
 
 ## Caller-gathered capability state for HandlingResolver (arm/leg/mech power,
@@ -2356,11 +2351,9 @@ func _request_gate(slot: String, action: String) -> Dictionary:
 
 # Returns the hand that currently holds a weapon needing a two-hand grip.
 func _two_hand_hand() -> String:
-	if left_hand and weapon_needs_both_hands(left_hand, "left"):
-		return "left"
-	if right_hand and weapon_needs_both_hands(right_hand, "right"):
-		return "right"
-	return ""
+	if left_hand == null and right_hand == null:
+		return ""
+	return Valkren.two_hand_side(left_hand, right_hand, _hand_power("left"), _hand_power("right"))
 
 
 # When a two-hand weapon is gripped, the other hand is holstered (returned to

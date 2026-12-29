@@ -99,11 +99,11 @@ func _ready() -> void:
 	var heavy := _weapon()
 	heavy.weapon().weight = 100.0
 	var before_count: int = mech.weapons.size()
-	# Hand weapons are gated by the grip rule (arm_load vs arm power), not by carry capacity.
+	# Hand weapons are gated by the grip rule (weight or arm_load vs arm power), not by carry capacity.
 	var right_power: float = mech.arm_power("right")
 	_check(right_power > 0.0, "right arm has arm power")
 	r = mech.equip_weapon("right", heavy)
-	_check(r["ok"] == true and r.get("grip") == HandlingResolver.GRIP_ONE_HAND, "heavy but light-on-arm hand weapon is one-hand and accepted")
+	_check(r["ok"] == true and r.get("grip") == HandlingResolver.GRIP_TWO_HAND, "a hand weapon heavier than the arm can hold alone is two-hand and accepted")
 	mech.unequip_weapon("right")
 	var overload := _weapon()
 	overload.weapon().arm_load = right_power + 1.0

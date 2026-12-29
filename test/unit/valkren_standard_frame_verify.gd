@@ -4,8 +4,8 @@ extends Node
 ## Pins the audited (2026-10-03, headless world measurements, mech at origin)
 ## standard-frame contract so future armor/frame work cannot silently regress it:
 ##
-##  1. 5M SCALE: overall procedural frame height in [7.3, 8.1] m (ADR 0008), i.e. inside
-##     the target band [7.2, 8.1] around TRUE_HEIGHT at ROOT_SCALE (before ADR 0008 6.64 m:
+##  1. 5M SCALE: overall procedural frame height in [5.6, 6.4] m (ADR 0008), i.e. inside
+##     the target band around TRUE_HEIGHT at ROOT_SCALE (before ADR 0008 6.64 m:
 ##     foot roller 0.16 m -> CH_RollBar 6.64 m, matching the 6.643 m reference).
 ##     Tank mech proportions: shoulder span 4.0..4.6 m, pauldrons burrow at
 ##     most 0.30 m and stay L/R mirrored and level.
@@ -138,8 +138,7 @@ func _test_5m_scale(mecha: Node3D, pmm: Node) -> void:
 	var box := _global_aabb(all)
 	var h: float = box.size.y
 	print("STD-FRAME height minY=%.3f maxY=%.3f h=%.3f" % [box.position.y, box.position.y + box.size.y, h])
-	_check(h >= 7.3 and h <= 8.1, "frame height in procedural band [7.3, 8.1] (got %.3f)" % h)
-	_check(h >= 7.2 and h <= 8.1, "frame height inside target band [7.2, 8.1] (got %.3f)" % h)
+	_check(h >= 5.6 and h <= 6.4, "frame height in procedural band [5.6, 6.4] (got %.3f)" % h)
 	# This test builds mecha_base at ROOT_SCALE; TRUE_HEIGHT is the game-scale (1.0) height.
 	_check(absf(h - MechaScaleSystem.TRUE_HEIGHT * MechaScaleSystem.ROOT_SCALE) < 0.45, "frame height matches TRUE_HEIGHT at ROOT_SCALE (const %.2f x %.3f)" % [MechaScaleSystem.TRUE_HEIGHT, MechaScaleSystem.ROOT_SCALE])
 	# Feet near ground, head on top.

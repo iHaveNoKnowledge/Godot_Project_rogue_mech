@@ -8,6 +8,18 @@ const WarPilotAgent = preload("res://scripts/war/war_pilot_agent.gd")
 var _bases_spawned: bool = false
 
 
+# War Mode is outside the campaign (spec 2026-12-02, section 11): its player drives a copy of the test hangar's
+# mech, and nothing worn, damaged, looted or saved here reaches the campaign.
+func _enter_tree() -> void:
+	var hangar := Hangars.test()
+	if hangar != null and hangar.size() > 0:
+		GlobalData.begin_sandbox((hangar.list()[0] as Valkren).copy())
+
+
+func _exit_tree() -> void:
+	GlobalData.end_sandbox()
+
+
 func _ready() -> void:
 	if GameManager:
 		GameManager.current_state = GameManager.State.WAR

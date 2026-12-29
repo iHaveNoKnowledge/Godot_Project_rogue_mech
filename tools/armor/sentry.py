@@ -18,8 +18,10 @@ Colour → plate, and the grey each is painted (the game's dye system gives the 
   shin      red knee (ochre), orange side plates (paint2) under red caps (ochre), pink front (paint)
   foot      red cover with two prongs, no more (ochre); it rides the frame's foot pivot
 
-Numbers follow recipes.py: metres in Godot axes from each joint pivot (+X right, +Y up, -Z front); limbs are
-drawn at 0.8 of their size (build_armor.LIMB_DRAWN_AT); the pelvis is in true metres.
+Redrawn 2026-12-29 to the size rule of ADR 0015 (limbs.py): the lightest set, so its plates stand apart and most of the frame
+shows in the seams between them, on purpose. Thin dark spars carry the plates.
+Body and head: metres in Godot axes from the joint pivot (+X right, +Y up, -Z front), drawn round the first torso
+(proportions.py). Limbs, pods and pelvis: true metres.
 """
 import math
 
@@ -27,48 +29,14 @@ import bmesh
 from mathutils import Matrix, Vector
 
 from armor_kit import Part, frame
+from limbs import FRONT, REAR, SIDE_R, SOLE, TOE, TOP, as_drawn, block, carve, column, hinge, hull, knee, outer, pad, prong
 from proportions import grow_head
 
-FRONT = ((-1, 0, 0), (0, 1, 0))
-REAR = ((1, 0, 0), (0, 1, 0))
-TOP = ((1, 0, 0), (0, 0, -1))
-SIDE_R = (0, 0, -1)
-GAP = 0.025  # seam between plates
-
-# Fit cavities (ArmorFrameFit): the leg plates were drawn round the Medium frame, so each leg segment's cavity is
-# the Medium frame segment's furthest reach from the joint plus the fit clearance, as half width (x) and half depth
-# (z) in true metres. On Medium
-# the armour stays as drawn; thinner or thicker frames shrink or grow it (within ArmorFrameFit's clamp) in
-# width and depth so it always encloses the frame. A dark liner inside fills what is left between plates and
-# frame, so no gap shows on a thin frame.
-# The arms hug their frame (owner, 2026-12-22: just a little past the frame): their cavity is the armour's own outer
-# width and depth, so the fit makes the armour's outside the frame plus the clearance.
-CAVITY = {"UpperArmShell": ((0.0, -0.40, 0.0), (0.4375, 0.3875)), "ForearmShell": ((0.0, -0.45, 0.0), (0.475, 0.40)),
-          "ThighShell": ((0.0, -0.80, 0.0), (0.378, 0.336)), "ShinShell": ((0.0, -0.75, 0.0), (0.42, 0.399)),
-          "FootShell": ((0.0, -0.05, -0.10), (0.399, 0.65))}
-
-
-def fit(part):
-    part.fit_cavity = CAVITY[part.name]
-    return part
-
-
-def hull(p, pts, mat="paint", c=0.02, mirror=False):
-    """A faceted solid: the convex hull of the given corners, edges chamfered. mirror=True adds the -X twin."""
-    for sx in ((1, -1) if mirror else (1,)):
-        b = bmesh.new()
-        for q in pts:
-            b.verts.new((q[0] * sx, q[1], q[2]))
-        bmesh.ops.convex_hull(b, input=b.verts)
-        for f in b.faces:
-            f.smooth = False
-        p._chamfer(b, c)
-        p._merge(b, mat)
-
-
-def outer(s):
-    return ((0, 0, -s), (0, 1, 0))
-
+NUMBER = "52"
+ROOM = {"pauldron_shell": ((-0.41, 0.41), (-0.15, 0.36), (-0.50, 0.50)),
+        "UpperArmShell": ((-0.275, 0.275), (-0.74, -0.40), (-0.26, 0.31)), "ForearmShell": ((-0.285, 0.285), (-0.80, -0.10), (-0.29, 0.32)),
+        "ThighShell": ((-0.375, 0.375), (-0.90, -0.28), (-0.41, 0.42)), "ShinShell": ((-0.415, 0.415), (-1.05, -0.32), (-0.46, 0.41)),
+        "FootShell": ((-0.44, 0.44), (-0.40, -0.05), (0.0, 0.0)), "PelvisShell": ((0.0, 0.0), (-0.05, 0.40), (-0.50, 0.50))}
 
 def bar(p, f, a, b, w, t, mat="steel"):
     """A flat bar from a to b (2D points on surface frame f), w wide, t proud of the surface."""
@@ -249,109 +217,124 @@ def body():
     return [left, right, top_, waist, door, rear, lamp, head_lamp]
 
 
+def spars(p, x, zf, zb, ys, sides=(1, -1)):
+    """The carriers behind loose plates: a thin bar to each side plate and one fore and aft, at each height."""
+    for y in ys:
+        for s in sides:
+            p.box(*sorted((s * 0.10, s * x)), y - 0.035, y + 0.035, -0.05, 0.05, "dark", 0.0)
+        p.box(-0.05, 0.05, y - 0.035, y + 0.035, zf, zb, "dark", 0.0)
+
+
 def arm(side):
-    """Shoulder: two plates, front and back (II from above), each a D with its round end cut flat, and a smaller
-    block between them at the outer corner. Upper arm and forearm: two small plates each, either side of the
-    frame."""
+    """Shoulder: two plates, front and back (II from above), each a D with its round end cut flat, and an angular block between
+    them at the outer end that stands up past their tops. Upper arm and forearm: plates either side of the frame."""
     pod = Part("pauldron_shell", side)
-    # The box sits round the shoulder ball and is closed on every side but below (owner, 2026-12-22: it stood open and
-    # above the joint). It hangs to 0.40 m under the joint, clear of a raised arm's upper plates.
-    d = [(-0.40, -0.26), (-0.40, 0.50), (0.50, 0.54), (0.74, 0.48), (0.90, 0.34), (0.92, -0.14), (0.76, -0.30), (0.40, -0.34)]
-    for z0, z1, zf in ((-0.56, -0.44, -1), (0.44, 0.56, 1)):
-        pod.prism(d, z0, z1, "z", "paint", 0.03)
-        f = frame((0.26, 0.10, z0 if zf < 0 else z1), (zf, 0, 0), (0, 1, 0))
-        pod.bolts(f, [(-0.56, -0.28), (-0.56, 0.32), (0.52, -0.26), (0.52, 0.28)], 0.018)
-    pod.text("52", frame((side * 0.30, 0.12, -0.565), (-1, 0, 0), (0, 1, 0)), 0.30)  # text is not mirrored
-    # Inner wall, with a slot for the shoulder bridge: a panel in front of it, one behind it, a header over it.
-    for z0, z1 in ((-0.46, -0.20), (0.22, 0.46)):
-        pod.box(-0.40, -0.33, -0.24, 0.48, z0, z1, "paint2", 0.012)
-    pod.box(-0.40, -0.33, 0.37, 0.48, -0.22, 0.24, "paint2", 0.012)
-    # Outer wall, down to the plates' lower edge.
-    pod.prism([(0.80, 0.02), (0.90, 0.02), (0.90, -0.13), (0.76, -0.27), (0.68, -0.22)], -0.46, 0.46, "z", "paint2", 0.015)
-    # The smaller block between the plates at the outer corner: it stands above the plates (the sketch's block on the
-    # pod's outer top corner), angular, its top raked, over the outer 60 % of the pod's width.
-    pod.prism([(0.13, 0.36), (0.13, 0.66), (0.30, 0.82), (0.70, 0.86), (0.86, 0.74), (0.92, 0.58), (0.90, 0.00), (0.80, 0.00), (0.72, 0.36)],
-              -0.42 + GAP, 0.42 - GAP, "z", "paint2", 0.03)
-    pod.vent(frame((0.91, 0.28, 0), SIDE_R, (0, 1, 0)), 0.52, 0.30, 4, 0.025, 0.02)
-    pod.bolts(frame((0.50, 0.84, 0), *TOP), [(x, 0) for x in (-0.16, 0.16)], 0.016)
-    # The top is closed: a cap between the two plates from the inner wall to the block, a dark lining under it.
-    pod.box(-0.40, 0.13 - GAP, 0.42, 0.52, -0.46, 0.46, "paint", 0.02)
-    pod.box(-0.34, 0.74, 0.34, 0.43, -0.45, 0.45, "dark", 0.01)
-    pod.bolts(frame((-0.13, 0.52, 0), *TOP), [(x, y) for x in (-0.18, 0.18) for y in (-0.30, 0.30)], 0.016)
+    d = [(-0.46, -0.30), (-0.50, 0.50), (-0.36, 0.66), (0.66, 0.70), (0.98, 0.56), (1.10, 0.30), (1.10, -0.10), (0.92, -0.36), (0.30, -0.42), (-0.34, -0.40)]
+    for z0, z1, zf in ((-0.64, -0.53, -1), (0.53, 0.64, 1)):
+        pod.prism(d, z0, z1, "z", "paint", 0.022)
+        z = z0 if zf < 0 else z1
+        f = frame((0.30, 0.14, z), (zf, 0, 0), (0, 1, 0))
+        pod.bolts(f, [(-zf * x, y) for x, y in ((-0.66, -0.36), (-0.70, 0.36), (0.60, -0.38), (0.62, 0.34))], 0.022)
+        pod.slab(frame((0.34, 0.14, z), (zf, 0, 0), (0, 1, 0)), 0.74, 0.50, 0.022, "paint", cut=0.10)
+        pod.text(NUMBER, frame((side * 0.34, 0.14, z + zf * 0.024), (zf, 0, 0), (0, 1, 0)), 0.44)
+    # Between them, back from the plates' edges by a seam: the cover of the joint, and the raised outer block.
+    block(pod, [(0.56, 0.36, -0.50, 0.50), (0.44, 0.42, -0.50, 0.50), (-0.10, 0.42, -0.50, 0.50), (-0.30, 0.37, -0.46, 0.46)], 0.05, "dark", 0.0)
+    pod.box(-0.60, -0.36, -0.14, 0.46, -0.30, 0.30, "dark", 0.0)  # toward the torso: the axle's housing
+    pod.box(-0.34, 0.26, 0.58, 0.66, -0.47, 0.47, "paint", 0.016)  # cap
+    pod.bolts(frame((-0.04, 0.66, 0), *TOP), [(x, y) for x in (-0.22, 0.22) for y in (-0.36, 0.36)], 0.020)
+    pod.prism([(0.33, 0.46), (0.33, 0.84), (0.50, 1.02), (0.90, 1.06), (1.10, 0.92), (1.18, 0.66), (1.16, 0.02), (1.02, -0.14), (0.88, -0.14), (0.80, 0.46)],
+              -0.485, 0.485, "z", "paint2", 0.022)
+    pod.vent(frame((1.168, 0.36, 0), SIDE_R, (0.02, 1, 0)), 0.60, 0.34, 4, 0.030, 0.026)
+    pod.bolts(frame((0.70, 1.04, 0), (1, 0.1, 0), (0, 0, -1)), [(x, y) for x in (-0.12, 0.12) for y in (-0.36, 0.36)], 0.020)
 
-    up = fit(Part("UpperArmShell", side))
-    up.box(-0.23, 0.23, -0.52, -0.14, -0.31, 0.31, "dark", 0.01)  # liner between the plates, deep enough for thick frames
+    # Upper arm: a plate outside, a plate inside; front and back stay open.
+    up = Part("UpperArmShell", side)
+    plan = [(-0.30, -0.30), (0.30, -0.30), (0.35, -0.42), (0.35, -0.72), (0.26, -0.84), (-0.24, -0.84), (-0.34, -0.70), (-0.34, -0.42)]
     for s in (1, -1):
-        up.prism([(-0.24, -0.14), (0.22, -0.14), (0.26, -0.20), (0.26, -0.46), (0.20, -0.52), (-0.22, -0.52), (-0.26, -0.46), (-0.26, -0.20)],
-                 *sorted((s * 0.23, s * 0.35)), "x", "paint", 0.02)
-        up.bolts(frame((s * 0.35, -0.33, 0), *outer(s)), [(x, y) for x in (-0.12, 0.12) for y in (-0.10, 0.10)], 0.014)
+        up.prism(plan, *sorted((s * 0.300, s * 0.370)), "x", "paint", 0.020)
+        up.bolts(frame((s * 0.370, -0.57, 0), *outer(s)), [(x, y) for x in (-0.22, 0.22) for y in (-0.17, 0.17)], 0.018)
+    up.slab(frame((0.370, -0.57, 0), *outer(1)), 0.30, 0.26, 0.022, "paint2", cut=0.04)
+    spars(up, 0.31, -0.20, 0.20, (-0.44, -0.70))
 
-    lo = fit(Part("ForearmShell", side))
-    lo.box(-0.29, 0.29, -0.70, -0.06, -0.26, 0.28, "dark", 0.01)  # liner between the plates
-    for s in (1, -1):
-        lo.prism([(-0.30, -0.04), (0.22, -0.04), (0.30, -0.12), (0.30, -0.64), (0.20, -0.72), (-0.24, -0.72), (-0.32, -0.62), (-0.32, -0.14)],
-                 *sorted((s * 0.29, s * 0.38)), "x", "paint", 0.02)
-        lo.bolts(frame((s * 0.38, -0.38, 0), *outer(s)), [(x, y) for x in (-0.20, 0.18) for y in (-0.24, 0.24)], 0.015)
-    lo.vent(frame((0.38, -0.38, 0), SIDE_R, (0, 1, 0)), 0.26, 0.20, 3, 0.02, 0.015)
-    return [pod, up, lo]
+    # Forearm: the same pair, longer, and a small plate over the front.
+    lo = Part("ForearmShell", side)
+    guard = [(-0.30, 0.12), (0.24, 0.16), (0.42, 0.00), (0.44, -0.74), (0.28, -1.06), (-0.24, -1.12), (-0.42, -0.92), (-0.42, -0.08)]
+    lo.prism(guard, 0.315, 0.395, "x", "paint", 0.022)
+    lo.prism([(z * 0.86, y * 0.90 - 0.06) for z, y in guard], -0.385, -0.315, "x", "paint", 0.020)
+    f = frame((0.395, -0.46, 0), *outer(1))
+    lo.vent(f @ Matrix.Translation((0, 0.14, 0)), 0.40, 0.34, 4, 0.030, 0.026)
+    lo.slab(f @ Matrix.Translation((0, -0.32, 0)), 0.44, 0.14, 0.024, "paint2", cut=0.03)
+    lo.bolts(f, [(x, y) for x in (-0.32, 0.32) for y in (-0.36, 0.42)], 0.022)
+    column(lo, [(0.17, -0.44), (0.24, -0.36)], [(-0.10, 0.9, 0.98), (-0.18, 1, 1), (-0.66, 1, 1), (-0.78, 0.7, 0.98)], "paint2", 0.016)
+    spars(lo, 0.33, -0.40, 0.26, (-0.24, -0.62))
+    lo.box(-0.29, 0.29, -1.18, -0.98, -0.29, 0.30, "dark", 0.02)  # wrist cuff
+    return [as_drawn(q, ROOM) for q in (pod, up, lo)]
 
 
 def leg():
     """Thigh: red upper and lower blocks between orange side plates. Shin: red knee, orange side plates under
     red caps, pink front. Foot: a red cover with two prongs."""
-    th = fit(Part("ThighShell"))
-    th.box(-0.25, 0.25, -1.06, -0.24, -0.36, 0.36, "dark", 0.01)  # liner: shows only in the seams
-    for y0, y1 in ((-0.20, -0.62), (-0.62 - GAP * 2, -1.10)):  # red upper, red lower
-        th.prism([(-0.36, y0), (-0.42, y0 - 0.06), (-0.42, y1 + 0.06), (-0.36, y1), (0.36, y1), (0.42, y1 + 0.06), (0.42, y0 - 0.06), (0.36, y0)],
-                 -0.27, 0.27, "x", "ochre", 0.03)
-        th.bolts(frame((0, (y0 + y1) / 2, -0.42), *FRONT), [(x, 0) for x in (-0.17, 0.17)], 0.018)
-    for s in (1, -1):  # orange side plates sandwiching both blocks
-        th.prism([(-0.40, -0.26), (0.40, -0.26), (0.44, -0.40), (0.40, -1.06), (-0.40, -1.06), (-0.46, -0.40)],
-                 *sorted((s * (0.27 + GAP), s * 0.37)), "x", "paint2", 0.03)
-        th.bolts(frame((s * 0.37, -0.66, 0), *outer(s)), [(x, y) for x in (-0.30, 0.30) for y in (-0.30, 0.30)], 0.018)
-    th.vent(frame((0, -0.86, 0.42), *REAR), 0.30, 0.22, 3, 0.03)
+    th = Part("ThighShell")
+    # Red: the upper block caps the joint, the lower one stands clear of it by a seam; both wrap the front.
+    column(th, [(0.20, -0.54), (0.33, -0.42), (0.33, 0.36), (0.22, 0.46)], [(0.09, 0.86, 0.72), (-0.10, 1, 1), (-0.36, 1, 1), (-0.44, 0.95, 0.95)], "ochre", 0.018)
+    column(th, [(0.20, -0.54), (0.33, -0.42), (0.33, -0.18)], [(-0.51, 0.95, 0.95), (-0.58, 1, 1), (-0.92, 1, 1), (-1.08, 0.84, 0.86)], "ochre", 0.018)
+    for y in (-0.24, -0.75):
+        th.bolts(frame((0, y, -0.54), *FRONT), [(x, 0) for x in (-0.13, 0.13)], 0.022)
+    th.slab(frame((0, -0.76, -0.54), *FRONT), 0.16, 0.22, 0.020, "dark", 0.0, 0.03)
+    for s in (1, -1):  # orange: one side plate, standing off the blocks
+        th.prism([(-0.36, -0.16), (0.30, -0.16), (0.44, -0.32), (0.46, -0.72), (0.30, -1.08), (-0.26, -1.12), (-0.44, -0.94), (-0.48, -0.36)], *sorted((s * 0.385, s * 0.455)), "x", "paint2", 0.022)
+        f = frame((s * 0.455, -0.62, 0), *outer(s))
+        th.bolts(f, [(x, y) for x in (-0.32, 0.32) for y in (-0.30, 0.30)], 0.022)
+        th.piston((s * 0.17, -0.92, 0.42), (s * 0.13, -1.50, 0.36), 0.050)
+    th.vent(frame((0, -0.20, 0.46), *REAR), 0.28, 0.24, 3, 0.03, 0.022)
+    spars(th, 0.40, -0.30, 0.30, (-0.47, -0.88))
 
-    sh = fit(Part("ShinShell"))
-    sh.box(-0.24, 0.24, -1.04, -0.30, -0.46, 0.36, "dark", 0.01)  # liner behind the front and side plates
-    # Red knee.
-    sh.prism([(-0.26, 0.26), (-0.44, 0.22), (-0.58, 0.04), (-0.58, -0.24), (-0.44, -0.34), (-0.26, -0.30)], -0.24, 0.24, "x", "ochre", 0.03)
-    sh.bolts(frame((0, -0.06, -0.58), *FRONT), [(x, 0) for x in (-0.14, 0.14)], 0.018)
+    sh = Part("ShinShell")
+    # Red knee, over the joint.
+    carve(sh, [(-0.40, 0.42), (-0.62, 0.30), (-0.80, 0.02), (-0.82, -0.26), (-0.68, -0.42), (-0.50, -0.34), (-0.44, 0.06)], -0.33, 0.33, "x",
+          [((0.20, 0, -0.80), (0.60, 0, -1.0)), ((-0.20, 0, -0.80), (-0.60, 0, -1.0))], "ochre", 0.020)
+    sh.bolts(frame((0, -0.14, -0.812), *FRONT), [(x, 0) for x in (-0.12, 0.12)], 0.022)
+    knee(sh, 0.24, 0.40, 0.17, 0.05, mat="dark")
     for s in (1, -1):
-        x0, x1 = sorted((s * (0.24 + GAP), s * 0.38))
-        # Orange side plate, flaring toward the ankle.
-        sh.prism([(-0.46, -0.20), (0.34, -0.20), (0.40, -0.40), (0.44, -1.04), (-0.54, -1.04), (-0.56, -0.40)], x0, x1, "x", "paint2", 0.03)
-        sh.bolts(frame((s * 0.38, -0.68, -0.06), *outer(s)), [(x, y) for x in (-0.32, 0.28) for y in (-0.26, 0.30)], 0.016)
-        # Red cap over the top of the side plate.
-        cx0, cx1 = sorted((s * (0.22 + GAP), s * 0.40))
-        sh.prism([(-0.48, -0.20 + GAP), (0.36, -0.20 + GAP), (0.38, -0.04), (0.30, 0.04), (-0.40, 0.04), (-0.50, -0.06)], cx0, cx1, "x", "ochre", 0.025)
-        sh.cyl((s * 0.40, 0, -0.02), (s * 0.44, 0, -0.02), 0.10, n=12, mat="steel", c=0.01)
+        # Orange side plate, flaring toward the ankle, under a red cap.
+        sh.prism([(-0.42, -0.34), (0.34, -0.34), (0.44, -0.54), (0.54, -1.20), (0.40, -1.34), (-0.42, -1.34), (-0.58, -1.18), (-0.54, -0.54)], *sorted((s * 0.440, s * 0.510)), "x", "paint2", 0.022)
+        f = frame((s * 0.510, -0.84, -0.02), *outer(s))
+        sh.bolts(f, [(x, y) for x in (-0.38, 0.38) for y in (-0.38, 0.34)], 0.022)
+        sh.slab(f @ Matrix.Translation((0, -0.12, 0)), 0.40, 0.40, 0.018, "paint2", 0.0, 0.08)
+        sh.prism([(-0.46, -0.30), (0.36, -0.30), (0.40, -0.14), (0.28, -0.02), (0.20, -0.20), (-0.24, -0.20), (-0.36, -0.02), (-0.50, -0.14)], *sorted((s * 0.42, s * 0.535)), "x", "ochre", 0.018)
     # Pink front, below the knee.
-    sh.prism([(-0.20, -0.34 - GAP), (0.20, -0.34 - GAP), (0.22, -0.70), (0.22, -1.06), (-0.22, -1.06), (-0.22, -0.70)], -0.60, -0.46, "z", "paint", 0.03)
-    sh.bolts(frame((0, -0.70, -0.60), *FRONT), [(x, y) for x in (-0.13, 0.13) for y in (-0.26, 0.26)], 0.018)
-    sh.vent(frame((0, -0.72, -0.60), *FRONT), 0.20, 0.24, 3, 0.025, 0.02)
+    column(sh, [(0.16, -0.76), (0.31, -0.62), (0.31, -0.54)], [(-0.48, 0.90, 0.95), (-0.58, 1, 1), (-1.10, 0.96, 0.99), (-1.32, 0.70, 0.86)], "paint", 0.018)
+    sh.vent(frame((0, -0.84, -0.76), *FRONT), 0.20, 0.34, 4, 0.028, 0.022)
+    # Calf: one plate, open above and at both sides of it.
+    column(sh, [(0.27, 0.42), (0.17, 0.53)], [(-0.44, 0.90, 0.96), (-0.54, 1, 1), (-0.98, 0.92, 0.98), (-1.14, 0.64, 0.84)], "paint", 0.018)
+    spars(sh, 0.45, -0.58, 0.45, (-0.62, -1.02))
 
-    ft = fit(Part("FootShell"))  # rides the frame's foot pivot, so it turns and rolls with the frame's foot
-    ft.prism([(-0.40, -0.18), (-0.48, -0.04), (-0.28, 0.14), (-0.04, 0.16), (0.22, 0.08), (0.34, -0.10), (0.32, -0.20)], -0.26, 0.26, "x", "ochre", 0.028)
-    # Two prongs, no more.
-    prong = [(-0.30, -0.25), (-0.32, 0.06), (-0.70, 0.08), (-1.14, -0.06), (-1.42, -0.25)]
-    for a in (16, -16):
-        m = Matrix.Translation((math.copysign(0.10, a), 0, 0.02)) @ Matrix.Rotation(math.radians(a), 4, "Y")
-        ft.prism(prong, -0.10, 0.10, "x", "ochre", 0.02, m=m)
-        ft.prism([(-1.20, -0.25), (-1.24, -0.13), (-1.36, -0.21), (-1.44, -0.25)], -0.05, 0.05, "x", "steel", 0.006, m=m)
-    ft.box(-0.22, 0.22, -0.24, -0.06, 0.30, 0.46, "ochre", 0.02)  # heel cover (a block, not a prong)
-    ft.bolts(frame((0, 0.15, -0.10), *TOP), [(x, 0) for x in (-0.14, 0.14)], 0.016)
-    return [th, sh, ft, pelvis()]
+    ft, toe = Part("FootShell"), Part("ToeShell")
+    column(ft, [(0.30, -0.30), (0.46, -0.18), (0.46, 0.34), (0.32, 0.50)], [(0.10, 0.66, 0.60), (-0.02, 0.94, 0.92), (SOLE + 0.10, 1, 1), (SOLE + 0.02, 0.95, 0.96)], "ochre", 0.016)
+    ft.box(-0.24, 0.24, SOLE, -0.18, 0.46, 0.64, "ochre", 0.020)  # heel cover (a block, not a prong)
+    for s in (1, -1):
+        ft.slab(frame((s * 0.46, -0.20, 0.10), *outer(s)), 0.34, 0.18, 0.024, "paint2", cut=0.03)
+    hinge(ft, toe, 0.42, 0.11)
+    toe.prism([(-0.30, SOLE + 0.05), (-0.30, -0.12), (-0.40, -0.10), (-0.56, -0.19), (-0.60, SOLE + 0.05)], -0.32, 0.32, "x", "paint2", 0.014)
+    for s in (1, -1):  # two prongs, no more
+        m, y = prong(s * 0.22, -10 * s), TOE[1]
+        toe.prism([(0.03, SOLE), (0.03, y + 0.04), (-0.20, y + 0.12), (-0.50, y + 0.05), (-0.98, SOLE + 0.05), (-0.98, SOLE)], -0.145, 0.145, "x", "ochre", 0.018, m=m)
+        toe.prism([(-0.90, SOLE), (-0.90, SOLE + 0.10), (-1.06, SOLE + 0.02), (-1.06, SOLE)], -0.08, 0.08, "x", "steel", 0.0, m=m)
+    return [as_drawn(q, ROOM) for q in (th, sh, ft, toe, pelvis())]
 
 
 def pelvis():
-    """True metres from the midpoint between the hips: waist 0.5 above, hip joints x 0.95. The crosshatch centre
-    box, and a crosshatch box over each hip."""
+    """From the midpoint between the hips (waist 0.5 above). The crosshatch centre box, a pointed plate under it, and a
+    crosshatch box over each hip."""
     p = Part("PelvisShell")
-    p.prism([(-0.46, 0.32), (-0.52, 0.24), (-0.52, -0.06), (-0.36, -0.30), (0.36, -0.30), (0.52, -0.06), (0.52, 0.24), (0.46, 0.32)],
-            -0.44, 0.44, "z", "paint", 0.035)
-    grille(p, frame((0, 0.03, -0.45), *FRONT), 0.62, 0.36, 0.11)
-    p.vent(frame((0, 0.03, 0.45), *REAR), 0.62, 0.30, 4, 0.04)
+    block(p, [(0.36, 0.28, -0.50, 0.44), (0.28, 0.32, -0.56, 0.48), (-0.10, 0.32, -0.56, 0.48), (-0.28, 0.22, -0.46, 0.38)], 0.06, "paint", 0.018)
+    grille(p, frame((0, 0.09, -0.56), *FRONT), 0.40, 0.28, 0.12)
+    p.vent(frame((0, 0.09, 0.48), *REAR), 0.40, 0.24, 3, 0.035)
+    hull(p, [(x, y, z) for x, y, z in ((-0.20, -0.20, -0.60), (0.20, -0.20, -0.60), (-0.20, -0.20, -0.40), (0.20, -0.20, -0.40), (0, -0.62, -0.52), (0, -0.62, -0.42), (0, -0.20, -0.66))], "ochre", 0.012)
     for s in (1, -1):
-        p.box(*sorted((s * (0.52 + GAP), s * 0.68)), -0.22, 0.28, -0.38, 0.38, "paint2", 0.03)
-        grille(p, frame((s * 0.60, 0.03, -0.385), *FRONT), 0.08, 0.34, 0.08, 0.02, 0.025, "paint2")
+        cowl = [(-0.52, 0.15), (-0.36, 0.420), (0.36, 0.420), (0.52, 0.15), (0.52, 0.02), (0.42, -0.10), (-0.42, -0.10), (-0.52, 0.02)]
+        cuts = [((s * 1.00, 0.420, 0), (s * 0.60, 1.0, 0)), ((s * 1.00, 0, -0.52), (s * 0.50, 0, -1.0)), ((s * 1.00, 0, 0.52), (s * 0.50, 0, 1.0))]
+        carve(p, cowl, *sorted((s * 0.37, s * 1.12)), "x", cuts, "paint2", 0.016)
+        p.slab(frame((s * 0.68, 0.085, -0.52), *FRONT), 0.42, 0.13, 0.024, "dark", 0.0, 0.03)
+        pad(p, frame((s * 0.70, 0.420, 0), *TOP), 0.36, 0.44, 0.020, "paint2", 0.05)
     return p

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="MassProductionModel" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/valkren/mass_production_model.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+model_id = "enemy_ranged"
+display_name = "Valkren Ranged"
+chassis_id = "standard"
+archetype = 1
+damage_scale = 0.8
+frames = {"body": "frame_body_03", "arm_left": "frame_arm_left_03", "arm_right": "frame_arm_right_03", "leg": "frame_leg_left_03"}
+modules = {}
+armor = {}
+backpack_id = ""
+weapons = {"right": "res://resources/mech/stock/weapon_beam_carbine.tres"}
+carry = []

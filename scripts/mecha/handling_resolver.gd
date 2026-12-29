@@ -13,8 +13,8 @@ extends RefCounted
 ##   GlobalData.get_arm_power/get_leg_power/get_mech_power,
 ##   FrameSystem.get_total_recoil_resistance.
 ##
-## Default weapons (arm_load == 0, stability == 0, recoil == 0) resolve to the
-## exact current behavior: ONE_HAND / MINIMAL / SPRINT / NORMAL / 1.0.
+## Default weapons (arm_load == 0, stability == 0, recoil == 0) resolve to
+## MINIMAL / SPRINT / NORMAL / 1.0; their grip comes from weight against arm power.
 
 # Grip outcomes.
 const GRIP_ONE_HAND := "ONE_HAND"
@@ -185,14 +185,15 @@ static func resolve(weapon: WeaponPart, mount: String, powers: Dictionary) -> Di
 	else:
 		out["recoil_level"] = RECOIL_EXTREME
 
-	# Grip: explicit two_handed flag stays authoritative (baseline behavior);
-	## fixed mounts bypass arm load; otherwise arm_load decides. A two-handed
-	## grip against HIGH+ recoil reads as a braced stance.
+	# Grip: a held weapon compares its grip load (from its weight) with the arm's power
+	## (WeaponPart.requires_two_hand). Fixed mounts bypass it; an arm-assisted shoulder mount carries
+	## the weight itself and only counts a hand-set load. A two-handed grip against HIGH+ recoil
+	## reads as a braced stance.
 	if kind == MOUNT_FIXED:
 		out["grip_mode"] = GRIP_MOUNTED
-	elif weapon.requires_two_hand(arm_power):
+	elif kind == MOUNT_HAND and weapon.requires_two_hand(arm_power):
 		out["grip_mode"] = GRIP_TWO_HAND
-	elif kind != MOUNT_FIXED and arm_load > arm_power:
+	elif kind != MOUNT_HAND and (arm_load > arm_power or (weapon.two_handed and weapon.power_required > arm_power)):
 		out["grip_mode"] = GRIP_TWO_HAND
 	else:
 		out["grip_mode"] = GRIP_ONE_HAND

@@ -161,6 +161,19 @@ static func handling_for_stances(left_stance: int, right_stance: int) -> Diction
 	return {"pose": pose, "mask": mask}
 
 
+## The mask when each arm holds its own weapon alone: an empty hand's arm is left out for guns and pile
+## bunkers, so it swings with the body. A blade keeps its free-arm guard, which holds nothing.
+static func one_hand_mask(mask: Array, left_stance: int, right_stance: int) -> Array:
+	var hs := WeaponPart.HoldStance
+	var held := [hs.RANGED_RIFLE, hs.PILE_BUNKER_GRIP]
+	var drop := ""
+	if left_stance == hs.AUTO and right_stance in held:
+		drop = "left"
+	elif right_stance == hs.AUTO and left_stance in held:
+		drop = "right"
+	return mask.filter(func(joint: String) -> bool: return drop == "" or not joint.ends_with(drop))
+
+
 ## Per-hand fragment: full two-arm pose when the other hand is free,
 ## own-arm fragment when it is occupied. Stances compared as ints so callers
 ## never need the enum imported.

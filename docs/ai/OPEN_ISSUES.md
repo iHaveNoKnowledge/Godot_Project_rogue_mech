@@ -368,14 +368,15 @@ Goal: one source of truth for mech construction. Enemies first, then allies, bac
 ### Done
 - Energy profile per archetype: `MechBlueprint.ENEMY_ENERGY_PROFILES` + `MechFactory.apply_enemy_energy_profile()`.
 - Grunt loadout (frame tier, armour pick, faction paint, heal of stored loadouts): `MechFactory.generate_mech_loadout()` / `heal_stored_loadout()`. `enemy_dummy._enemy_loadout()` and `PilotGenerator.generate_mech_loadout()` both delegate to it. The duplicate copy in `pilot_generator.gd` was removed.
-- Body scale per archetype: `MechBlueprint.enemy_body_scale()`.
-- Socket tree (Head/Body/Arms/Legs + forearm/shin/foot containers): `MechFactory.ensure_socket_nodes()` builds it from `FrameVariantData.STANDARD_REST` plus `MechBlueprint.DUMMY_SOCKET_OVERRIDES`. `enemy_dummy` and `ally_dummy` delegate; their duplicate tables were removed. Verified by `mech_socket_single_source_verify` 7/7. Head 4.681 stays an explicit override because `mecha_combat_refinements_verify` pins it.
+- One size for every mech: `MechaScaleSystem.ROOT_SCALE` (1.0), written by `ValkrenSpawner.dress()` (ADR 0011; the per-archetype scale is gone).
+- Enemies, allies, the reserve mech and war AI mechs are built from a `Valkren` by `ValkrenSpawner.dress()` (ADR 0011). Weapons per archetype live in `resources/valkren_models/enemy_*.tres`.
+- Socket tree (Head/Body/Arms/Legs + forearm/shin/foot containers): `MechFactory.ensure_socket_nodes()` builds it from `FrameVariantData.STANDARD_REST` and the variant's sockets. `enemy_dummy` and `ally_dummy` delegate; their duplicate tables were removed. Verified by `mech_socket_single_source_verify` 7/7.
 
 ### Still open (not yet migrated)
-- `ally_dummy.apply_mech_loadout()` and `backup_mech_spawner.gd` still build bodies with their own code paths.
-- Weapon/attack profile per archetype (`EnemyAttackTemplates`, `_build_fire_core`, `_mount_visual_loadout`) lives in `enemy_dummy.gd`.
+- Enemy damage is the held weapon's times the model's `damage_scale` (ADR 0011). Magazine, reload, tracer colour and damage type are still tables in `MechBlueprint`.
+- `_scale_by_wanted_level()` in `enemy_dummy.gd` runs before `_apply_archetype_stats()`, which then overwrites the damage and cooldown it raised, and the rival ace's `damage_mult` (`spawn_manager.gd`) is applied after the fire core is built. So neither raises gun damage today. Fixing it makes high wanted levels harder: a design call.
 - Frame family (Valkren / Valkyrie) is only a `frame_variant` string handled by `FrameVariantResolver`; there is no blueprint type yet.
-- Player roster mechs (`GlobalData` roster + `mecha_base.tscn`) do not go through the factory.
+- Player roster mechs own their gear (ADR 0012), but berths are still dictionaries and `mecha_base.tscn` does not go through `ValkrenSpawner` in battle (spec phase 3, next steps).
 - `patrol_system._build_faction_paint` fallback table is a different mapping (fleet archetype strings), not the enemy palette. Its comment that it "mirrors enemy_dummy._archetype_palette" is stale.
 
 ### Errors found during the migration (status)

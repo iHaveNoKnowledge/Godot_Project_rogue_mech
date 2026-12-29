@@ -82,7 +82,7 @@ func _verify_weapon_loadout() -> void:
 	_check(is_equal_approx(ally.attack_range, 55.0), "ally attack range comes from the weapon range")
 	_check(ally.fire_core != null and ally.fire_core.max_ammo == 40, "ally fire core carries the weapon magazine")
 	_check(ally.fire_core != null and is_equal_approx(ally.fire_core.damage, 25.0), "ally fire core damage matches the weapon")
-	_check(ally.get_node_or_null("AllyWeaponVisualRight") != null, "ally mounts the equipped weapon model")
+	_check(ally.get_node_or_null("ArmRight/ForearmRight/WeaponMesh_right") != null, "ally holds the equipped weapon model in its hand")
 	ally.queue_free()
 	await get_tree().process_frame
 

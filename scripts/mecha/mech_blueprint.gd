@@ -97,12 +97,6 @@ const ENEMY_PALETTES := {
 }
 const ENEMY_PALETTE_DEFAULT := {"default": Color(0.75, 0.2, 0.2), "head": Color(0.85, 0.25, 0.25)}
 
-## Uniform root scale per archetype (heavy titans are bulkier on screen).
-const ENEMY_BODY_SCALE := {
-	2: 1.10,  # Heavy Titan: 5.20m
-	3: 1.03,  # Support: 4.86m
-}
-
 
 static func enemy_frame_tier(archetype: int) -> int:
 	return int(ENEMY_FRAME_TIER.get(archetype, 0))
@@ -112,10 +106,6 @@ static func enemy_palette(archetype: int) -> Dictionary:
 	if ENEMY_PALETTES.has(archetype):
 		return (ENEMY_PALETTES[archetype] as Dictionary).duplicate(true)
 	return ENEMY_PALETTE_DEFAULT.duplicate(true)
-
-
-static func enemy_body_scale(archetype: int) -> float:
-	return float(ENEMY_BODY_SCALE.get(archetype, 1.0))
 
 
 ## Magazine and reload per archetype. mag_mult is reserve magazines: boss, ace,
@@ -173,9 +163,26 @@ static func enemy_shield_profile(archetype: int) -> Dictionary:
 	return {"max_hp": 0.0, "type": ""}
 
 
-## Base stats per archetype (moved verbatim from EnemyAttackTemplates).
+## Share of its weapon's damage a full-rig enemy lands per hit, where it differs from the grunt's
+## (MassProductionModel.damage_scale).
+const ENEMY_FULL_RIG_DAMAGE_SCALE := {0: 0.24, 1: 1.0, 4: 0.28, 5: 1.4666667}
+
+
+## Base stats per archetype: how the pilot moves and paces its attacks (_enemy_handling), and "attack_damage",
+## which is the enemy model's weapon damage times its damage_scale.
 ## is_full selects the full-rig variant. Returns {} for unknown archetypes.
 static func enemy_stats(archetype: int, is_full: bool = false) -> Dictionary:
+	var stats := _enemy_handling(archetype, is_full)
+	if stats.is_empty():
+		return stats
+	var model := Hangars.enemy_copy(archetype)
+	if model != null and is_full:
+		model.damage_scale = float(ENEMY_FULL_RIG_DAMAGE_SCALE.get(archetype, model.damage_scale))
+	stats["attack_damage"] = model.hit_damage("right") if model != null else 0.0
+	return stats
+
+
+static func _enemy_handling(archetype: int, is_full: bool) -> Dictionary:
 	match archetype:
 		4:
 			return {
@@ -187,7 +194,6 @@ static func enemy_stats(archetype: int, is_full: bool = false) -> Dictionary:
 				"lunge_speed": 10.0,
 				"windup_time": 0.8,
 				"recovery_time": 1.0,
-				"attack_damage": 14.0 if is_full else 10.0,
 				"attack_cooldown": 2.4,
 			}
 		5:
@@ -195,7 +201,6 @@ static func enemy_stats(archetype: int, is_full: bool = false) -> Dictionary:
 				"move_speed": 6.8 if not is_full else 7.2,
 				"roller_speed": 14.0,
 				"attack_range": 50.0,
-				"attack_damage": 22.0 if is_full else 16.0,
 				"attack_cooldown": 1.2,
 			}
 		0:
@@ -208,7 +213,6 @@ static func enemy_stats(archetype: int, is_full: bool = false) -> Dictionary:
 				"lunge_speed": 11.5,
 				"windup_time": 0.6,
 				"recovery_time": 0.85,
-				"attack_damage": 12.0 if is_full else 9.0,
 				"attack_cooldown": 2.2,
 			}
 		1:
@@ -216,7 +220,6 @@ static func enemy_stats(archetype: int, is_full: bool = false) -> Dictionary:
 				"move_speed": 6.5 if not is_full else 7.0,
 				"roller_speed": 13.5,
 				"attack_range": 60.0,
-				"attack_damage": 15.0 if is_full else 12.0,
 				"attack_cooldown": 0.6,
 			}
 		2:
@@ -224,7 +227,6 @@ static func enemy_stats(archetype: int, is_full: bool = false) -> Dictionary:
 				"move_speed": 5.8,
 				"roller_speed": 12.0,
 				"attack_range": 10.0,
-				"attack_damage": 50.0,
 				"attack_cooldown": 4.0,
 			}
 		3:
@@ -232,7 +234,6 @@ static func enemy_stats(archetype: int, is_full: bool = false) -> Dictionary:
 				"move_speed": 7.0 if not is_full else 7.5,
 				"roller_speed": 14.0,
 				"attack_range": 40.0,
-				"attack_damage": 0.0,
 				"attack_cooldown": 1.0,
 			}
 	return {}
@@ -269,9 +270,3 @@ static func enemy_hp(archetype: int, is_full: bool = false) -> Dictionary:
 				return {"armor": 20.0, "frame": 30.0}
 	return {}
 
-## Dummy (enemy/ally) socket overrides on top of FrameVariantData.STANDARD_REST.
-## Head sits higher than the production tscn pivot (5.931 vs 5.627) and this is
-## pinned by test/unit/mecha_combat_refinements_verify.gd. Change it here only.
-const DUMMY_SOCKET_OVERRIDES := {
-	"Head": Vector3(0, 5.931, -0.0672),
-}

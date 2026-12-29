@@ -1,4 +1,7 @@
-"""The Standard frame's hand: the owner's hand-made hand with fingers, on the Standard arm GLBs.
+"""The Standard frame's FIRST hand: the owner's hand-made hand with fingers, on the Standard arm GLBs.
+
+The game no longer draws it: its finger panels are open shells and could not be made bigger. frame_hands.py (ADR 0016) puts
+the hand of today on the arms and uses this file's vector and mesh helpers. The data stays in standard_hand_L.json.
 
 Source: scratch/innerframe_animation_handmade_pre_finger03.blend (gitignored), objects Arm_L_Hand / Arm_R_Hand. The
 mech's LEFT hand (Arm_L_Hand, -X) is bound to Bone.022.R (the palm) and to two bones per finger, named by the mech's

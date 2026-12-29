@@ -131,6 +131,7 @@ static func ensure_roster() -> void:
 		var first_id := _new_id()
 		GlobalData.hangar.hangar_mechs.append(_capture_snapshot(first_id, default_mech_name(1), PLAYER_PILOT_ID, 1))
 		GlobalData.hangar.active_hangar_mech_id = first_id
+		_open_as(first_id)
 	else:
 		if GlobalData.hangar.active_hangar_mech_id == "" or _find(GlobalData.hangar.active_hangar_mech_id).is_empty():
 			GlobalData.hangar.active_hangar_mech_id = str(GlobalData.hangar.hangar_mechs[0].get("id", ""))
@@ -182,6 +183,11 @@ static func _migrate_old_saves() -> bool:
 		if not mech.has("archetype"):
 			mech["archetype"] = ARCHETYPE_RANGED
 			dirty = true
+		# Every mech used to share one frame upgrade level and one power core: each keeps what it had.
+		if not mech.has("frame_upgrade_level"):
+			mech["frame_upgrade_level"] = GlobalData.weapons.frame_upgrade_level
+			mech["power_core_id"] = GlobalData.weapons.power_core_id
+			dirty = true
 	return dirty
 
 
@@ -211,24 +217,15 @@ static func is_design_frozen() -> bool:
 	return _design_frozen
 
 
+## Saves the open mech's gear to its own berth. (The open mech is the active one except on the customize page.)
 static func save_active() -> bool:
 	if _design_frozen:
 		return false
 	ensure_roster()
-	var active := _find(GlobalData.hangar.active_hangar_mech_id)
-	if active.is_empty():
+	var worn := GlobalData.weapons.worn
+	if worn.is_draft:
 		return false
-	var updated := _capture_snapshot(
-		GlobalData.hangar.active_hangar_mech_id,
-		str(active.get("name", "Mech")),
-		str(active.get("pilot", "")),
-		int(active.get("slot", get_slot_of(GlobalData.hangar.active_hangar_mech_id))),
-	)
-	for i in range(GlobalData.hangar.hangar_mechs.size()):
-		if str(GlobalData.hangar.hangar_mechs[i].get("id", "")) == GlobalData.hangar.active_hangar_mech_id:
-			GlobalData.hangar.hangar_mechs[i] = updated
-			return true
-	return false
+	return save_mech_state(worn.mech_id if worn.mech_id != "" else GlobalData.hangar.active_hangar_mech_id)
 
 
 # Builds another hangar entry from the currently assembled parts and parks it in
@@ -256,6 +253,8 @@ static func build(mech_name: String = "", requested_slot: int = 0) -> Dictionary
 		display_name = default_mech_name(requested_slot)
 	var snapshot := _capture_snapshot(mech_id, display_name, "", requested_slot)
 	GlobalData.hangar.hangar_mechs.append(snapshot)
+	if GlobalData.weapons.worn.is_draft or GlobalData.narrative.mech_less:
+		_open_as(mech_id)  # the build on the bench is this mech from now on
 	GlobalData.narrative.mech_less = false
 	GlobalData.fuel.mech_energy = GlobalData.fuel.mech_max_energy
 	return snapshot
@@ -382,14 +381,15 @@ static func grant_recovery_mech() -> Dictionary:
 	if GlobalData.hangar.hangar_mechs.size() >= get_hard_max():
 		return {}
 	save_active()
-	GlobalData.weapons.part_damage.clear()
-	GlobalData.weapons.part_hit_meta.clear()
+	GlobalData.weapons.part_damage = {}
+	GlobalData.weapons.part_hit_meta = {}
 	var mech_id := _new_id()
 	var slot := _next_free_slot()
 	var display_name := "Mech %02d" % slot
 	var snapshot := _capture_snapshot(mech_id, display_name, PLAYER_PILOT_ID, slot)
 	GlobalData.hangar.hangar_mechs.append(snapshot)
 	GlobalData.hangar.active_hangar_mech_id = mech_id
+	_open_as(mech_id)
 	GlobalData.narrative.mech_less = false
 	return snapshot
 
@@ -585,16 +585,18 @@ static func switch_mech(mech_id: String) -> bool:
 		return false
 	ensure_roster()
 	var target := _find(mech_id)
-	if target.is_empty() or mech_id == GlobalData.hangar.active_hangar_mech_id:
-		return not target.is_empty()
+	if target.is_empty():
+		return false
+	var worn := GlobalData.weapons.worn
+	if mech_id == GlobalData.hangar.active_hangar_mech_id and (worn.mech_id == mech_id or worn.mech_id == ""):
+		return true
 	save_active()
 	load_mech_state(mech_id)
 	GlobalData.hangar.active_hangar_mech_id = mech_id
 	return true
 
 
-# Loads a parked mech's parts into the live working set (equipped frames/parts,
-# chassis, damage, attachments, loadout) WITHOUT reassigning the active driver.
+# Opens a parked mech: its own gear goes into GlobalData.weapons.worn. The active driver is not reassigned.
 # Used by the customize page so the player can edit another berth's mech while
 # the mech they will actually pilot in combat stays untouched.
 static func load_mech_state(mech_id: String) -> bool:
@@ -602,68 +604,53 @@ static func load_mech_state(mech_id: String) -> bool:
 		return false
 	ensure_roster()
 	var target := _find(mech_id)
-	if target.is_empty():
+	if target.is_empty() or not apply_snapshot_to_live(target):
 		return false
-	return apply_snapshot_to_live(target)
-
-
-# Loads any loadout snapshot (a berth entry, or a template design) into the live working set.
-static func apply_snapshot_to_live(target: Dictionary) -> bool:
-	if target.is_empty():
-		return false
-
-	# Release the old armor instances before attaching the target references.
-	for old_part in GlobalData.weapons.equipped_parts.values():
-		if old_part is Dictionary and old_part.has("uid"):
-			var old_inst := ArmorSystem.get_armor_instance(str(old_part["uid"]))
-			if not old_inst.is_empty():
-				old_inst["equipped"] = false
-
-	GlobalData.weapons.chassis_id = str(target.get("chassis_id", "standard"))
-	GlobalData.weapons.equipped_frames.clear()
-	var saved_frames: Dictionary = target.get("frames", {})
-	for slot in saved_frames:
-		GlobalData.weapons.equipped_frames[slot] = SaveGameIO.resolve_frame_value(saved_frames[slot])
-	GlobalData.weapons._ensure_default_frames()
-
-	GlobalData.weapons.equipped_parts.clear()
-	var saved_parts: Dictionary = target.get("parts", {})
-	for slot in saved_parts:
-		var part = SaveGameIO.resolve_equipped_part(saved_parts[slot])
-		GlobalData.weapons.equipped_parts[slot] = part
-		if part is Dictionary and part.has("uid"):
-			part["equipped"] = true
-
-	GlobalData.weapons.part_damage = target.get("damage", {}).duplicate(true)
-	GlobalData.weapons.equipped_backpack = target.get("equipped_backpack", {}).duplicate(true)
-	GlobalData.weapons.frame_modules = target.get("frame_modules", {}).duplicate(true)
-	GlobalData.weapons.module_placements = SaveGameIO.deserialize_module_placements(target.get("module_placements", {}))
-	GlobalData.weapons.weapon_loadout = target.get("weapon_loadout", GlobalData.weapons.weapon_loadout).duplicate(true)
-	GlobalData.weapons.scrap_patches = target.get("scrap_patches", {}).duplicate(true)
+	_open_as(mech_id)
 	return true
 
 
-# Snapshots the live working set back onto a specific parked mech entry. Unlike
-# save_active (which writes to the active driver's mech), this targets any berth
-# so the customize page can persist edits made to a non-active mech.
+# Opens a stored loadout (a berth entry, or a template design) as a draft of its own; load_mech_state makes it a berth's.
+static func apply_snapshot_to_live(target: Dictionary) -> bool:
+	if target.is_empty():
+		return false
+	var before := GlobalData.weapons.worn
+	# Release the old armor instances before attaching the target references.
+	before.mark_worn(false)
+	GlobalData.weapons.worn = MechGear.from_stored(target, before)
+	GlobalData.weapons.worn.is_draft = true
+	GlobalData.weapons._ensure_default_frames()
+	GlobalData.weapons.worn.mark_worn(true)
+	return true
+
+
+## The gear on the bench belongs to the berth `mech_id` from now on.
+static func _open_as(mech_id: String) -> void:
+	GlobalData.weapons.worn.mech_id = mech_id
+	GlobalData.weapons.worn.is_draft = false
+
+
+# Saves the open mech's gear to its berth `mech_id`. Refused for any other berth: a mech's gear is never written
+# over another mech.
 static func save_mech_state(mech_id: String) -> bool:
 	if _design_frozen:
 		return false
 	ensure_roster()
+	var worn := GlobalData.weapons.worn
+	if worn.is_draft or (worn.mech_id != "" and worn.mech_id != mech_id):
+		return false
 	var target := _find(mech_id)
 	if target.is_empty():
 		return false
+	worn.mech_id = mech_id
 	var updated := _capture_snapshot(
 		mech_id,
 		str(target.get("name", "Mech")),
 		str(target.get("pilot", "")),
 		int(target.get("slot", get_slot_of(mech_id))),
 	)
-	for i in range(GlobalData.hangar.hangar_mechs.size()):
-		if str(GlobalData.hangar.hangar_mechs[i].get("id", "")) == mech_id:
-			GlobalData.hangar.hangar_mechs[i] = updated
-			return true
-	return false
+	target.merge(updated, true)  # the berth's own entry, in place: whoever holds it sees the change
+	return true
 
 
 # Replaces a parked mech's loadout fields with the ones from `snapshot` while
@@ -675,7 +662,7 @@ static func restore_berth_loadout(mech_id: String, snapshot: Dictionary) -> bool
 		var entry = GlobalData.hangar.hangar_mechs[i]
 		if entry is Dictionary and str(entry.get("id", "")) == mech_id:
 			var updated: Dictionary = entry.duplicate(true)
-			for key in ["chassis_id", "frames", "parts", "damage", "equipped_backpack", "frame_modules", "module_placements", "weapon_loadout", "scrap_patches"]:
+			for key in ["chassis_id", "frames", "parts", "damage", "equipped_backpack", "frame_modules", "module_placements", "weapon_loadout", "scrap_patches", "frame_bindings", "frame_upgrade_level", "power_core_id", "part_hit_meta"]:
 				if snapshot.has(key):
 					var value = snapshot[key]
 					updated[key] = value.duplicate(true) if value is Dictionary or value is Array else value
@@ -700,6 +687,10 @@ static func _capture_snapshot(mech_id: String, mech_name: String, pilot_id: Stri
 		"module_placements": SaveGameIO.serialize_module_placements(),
 		"weapon_loadout": GlobalData.weapons.weapon_loadout.duplicate(true),
 		"scrap_patches": GlobalData.weapons.scrap_patches.duplicate(true),
+		"frame_bindings": GlobalData.weapons.frame_bindings.duplicate(true),
+		"frame_upgrade_level": GlobalData.weapons.frame_upgrade_level,
+		"power_core_id": GlobalData.weapons.power_core_id,
+		"part_hit_meta": SaveGameIO._serialize_hit_meta(),
 		"archetype": int(_find(mech_id).get("archetype", ARCHETYPE_RANGED)),
 	}
 

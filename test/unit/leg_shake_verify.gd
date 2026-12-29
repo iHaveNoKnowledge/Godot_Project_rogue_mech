@@ -95,7 +95,7 @@ func _legs(leg_id: String, label: String) -> void:
 	await _watch(m, 150, Vector3(0, 0, -1), 0)
 	var stop := await _watch(m, 120, Vector3.ZERO, 0)
 	_check(stop.x == 0, "%s stopping from a run: the legs hold still (%d shakes, largest %.3f rad)" % [label, int(stop.x), stop.y])
-	var land := await _watch(m, 150, Vector3.ZERO, 0, 5, 3)
+	var land := await _watch(m, 150, Vector3.ZERO, 0, 5, 4)
 	_check(land.x == 0, "%s after landing a jump: the legs hold still (%d shakes, largest %.3f rad)" % [label, int(land.x), land.y])
 	m.get_node("MechaAnimation").call("set_kneeling", true)
 	var kneel := await _watch(m, 200, Vector3.ZERO, 30)

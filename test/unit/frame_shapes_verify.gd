@@ -34,9 +34,8 @@ extends Node
 ##     metres, mesh vertices, both hatches closed). The shoulder hardware that runs out to the arms (slid-out axles,
 ##     the Standard body's shoulder_bridge) is not the cockpit the armour wraps.
 ##  k. Hands: each model arm's hand draws with plain PBR materials (the master shader draws nothing while its PS2 snap
-##     is off), and every finger's root reaches into the palm. A model that carries its own hand (Standard: hand_L /
-##     hand_R, tools/frames/standard_hand.py) is checked on it, its four fingers and thumb; the others on the
-##     procedural ManipulatorHand.
+##     is off), and every finger's root reaches into the palm. Every arm carries its own hand (hand_L / hand_R,
+##     tools/frames/frame_hands.py).
 ##  l. Hatch armour: with a body armour on, armour rides the rear hatch (ArmorMesh/SlidingCarriage holds meshes),
 ##     none of it in front of the body origin; over three open/close cycles every rider moves exactly with the hatch
 ##     door, the rest of the armour stays put, and closing returns everything (Body-local metres, 0.001).
@@ -492,29 +491,9 @@ func _test_mech(row: Array) -> void:
 func _check_hands(mecha: Node3D, label: String) -> void:
 	for side in ["ArmLeft/ForearmLeft", "ArmRight/ForearmRight"]:
 		var own := FrameHandPose.find_hand(mecha.get_node_or_null(side))
+		_check(own != null, "%s: %s carries its hand" % [label, side])
 		if own != null:
 			_check_model_hand(own, label, side)
-			continue
-		var hand := mecha.get_node_or_null(side + "/FrameMesh/ManipulatorHand") as Node3D
-		_check(hand != null, "%s: %s carries the manipulator hand" % [label, side])
-		if hand == null:
-			continue
-		var plain := true
-		for m in hand.find_children("*", "MeshInstance3D", true, false):
-			if not ((m as MeshInstance3D).material_override is BaseMaterial3D):
-				plain = false
-		_check(plain, "%s: %s hand draws with plain PBR materials" % [label, side])
-		var palm := hand.get_node("HandPalm") as MeshInstance3D
-		var pb := ArmorFrameFitScript.xform_aabb(palm.get_aabb(), palm.transform)
-		var roots := 0
-		for i in range(1, 5):
-			var f := hand.get_node_or_null("HandFinger%d" % i) as MeshInstance3D
-			if f == null:
-				continue
-			var fb := ArmorFrameFitScript.xform_aabb(f.get_aabb(), f.transform)
-			if fb.end.y >= pb.position.y and fb.position.x >= pb.position.x - 0.001 and fb.end.x <= pb.end.x + 0.001:
-				roots += 1
-		_check(roots == 4, "%s: %s: all four finger roots reach into the palm (%d)" % [label, side, roots])
 
 
 ## k on a model's own hand (hand_L / hand_R): the palm is the hand node's mesh, each finger's root its first joint.
@@ -537,7 +516,7 @@ func _check_model_hand(hand: Node3D, label: String, side: String) -> void:
 		if j == null or j.mesh == null:
 			continue
 		var fb := ArmorFrameFitScript.xform_aabb(j.get_aabb(), j.transform)
-		if fb.end.y >= pb.position.y and fb.position.x >= pb.position.x - 0.001 and fb.end.x <= pb.end.x + 0.001:
+		if fb.intersects(pb):
 			roots += 1
 	_check(roots == 5, "%s: %s: all four finger roots and the thumb's reach into the model palm (%d)" % [label, side, roots])
 

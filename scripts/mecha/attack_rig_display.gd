@@ -638,13 +638,13 @@ func release_armor(mecha: Node3D) -> void:
 			armor.remove_meta("_skin_fit_key")
 		var frame := pivot.get_node_or_null("FrameMesh")
 		if frame != null:
-			ArmorFrameFit.fit_container(armor, ArmorFrameFit.subtree_local_aabb(frame, armor))
+			ArmorFrameFit.fit_container(armor, ArmorFrameFit.frame_box(armor, frame))
 
 
 ## Fits `armor` (FitCavity only) to the skinned meshes named in `names`, in the armour's rest space:
 ## where the container sits when the bone is at rest.
 func _fit_armor_to_skin(mecha: Node3D, armor: Node3D, idx: int, authored: Transform3D, names: Array) -> void:
-	if ArmorFrameFit.find_cavity(armor) == null:
+	if ArmorFrameFit.find_cavity(armor) == null and ArmorFrameFit.find_room(armor) == null:
 		return
 	var seg := _skin_segment_world_aabb(names)
 	if seg.size == Vector3.ZERO:

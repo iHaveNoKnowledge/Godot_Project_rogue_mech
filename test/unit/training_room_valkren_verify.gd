@@ -147,6 +147,11 @@ func _ready() -> void:
 
 	# Two-hand grip: a two-handed weapon in the right hand holsters the left one-hand weapon.
 	# WeaponManager decides; the Valkren mirrors it by moving the left item into its carry.
+	# The sandbox mech's own arms decide, not the campaign mech's: back to the Standard right arm (power 15).
+	for i in (frame_opts.get("arm_right", []) as Array).size():
+		if str(((frame_opts["arm_right"] as Array)[i] as Dictionary).get("id", "")) == "frame_arm_right_01":
+			_check(room.set_frame_choice("arm_right", i), "Standard right arm back on")
+	_check(is_equal_approx(wm.call("_hand_power", "right"), valkren.arm_power("right")), "WeaponManager reads the sandbox mech's arm power")
 	var one_hand_k := -1
 	var two_hand_k := -1
 	var weapon_opts: Array = room.get("_weapon_options")

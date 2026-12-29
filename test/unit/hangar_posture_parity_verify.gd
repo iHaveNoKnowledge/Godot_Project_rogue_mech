@@ -7,16 +7,18 @@ extends Node
 ##  1. HEAD PARITY: the Hangar head target (HangarGaragePanel.
 ##     apply_tactical_idle_pose) and the combat_crouch idle target
 ##     (MechaAnimation._update_combat_idle_posture via _apply_pose) converge
-##     to the SAME head rotation: torso(-4°) + approved +2° relative
-##     counter-tilt = -2° absolute in mecha-local space.
+##     to the SAME head rotation: MechaStance.COMBAT, the one table both read (torso and head upright).
 ##  2. UNIT SPACE: HANGAR_POSE entries are consumed as MECHA-LOCAL pivot
 ##     positions (direct assignment, no conversion); root scale applies once.
 ##  3. NO DOUBLE SCALE: world == local * root scale (1.15), never squared.
-##  4. COMBAT UNCHANGED: hip drop (-0.03 rest-relative), zero leg drops,
+##  4. COMBAT UNCHANGED: hip drop (0, rest-relative), zero leg drops,
 ##     FootIK defaults intact, gameplay keeps REST foot X (hangar spread is
 ##     showroom-only and must not leak into gameplay).
 ##  5. REST INTACT: FrameVariantData.STANDARD_REST still matches the
 ##     production tscn pivots.
+
+static var TORSO := deg_to_rad(float(MechaStance.COMBAT["body_tilt"]))
+static var HEAD := deg_to_rad(float(MechaStance.COMBAT["head_tilt"]))
 
 var _fails := 0
 var _checks := 0
@@ -71,10 +73,10 @@ func _test_head_parity(scene: PackedScene) -> void:
 	var h_body := hangar_m.get_node_or_null("Body") as Node3D
 	_check(h_head != null and h_body != null, "hangar pivots exist")
 	# Torso target untouched by this phase.
-	_check(absf(h_body.rotation.x + deg_to_rad(4.0)) < 0.0005, "hangar torso target still -4° (got %.4f°)" % rad_to_deg(h_body.rotation.x))
+	_check(absf(h_body.rotation.x - TORSO) < 0.0005, "hangar torso at the stance's tilt (got %.4f°)" % rad_to_deg(h_body.rotation.x))
 	# Hangar head carries the approved +2° RELATIVE target (not absolute +2°).
-	_check(absf(h_head.rotation.x - (h_body.rotation.x + deg_to_rad(2.0))) < 0.0005, "hangar head == torso + 2° relative (got %.4f°)" % rad_to_deg(h_head.rotation.x))
-	_check(absf(h_head.rotation.x + deg_to_rad(2.0)) < 0.0005, "hangar head absolute -2° (got %.4f°)" % rad_to_deg(h_head.rotation.x))
+	_check(absf(h_head.rotation.x - (h_body.rotation.x + HEAD)) < 0.0005, "hangar head == torso + the stance's head tilt (got %.4f°)" % rad_to_deg(h_head.rotation.x))
+	_check(absf(h_head.rotation.x - TORSO - HEAD) < 0.0005, "hangar head absolute (got %.4f°)" % rad_to_deg(h_head.rotation.x))
 
 	# Combat path: the REAL idle driver, converged deterministically.
 	var combat_m: Node3D = scene.instantiate()
@@ -88,8 +90,8 @@ func _test_head_parity(scene: PackedScene) -> void:
 		anim._update_combat_idle_posture(0.1) # weight 0.6/step, no overshoot
 	var c_head := combat_m.get_node_or_null("Head") as Node3D
 	var c_body := combat_m.get_node_or_null("Body") as Node3D
-	_check(absf(c_body.rotation.x + deg_to_rad(4.0)) < 0.002, "combat torso converges to -4° (got %.4f°)" % rad_to_deg(c_body.rotation.x))
-	_check(absf(c_head.rotation.x + deg_to_rad(2.0)) < 0.002, "combat head converges to -2° absolute (got %.4f°)" % rad_to_deg(c_head.rotation.x))
+	_check(absf(c_body.rotation.x - TORSO) < 0.002, "combat torso converges to the stance (got %.4f°)" % rad_to_deg(c_body.rotation.x))
+	_check(absf(c_head.rotation.x - TORSO - HEAD) < 0.002, "combat head converges to the stance (got %.4f°)" % rad_to_deg(c_head.rotation.x))
 	# Parity across the two real paths (rotation only: head ANCHOR positions
 	# intentionally differ — collar-follow in combat vs static in hangar).
 	_check(absf(h_head.rotation.x - c_head.rotation.x) < 0.002, "hangar/combat head parity (Δ=%.4f°)" % rad_to_deg(h_head.rotation.x - c_head.rotation.x))
@@ -99,6 +101,11 @@ func _test_head_parity(scene: PackedScene) -> void:
 		var cn := combat_m.get_node_or_null(pname) as Node3D
 		var same := hn != null and cn != null and (hn.rotation as Vector3).distance_to(cn.rotation) < 0.003
 		_check(same, "limb rotation parity %s" % pname)
+	# The soles: level in the showroom, and the drop that puts them on the floor is what the bent legs lift them.
+	for side in ["Left", "Right"]:
+		var foot := hangar_m.get_node("Leg%s/Shin%s/Foot%s" % [side, side, side]) as Node3D
+		_check(foot.global_basis.orthonormalized().y.y > 0.9999, "hangar sole %s is level" % side)
+	_check(MechaStance.soles_above_floor(hangar_m) > 0.3, "the stance is lower than straight legs (%.2f m)" % MechaStance.soles_above_floor(hangar_m))
 	hangar_m.queue_free()
 	combat_m.queue_free()
 	await get_tree().process_frame
@@ -121,6 +128,8 @@ func _test_hangar_unit_space(scene: PackedScene) -> void:
 		var path: String = FrameVariantResolver.HANGAR_PIVOT_PATHS[key]
 		var n := mech.get_node_or_null(path) as Node3D
 		var want := MechaScaleSystem.HANGAR_POSE.get(key, Vector3.ZERO) as Vector3
+		if path in ["ArmLeft", "ArmRight"]:
+			want.x += signf(want.x) * ShoulderSpan.of(mech)  # the worn armour's push (ADR 0008)
 		if n == null or not (n.position as Vector3).is_equal_approx(want):
 			all_direct = false
 			print("HANGAR-PARITY unit-mismatch %s local=%s table=%s" % [path, str(n.position) if n != null else "NULL", str(want)])
@@ -163,7 +172,7 @@ func _test_combat_unchanged(scene: PackedScene) -> void:
 		anim._update_combat_idle_posture(0.1)
 	var rest: Dictionary = FrameVariantData.STANDARD_REST
 	var body := mech.get_node_or_null("Body") as Node3D
-	_check(absf(body.position.y - ((rest["Body"] as Vector3).y - 0.03)) < 0.002, "combat hip drop still -0.03 rest-relative (got %.4f)" % (body.position.y - (rest["Body"] as Vector3).y))
+	_check(absf(body.position.y - (rest["Body"] as Vector3).y) < 0.002, "the pose table drops no hips: the grounding finds their height (got %.4f)" % (body.position.y - (rest["Body"] as Vector3).y))
 	var legs_ok := true
 	for path in ["LegLeft", "LegRight"]:
 		var n := mech.get_node_or_null(path) as Node3D
@@ -191,7 +200,10 @@ func _test_rest_intact(scene: PackedScene) -> void:
 	var match_all := true
 	for path in rest:
 		var n := mech.get_node_or_null(String(path)) as Node3D
-		if n == null or not (n.position as Vector3).is_equal_approx(rest[path]):
+		var want: Vector3 = rest[path]
+		if String(path) in ["ArmLeft", "ArmRight"]:
+			want.x += signf(want.x) * ShoulderSpan.of(mech)  # the worn armour's push (ADR 0008)
+		if n == null or not (n.position as Vector3).is_equal_approx(want):
 			match_all = false
 			print("HANGAR-PARITY rest-mismatch %s live=%s data=%s" % [String(path), str(n.position) if n != null else "NULL", str(rest[path])])
 	_check(match_all, "STANDARD_REST == production tscn pivots (untouched)")

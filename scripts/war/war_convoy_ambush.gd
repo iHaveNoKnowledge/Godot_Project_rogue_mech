@@ -34,3 +34,4 @@ func _trigger_ambush() -> void:
 			enemy.position = pos
 			enemy.add_to_group("enemy")
 			get_tree().current_scene.add_child(enemy)
+			WarFactionVisual.apply_faction_archetype(enemy, "enemy")

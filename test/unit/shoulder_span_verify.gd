@@ -82,8 +82,8 @@ func _ready() -> void:
 					print("SPAN " + what)
 	_check(widest > 0.0, "some armour needs the push")
 
-	pmm.refresh_from_loadout(_loadout("01", "wanzer_body_001", "wanzer_body_001"))
-	_check(ShoulderSpan.of(mecha) == 0.0, "Bulwark on Standard has room at its default span")
+	pmm.refresh_from_loadout(_loadout("01", "wanzer_body_001", ""))
+	_check(ShoulderSpan.of(mecha) == 0.0, "Bulwark's torso on Standard has room at its default span")
 	pmm.refresh_from_loadout(_loadout("04", "", ""))
 	_check(mecha.get_node_or_null("Body/FrameMesh/ShoulderAxles") == null, "no slid-out axle on a frame at the minimum without a push")
 

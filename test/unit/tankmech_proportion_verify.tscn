@@ -2,5 +2,5 @@
 
 [ext_resource type="Script" path="res://test/unit/tankmech_proportion_verify.gd" id="1"]
 
-[node name="TankmechProportionVerify" type="Node"]
+[node name="TankmechProportionVerify" type="Node3D"]
 script = ExtResource("1")

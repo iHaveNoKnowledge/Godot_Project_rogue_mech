@@ -1,10 +1,15 @@
 class_name ValkrenSpawner
 extends RefCounted
-## Draws a Valkren on a mech: frames and armor through PartMeshManager, hand weapons
-## through WeaponManager, and the backpack visual. Shoulder and carry weapon visuals stay
-## with their current owners until the phase 3 work.
+## The one place a Valkren becomes a mech node, for every side: player, ally, enemy, reserve and war. dress()
+## sets the size, the joints, the frames and armor (PartMeshManager), the hand weapons and the backpack, so what
+## a mech is and how it holds its weapon never depends on who drives it. A side only adds its driver (player
+## input or AI) and its combat tables.
+## Hand weapons go to WeaponManager when the mech has one (the player's), else to MechHands. Shoulder and carry
+## weapon visuals stay with their current owners until the phase 3 work.
 
 const PLAYER_SCENE := "res://scenes/mecha/mecha_base.tscn"
+## The part builder dress() adds to a mech scene that has none.
+const BUILDER_NODE := "CatalogBody"
 const META_KEY := "valkren"
 ## Hands dress() writes to WeaponManager unless options["hands"] says otherwise.
 const DEFAULT_HANDS := ["left", "right"]
@@ -34,16 +39,17 @@ static func spawn(v: Valkren, side: String, parent: Node, at: Vector3) -> Node3D
 	return mech
 
 
-## Applies `v` to an existing mech. Returns false when the mech has no PartMeshManager.
+## Applies `v` to an existing mech of any side. Returns false when either is missing.
 static func dress(mecha: Node3D, v: Valkren, options: Dictionary = {}) -> bool:
 	if mecha == null or v == null:
 		return false
 	mecha.set_meta(META_KEY, v)
 	var paint: Color = options.get("paint", Color(0, 0, 0, 0))
 
-	var pmm: Node = mecha.get_node_or_null("PartMeshManager")
-	if pmm == null or not pmm.has_method("refresh_from_loadout"):
-		return false
+	# Every mech is the same size: height differs only by the frames it wears.
+	mecha.scale = Vector3.ONE * MechaScaleSystem.ROOT_SCALE
+	MechFactory.ensure_socket_nodes(mecha)
+	var pmm := builder_of(mecha)
 	pmm.call("refresh_from_loadout", v.to_loadout(paint))
 
 	var wm: Node = mecha.get_node_or_null("WeaponManager")
@@ -58,12 +64,26 @@ static func dress(mecha: Node3D, v: Valkren, options: Dictionary = {}) -> bool:
 			wm.set("right_hand", right_item.weapon() if right_item != null else null)
 		if wm.has_method("_update_weapon_visuals"):
 			wm.call("_update_weapon_visuals")
+	else:
+		MechHands.attach(mecha, v)
 
 	var bp_def: Dictionary = {}
 	if v.backpack != null:
 		bp_def = v.backpack.definition()
 	BackpackVisualFactory.mount_backpack(mecha, bp_def)
 	return true
+
+
+## The mech's part builder, added when its scene has none.
+static func builder_of(mecha: Node3D) -> Node:
+	for path: String in ["PartMeshManager", BUILDER_NODE]:
+		if mecha.has_node(path):
+			return mecha.get_node(path)
+	var pmm := Node3D.new()
+	pmm.name = BUILDER_NODE
+	pmm.set_script(load("res://scripts/mecha/part_mesh_manager.gd"))
+	mecha.add_child(pmm)
+	return pmm
 
 
 ## The Valkren a mech was dressed with, or null.

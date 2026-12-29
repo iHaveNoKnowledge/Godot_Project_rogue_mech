@@ -7,7 +7,6 @@ out, the cockpit in the middle); build_armor.py runs every finished object throu
   arms    shoulder boxes shrink about the joint; arm plates slim with the frame's arms (arm_length.ARM_WIDTH) and take
           their lengths (arm_length.lengthen_object)
   thighs  the plates reach up over the hip joint
-  feet    three-clawed covers narrow, the hips stand closer
   pelvis  narrows with the hips"""
 import bmesh
 
@@ -20,7 +19,6 @@ REAR_FROM, REAR_FULL = 0.0, 0.40  # metres behind the body axis over which the f
 POD = 0.86
 HIP = 0.74 / 0.95
 THIGH_TOP = 0.09  # the plates' new top, above the hip joint
-FOOT_WIDTH = {"bulwark": 0.80, "drover": 0.80, "sentry": 1.0}
 
 
 def _body(x, y, z):
@@ -37,7 +35,7 @@ def grow_head(parts, before, centre, scale):
                 v.co = type(v.co)(centre[k] + (v.co[k] - centre[k]) * scale[k] for k in range(3))
 
 
-def refit(obj, slot, variant, drawn_at):
+def refit(obj, slot, drawn_at):
     """`obj`: a finished Blender object (Blender axes); limbs are drawn at `drawn_at` of true size."""
     name = obj.name
     k = 1.0 if slot in ("body", "head") or name.startswith("Pelvis") else 1.0 / drawn_at
@@ -70,13 +68,5 @@ def refit(obj, slot, variant, drawn_at):
             x, z = x * arm_length.ARM_WIDTH, z * arm_length.ARM_WIDTH
         elif name == "ThighShell":
             y = lo + (y - lo) * s
-        elif name == "FootShell":
-            x *= FOOT_WIDTH[variant]
         v.co.x, v.co.z, v.co.y = x / k, y / k, -z / k
     obj.data.update()
-
-
-def cavity(name, half):
-    """A fit cavity's half width and depth, slimmed with the arm plates it measures."""
-    w = arm_length.ARM_WIDTH if name in ("UpperArmShell", "ForearmShell") else 1.0
-    return half[0] * w, half[1] * w

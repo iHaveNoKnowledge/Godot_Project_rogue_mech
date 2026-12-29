@@ -113,13 +113,13 @@ func _test_standard_parity(scene: PackedScene) -> void:
 		var n := mech.get_node_or_null(String(path)) as Node3D
 		var want: Vector3 = rest[path]
 		if String(path) in ["ArmLeft", "ArmRight"]:
-			want.x = signf(want.x) * STANDARD_SPAN  # the player's Standard body frame: its own default span
+			want.x = signf(want.x) * (STANDARD_SPAN + ShoulderSpan.of(mech))  # the player's Standard body frame: its own default span, and the worn armour's push
 		if n == null or not (n.position as Vector3).is_equal_approx(want):
 			match_all = false
 			print("VARIANT rest-mismatch %s live=%s data=%s" % [String(path), str(n.position) if n != null else "NULL", str(rest[path])])
 	_check(match_all, "standard rest == production tscn pivots")
 	# Mount defaults: the Standard grip is the closed fist (ADR 0008, OPEN_ISSUES Issue 6), not the palm constant.
-	_check(FrameVariantResolver.hand_mount_local_for(mech).is_equal_approx(Vector3(0.0, -1.51, 0.0)), "standard hand mount == closed fist (-1.51)")
+	_check(FrameVariantResolver.hand_mount_local_for(mech).is_equal_approx(Vector3(0.0, -1.66, 0.0)), "standard hand mount == the channel between palm and fingers (-1.66)")
 	_check(FrameVariantResolver.shoulder_mount_local_for(mech).is_equal_approx(WeaponVisualFactory.SHOULDER_ARM_POS), "standard shoulder mount == SHOULDER_ARM_POS")
 	# FootIK / locomotion / collar defaults reproduce production constants.
 	var fk = mech.get_node_or_null("FootIKSystem")
@@ -222,7 +222,12 @@ func _test_lifecycle(scene: PackedScene) -> void:
 	_check(absf(h_arm + 1.42) < 0.001, "heavy shoulder rest intact after 90 live frames")
 	_check(absf(h_leg - s_leg) < 0.06 and absf(h_hip_x - s_hip_x) < 0.02,
 		"heavy hip keeps the shared stance and height")
-	_check(absf(s_arm + STANDARD_SPAN) < 0.02, "standard shoulder stays on its default span under live drivers (%.4f)" % s_arm)
+	# The two mechs stand in one spot and turn away from each other: the arm must sit on the torso's own shoulder socket.
+	var s_body := std_m.get_node("Body") as Node3D
+	var socket := (s_body.get_node("Socket_Shoulder_L") as Node3D).position
+	print("VARIANT body rot ", s_body.rotation_degrees, " socket ", socket, " on body ", s_body.transform * socket, " arm ", (std_m.get_node("ArmLeft") as Node3D).position)
+	_check(absf(socket.x + STANDARD_SPAN + ShoulderSpan.of(std_m)) < 0.001 and absf(s_arm - (s_body.transform * socket).x) < 0.02,
+		"standard shoulder stays on its default span under live drivers (%.4f)" % s_arm)
 	# Drivers actually ran (not a frozen null test): idle posture rotates limbs.
 	var moved := ((hvy_m.get_node_or_null("ArmLeft") as Node3D).rotation as Vector3).length() > 0.01
 	_check(moved, "live drivers posed the variant (rotations active, positions stable)")

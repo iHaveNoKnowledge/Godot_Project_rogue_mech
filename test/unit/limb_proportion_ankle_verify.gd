@@ -134,8 +134,8 @@ func _mesh_sizes(container: Node) -> Array:
 
 func _test_torso_untouched(mecha: Node3D, pmm: Node) -> void:
 	var body = mecha.get_node_or_null("Body")
-	# Steady idle stance: hips ease down 0.03 (crouch compensation), so allow that envelope.
-	_check(body != null and absf(body.position.x) < 0.001 and absf(body.position.z) < 0.001 and body.position.y <= 5.091 and body.position.y >= 4.54, "Body pivot unchanged (x/z 0, y in idle envelope, got %s)" % str(body.position) if body != null else "Body pivot unchanged")
+	# Standing on bent legs (MechaStance.COMBAT) the pelvis is up to 0.65 m under its straight-legged rest.
+	_check(body != null and absf(body.position.x) < 0.001 and absf(body.position.z) < 0.001 and body.position.y <= 5.091 and body.position.y >= 4.44, "Body pivot unchanged (x/z 0, y in idle envelope, got %s)" % str(body.position) if body != null else "Body pivot unchanged")
 	var entry: Dictionary = pmm.slot_meshes.get("body", {})
 	var armor: Node3D = entry.get("armor")
 	_check(armor != null, "body armor container exists")

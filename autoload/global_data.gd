@@ -873,13 +873,9 @@ func get_mech_power() -> float:
 
 
 func get_arm_power(side: String) -> float:
-	var power := LoadoutSystem.get_chassis_power()
 	if side != "left" and side != "right":
-		return power
-	var f = weapons.equipped_frames.get("arm_%s" % side, {})
-	if f is Dictionary:
-		power += float(f.get("carry_bonus", 0.0))
-	return power
+		return LoadoutSystem.get_chassis_power()
+	return Valkren.arm_power_of(weapons.chassis_id, weapons.equipped_frames.get("arm_%s" % side, {}))
 
 
 func get_leg_power() -> float:
@@ -1011,6 +1007,41 @@ func reset_run_data() -> void:
 
 func clear_working_set() -> void:
 	weapons.clear_working_set()
+
+
+# ===========================================================================
+# SANDBOX — a mode outside the campaign (War Mode) plays on equipment of its own
+# ===========================================================================
+
+## The campaign's equipment, hangar and mech_less flag, put aside while a sandbox runs. Empty outside one.
+var _put_aside: Dictionary = {}
+
+
+func is_sandbox() -> bool:
+	return not _put_aside.is_empty()
+
+
+## Puts the campaign's equipment and hangar aside and gives the player a copy of `v` and an empty stash.
+## save_run() does nothing until end_sandbox().
+func begin_sandbox(v: Valkren) -> void:
+	if is_sandbox() or v == null:
+		return
+	_put_aside = {"weapons": weapons, "hangar": hangar, "mech_less": narrative.mech_less}
+	weapons = WeaponInventoryState.new()
+	hangar = HangarState.new()
+	narrative.mech_less = false
+	weapons.wear(v)
+	HangarManager.ensure_roster()
+
+
+## Gives the campaign its own equipment and hangar back, exactly as they were. The sandbox's are dropped.
+func end_sandbox() -> void:
+	if not is_sandbox():
+		return
+	weapons = _put_aside["weapons"]
+	hangar = _put_aside["hangar"]
+	narrative.mech_less = _put_aside["mech_less"]
+	_put_aside = {}
 
 
 func get_current_campaign_scenario_id() -> String:

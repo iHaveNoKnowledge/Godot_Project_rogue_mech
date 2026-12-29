@@ -90,7 +90,7 @@ func _verify_kneel_cycle() -> void:
 	_check(anim.is_kneeling == false, "occupied signal stands the mech back up")
 	await _wait_physics(120)
 	if leg_left:
-		_check(leg_left.rotation.x < 0.4, "thighs ease back to the standing pose")
+		_check(absf(leg_left.rotation.x - deg_to_rad((MechaStance.COMBAT["thigh"] as Vector3).x)) < 0.12, "thighs ease back to the standing pose (%.2f rad)" % leg_left.rotation.x)
 
 	mech.queue_free()
 	await get_tree().process_frame

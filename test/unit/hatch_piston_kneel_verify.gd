@@ -132,7 +132,9 @@ func _ready() -> void:
 		var shin_l = mecha.get_node_or_null("LegLeft/ShinLeft")
 		var shin_r = mecha.get_node_or_null("LegRight/ShinRight")
 		if leg_l and leg_r and shin_l and shin_r:
-			_check(absf(rad_to_deg(leg_l.rotation.x) - 85.0) < 18.0,
+			# 81 deg on bare legs. Leg armour that is drawn meets the ground first and holds the thigh lower: 60 to 65
+			# deg on the Bulwark and tankmech sets (tankmech, the default armour, was not drawn when this was written).
+			_check(absf(rad_to_deg(leg_l.rotation.x) - 72.0) < 18.0,
 				"left thigh forward for proposal kneel (%.1fdeg)" % rad_to_deg(leg_l.rotation.x))
 			_check(absf(rad_to_deg(leg_r.rotation.x) - 20.0) < 18.0,
 				"right thigh down for proposal kneel (%.1fdeg)" % rad_to_deg(leg_r.rotation.x))

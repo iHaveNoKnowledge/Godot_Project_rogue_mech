@@ -93,7 +93,7 @@ func _run_all_tests() -> void:
 
 	_assert(board_cmdr_armored.production_model != null, "Board creates production model for Armored commander")
 	_assert(board_cmdr_armored.production_model.scene_file_path == "res://scenes/mecha/enemy_heavy.tscn", "Board instantiates enemy_heavy.tscn for Armored commander")
-	var cmdr_weapon = board_cmdr_armored.production_model.find_child("EnemyWeaponMount", true, false)
+	var cmdr_weapon = board_cmdr_armored.production_model.find_child("WeaponMesh_right", true, false)
 	_assert(cmdr_weapon != null and cmdr_weapon.get_child_count() > 0, "Armored commander on board mounts Cannon weapon visual")
 
 	print("\n-- [6] Hunter-Killer Fleet -> Shield + Heat Blade Commander Continuity --")
@@ -117,8 +117,8 @@ func _run_all_tests() -> void:
 
 	_assert(board_cmdr_hk.production_model != null, "Board creates production model for Hunter-Killer commander")
 	_assert(board_cmdr_hk.production_model.scene_file_path == "res://scenes/mecha/enemy_shield_melee.tscn", "Board instantiates enemy_shield_melee.tscn for Hunter-Killer commander")
-	var hk_shield = board_cmdr_hk.production_model.find_child("EnemyShieldMount", true, false)
-	var hk_blade = board_cmdr_hk.production_model.find_child("EnemyWeaponMount", true, false)
+	var hk_shield = board_cmdr_hk.production_model.find_child("WeaponMesh_left", true, false)
+	var hk_blade = board_cmdr_hk.production_model.find_child("WeaponMesh_right", true, false)
 	_assert(hk_shield != null, "Hunter-Killer commander on board mounts Shield on left arm")
 	_assert(hk_blade != null, "Hunter-Killer commander on board mounts Heat Blade on right arm")
 

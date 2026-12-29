@@ -24,6 +24,8 @@ model id M it writes:
     M_legs.glb        limb container units, both legs: leg_thigh_L/R at the hip, leg_shin_L/R at the
                       knee, leg_foot_L/R at the ankle
 
+Then run tools/frames/split_toes.py on M_legs.glb: it moves the toe claws into leg_toe_L/R, which bend on the toe hinge.
+
 Recipe: tools/frames/recipes/<id>.py defines RECIPE, data the library interprets:
 
     RECIPE = {

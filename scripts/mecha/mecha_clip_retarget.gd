@@ -417,7 +417,8 @@ func _apply_pose(joints: Dictionary, body_base_y: float) -> void:
 			flex = maxf(flex * SHIN_BOOST, SHIN_MIN)
 		if key == "foot_left" or key == "foot_right":
 			flex = clampf(flex, FOOT_MIN, FOOT_MAX)
-		pivot.rotation.x = flex
+		# Hinges only pitch. The splay the standing pose left on the shin and foot rolled the sole 14 degrees in the run.
+		pivot.rotation = Vector3(flex, 0.0, 0.0)
 	# Hip bob onto the body (delta only; skeleton is already at game scale).
 	var body: Node3D = joints.get("body")
 	if body != null:

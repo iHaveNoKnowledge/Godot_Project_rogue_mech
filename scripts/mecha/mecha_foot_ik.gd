@@ -180,6 +180,14 @@ static func ankle_compensation(thigh_x: float, shin_x: float, thigh_z: float, sh
 	return Vector2(-(thigh_x + shin_x), -(thigh_z + shin_z))
 
 
+## The exact ankle pitch and roll (x, y) that stand the sole on ground of normal `up` (mecha space) under a leg turned
+## by `leg` and bent by `shin`. ankle_compensation() only sums angles, which is right for a leg that just pitches; a leg that
+## is also spread and turned out (MechaStance.COMBAT) left the sole tilted 4 degrees.
+static func level_ankle(leg: Basis, shin: Basis, up: Vector3 = Vector3.UP) -> Vector2:
+	var n := (leg.orthonormalized() * shin.orthonormalized()).inverse() * up
+	return Vector2(atan2(n.z, n.y), -asin(clampf(n.x, -1.0, 1.0)))
+
+
 func _apply_ankle_alignment(foot_node: Node3D, world_normal: Vector3, delta: float, is_left: bool, leg_node: Node3D = null, shin_node: Node3D = null) -> void:
 	if foot_node == null:
 		return
@@ -197,9 +205,9 @@ func _apply_ankle_alignment(foot_node: Node3D, world_normal: Vector3, delta: flo
 	# moves above it (instead of the foot rigidly following the shin and
 	# hovering heel-up/toe-down). Fades out airborne with ik_weight.
 	if leg_node != null and shin_node != null:
-		var comp := ankle_compensation(leg_node.rotation.x, shin_node.rotation.x, leg_node.rotation.z, shin_node.rotation.z)
-		pitch += comp.x
-		roll += comp.y
+		var level := level_ankle(leg_node.basis, shin_node.basis, local_normal)
+		pitch = level.x
+		roll = level.y
 
 	# Clamp to reasonable mecha ankle ranges (-45 deg to +45 deg)
 	pitch = clampf(pitch, -deg_to_rad(45.0), deg_to_rad(45.0))

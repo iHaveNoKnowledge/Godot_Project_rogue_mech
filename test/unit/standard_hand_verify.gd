@@ -1,29 +1,27 @@
 extends Node
-## STANDARD HAND VERIFY — the Standard frame draws the owner's hand-made hand with fingers (tools/frames/standard_hand.py,
-## from scratch/innerframe_animation_handmade_pre_finger03.blend) and closes it to the fist when it holds something.
-##  1. Files: standard_arm_left/right.glb carry hand_L / hand_R (the palm) and ten joint nodes, hand_<finger>_1_<side>
-##     with its child hand_<finger>_2_<side> for index, middle, ring, pinky and thumb, each with the reference's fist
-##     angle (glTF extras fist_deg: 50 and 60, the thumb 35 and 45). The hand is within its own budget (800 triangles a
-##     side), the arm pieces within theirs (5000, hand excluded).
-##  2. On a Standard mech each forearm draws the model hand (FrameMesh/hand_L, hand_R) and no procedural
-##     ManipulatorHand; the hand hangs from the wrist face (FRAME_MODEL_WRIST_Y).
-##  3. FrameHandPose.set_curl: curl 1 moves every fingertip by at least 5 cm and turns each joint by its fist angle
+## STANDARD HAND VERIFY — the Standard frame's hand (tools/frames/frame_hands.py) and how FrameHandPose closes it.
+##  1. Files: standard_arm_left/right.glb carry hand_L / hand_R (the palm) and fifteen joint nodes, a chain
+##     hand_<finger>_1_<side> / _2_ / _3_ for index, middle, ring, pinky and thumb, each with its two angles (glTF extras
+##     grip_deg, round a handle, and fist_deg, an empty fist). The hand is within its own budget, the arm pieces within
+##     theirs (5000, hand excluded).
+##  2. On a Standard mech each forearm draws the model hand (FrameMesh/hand_L, hand_R); it hangs from the wrist face
+##     (FRAME_MODEL_WRIST_Y).
+##  3. FrameHandPose.set_curl: curl 1 moves every fingertip by at least 5 cm and turns each joint by its grip angle
 ##     about its local X; curl 0 puts every finger back. One finger's curl moves that finger only.
 ##  4. Holding: a weapon mounted in the left hand (WeaponVisualFactory.mount_hand, the path WeaponManager uses) closes
 ##     the left hand to the fist and leaves the right open; unmounting opens it. Rebuilding the frame meshes under a
 ##     held weapon builds the new hand closed. A bare-fist punch (FrameHandPose.clench) closes the hand for the swing
 ##     and opens it after.
-##  5. Finger roots: with the hand open, no vertex of a finger's first joint lies inside the palm by more than 1 cm
+##  5. Finger roots: with the hand open, no vertex of a finger's first joint lies deeper in the palm than a hinge disc
 ##     (ray parity against the palm, depth to the palm's surface, mecha metres). The fist depth is printed.
 
 const ARM_L := "res://assets/models/frames/standard_arm_left.glb"
 const ARM_R := "res://assets/models/frames/standard_arm_right.glb"
 const POSE_SCRIPT := "res://scripts/mecha/frame_hand_pose.gd"
 const FINGERS := ["index", "middle", "ring", "pinky", "thumb"]
-const FIST_DEG := {"index": [50.0, 60.0], "middle": [50.0, 60.0], "ring": [50.0, 60.0], "pinky": [50.0, 60.0], "thumb": [35.0, 45.0]}
-const HAND_BUDGET := 800
+const HAND_BUDGET := 2600
 const ARM_BUDGET := 5000
-const ROOT_DEPTH_M := 0.01
+const ROOT_DEPTH_M := 0.064  # a hinge disc's radius: the discs sit in the palm's edge, no block does
 const TIP_MOVE_M := 0.05
 const WRIST_Y := -0.465 - ArmLength.LOWER_ADD
 const RAY_DIRS := [Vector3(1.0, 0.013, 0.007), Vector3(0.011, 1.0, 0.017), Vector3(0.009, 0.015, 1.0)]
@@ -60,16 +58,8 @@ func _tris(node: Node, recursive: bool = true) -> int:
 	return n
 
 
-func _joint(hand: Node, finger: String, k: int, side: String) -> Node3D:
-	var j1 := hand.get_node_or_null("hand_%s_1_%s" % [finger, side]) as Node3D
-	if k == 1 or j1 == null:
-		return j1
-	return j1.get_node_or_null("hand_%s_2_%s" % [finger, side]) as Node3D
-
-
-func _fist_deg(j: Node) -> float:
-	var ex = j.get_meta("extras", {})
-	return float((ex as Dictionary).get("fist_deg", -1.0)) if ex is Dictionary else -1.0
+func _joint(hand: Node, finger: String, k: int, _side: String) -> Node3D:
+	return FrameHandPose.joint(hand as Node3D, finger, k)
 
 
 func _test_files() -> void:
@@ -88,15 +78,17 @@ func _test_files() -> void:
 		var angles_ok := true
 		var got := []
 		for f in FINGERS:
-			for k in [1, 2]:
+			for k in [1, 2, 3]:
 				var j := _joint(hand, f, k, side)
 				if j == null:
 					continue
 				found += 1
-				got.append("%s_%d %.1f" % [f, k, _fist_deg(j)])
-				angles_ok = angles_ok and absf(_fist_deg(j) - float(FIST_DEG[f][k - 1])) < 0.01
-		_check(found == 10, "arm %s: the ten finger joints hand_<finger>_1/2_%s (%d)" % [side, side, found])
-		_check(angles_ok, "arm %s: each joint carries the reference's fist angle (%s)" % [side, ", ".join(got)])
+				var grip := FrameHandPose.angle(j, "grip_deg")
+				var fist := FrameHandPose.angle(j, "fist_deg")
+				got.append("%s_%d %.0f/%.0f" % [f, k, grip, fist])
+				angles_ok = angles_ok and grip > 10.0 and fist > grip
+		_check(found == 15, "arm %s: the fifteen finger joints hand_<finger>_1/2/3_%s (%d)" % [side, side, found])
+		_check(angles_ok, "arm %s: each joint carries its grip angle and a tighter fist angle (%s)" % [side, ", ".join(got)])
 		var hand_tris := _tris(hand)
 		_check(hand_tris > 0 and hand_tris <= HAND_BUDGET, "hand %s: %d triangles, budget %d" % [side, hand_tris, HAND_BUDGET])
 		var arm_tris := 0
@@ -221,7 +213,6 @@ func _test_mech() -> void:
 		var fore: Node3D = sides[side]
 		var hand := fore.get_node_or_null("FrameMesh/hand_" + side) as Node3D
 		_check(hand != null, "the Standard forearm %s draws the model hand (FrameMesh/hand_%s)" % [side, side])
-		_check(fore.get_node_or_null("FrameMesh/ManipulatorHand") == null, "the Standard forearm %s builds no procedural hand" % side)
 		if hand != null:
 			_check(absf(hand.position.y - WRIST_Y) < 0.001, "hand_%s hangs from the wrist face (y %.4f)" % [side, hand.position.y])
 	var hand_l := m.get_node_or_null("ArmLeft/ForearmLeft/FrameMesh/hand_L") as Node3D
@@ -231,12 +222,14 @@ func _test_mech() -> void:
 		return
 	var fore_l := m.get_node("ArmLeft/ForearmLeft") as Node3D
 	var fore_r := m.get_node("ArmRight/ForearmRight") as Node3D
-	# 5. Finger roots, open.
+	# 5. Finger roots, open. (An empty hand is built a fist.)
+	_check(bool(_pose.call("is_fist", fore_l)) and bool(_pose.call("is_fist", fore_r)), "both empty hands are built as fists")
+	_pose.call("set_curl", fore_l, 0.0)
 	var open_depth := _root_depths(hand_l, "L")
 	var deepest := 0.0
 	for f in open_depth:
 		deepest = maxf(deepest, float(open_depth[f]))
-	_check(open_depth.size() == 5 and deepest <= ROOT_DEPTH_M, "open hand: no finger root inside the palm by more than 1 cm (%s m)" % [_fmt(open_depth)])
+	_check(open_depth.size() == 5 and deepest <= ROOT_DEPTH_M, "open hand: no finger root inside the palm deeper than its hinge disc (%s m)" % [_fmt(open_depth)])
 	# 3. Curl.
 	var rest := {}
 	for f in FINGERS:
@@ -250,12 +243,12 @@ func _test_mech() -> void:
 	_check(all_moved, "curl 1 moves every fingertip at least %.2f m (%s)" % [TIP_MOVE_M, moved])
 	var turned := true
 	for f in FINGERS:
-		for k in [1, 2]:
+		for k in [1, 2, 3]:
 			var j := _joint(hand_l, f, k, "L")
 			var rest_basis: Basis = j.get_meta(&"frame_hand_rest", j.basis)
-			var want := rest_basis * Basis(Vector3.RIGHT, deg_to_rad(float(FIST_DEG[f][k - 1])))
+			var want := rest_basis * Basis(Vector3.RIGHT, deg_to_rad(FrameHandPose.angle(j, "grip_deg")))
 			turned = turned and j.basis.is_equal_approx(want)
-	_check(turned, "in the fist each joint turns by its fist angle about its local X")
+	_check(turned, "in the grip each joint turns by its grip angle about its local X")
 	var fist_depth := _root_depths(hand_l, "L")
 	print("STANDARD_HAND INFO: fist, finger roots inside the palm %s m" % _fmt(fist_depth))
 	_pose.call("set_curl", fore_l, 0.0)
@@ -273,7 +266,7 @@ func _test_mech() -> void:
 	WeaponVisualFactory.mount_hand(m, "left", gun, "WeaponMesh_left")
 	WeaponVisualFactory.mount_hand(m, "right", null, "WeaponMesh_right")
 	_check(_curl(fore_l) == 1.0 and _curl(fore_l, "thumb") == 1.0, "holding a machine gun closes the left hand (curl %.2f)" % _curl(fore_l))
-	_check(_curl(fore_r) == 0.0, "the empty right hand stays open (curl %.2f)" % _curl(fore_r))
+	_check(bool(_pose.call("is_fist", fore_r)) and not bool(_pose.call("is_fist", fore_l)), "the empty right hand is a fist, the holding left hand a grip")
 	var tip_held: Vector3 = _tip(_joint(hand_l, "middle", 2, "L"))
 	_check(tip_held.distance_to(rest["middle"]) >= TIP_MOVE_M, "the held hand shows the fist (middle tip moved %.3f m)" % tip_held.distance_to(rest["middle"]))
 	m.get_node("PartMeshManager").call("refresh_from_loadout", _loadout())
@@ -282,12 +275,12 @@ func _test_mech() -> void:
 	_check(rebuilt != null and _curl(fore_l) == 1.0, "a frame rebuild under the held gun builds the hand closed (curl %.2f)" % _curl(fore_l))
 	WeaponVisualFactory.mount_hand(m, "left", null, "WeaponMesh_left")
 	await get_tree().process_frame
-	_check(_curl(fore_l) == 0.0, "unmounting the gun opens the left hand (curl %.2f)" % _curl(fore_l))
+	_check(bool(_pose.call("is_fist", fore_l)), "unmounting the gun leaves the left hand a fist")
 	# A bare-fist punch.
 	_pose.call("clench", fore_r, 0.2)
-	_check(_curl(fore_r) == 1.0, "a punch closes the empty right hand (curl %.2f)" % _curl(fore_r))
+	_check(bool(_pose.call("is_fist", fore_r)), "a punch is thrown with a fist")
 	await get_tree().create_timer(0.4).timeout
-	_check(_curl(fore_r) == 0.0, "after the swing the empty hand opens again (curl %.2f)" % _curl(fore_r))
+	_check(bool(_pose.call("is_fist", fore_r)), "after the swing the empty hand is still a fist")
 	m.queue_free()
 	await get_tree().process_frame
 

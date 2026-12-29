@@ -473,8 +473,7 @@ func initialize_slot(slot_name: String, part: ArmorPart, apply_player_damage: bo
 		# draws no frame; the Head pivot stays as the camera and aim anchor.
 		frame_ok = true
 	elif (slot_name == "arm_left" or slot_name == "arm_right") and arm_model != "" and frame_mesh_lower != null:
-		frame_ok = _attach_frame_model(frame_mesh, frame_mesh_lower, arm_model, slot_name, null,
-			FrameVariantData.thickness_for_frame_type(frame_type_of(frame_data)) * ArmLength.ARM_WIDTH)
+		frame_ok = _attach_frame_model(frame_mesh, frame_mesh_lower, arm_model, slot_name)
 	elif slot_name.begins_with("leg_") and arm_model != "" and frame_mesh_lower != null and frame_mesh_foot != null:
 		frame_ok = _attach_frame_model(frame_mesh, frame_mesh_lower, arm_model, slot_name, frame_mesh_foot)
 	if not frame_ok and use_blender_models and part and (part.inner_frame_scene != null or part.inner_frame_scene_lower != null):
@@ -487,6 +486,7 @@ func initialize_slot(slot_name: String, part: ArmorPart, apply_player_damage: bo
 		_build_procedural_inner_frame(slot_name, frame_mesh, frame_mesh_lower, frame_data, frame_mesh_foot)
 		if slot_name.begins_with("arm_"):
 			ArmLength.lengthen(frame_mesh, frame_mesh_lower)
+			_attach_procedural_arm_hand(frame_mesh_lower, slot_name)
 	if slot_name.to_lower() == "body":
 		_seat_cockpit(frame_mesh)
 	# Authored dark steel (metallic 0.92 / roughness 0.22) has nothing to reflect and renders
@@ -514,7 +514,7 @@ func initialize_slot(slot_name: String, part: ArmorPart, apply_player_damage: bo
 				_fit_armor_to_frame(armor_mesh_lower, frame_mesh_lower)
 				_fit_armor_to_frame(armor_mesh_foot, frame_mesh_foot)
 				if part.use_authored_mesh and slot_name.begins_with("arm_"):
-					_float_pauldron(armor_mesh)
+					_float_pauldron(armor_mesh, frame_mesh)
 		if not armor_ok:
 			_clear_children(armor_mesh)
 			if armor_mesh_lower: _clear_children(armor_mesh_lower)
@@ -715,7 +715,7 @@ const ARMOR_DOOR_NODE := "HatchRear"
 
 
 ## Hangs the pod of re-authored arm armour on a FloatingPauldron at the shoulder joint.
-func _float_pauldron(armor_mesh: Node3D) -> void:
+func _float_pauldron(armor_mesh: Node3D, frame_mesh: Node3D = null) -> void:
 	var pod := armor_mesh.find_child("pauldron_shell", true, false) as Node3D
 	var mecha := get_parent() as Node3D
 	if pod == null or mecha == null:
@@ -726,8 +726,20 @@ func _float_pauldron(armor_mesh: Node3D) -> void:
 	armor_mesh.add_child(pivot)
 	pod.reparent(pivot, false)
 	# The GLB root carries the container counter-scale; the pivot does not.
-	pod.scale = Vector3.ONE * MechaScaleSystem.INV_LIMB_WORLD_SCALE
+	pod.scale = _grow_over_joint(pod, frame_mesh) * MechaScaleSystem.INV_LIMB_WORLD_SCALE
 	pivot.setup(mecha)
+
+
+## How much bigger than drawn a cover over a joint (the pod, the pelvis's hip cowls) must be to hold the joint of this frame:
+## 1 unless its FitRoom marker says the frame needs more (ArmorFrameFit). `cover` is drawn in metres about the joint.
+func _grow_over_joint(cover: Node3D, frame_mesh: Node3D) -> Vector3:
+	var room := ArmorFrameFit.find_room(cover, true)
+	if room == null or frame_mesh == null:
+		return Vector3.ONE
+	var box := ArmorFrameFit.xform_aabb(AABB(-Vector3.ONE, Vector3.ONE * 2.0), room.transform)
+	var joint := frame_mesh.get_parent() as Node3D
+	var need := ArmorFrameFit.surface_between(frame_mesh, joint, box.position.y, box.end.y)
+	return ArmorFrameFit.compute_grow_transform(box, need).basis.get_scale()
 
 
 ## World-space AABB of one mesh: 8 local corners through the global transform.
@@ -821,10 +833,9 @@ func _aabb_to_local(aabb: AABB, target: Node3D) -> AABB:
 func _fit_armor_to_frame(armor_container: Node3D, frame_container: Node3D) -> bool:
 	if armor_container == null or frame_container == null:
 		return false
-	if ArmorFrameFit.find_cavity(armor_container) == null:
+	if ArmorFrameFit.find_cavity(armor_container) == null and ArmorFrameFit.find_room(armor_container) == null:
 		return false
-	return ArmorFrameFit.fit_container(armor_container,
-		ArmorFrameFit.subtree_local_aabb(frame_container, armor_container))
+	return ArmorFrameFit.fit_container(armor_container, ArmorFrameFit.frame_box(armor_container, frame_container))
 
 
 ## Guarantees the armor-side hatch motion owner exists and sorts the equipped
@@ -970,6 +981,7 @@ func _attach_custom_mesh_scene(upper_container: Node3D, lower_container: Node3D,
 						_normalize_mesh_orientation(fn3d)
 					foot_container.add_child(fnode)
 					_apply_realistic_fix_recursive(fnode)
+				FootToes.mount(foot_container)
 
 		upper_container.add_child(instance)
 		_apply_realistic_fix_recursive(instance)
@@ -1018,13 +1030,11 @@ func _frame_model_path(frame_data: Variant) -> String:
 
 ## Splits a frame model into the upper container (shoulder) and the lower container (elbow): children
 ## named forearm or hand go to the lower one. Positions are kept, so each part is authored where its
-## joint is. An arm model ends at a wrist cuff (FRAME_MODEL_WRIST_Y). A model that carries its own hand (hand_L /
-## hand_R, the Standard frame) draws it, and FrameHandPose closes it on a held weapon; otherwise the Standard
-## manipulator hand, scaled to the frame, is built below the cuff. A leg model holds both sides in one file: a leg section keeps
+## joint is. An arm model ends at a wrist cuff (FRAME_MODEL_WRIST_Y) and carries its own hand (hand_L / hand_R,
+## tools/frames/frame_hands.py), which FrameHandPose closes. A leg model holds both sides in one file: a leg section keeps
 ## only the children whose name ends _l / _r (its side); shin names go to the lower container, foot or toe
-## names to `foot`, the rest to the upper one. An arm's hand is the Standard hand times `hand_scale` (the
-## frame's thickness, FrameVariantData.thickness_for_frame_type). Returns true when the upper container holds meshes.
-func _attach_frame_model(upper: Node3D, lower: Node3D, path: String, slot_name: String = "", foot: Node3D = null, hand_scale: float = 1.0) -> bool:
+## names to `foot`, the rest to the upper one. Returns true when the upper container holds meshes.
+func _attach_frame_model(upper: Node3D, lower: Node3D, path: String, slot_name: String = "", foot: Node3D = null) -> bool:
 	if upper == null or lower == null or not ResourceLoader.exists(path):
 		return false
 	var packed := load(path) as PackedScene
@@ -1053,190 +1063,32 @@ func _attach_frame_model(upper: Node3D, lower: Node3D, path: String, slot_name: 
 		child.owner = null
 		target.add_child(child)
 	inst.free()
+	FootToes.mount(foot)
 	if (slot_name == "arm_left" or slot_name == "arm_right") and FrameHandPose.find_hand(lower) != null:
 		# The model draws its own hand (Standard: tools/frames/standard_hand.py). It is built open; close it when the
 		# forearm already holds something (a loadout or armour refresh under a held weapon).
 		FrameHandPose.sync_grip(lower.get_parent())
-	elif slot_name == "arm_left" or slot_name == "arm_right":
-		var hand := Node3D.new()
-		hand.name = "ManipulatorHand"
-		hand.scale = Vector3.ONE * hand_scale
-		# The Standard palm top sits at HAND_PALM_TOP_Y; scaled, it meets the model's wrist cuff.
-		hand.position.y = FRAME_MODEL_WRIST_Y - HAND_PALM_TOP_Y * hand_scale
-		lower.add_child(hand)
-		_build_manipulator_hand(hand, slot_name, _get_dark_frame_material(), _get_chrome_material())
 	return _container_has_meshes(upper)
 
 
-# Frame-model arms (container units): the wrist cuff's lower face. HAND_PALM_TOP_Y is the top of the
-# Standard palm (-0.66 + 0.11).
+## The wrist cuff's lower face on every arm (forearm container units); the model hands are authored from it.
 const FRAME_MODEL_WRIST_Y := -0.465 - ArmLength.LOWER_ADD
-const HAND_PALM_TOP_Y := -0.55
+## The hand of a procedural arm, which has no model to carry one (tools/frames/frame_hands.py).
+const PROCEDURAL_ARM_HAND := "res://assets/models/frames/valkyrion_hand_%s.glb"
 
 
-## The Standard frame's articulated manipulator hand (palm, knuckle bar, back armour, four
-## three-segment fingers and an opposing thumb), built under `parent` in forearm-container units.
-## The Standard procedural arm builds it straight into its forearm container; a frame model's arm
-## (Heavy) puts it under a scaled ManipulatorHand node at its wrist.
-func _build_manipulator_hand(parent: Node3D, slot_name: String, frame_mat: Material, chrome_mat: Material) -> void:
-	# --- Modular articulated manipulator hand (VISUAL ONLY, no new joints) ---
-	# Forearm remains the physical/runtime authority. Hand pieces ride
-	# the Forearm container rigidly (they follow forearm rotation exactly,
-	# like every other frame mesh): no new pivots, no animation changes,
-	# no mount/combat changes. The hand mount (HAND_FOREARM_POS y=-0.72)
-	# lands mid-palm by construction.
-	var hand_side := -1.0 if slot_name.to_lower() == "arm_left" else 1.0
-	var hand_trim := _get_plain_trim_material()
+## Puts the jointed hand (hand_L / hand_R, FrameHandPose) on a procedural forearm.
+func _attach_procedural_arm_hand(lower: Node3D, slot_name: String) -> void:
+	if lower == null:
+		return
+	var inst := (load(PROCEDURAL_ARM_HAND % slot_name.trim_prefix("arm_")) as PackedScene).instantiate()
+	var hand := FrameHandPose.find_hand(inst)
+	inst.remove_child(hand)
+	hand.owner = null
+	lower.add_child(hand)
+	inst.free()
+	FrameHandPose.sync_grip(lower.get_parent())
 
-	# 1. Armored Palm Base
-	var palm = MeshInstance3D.new()
-	palm.name = "HandPalm"
-	var palm_box = BoxMesh.new()
-	palm_box.size = Vector3(0.19, 0.22, 0.13)
-	palm.mesh = palm_box
-	palm.position = Vector3(0, -0.66, -0.01)
-	palm.material_override = frame_mat
-	parent.add_child(palm)
-
-	# 2. Palm Knuckle Bar (Mounting plate across metacarpal base)
-	var knuckle_bar = MeshInstance3D.new()
-	knuckle_bar.name = "CH_KnuckleBar"
-	var kb_box = BoxMesh.new()
-	kb_box.size = Vector3(0.195, 0.035, 0.05)
-	knuckle_bar.mesh = kb_box
-	knuckle_bar.position = Vector3(0, -0.745, -0.045)
-	knuckle_bar.material_override = hand_trim
-	parent.add_child(knuckle_bar)
-
-	# 3. Palm Back Armor Guard (Dorsal protector plate)
-	var back_armor = MeshInstance3D.new()
-	back_armor.name = "CH_HandBackArmor"
-	var ba_box = BoxMesh.new()
-	ba_box.size = Vector3(0.17, 0.14, 0.02)
-	back_armor.mesh = ba_box
-	back_armor.position = Vector3(0, -0.64, 0.065)
-	back_armor.material_override = frame_mat
-	parent.add_child(back_armor)
-
-	# 4. Articulated 4-Finger Manipulator Array
-	# Each finger features 3 distinct articulated segments with cylindrical mechanical hinges.
-	for fi in range(4):
-		var finger_x := -0.066 + float(fi) * 0.044
-		# Base Proximal Phalanx segment
-		var finger = MeshInstance3D.new()
-		finger.name = "HandFinger%d" % (fi + 1)
-		var f_base_box = BoxMesh.new()
-		f_base_box.size = Vector3(0.034, 0.070, 0.048)
-		finger.mesh = f_base_box
-		finger.position = Vector3(finger_x, -0.76, -0.035)
-		finger.rotation_degrees = Vector3(-25.0, 0.0, 0.0)
-		finger.material_override = hand_trim
-
-		# Proximal Hinge Joint (Cylindrical mechanical pivot)
-		var jnt1 = MeshInstance3D.new()
-		jnt1.name = "Joint1"
-		var jnt1_cyl = CylinderMesh.new()
-		jnt1_cyl.top_radius = 0.016
-		jnt1_cyl.bottom_radius = 0.016
-		jnt1_cyl.height = 0.036
-		jnt1.mesh = jnt1_cyl
-		jnt1.rotation_degrees = Vector3(0, 0, 90.0)
-		jnt1.position = Vector3(0, -0.038, 0.005)
-		jnt1.material_override = chrome_mat
-		finger.add_child(jnt1)
-
-		# Intermediate Phalanx Segment
-		var mid_seg = MeshInstance3D.new()
-		mid_seg.name = "Middle"
-		var mid_box = BoxMesh.new()
-		mid_box.size = Vector3(0.030, 0.060, 0.042)
-		mid_seg.mesh = mid_box
-		mid_seg.position = Vector3(0, -0.075, 0.012)
-		mid_seg.rotation_degrees = Vector3(-35.0, 0.0, 0.0)
-		mid_seg.material_override = hand_trim
-		finger.add_child(mid_seg)
-
-		# Distal Hinge Joint (Second mechanical pivot)
-		var jnt2 = MeshInstance3D.new()
-		jnt2.name = "Joint2"
-		var jnt2_cyl = CylinderMesh.new()
-		jnt2_cyl.top_radius = 0.013
-		jnt2_cyl.bottom_radius = 0.013
-		jnt2_cyl.height = 0.032
-		jnt2.mesh = jnt2_cyl
-		jnt2.rotation_degrees = Vector3(0, 0, 90.0)
-		jnt2.position = Vector3(0, -0.110, 0.020)
-		jnt2.material_override = chrome_mat
-		finger.add_child(jnt2)
-
-		# Distal Tip / Gripper Claw (Inward curved grasp)
-		var tip_seg = MeshInstance3D.new()
-		tip_seg.name = "Tip"
-		var tip_box = BoxMesh.new()
-		tip_box.size = Vector3(0.026, 0.055, 0.038)
-		tip_seg.mesh = tip_box
-		tip_seg.position = Vector3(0, -0.140, 0.030)
-		tip_seg.rotation_degrees = Vector3(-45.0, 0.0, 0.0)
-		tip_seg.material_override = hand_trim
-		finger.add_child(tip_seg)
-
-		# Dorsal Knuckle Armor Shell
-		var f_armor = MeshInstance3D.new()
-		f_armor.name = "ArmorPlate"
-		var fa_box = BoxMesh.new()
-		fa_box.size = Vector3(0.036, 0.045, 0.012)
-		f_armor.mesh = fa_box
-		f_armor.position = Vector3(0, -0.015, -0.025)
-		f_armor.material_override = frame_mat
-		finger.add_child(f_armor)
-
-		parent.add_child(finger)
-
-	# 5. Articulated Opposing Thumb
-	var thumb = MeshInstance3D.new()
-	thumb.name = "HandThumb"
-	var t_base_box = BoxMesh.new()
-	t_base_box.size = Vector3(0.044, 0.065, 0.052)
-	thumb.mesh = t_base_box
-	thumb.position = Vector3(hand_side * 0.105, -0.68, -0.025)
-	thumb.rotation_degrees = Vector3(-20.0, 0.0, -hand_side * 30.0)
-	thumb.material_override = hand_trim
-
-	# Thumb Metacarpal Hinge Joint
-	var t_jnt = MeshInstance3D.new()
-	t_jnt.name = "Joint1"
-	var t_jnt_cyl = CylinderMesh.new()
-	t_jnt_cyl.top_radius = 0.018
-	t_jnt_cyl.bottom_radius = 0.018
-	t_jnt_cyl.height = 0.046
-	t_jnt.mesh = t_jnt_cyl
-	t_jnt.rotation_degrees = Vector3(0, 0, 90.0)
-	t_jnt.position = Vector3(0, -0.038, 0.005)
-	t_jnt.material_override = chrome_mat
-	thumb.add_child(t_jnt)
-
-	# Thumb Distal Opposing Pad / Tip
-	var t_tip = MeshInstance3D.new()
-	t_tip.name = "Tip"
-	var t_tip_box = BoxMesh.new()
-	t_tip_box.size = Vector3(0.038, 0.065, 0.044)
-	t_tip.mesh = t_tip_box
-	t_tip.position = Vector3(0, -0.075, 0.018)
-	t_tip.rotation_degrees = Vector3(-30.0, 0.0, hand_side * 20.0)
-	t_tip.material_override = hand_trim
-	thumb.add_child(t_tip)
-
-	# Thumb Lateral Armor Plate
-	var t_armor = MeshInstance3D.new()
-	t_armor.name = "ArmorPlate"
-	var ta_box = BoxMesh.new()
-	ta_box.size = Vector3(0.046, 0.050, 0.014)
-	t_armor.mesh = ta_box
-	t_armor.position = Vector3(hand_side * 0.012, -0.020, -0.024)
-	t_armor.material_override = frame_mat
-	thumb.add_child(t_armor)
-
-	parent.add_child(thumb)
 
 func _container_has_meshes(container: Node) -> bool:
 	if container == null:
@@ -1495,6 +1347,7 @@ func _dress_pelvis(slot_name: String, part: ArmorPart, armor_mesh: Node3D) -> vo
 		shell.get_parent().remove_child(shell)
 		shell.transform = Transform3D.IDENTITY
 		holder.add_child(shell)
+		shell.scale = _grow_over_joint(shell, slot_meshes["leg_left"]["frame"])
 		return
 	# Procedural stand-in: a pelvis block, a crotch plate and two hip plates.
 	var plate_mat := _get_shared_armor_mat(part.part_color if part.part_color.a > 0.1 else Color(0.28, 0.32, 0.38))
@@ -2878,16 +2731,6 @@ func _build_procedural_inner_frame(slot_name: String, upper_container: Node3D, l
 				forearm_frame.material_override = frame_mat
 				lower_container.add_child(forearm_frame)
 
-				var hand_block = MeshInstance3D.new()
-				var h_box = BoxMesh.new()
-				h_box.size = Vector3(0.20, 0.18, 0.22)
-				hand_block.mesh = h_box
-				hand_block.position = Vector3(0, -0.47, 0)
-				hand_block.material_override = chrome_mat
-				lower_container.add_child(hand_block)
-
-				_build_manipulator_hand(lower_container, slot_name, frame_mat, chrome_mat)
-
 				# Forearm cable conduit + wrist collar ring.
 				var ch_econduit = MeshInstance3D.new()
 				ch_econduit.name = "CH_ElbowConduit"
@@ -3708,7 +3551,7 @@ func update_cloak_visual(delta: float, velocity: Vector3) -> void:
 
 
 # Shoulder pauldron for arm armour that has none. Dimensions and placement match the
-# tankmech arm (tools/build_tankmech_parts.py, build_arm), authored in mecha-local
+# first tankmech arm, authored in mecha-local
 # units; the INV_WORLD_SCALE holder makes them render at true size in the WORLD_SCALE container.
 const PAULDRON_SIZE := Vector3(1.15, 1.20, 1.35)
 const PAULDRON_SKIRT_SIZE := Vector3(0.72, 0.68, 0.86)

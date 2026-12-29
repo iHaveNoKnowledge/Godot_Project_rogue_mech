@@ -27,8 +27,8 @@ contract), each in its own joint space with the bone's ~1 degree tilt taken out,
 shapes spec 4.5 budgets. The pieces keep the reference's look: white limbs with dark and brass parts (StdFrame_*
 materials), not the gunmetal of the recipe-built frames. No head; the leg unit stays the shared pelvis
 (standard_leg_unit.glb, ADR 0008). build_game() then runs tools/frames/standard_fixups.py on the files (the rear-opening
-cockpit, the slim upper arm, and the owner's hand-made hand with fingers from tools/frames/standard_hand.py, whose data
-comes from scratch/innerframe_animation_handmade_pre_finger03.blend). The catalog's Standard frames (frame_*_01) draw them.
+cockpit, the slim upper arm). The hands are a step of their own: tools/frames/frame_hands.py. The first hand's data
+came from scratch/innerframe_animation_handmade_pre_finger03.blend. The catalog's Standard frames (frame_*_01) draw them.
 """
 import os
 import sys

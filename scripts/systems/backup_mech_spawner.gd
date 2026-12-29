@@ -143,11 +143,10 @@ func _spawn_reserve_mech(mech_id: String, spawn_pos: Vector3) -> void:
 	backup.set_physics_process(false)
 	var pmm = backup.get_node_or_null("PartMeshManager")
 	if pmm:
-		# Dress the delivered mech from the called berth's armor/frame plates
-		# (same snapshot path ally bodies use) instead of the active mech's.
-		var loadout := _mech_catalog_loadout(mech_id)
-		if not loadout.is_empty() and pmm.has_method("refresh_from_loadout"):
-			pmm.refresh_from_loadout(loadout)
+		# The delivered mech is a Valkren copy of the called berth, not the active mech.
+		var berth := _berth(mech_id)
+		if not berth.is_empty():
+			ValkrenSpawner.dress(backup, Valkren.from_snapshot(berth))
 		elif pmm.has_method("refresh_slots"):
 			pmm.refresh_slots()
 		if pmm.has_method("set_cockpit_open"):
@@ -169,14 +168,11 @@ func _spawn_reserve_mech(mech_id: String, spawn_pos: Vector3) -> void:
 	backup.global_position = pos
 
 
-# Builds the per-slot frame + armor loadout dict from a berth's snapshot so the
-# reserve mech renders exactly like that mech in the hangar (same catalog path
-# the ally bodies + enemy bodies use). Shared helper lives in SaveGameIO.
-func _mech_catalog_loadout(mech_id: String) -> Dictionary:
+# The called berth's snapshot, or {}.
+func _berth(mech_id: String) -> Dictionary:
 	for mech in HangarManager.get_mechs():
-		if not (mech is Dictionary) or str(mech.get("id", "")) != mech_id:
-			continue
-		return SaveGameIO.build_mech_catalog_loadout(mech)
+		if mech is Dictionary and str(mech.get("id", "")) == mech_id:
+			return mech
 	return {}
 
 

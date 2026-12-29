@@ -38,6 +38,9 @@ var armor: Dictionary = {}
 # Per-mech fields kept for later phases (10.5).
 var chassis_id := "standard"
 var archetype := 1
+## How much of its weapon's damage this mech lands per hit: 1.0 for the player's side. The enemy models set
+## theirs (MassProductionModel.damage_scale), so difficulty is tuned on the mech and never on the weapon.
+var damage_scale := 1.0
 var attachments: Array = []
 var ammo_loadout: Dictionary = {}
 var frame_bindings: Dictionary = {}
@@ -194,15 +197,60 @@ func equip_weapon(mount: String, item: WeaponItem, policy: Callable = Callable()
 	return result
 
 
-## Arm power of a hand ("left"/"right"): the chassis power plus that arm frame's carry_bonus
-## (the same sum GlobalData.get_arm_power builds for the live mech).
+# --- Grip: the one rule for every mech, whoever drives it -----------------------------------------
+# A hand weapon lighter than its arm can hold alone takes one hand, a heavier one takes both
+# (WeaponPart.requires_two_hand: weight against arm power).
+
+## Arm power: the chassis power plus that arm frame's carry_bonus.
+static func arm_power_of(chassis: String, arm_frame: Variant) -> float:
+	var entry: Dictionary = GlobalData.chassis_catalog.get(chassis, GlobalData.chassis_catalog.get("standard", {}))
+	return float(entry.get("power", 12.0)) + FrameSystem.get_frame_carry_capacity(arm_frame)
+
+
+## The hand whose weapon takes both hands ("left"/"right"), or "" when each arm manages its own.
+static func two_hand_side(left: WeaponPart, right: WeaponPart, left_power: float, right_power: float) -> String:
+	if left != null and left.requires_two_hand(left_power):
+		return "left"
+	if right != null and right.requires_two_hand(right_power):
+		return "right"
+	return ""
+
+
+## Arm power of a hand ("left"/"right") of this mech.
 func arm_power(hand: String) -> float:
-	var chassis: Dictionary = GlobalData.chassis_catalog.get(chassis_id, {}) as Dictionary
-	var power := float(chassis.get("power", 12.0))
 	var arm_slot := "arm_" + hand
-	if frames.has(arm_slot):
-		power += FrameSystem.get_frame_carry_capacity((frames[arm_slot] as FrameItem).definition())
-	return power
+	return arm_power_of(chassis_id, (frames[arm_slot] as FrameItem).definition() if frames.has(arm_slot) else {})
+
+
+## The weapon in a hand, or null.
+func held(hand: String) -> WeaponPart:
+	return (weapons[hand] as WeaponItem).weapon() if weapons.has(hand) else null
+
+
+## Damage of one hit with the weapon in `hand`: the weapon's own damage times this mech's damage_scale.
+func hit_damage(hand: String) -> float:
+	var weapon := held(hand)
+	return weapon.damage * damage_scale if weapon != null else 0.0
+
+
+## The hand of this mech whose weapon takes both hands, or "".
+func two_hand_mount() -> String:
+	return two_hand_side(held("left"), held("right"), arm_power("left"), arm_power("right"))
+
+
+## Moves a hand's weapon to the front of the carry (hand and carry weights share one capacity, so the
+## total does not change).
+func stow(hand: String) -> void:
+	if weapons.has(hand):
+		carry.push_front(weapons[hand])
+		weapons.erase(hand)
+
+
+## A weapon that takes both hands leaves the other hand empty.
+func settle_hands() -> void:
+	var grip := two_hand_mount()
+	if grip != "":
+		stow("right" if grip == "left" else "left")
 
 
 ## HandlingResolver grip for `item` in `hand` on this mech (ONE_HAND, TWO_HAND or BRACED).
@@ -285,7 +333,7 @@ func stats() -> Dictionary:
 
 
 ## Drawing data, same shape as TrainingRoomController.build_loadout().
-## The armor gets a "color" only when `paint.a > 0`.
+## The armor gets a "color" only when `paint.a > 0`; otherwise it keeps the paint of its own definition.
 func to_loadout(paint: Color = Color(0, 0, 0, 0)) -> Dictionary:
 	var loadout: Dictionary = {}
 	for slot: String in GlobalData.MECHA_SLOTS:
@@ -380,6 +428,7 @@ func to_dict() -> Dictionary:
 		"carry": carry_dicts,
 		"chassis_id": chassis_id,
 		"archetype": archetype,
+		"damage_scale": damage_scale,
 		"attachments": attachments.duplicate(true),
 		"ammo_loadout": ammo_loadout.duplicate(true),
 		"frame_bindings": frame_bindings.duplicate(true),
@@ -399,6 +448,7 @@ static func from_dict(d: Dictionary) -> Valkren:
 	v.model_id = str(d.get("model_id", ""))
 	v.chassis_id = str(d.get("chassis_id", "standard"))
 	v.archetype = int(d.get("archetype", 1))
+	v.damage_scale = float(d.get("damage_scale", 1.0))
 	v.attachments = _dict_or_array_copy(d, "attachments", true)
 	v.ammo_loadout = _dict_or_array_copy(d, "ammo_loadout", false)
 	v.frame_bindings = _dict_or_array_copy(d, "frame_bindings", false)
@@ -470,6 +520,9 @@ static func produce_from(model: MassProductionModel) -> Valkren:
 	var v := Valkren.new()
 	v.model_id = model.model_id
 	v.display_name = model.display_name
+	v.chassis_id = model.chassis_id
+	v.archetype = model.archetype
+	v.damage_scale = model.damage_scale
 	for slot: String in model.frames:
 		var frame := FrameItem.from_catalog(str(model.frames[slot]))
 		if frame == null:
@@ -517,6 +570,54 @@ static func produce_from(model: MassProductionModel) -> Valkren:
 		var r: Dictionary = v.equip_weapon("carry", carried)
 		if not bool(r["ok"]):
 			return _produce_fail(model, "carry", str(path), str(r["reason"]))
+	return v
+
+
+# --- Mechs that exist as dictionaries today --------------------------------------------------------
+
+## Puts on the frames and armor of a drawing loadout ({slot: {"frame": {}, "armor": {}}}, the shape
+## to_loadout returns). Each part keeps the entry it had (paint, stats) as its own definition. The loadout is
+## an already assembled mech, so like from_dict this restores parts and does not judge them.
+func wear(loadout: Dictionary) -> void:
+	var parts := {"frames": {}, "armor": {}}
+	for slot: Variant in loadout:
+		var entry: Dictionary = loadout[slot] if loadout[slot] is Dictionary else {}
+		for pair: Array in [["frame", "frames"], ["armor", "armor"]]:
+			var def: Variant = entry.get(pair[0], {})
+			if def is Dictionary and not (def as Dictionary).is_empty():
+				parts[pair[1]][str(slot)] = {"kind": pair[0], "uid": ValkrenPart.new_uid(pair[0]), "slot": str(slot),
+					"catalog_id": str((def as Dictionary).get("id", "")), "inline_def": def}
+	var worn := Valkren.from_dict(parts)
+	frames = worn.frames
+	modules = worn.modules
+	armor = worn.armor
+
+
+## A parked mech (HangarManager snapshot) as a Valkren copy: frames, armor, damage, hand / shoulder / carried
+## weapons and backpack. `fallback_paint` colors armor without a paint of its own.
+static func from_snapshot(mech: Dictionary, fallback_paint: Color = Color(0.4, 0.6, 0.9)) -> Valkren:
+	var v := Valkren.new()
+	v.display_name = str(mech.get("name", ""))
+	v.chassis_id = str(mech.get("chassis_id", "standard"))
+	v.archetype = int(mech.get("archetype", 1))
+	v.scrap_patches = _dict_or_array_copy(mech, "scrap_patches", false)
+	v.wear(SaveGameIO.build_mech_catalog_loadout(mech, fallback_paint))
+	var hurt: Dictionary = _dict_or_array_copy(mech, "damage", false)
+	for slot: String in v.frames:
+		(v.frames[slot] as FrameItem).damage = float(hurt.get(slot + "_frame", 0.0))
+	for slot: String in v.armor:
+		(v.armor[slot] as ArmorItem).damage = float(hurt.get(slot, 0.0))
+	var stored: Dictionary = _dict_or_array_copy(mech, "weapon_loadout", false)
+	for mount: String in HAND_MOUNTS + SHOULDER_MOUNTS:
+		var item := WeaponItem.from_path(LoadoutSystem.ref_to_path(stored.get(mount, "")))
+		if item != null:
+			v.weapons[mount] = item
+	for ref: Variant in _dict_or_array_copy(stored, "carry", true):
+		var item := WeaponItem.from_path(LoadoutSystem.ref_to_path(ref))
+		if item != null:
+			v.carry.append(item)
+	v.backpack = BackpackItem.from_id(str(_dict_or_array_copy(mech, "equipped_backpack", false).get("id", "")))
+	v.settle_hands()
 	return v
 
 

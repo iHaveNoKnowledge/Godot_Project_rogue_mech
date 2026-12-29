@@ -1,9 +1,7 @@
 extends Node
 ## HEAVY FRAME FIXES VERIFY — four problems seen in game with an all-Heavy mech.
 ##  1. Kneel (pilot out): the kneeling knee and the planted foot both touch the ground.
-##  2. Heavy hands carry the Standard articulated hand (palm, 4 fingers, thumb) at the model's wrist, the
-##     procedural arm (Valkyrion; Standard's until it got its model) still builds the same hand, and the Standard
-##     model arm carries its own hand (four fingers and a thumb) instead.
+##  2. (Hands: hand_assembly_verify.)
 ##  3. A swing never hides a pivot-drawn mech: sockets and frame meshes stay, the skinned rig stays
 ##     hidden and the arm pivot carries the clip pose.
 ##  4. Pelvis (Leg Unit): waist and hip sockets on the shared joint layout (4.251 and 3.751, ADR 0008), the hips on its
@@ -36,32 +34,6 @@ func _ready() -> void:
 	col.shape = WorldBoundaryShape3D.new()
 	ground.add_child(col)
 	add_child(ground)
-
-	# 2b. The procedural arm (the Valkyrion arm, which has no model; the Standard arm had it until it got its model)
-	# still builds the same hand.
-	var std := await _spawn("frame_body_02", "frame_leg_left_02", "frame_arm_left_02", "frame_arm_right_02")
-	_check(std.get_node_or_null("ArmLeft/ForearmLeft/FrameMesh/HandFinger1") != null
-		and std.get_node_or_null("ArmLeft/ForearmLeft/FrameMesh/HandThumb") != null,
-		"the procedural arm still builds its fingers and thumb")
-	var std_finger := std.get_node_or_null("ArmLeft/ForearmLeft/FrameMesh/HandFinger1") as Node3D
-	_check(std_finger != null and std_finger.position.is_equal_approx(Vector3(-0.066 * ArmLength.ARM_WIDTH, -0.76 - ArmLength.LOWER_ADD, -0.035 * ArmLength.ARM_WIDTH)),
-		"the procedural finger keeps its place")
-	std.queue_free()
-	await get_tree().physics_frame
-	# 2c. The Standard model arm carries its own hand (the owner's hand-made hand, tools/frames/standard_hand.py): four
-	# fingers and a thumb, and no procedural hand (standard_hand_verify pins the rest).
-	var std_model := await _spawn("frame_body_01", "frame_leg_left_01", "frame_arm_left_01", "frame_arm_right_01")
-	var std_hand := std_model.get_node_or_null("ArmLeft/ForearmLeft/FrameMesh/hand_L") as Node3D
-	var std_fingers := 0
-	if std_hand != null:
-		for f in ["index", "middle", "ring", "pinky"]:
-			if std_hand.get_node_or_null("hand_%s_1_L/hand_%s_2_L" % [f, f]) != null:
-				std_fingers += 1
-	_check(std_fingers == 4 and std_hand.get_node_or_null("hand_thumb_1_L/hand_thumb_2_L") != null
-		and std_model.get_node_or_null("ArmLeft/ForearmLeft/FrameMesh/ManipulatorHand") == null,
-		"the Standard model hand is its own, with four fingers and a thumb (%d)" % std_fingers)
-	std_model.queue_free()
-	await get_tree().physics_frame
 
 	var mecha := await _spawn("frame_body_04", "frame_leg_left_04", "frame_arm_left_04", "frame_arm_right_04")
 	var anim: Node = mecha.get_node("MechaAnimation")
@@ -96,20 +68,6 @@ func _ready() -> void:
 	# Measured where the hip joint is now (the grounding moves the hips and the torso together).
 	var hip_top: float = (inv * hip_l.global_position).y + 0.2
 	_check(body_low > hip_top, "the torso clears the hip joints (lowest over the hips %.3f, hip top %.3f)" % [body_low, hip_top])
-
-	# 2a. Heavy hands.
-	var hand := mecha.get_node_or_null("ArmLeft/ForearmLeft/FrameMesh/ManipulatorHand") as Node3D
-	var fingers := 0
-	if hand != null:
-		for i in range(1, 5):
-			if hand.get_node_or_null("HandFinger%d" % i) != null:
-				fingers += 1
-	_check(fingers == 4 and hand.get_node_or_null("HandThumb") != null, "Heavy hand has four fingers and a thumb (%d)" % fingers)
-	_check(mecha.get_node_or_null("ArmRight/ForearmRight/FrameMesh/ManipulatorHand/HandThumb") != null, "the right Heavy hand too")
-	if hand != null:
-		var palm := hand.get_node("HandPalm") as MeshInstance3D
-		var palm_top: float = hand.position.y + (palm.position.y + palm.get_aabb().end.y) * hand.scale.y
-		_check(absf(palm_top - (-0.465 - ArmLength.LOWER_ADD)) < 0.01, "the palm meets the wrist cuff (%.3f)" % palm_top)
 
 	# 4b. Legs turned from the body (the hip yaw MechaLegsFacing gives a player running sideways):
 	# the pelvis turns with them and the hips stay on its sockets, while the body keeps the root yaw.

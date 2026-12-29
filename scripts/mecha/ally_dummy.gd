@@ -225,7 +225,6 @@ func _apply_mech_weapons(mech: Dictionary) -> void:
 	reload_time = maxf(2.0, primary.max_ammo * 0.04)
 	if _ranged_weapon != null:
 		_build_fire_core_from_weapon(_ranged_weapon)
-	_mount_mech_weapon_visuals(loadout)
 
 
 # Scans the berth's whole loadout (hands + back carry) and remembers the first
@@ -300,50 +299,16 @@ func _build_fire_core_from_weapon(weapon: WeaponPart) -> void:
 	fire_core.auto_reload = not fire_core.unlimited_ammo
 
 
-# Mounts the berth's actual hand weapons (right + left) so the squadmate
-# visibly carries the same guns as the hangar mech (same factory as battle).
-func _mount_mech_weapon_visuals(loadout: Dictionary) -> void:
-	for hand in ["right", "left"]:
-		var path := str(loadout.get(hand, ""))
-		if path == "" or not ResourceLoader.exists(path):
-			continue
-		var w = load(path)
-		if w is WeaponPart:
-			WeaponVisualFactory.mount_hand(self, hand, w, "AllyWeaponVisual" + hand.capitalize())
-
-
-# Builds the per-slot frame + armor loadout dict from the berth's snapshot so
-# PartMeshManager renders the mech EXACTLY as it appears in the hangar (same
-# catalog path the hangar garage + enemy bodies use). Shared helper lives in
-# SaveGameIO (also used by the reserve-mech spawner); the ally's plates are
-# painted with the BERTH's own hangar colors, falling back to its template.
-func _mech_catalog_loadout(mech: Dictionary) -> Dictionary:
-	return SaveGameIO.build_mech_catalog_loadout(mech, template_color)
-
-
-# Assembles the ally's body from the berth's ACTUAL armor/frame plates (via the
-# same PartMeshManager the hangar + enemy bodies use), then hides the scene's
-# placeholder meshes. The squadmate thus looks exactly like the mech parked in
-# the hangar instead of a hardcoded dummy model.
+# Builds the ally from a Valkren copy of its berth, through the same ValkrenSpawner as every other mech: frames,
+# armor (painted with the berth's own hangar colors, else its template's), weapons and backpack.
 func _build_catalog_body(mech: Dictionary) -> void:
-	if get_node_or_null("CatalogBody") != null:
+	if catalog_body != null:
 		return
-	_ensure_slot_nodes()
-	var pmm := Node3D.new()
-	pmm.name = "CatalogBody"
-	pmm.set_script(preload("res://scripts/mecha/part_mesh_manager.gd"))
-	catalog_body = pmm
-	add_child(pmm)
-	pmm.refresh_from_loadout(_mech_catalog_loadout(mech))
+	ValkrenSpawner.dress(self, Valkren.from_snapshot(mech, template_color))
+	catalog_body = ValkrenSpawner.builder_of(self)
 	# Frame variant geometry (pre-animation-capture: _setup_leg_animation runs
 	# after the body build and stores whatever rest is live then).
 	FrameVariantResolver.apply_dummy_variant(self, frame_variant)
-
-
-# The PartMeshManager assembles meshes inside Head/Body/ArmLeft/... nodes.
-# Sockets mirror mecha_base.tscn upper and lower pivots at true world scale (4.725m tall).
-func _ensure_slot_nodes() -> void:
-	MechFactory.ensure_socket_nodes(self)
 
 
 # Attaches the SAME animation script the player's mech uses (mecha_animation.gd)
@@ -439,6 +404,9 @@ func _physics_process(delta: float) -> void:
 
 	if fire_core:
 		fire_core.tick(delta)
+	var hands := MechHands.of(self)
+	if hands != null:
+		hands.track(target, attack_range * 1.1)
 
 	# When Behavior Tree (Beehave) is active, it drives decisions and movements
 	if beehave_tree != null and is_instance_valid(beehave_tree):

@@ -160,12 +160,25 @@ resources/mech/parts/{slot}/{id}.tres   ← ArmorPart ผูก mesh (แก้�
 - ข้อจำกัด: เป็นการ scale ตรงๆ รายละเอียดอย่างสกรูจะยืดตามเล็กน้อย และเกราะเป็นชิ้นแข็ง
   เกาะกระดูกเดียวต่อท่อน (ไม่ skinned)
 - เทส: `test/unit/armor_frame_fit_verify.tscn`, `test/unit/skinned_armor_follow_verify.tscn`
+
+### 4.1c.1 เกราะขนาดคงที่ ขยายเฉพาะตอนเฟรมใหญ่กว่า (FitRoom) — ADR 0015
+
+ใส่ empty แบบ Cube ชื่อ **`FitRoom`** (หลายชิ้นในไฟล์เดียวใช้ `FitRoom_<ชื่อ mesh>`) ให้เท่ากับ **ที่ว่างข้างในเกราะ** ช่วงที่ผนังตรง
+
+- เฟรมเล็กกว่าที่ว่าง: เกราะใช้ขนาดที่ปั้นไว้ ทุกเฟรมจึงใหญ่เท่ากัน
+- เฟรมใหญ่กว่า: ขยายเฉพาะแกนที่ไม่พอ (กว้างหรือลึก) ไม่ยืดความยาว ไม่เกิน 1.8 เท่า
+- วัดจากผิวจริงของเฟรมระหว่างปลายล่างกับปลายบนของ empty
+- ถ้ามีทั้ง `FitCavity` และ `FitRoom` เกมใช้ `FitCavity`
+
 ### 4.1d เกราะที่ปั้นใหม่ด้วย script (ตัวอย่างอ้างอิง: WA-45 Bulwark / WA-38 Drover)
 
 - `use_blender_models` ปิดอยู่ เกราะทุกชุดจึงวาดแบบ procedural ยกเว้นพาร์ตที่ตั้ง
   `use_authored_mesh = true` ใน `.tres` ซึ่งจะใช้ model จริง
-- สร้างไฟล์: `pip install bpy==5.3.1` แล้ว `python tools/armor/build_armor.py [bulwark|drover] [slot]`
-  (รูปทรงอยู่ใน `tools/armor/recipes.py`)
+- สร้างไฟล์: `pip install bpy==5.3.1` แล้ว `python tools/armor/build_armor.py [bulwark|drover|sentry|tankmech] [slot]`
+  (รูปทรงแยกไฟล์ละชุดใน `tools/armor/` กฎขนาดที่ทุกชุดใช้ร่วมกันอยู่ใน `limbs.py`)
+- ทุกชุดใช้ `FitRoom` (ข้อ 4.1c.1) เฟรมโผล่ตามข้อต่อและร่องระหว่างแผ่นได้ แต่ห้ามทะลุกลางแผ่น
+- เท้าต้องแยกเป็น `FootShell` กับ `ToeShell` เพื่อให้ปลายเท้างอได้ (ADR 0013)
+- มือเป็นของเฟรม (`tools/frames/frame_hands.py`, ADR 0016) เกราะไม่ต้องทำมือ แต่ปลอกข้อมือต้องสั้นกว่า 1.18 ม. ใต้ศอก
 - GLB เดียวต่อพาร์ต ลูกชั้นแรกชื่อมี `Forearm` / `Shin` / `Foot` จะถูกย้ายไปข้อต่อของมันเอง
   ต้องปั้นเทียบ pivot ของข้อต่อนั้นและไม่มี transform ค้าง
 - ขาทั้งสองข้างใช้ model เดียวกัน (slot `leg`) จึงต้องสมมาตรซ้าย-ขวา

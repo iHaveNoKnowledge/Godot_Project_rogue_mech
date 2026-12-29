@@ -356,22 +356,13 @@ func _mount_player_weapons(mecha: Node3D) -> void:
 		WeaponVisualFactory.mount_carry(mecha, carry_w, "CarryWeapons")
 
 
+## Weapons of the archetype's enemy model, for a commander scene that is not a dressed mech (the tank).
 func _mount_enemy_archetype_weapons(model: Node3D, arch_int: int) -> void:
-	match arch_int:
-		0: # Rusher
-			WeaponVisualFactory.mount_hand(model, "right", preload("res://resources/mech/stock/weapon_heat_blade.tres"), "EnemyWeaponMount")
-		1: # Ranged
-			WeaponVisualFactory.mount_hand(model, "right", preload("res://resources/mech/stock/weapon_beam_carbine.tres"), "EnemyWeaponMount")
-		2: # Heavy
-			WeaponVisualFactory.mount_hand(model, "right", preload("res://resources/mech/stock/weapon_assault_cannon.tres"), "EnemyWeaponMount")
-		3: # Support
-			WeaponVisualFactory.mount_hand(model, "right", preload("res://resources/mech/stock/weapon_beam_carbine.tres"), "EnemyWeaponMount")
-		4: # Shield Melee
-			WeaponVisualFactory.mount_hand(model, "left", preload("res://resources/mech/stock/weapon_shield.tres"), "EnemyShieldMount")
-			WeaponVisualFactory.mount_hand(model, "right", preload("res://resources/mech/stock/weapon_heat_blade.tres"), "EnemyWeaponMount")
-		5: # Shield Ranged
-			WeaponVisualFactory.mount_hand(model, "left", preload("res://resources/mech/stock/weapon_shield.tres"), "EnemyShieldMount")
-			WeaponVisualFactory.mount_hand(model, "right", preload("res://resources/mech/stock/weapon_beam_carbine.tres"), "EnemyWeaponMount")
+	var v := Hangars.enemy_copy(arch_int)
+	if v != null:
+		for hand in MechHands.HANDS:
+			if v.held(hand) != null:
+				WeaponVisualFactory.mount_hand(model, hand, v.held(hand), FrameHandPose.MOUNT_PREFIX + hand)
 	var mat_base := StandardMaterial3D.new()
 	mat_base.albedo_color = PLAYER_COLOR_BASE
 	mat_base.metallic = 0.55

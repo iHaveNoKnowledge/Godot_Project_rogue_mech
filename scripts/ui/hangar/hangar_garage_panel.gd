@@ -422,67 +422,37 @@ func _build_turntable_platform() -> void:
 	turntable_node.add_child(led_ring)
 
 
-# --- ARMORED CORE / 30MM TACTICAL COMBAT IDLE POSE ---
+# --- STANDING POSE ---
+## The showroom mech stands as mechs stand in battle: MechaStance.COMBAT, the one table both read.
+## Positions come from MechaScaleSystem.HANGAR_POSE, MECHA-LOCAL pivot positions assigned directly (no conversion; the root
+## scale applies on top). Wearing a loadout replaces them with the frames' own rest (PartMeshManager._apply_composed_rest);
+## _stand_on_floor() then puts the soles on the floor.
 func apply_tactical_idle_pose(mecha_node: Node3D) -> void:
 	if not mecha_node:
 		return
-
-	var head = mecha_node.get_node_or_null("Head")
-	var body = mecha_node.get_node_or_null("Body")
-	var arm_left = mecha_node.get_node_or_null("ArmLeft")
-	var arm_right = mecha_node.get_node_or_null("ArmRight")
-	var forearm_left = mecha_node.get_node_or_null("ArmLeft/ForearmLeft")
-	var forearm_right = mecha_node.get_node_or_null("ArmRight/ForearmRight")
-	var leg_left = mecha_node.get_node_or_null("LegLeft")
-	var leg_right = mecha_node.get_node_or_null("LegRight")
-	var shin_left = mecha_node.get_node_or_null("LegLeft/ShinLeft")
-	var shin_right = mecha_node.get_node_or_null("LegRight/ShinRight")
-
-		# Armored Core stance - now uses MechaScaleSystem.HANGAR_POSE (newest, replaces legacy 1.6*1.68 hardcodes).
-	# UNIT-SPACE CONTRACT (verified E2-F1): every pose[] entry below is a
-	# MECHA-LOCAL pivot position (same space as the tscn rest transforms) and
-	# is assigned DIRECTLY to node.position with no conversion; root scale
-	# applies on top equally. Rotations are absolute mecha-local radians.
 	var pose: Dictionary = MechaScaleSystem.HANGAR_POSE
-	if body:
-		body.rotation = Vector3(-deg_to_rad(4.0), 0.0, 0.0)
-		body.position = pose["body_pos"]
-	if head:
-		# Head counter-tilt: approved +2° RELATIVE target, same contract as
-		# combat_crouch head_tilt in mecha_animation.gd (_apply_pose aims head
-		# at body.rotation.x + head_tilt). Steady-state absolute here is
-		# torso(-4°) + 2° = -2° in mecha-local space, matching combat 1:1.
-		# Do NOT flip this to absolute +2°: that would break hangar/combat
-		# parity by 4° (verified E2-F1; see hangar_posture_parity_verify).
-		# torso_pitch falls back to the posed torso target so behavior is
-		# identical even if the Body node is ever absent.
-		var torso_pitch: float = body.rotation.x if body else -deg_to_rad(4.0)
-		head.rotation = Vector3(torso_pitch + deg_to_rad(2.0), 0.0, 0.0)
-		head.position = pose["head_pos"]
-	if leg_left:
-		leg_left.position = pose["leg_left_pos"]
-		leg_left.rotation = Vector3(deg_to_rad(8.0), deg_to_rad(14.0), -deg_to_rad(14.0))
-	if leg_right:
-		leg_right.position = pose["leg_right_pos"]
-		leg_right.rotation = Vector3(deg_to_rad(8.0), -deg_to_rad(14.0), deg_to_rad(14.0))
-	if shin_left:
-		shin_left.position = pose["shin_pos"]
-		shin_left.rotation = Vector3(-deg_to_rad(18.0), 0.0, deg_to_rad(8.0))
-	if shin_right:
-		shin_right.position = pose["shin_pos"]
-		shin_right.rotation = Vector3(-deg_to_rad(18.0), 0.0, -deg_to_rad(8.0))
-	if arm_left:
-		arm_left.position = pose["arm_left_pos"] - Vector3(ShoulderSpan.offset_of(mecha_node), 0, 0)
-		arm_left.rotation = Vector3(deg_to_rad(12.0), deg_to_rad(6.0), -deg_to_rad(28.0))
-	if forearm_left:
-		forearm_left.position = pose["forearm_pos"]
-		forearm_left.rotation = Vector3(deg_to_rad(28.0), 0.0, deg_to_rad(14.0))
-	if arm_right:
-		arm_right.position = pose["arm_right_pos"] + Vector3(ShoulderSpan.offset_of(mecha_node), 0, 0)
-		arm_right.rotation = Vector3(deg_to_rad(14.0), -deg_to_rad(6.0), deg_to_rad(28.0))
-	if forearm_right:
-		forearm_right.position = pose["forearm_pos"]
-		forearm_right.rotation = Vector3(deg_to_rad(30.0), 0.0, -deg_to_rad(14.0))
+	var span := Vector3(ShoulderSpan.offset_of(mecha_node), 0, 0)
+	var at := {
+		"Body": pose["body_pos"], "Head": pose["head_pos"],
+		"LegLeft": pose["leg_left_pos"], "LegRight": pose["leg_right_pos"],
+		"LegLeft/ShinLeft": pose["shin_pos"], "LegRight/ShinRight": pose["shin_pos"],
+		"ArmLeft": pose["arm_left_pos"] - span, "ArmRight": pose["arm_right_pos"] + span,
+		"ArmLeft/ForearmLeft": pose["forearm_pos"], "ArmRight/ForearmRight": pose["forearm_pos"],
+	}
+	for path: String in at:
+		var n := mecha_node.get_node_or_null(path) as Node3D
+		if n != null:
+			n.position = at[path]
+	MechaStance.apply(mecha_node, MechaStance.COMBAT)
+
+
+## Bent legs are shorter: the mannequin, which nothing grounds, comes down until its soles are on the turntable.
+func _stand_on_floor() -> void:
+	if is_realtime_world or mecha_3d_root == null or not is_instance_valid(mecha_3d_root) or mecha_3d_root.get_child_count() == 0:
+		return
+	var mech := mecha_3d_root.get_child(0) as Node3D
+	if mech != null:
+		mech.position.y = -MechaStance.soles_above_floor(mech) * mech.scale.y
 
 
 # --- 3D CAMERA & MOUSE DRAG PROCESS ---
@@ -490,6 +460,7 @@ func apply_tactical_idle_pose(mecha_node: Node3D) -> void:
 # Called every frame by the controller's _process: smooth camera follow + the
 # selection-tab blink pulse.
 func process(delta: float) -> void:
+	_stand_on_floor()
 	sync_showroom_frame()
 	current_cam_pos = current_cam_pos.lerp(cam_target_pos, 5.0 * delta)
 	current_look_pos = current_look_pos.lerp(cam_look_target, 5.0 * delta)

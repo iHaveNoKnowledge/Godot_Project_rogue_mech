@@ -87,7 +87,14 @@ static func validate_save_payload(data: Variant) -> Dictionary:
 ## deliberately; see ATOMIC_WRITE_NOT_PROVEN in the phase report.
 ## save_run() still reports open-failure accurately via its bool return.
 static func save_run() -> bool:
+	# A sandbox (War Mode) runs on borrowed equipment: nothing of it goes into the campaign save.
+	if GlobalData.is_sandbox():
+		return false
 	ArmorSystem.sync_equipped_armor_durability()
+	# The top-level fields below are read back as the active mech's. Another berth's mech open on the customize page
+	# is kept by its own entry instead.
+	if GlobalData.weapons.worn.mech_id != GlobalData.hangar.active_hangar_mech_id:
+		HangarManager.save_active()
 	var data := {
 		"schema_version": CURRENT_SCHEMA_VERSION,
 		"chassis": GlobalData.weapons.chassis_id,
@@ -256,6 +263,9 @@ static func save_run() -> bool:
 		"weather_transition": GlobalData.weather_transition.serialize() if GlobalData.weather_transition else {},
 		"hangar_mechs": GlobalData.hangar.hangar_mechs.duplicate(true),
 		"active_hangar_mech_id": GlobalData.hangar.active_hangar_mech_id,
+		# Whose equipment the top-level fields above hold: on the customize page it can be another berth's, or
+		# ("") a build that has no berth yet. Old saves lack the key: theirs is read as the active mech's.
+		"worn_mech_id": GlobalData.weapons.worn.mech_id,
 		"frame_upgrade_level": GlobalData.weapons.frame_upgrade_level,
 		"pilot_hp": GlobalData.pilot.pilot_hp,
 		"pilot_max_hp": GlobalData.pilot.pilot_max_hp,
@@ -352,6 +362,7 @@ static func _concat_modules(existing: Variant, extra: Variant) -> Array:
 
 
 static func restore_from_dict(data: Dictionary) -> void:
+	GlobalData.weapons.worn = MechGear.new()  # nothing of the mech open until now stays
 	GlobalData.weapons.chassis_id = data.get("chassis", "standard")
 	GlobalData.weapons.power_core_id = data.get("power_core", "combustion")
 	var frames_data = migrate_slot_keys(data.get("frames", {}), "dict")
@@ -740,7 +751,11 @@ static func restore_from_dict(data: Dictionary) -> void:
 			for ref in carry:
 				migrated_carry.append(LoadoutSystem.migrate_ref_to_uid(ref))
 			GlobalData.weapons.weapon_loadout["carry"] = migrated_carry
+	var active_id: String = GlobalData.hangar.active_hangar_mech_id
+	GlobalData.weapons.worn.mech_id = str(data.get("worn_mech_id", active_id))
 	HangarManager.ensure_roster()
+	if GlobalData.weapons.worn.mech_id != active_id:
+		HangarManager.load_mech_state(active_id)
 
 
 static func serialize_parts() -> Dictionary:

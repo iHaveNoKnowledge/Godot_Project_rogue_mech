@@ -191,7 +191,7 @@ func _verify_shield_toggle() -> void:
 	# The shared mecha_animation drives the guard arm: while the plate is up
 	# the LEFT arm (which holds it) lifts toward the raised pose, and lowers
 	# back when the plate drops.
-	var anim = enemy.get_node_or_null("EnemyAnimation")
+	var anim = enemy.get_node_or_null("MechaAnimation")
 	_check(anim != null, "enemy has the shared mecha_animation node")
 	if anim:
 		# Raise -> wait a few frames for the blend to climb.

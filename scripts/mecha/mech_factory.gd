@@ -103,6 +103,9 @@ static func generate_mech_loadout(archetype: int, faction_paint: Dictionary = {}
 		var armors = armor_cat.get(slot, [])
 		if armors is Array:
 			for entry in armors:
+				# The body catalog also lists the head plates (ADR 0001); a torso wears a torso plate.
+				if slot == "body" and "/parts/head/" in str(entry.get("path", "")):
+					continue
 				if not entry.get("blueprint_only", false):
 					eligible.append(entry as Dictionary)
 		if eligible.size() > 0:
@@ -190,27 +193,39 @@ static func apply_enemy_base_stats(enemy: Object, archetype: int, is_full: bool 
 	enemy.set("move_speed", float(stats["move_speed"]))
 	enemy.set("roller_speed", float(stats.get("roller_speed", 14.0)))
 	enemy.set("attack_range", float(stats["attack_range"]))
-	enemy.set("attack_damage", float(stats["attack_damage"]))
+	# An enemy's hit is its own weapon's damage times its Valkren's damage_scale; the model's when it has none.
+	var own := enemy.get("valkren") as Valkren
+	enemy.set("attack_damage", own.hit_damage("right") if own != null and own.held("right") != null else float(stats["attack_damage"]))
 	enemy.set("attack_cooldown", float(stats["attack_cooldown"]))
 	return true
 
 
 
-## Builds the socket node tree (Head, Body, Arms, Legs and their forearm/shin/
-## foot containers) that PartMeshManager mounts meshes into. Rest positions come
-## from FrameVariantData.STANDARD_REST with MechBlueprint.DUMMY_SOCKET_OVERRIDES
-## on top. STANDARD_REST lists parents before children, so parents always exist
-## when a child is added. Idempotent: existing nodes are kept.
+## Builds the joint tree of mecha_base.tscn on a mech scene that lacks it: the pivots PartMeshManager mounts
+## meshes into (FrameVariantData.STANDARD_REST) and the sockets the limbs hang from (MechSocketLayout), so an
+## arm follows its body on every mech. STANDARD_REST lists parents before children. Idempotent: existing nodes
+## are kept.
 static func ensure_socket_nodes(root: Node3D) -> void:
 	for path in FrameVariantData.STANDARD_REST.keys():
-		if root.get_node_or_null(NodePath(path)) != null:
-			continue
-		var rest_pos: Vector3 = MechBlueprint.DUMMY_SOCKET_OVERRIDES.get(path, FrameVariantData.STANDARD_REST[path])
-		var parts: PackedStringArray = (path as String).split("/")
-		var node := Node3D.new()
-		node.name = parts[parts.size() - 1]
-		node.position = rest_pos
-		var parent: Node = root
-		if parts.size() > 1:
-			parent = root.get_node(NodePath("/".join(parts.slice(0, parts.size() - 1))))
-		parent.add_child(node)
+		_ensure_node(root, path, FrameVariantData.STANDARD_REST[path], false)
+	_ensure_node(root, "Body/Backpack", BACKPACK_POS, false)
+	_ensure_node(root, MechSocketLayout.LEG_UNIT_NODE, Vector3.ZERO, false)
+	var sockets: Dictionary = FrameVariantData.get_variant(FrameVariantData.STANDARD_ID).get("sockets", {})
+	for pair in [[MechSocketLayout.BODY_NODE, "body"], [MechSocketLayout.LEG_UNIT_NODE, "legs"]]:
+		var table: Dictionary = sockets.get(pair[1], {})
+		for socket in table:
+			_ensure_node(root, "%s/%s" % [pair[0], socket], table[socket], true)
+
+
+## mecha_base.tscn's Body/Backpack.
+const BACKPACK_POS := Vector3(0, 1.36, 0.95)
+
+
+static func _ensure_node(root: Node3D, path: String, at: Vector3, marker: bool) -> void:
+	if root.has_node(path):
+		return
+	var node: Node3D = Marker3D.new() if marker else Node3D.new()
+	node.name = path.get_file()
+	node.position = at
+	var parent: Node = root if path.get_base_dir() == "" else root.get_node(path.get_base_dir())
+	parent.add_child(node)

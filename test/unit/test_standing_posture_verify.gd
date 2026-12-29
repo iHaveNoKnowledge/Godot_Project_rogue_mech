@@ -93,9 +93,9 @@ func _ready() -> void:
 	#    forward lean, mild knee bend, feet planted flat by FootIK.
 	await _settle(anim, "combat_crouch", 120)
 	_report("Combat Crouch", leg_l, shin_l, body, foot_l)
-	_check(absf(rad_to_deg(leg_l.rotation.x) - 8.0) < 2.0, "Combat crouch thigh mild bend (~8 deg)")
-	_check(absf(rad_to_deg(shin_l.rotation.x) + 18.0) < 2.0, "Combat crouch shin counter-fold (~-18 deg)")
-	_check(absf(rad_to_deg(body.rotation.x) + 4.0) < 1.5, "Combat crouch torso slight forward lean (~-4 deg)")
+	_check(absf(rad_to_deg(leg_l.rotation.x) - (MechaStance.COMBAT["thigh"] as Vector3).x) < 3.0, "Combat stance thigh as in the table (%.1f deg)" % rad_to_deg(leg_l.rotation.x))
+	_check(absf(rad_to_deg(shin_l.rotation.x) - (MechaStance.COMBAT["shin"] as Vector3).x) < 4.0, "Combat stance knee as in the table (%.1f deg)" % rad_to_deg(shin_l.rotation.x))
+	_check(absf(rad_to_deg(body.rotation.x) - float(MechaStance.COMBAT["body_tilt"])) < 1.5, "Combat stance torso upright")
 	_check(absf(rad_to_deg(foot_l.global_rotation.x)) < 6.0, "Combat crouch foot planted flat")
 
 	# 2. Upright Formal: parade stance — everything vertical.

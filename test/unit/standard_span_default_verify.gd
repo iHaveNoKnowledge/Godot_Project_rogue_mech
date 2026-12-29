@@ -5,7 +5,7 @@ extends Node
 ##     shoulder muzzle fallback, with no armour push.
 ##  b. A wide armour on Standard pushes only what is missing beyond the default; the same armour on a frame at the
 ##     minimum pushes the same, and a wider one hits the cap.
-##  c. A narrow armour (the Bulwark set) on Standard pushes 0 and the arms stay at the default.
+##  c. A narrow armour (Bulwark's torso with bare arms; its own arms ask for a push of 0.25) on Standard pushes 0 and the arms stay at the default.
 ##  d. A frame with no default of its own (Valkyrion, Medium, Heavy) still stands at the minimum, 1.42.
 ##  e. Breaking the armour leaves the arms where they are; rebuilding the loadout brings them back to the default,
 ##     never under it.
@@ -105,9 +105,9 @@ func _ready() -> void:
 	_check(mecha.get_node_or_null("Body/FrameMesh/ShoulderAxles") == null, "a. bare Standard draws no slid-out axle (its bridge reaches the default span)")
 
 	# c. A narrow armour: push 0, the default as is.
-	pmm.refresh_from_loadout(_loadout("01", "wanzer_body_001", "wanzer_body_001"))
-	_check(ShoulderSpan.of(mecha) == 0.0, "c. Bulwark on Standard pushes 0 (%.3f)" % ShoulderSpan.of(mecha))
-	_check(_arms_at(mecha, STANDARD_SPAN), "c. Bulwark on Standard keeps the default span (arm x %.4f)" % _arm_x(mecha))
+	pmm.refresh_from_loadout(_loadout("01", "wanzer_body_001", ""))
+	_check(ShoulderSpan.of(mecha) == 0.0, "c. Bulwark's torso on Standard, with bare arms, pushes 0 (%.3f)" % ShoulderSpan.of(mecha))
+	_check(_arms_at(mecha, STANDARD_SPAN), "c. Bulwark's torso on Standard keeps the default span (arm x %.4f)" % _arm_x(mecha))
 
 	# b. A wide armour: only what is missing beyond the default.
 	var need := WIDE_HALF + ShoulderSpan.CLEARANCE + ShoulderSpan.BARE_ARM_HALF

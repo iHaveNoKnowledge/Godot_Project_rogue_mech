@@ -165,6 +165,7 @@ func _animate_pose(delta: float) -> void:
 		return
 	_refresh_node_refs()
 
+	_two_hand.begin_frame()
 	var leg_yaw := _update_legs_facing(delta)
 	# The gait must see its own hip yaw, not last frame's offset on top of it (see _strip_leg_yaw).
 	_strip_hip_bob()
@@ -175,9 +176,54 @@ func _animate_pose(delta: float) -> void:
 	else:
 		_run_procedural(delta)
 	_apply_leg_yaw(leg_yaw)
+	_bend_toes(delta)  # before the grounding: it stands on the toes as they are bent
 	_apply_hip_bob()
 	attach_limbs_to_sockets()
+	_update_two_hand_hold(delta)
 	_update_authored_arms(delta)
+
+
+## Two-hand hold (TwoHandHold): a gun too heavy for the arm that holds it is held by both fists. An arm strong
+## enough holds it alone and the other arm stays free (_update_weapon_handling).
+@export var two_hand_hold_enabled: bool = true
+var _two_hand := TwoHandHold.new()
+
+
+func _update_two_hand_hold(delta: float) -> void:
+	var wm = _grip_source()
+	var hand := two_hand_side(wm) if wm != null else ""
+	var aiming := false
+	if hand != "":
+		var combat = mecha.get_node_or_null("MechaCombat")
+		aiming = bool(wm.get("fire_%s_holding" % hand)) or (combat != null and bool(combat.get("is_aiming")))
+	_two_hand.apply(mecha, delta, hand, aiming, _current_aim_pitch_deg(), current_recoil, attach_limbs_to_sockets)
+
+
+## Who knows what the hands hold: the player's WeaponManager, or the MechHands of any other mech (same names).
+func _grip_source() -> Object:
+	var wm := mecha.get_node_or_null("WeaponManager")
+	return wm if wm != null else MechHands.of(mecha) as Object
+
+
+## The trigger hand of a gun held by both hands, or "": a gun heavier than its arm can hold alone, the
+## other hand empty and both arms usable, while no kneel, breach, shield or swing owns the arms.
+func two_hand_side(wm: Object) -> String:
+	if not two_hand_hold_enabled or is_kneeling or is_core_breach or _shield_raise > 0.001:
+		return ""
+	if action_animator != null and action_animator.is_melee_active():
+		return ""
+	for hand in ["right", "left"]:
+		var other := "left" if hand == "right" else "right"
+		if not _hand_is_ranged_gun(wm, hand) or not wm.is_two_hand_gripped_hand(hand) or wm.get(other + "_hand") != null:
+			continue
+		if wm.has_method("_hand_usable") and not wm._hand_usable(other):
+			continue
+		if WeaponVisualFactory.get_effective_hold_stance(wm.get(hand + "_hand")) != WeaponPart.HoldStance.RANGED_RIFLE:
+			continue
+		var mount := mecha.get_node_or_null("Arm%s/Forearm%s/WeaponMesh_%s" % [hand.capitalize(), hand.capitalize(), hand]) as Node3D
+		if mount != null and not mount.is_queued_for_deletion():
+			return hand
+	return ""
 
 
 # Gunpla sockets (ADR 0006): the arms hang from the body's shoulder sockets and the head sits on its
@@ -506,7 +552,7 @@ func _lower_leg_meshes(i: int, shin: Node3D) -> Array:
 	var cache: Array = _leg_mesh_cache[i]
 	var stale := cache.is_empty() or _leg_cache_frames > 30
 	for mi in cache:
-		if not is_instance_valid(mi):
+		if not is_instance_valid(mi) or not (mi as Node).is_inside_tree():
 			stale = true
 			break
 	if stale:
@@ -518,11 +564,18 @@ func _lower_leg_meshes(i: int, shin: Node3D) -> Array:
 
 ## Lowest point of a pivot-drawn lower leg as [world point, mesh holding it, point in that mesh's frame],
 ## or [] when nothing under the shin pivot is drawn.
-func _pivot_leg_low(i: int, shin: Node3D) -> Array:
+## `on_ball`: a foot whose toes bend is measured at its ball and heel, not at the toes, which give way to the ground.
+func _pivot_leg_low(i: int, shin: Node3D, on_ball: bool = false) -> Array:
 	var best: Array = []
+	var foot := _leg_nodes(i)[2] as Node3D
+	var toes: Array[Node3D] = []
+	if on_ball and foot != null and FootToes.can_bend(foot):
+		toes = FootToes.joints(foot)
 	for mi in _lower_leg_meshes(i, shin):
 		var mesh := mi as MeshInstance3D
 		if not is_instance_valid(mesh) or not mesh.is_visible_in_tree() or mesh.mesh == null:
+			continue
+		if toes.any(func(joint: Node3D) -> bool: return joint.is_ancestor_of(mesh)):
 			continue
 		var t := mesh.global_transform
 		var b := mesh.get_aabb()
@@ -531,18 +584,54 @@ func _pivot_leg_low(i: int, shin: Node3D) -> Array:
 			var w: Vector3 = t * c
 			if best.is_empty() or w.y < (best[0] as Vector3).y:
 				best = [w, mesh, c]
+	if not toes.is_empty() and not best.is_empty():
+		var ball := foot.global_transform * FootToes.BALL
+		if ball.y < (best[0] as Vector3).y:
+			best = [ball, foot, FootToes.BALL]
 	return best
 
 
 func _ground_below(at: Vector3) -> float:
+	var hit := _ground_hit(at)
+	return NAN if hit.is_empty() else float((hit["position"] as Vector3).y)
+
+
+func _ground_hit(at: Vector3) -> Dictionary:
 	var world := mecha.get_world_3d()
 	if world == null:
-		return NAN
+		return {}
 	var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * GROUND_RAY_UP, at + Vector3.DOWN * GROUND_RAY_DOWN)
 	q.collision_mask = 2
 	q.exclude = [mecha.get_rid()]
-	var hit := world.direct_space_state.intersect_ray(q)
-	return NAN if hit.is_empty() else float((hit["position"] as Vector3).y)
+	return world.direct_space_state.intersect_ray(q)
+
+
+const GROUNDED_REACH := 0.35  # world metres; more than hanging toes hold a foot up (0.18)
+
+
+## Toe joints (FootToes): the toes lie flat on the ground while the foot rolls off its ball, and hang relaxed in the air.
+func _bend_toes(delta: float) -> void:
+	# The hips' bob is added after this (_apply_hip_bob), and the pelvis stands where last frame's drop left it.
+	var lift := -_pelvis_drop
+	if _hip_bob_active() and body_mesh != null and debug_branch == "clip_run":
+		lift += (body_mesh.position.y - _original_body_pos.y) * mecha.global_transform.basis.get_scale().y
+	for foot: Node3D in [foot_left, foot_right]:
+		if foot == null or not foot.is_inside_tree() or FootToes.joints(foot).is_empty():
+			continue
+		var ball := foot.global_transform * FootToes.BALL
+		ball.y += lift
+		var hit := _ground_hit(ball) if not is_core_breach else {}
+		var bend := FootToes.RELAXED
+		if not hit.is_empty():
+			var ahead := -foot.global_transform.basis.orthonormalized().z
+			var pitch := asin(clampf(ahead.dot(hit["normal"]), -1.0, 1.0))
+			var height := ball.y - (hit["position"] as Vector3).y
+			# A foot this near when standing, dashing or kneeling is about to be set on the ground (_ground_pelvis): its
+			# toes lie on it already. Left hanging they would be stood on, and the mech would rest on their tips.
+			if _ground_active():
+				height = maxf(0.0, height - GROUNDED_REACH)
+			bend = FootToes.bend_for(pitch, height)
+		FootToes.turn(foot, bend, delta, FootToes.SETTLE_SPEED if _ground_active() else FootToes.BEND_SPEED)
 
 
 ## Grounds the pelvis now and returns how far down it went (world metres; 0 when there is no floor to
@@ -583,8 +672,8 @@ func _ground_pelvis() -> float:
 # the legs keep their pose, and the grounding's leg solve blends in over the last PLANT_BLEND (stretching
 # the legs to the floor from far above gave a different answer every frame). While it is below, the leg
 # solve lifts the feet out of the floor.
-const PELVIS_SPEED := 7.5   # world metres per second
-const PLANT_BLEND := 0.5   # world metres
+const PELVIS_SPEED := 5.4   # world metres per second (tuned at the one mech size, ROOT_SCALE 1.0)
+const PLANT_BLEND := 0.36  # world metres
 var _pelvis_drop: float = 0.0
 var _pre_ground: Array = []   # per leg [thigh, shin, ankle] offsets before this frame's grounding
 
@@ -679,19 +768,24 @@ func _plant_contact(i: int, contact: Array) -> float:
 # gap of the next foot to land (eased by _settle_pelvis), so every step lands on the floor while the legs
 # play exactly as authored. A run starts unshifted until its first landing is measured, and since the clip
 # can start mid-landing, a foot's landing counts only once the foot has been seen coming down to it.
+# A foot carries weight only while it moves back under the mech. Swinging forward it passes close to the floor too, and
+# that pass, taken for a landing, replaced the real one: the pelvis dropped 0.7 m too far, or bounced between the two.
 const RUN_NEAR_FLOOR := 0.6      # world metres; a foot below this is landing, planted or pushing off
 var _run_landing: Array = [NAN, NAN]
 var _run_low: Array = [NAN, NAN]  # deepest of the foot's current landing; INF between landings, NaN until seen above
+var _run_ahead: Array = [NAN, NAN]  # how far each foot was ahead of the mech last frame, along the travel
 
 
 ## The pelvis drop the run wants now (world metres): the gap of the next foot to land; 0 off the run.
 func _run_landing_shift() -> float:
 	if debug_branch != "clip_run" or mecha == null or not mecha.is_on_floor() or body_mesh == null:
 		_run_low = [NAN, NAN]
+		_run_ahead = [NAN, NAN]
 		return 0.0
 	var h: Array = [INF, INF]
+	var travel := Vector3(mecha.velocity.x, 0.0, mecha.velocity.z).normalized()
 	for i in 2:
-		var c := _leg_contact(i, i == 0)
+		var c := _leg_contact(i, i == 0, true)
 		var g := NAN if c.is_empty() else _ground_below(c[0])
 		if is_nan(g):
 			continue
@@ -700,14 +794,28 @@ func _run_landing_shift() -> float:
 			if float(_run_low[i]) < INF:
 				_run_landing[i] = _run_low[i]
 			_run_low[i] = INF
-		elif not is_nan(float(_run_low[i])):
+		elif not is_nan(float(_run_low[i])) and _foot_moves_back(i, travel):
 			_run_low[i] = minf(float(_run_low[i]), float(h[i]))
+	for i in 2:
+		_run_ahead[i] = _foot_ahead(i, travel)
 	# No landing measured yet: the clip's own height. No floor under a foot (a ledge) or no drawn leg: the
 	# shift holds.
 	var next := 0 if float(h[0]) <= float(h[1]) else 1
-	if is_nan(float(_run_landing[next])):
+	var landing := float(_run_landing[next])
+	if is_nan(landing):
+		landing = float(_run_landing[1 - next])  # this foot has not landed yet: the other one's is close
+	if is_nan(landing):
 		return 0.0
-	return float(_run_landing[next]) if float(h[next]) < INF else _pelvis_drop
+	return landing if float(h[next]) < INF else _pelvis_drop
+
+
+func _foot_ahead(i: int, travel: Vector3) -> float:
+	var foot := _leg_nodes(i)[2] as Node3D
+	return (foot.global_position - mecha.global_position).dot(travel) if foot != null else NAN
+
+
+func _foot_moves_back(i: int, travel: Vector3) -> bool:
+	return not is_nan(float(_run_ahead[i])) and _foot_ahead(i, travel) < float(_run_ahead[i])
 
 
 ## Turns leg i's thigh, knee and ankle by `dt`/`ds`/`df` on top of the grounding (taking a solve back, or
@@ -732,11 +840,11 @@ func _record_leg_offset(i: int, dt: Vector3, ds: Vector3, df: float = 0.0) -> vo
 ## the skinned model], or [] when the leg is not drawn. Pivot-drawn legs: the holder is the mesh with the
 ## point. Skinned legs: the model is posed from the pivots first (when `pose_model`), and the holder is the
 ## shin or foot pivot that drives the model's piece, so the leg solve moves the model's point with it.
-func _leg_contact(i: int, pose_model: bool) -> Array:
+func _leg_contact(i: int, pose_model: bool, on_ball: bool = false) -> Array:
 	var shin := _leg_nodes(i)[1] as Node3D
 	if shin == null:
 		return []
-	var c := _pivot_leg_low(i, shin)
+	var c := _pivot_leg_low(i, shin, on_ball)
 	if not c.is_empty():
 		return c + [false]
 	if attack_display == null or not is_instance_valid(attack_display):
@@ -1174,40 +1282,8 @@ func _update_combat_idle_posture(delta: float) -> void:
 				"leg_left_drop": 0.0,
 				"leg_right_drop": 0.0,
 			}, 6.0 * delta)
-		_: # "combat_crouch" = hangar hero pose 1:1 (Armored Core stance,
-			# hangar_garage_panel.gd:429-457). Tall proud posture, legs spread
-			# by roll, arms in a strong outward A-pose. No sway/oscillation so
-			# it never reads as dancing; FootIK plants the feet flat.
-			_apply_pose({
-				"body_tilt": -deg_to_rad(4.0),
-				"head_tilt": deg_to_rad(2.0),
-			# Crouch bends the knees (thigh 8 / shin -18), which shortens
-			# the legs ~0.03: drop the hips by the same amount so the
-			# feet stay planted instead of hovering.
-			"drop": -0.03,
-				"arm_left": deg_to_rad(12.0),
-				"arm_left_yaw": deg_to_rad(6.0),
-				"arm_left_roll": -deg_to_rad(28.0),
-				"arm_right": deg_to_rad(14.0),
-				"arm_right_yaw": -deg_to_rad(6.0),
-				"arm_right_roll": deg_to_rad(28.0),
-				"forearm_left": deg_to_rad(28.0),
-				"forearm_left_roll": deg_to_rad(14.0),
-				"forearm_right": deg_to_rad(30.0),
-				"forearm_right_roll": -deg_to_rad(14.0),
-				"thigh_left": deg_to_rad(8.0),
-				"thigh_right": deg_to_rad(8.0),
-				"thigh_left_yaw": deg_to_rad(14.0),
-				"thigh_right_yaw": -deg_to_rad(14.0),
-				"thigh_left_roll": -deg_to_rad(14.0),
-				"thigh_right_roll": deg_to_rad(14.0),
-				"shin_left": -deg_to_rad(18.0),
-				"shin_left_roll": deg_to_rad(8.0),
-				"shin_right": -deg_to_rad(18.0),
-				"shin_right_roll": -deg_to_rad(8.0),
-				"leg_left_drop": 0.0,
-				"leg_right_drop": 0.0,
-			}, 6.0 * delta)
+		_: # "combat_crouch": the hangar shows the same pose. The pelvis finds its own height (_ground_pelvis).
+			_apply_pose(MechaStance.pose(MechaStance.COMBAT), 6.0 * delta)
 
 # Kneel pose (pilot out / backup waiting): single-knee proposal kneel —
 # LEFT foot forward flat, RIGHT knee down behind. Asymmetric so it reads as
@@ -1453,16 +1529,18 @@ const HANDLING_BLEND_SPEED: float = 6.0
 ## preserved); an active melee swing eases handling to zero because the
 ## action animator (applied later) owns the arms for the swing duration.
 func _update_weapon_handling(delta: float) -> void:
-	var wm = mecha.get_node_or_null("WeaponManager") if mecha else null
+	var wm = _grip_source() if mecha else null
 	if wm == null:
 		_handling_l = move_toward(_handling_l, 0.0, HANDLING_BLEND_SPEED * delta)
 		_handling_r = move_toward(_handling_r, 0.0, HANDLING_BLEND_SPEED * delta)
 		return
-	_apply_handling(delta, wm.get("left_hand"), wm.get("right_hand"))
+	var both: bool = wm.is_two_hand_gripped_hand("left") or wm.is_two_hand_gripped_hand("right")
+	_apply_handling(delta, wm.get("left_hand"), wm.get("right_hand"), not both)
 
 
-## Handling core with explicit weapons (unit-testable without a manager).
-func _apply_handling(delta: float, wl, wr) -> void:
+## Handling core with explicit weapons (unit-testable without a manager). `one_hand`: each arm is strong
+## enough for its own weapon, so a gun never borrows the empty arm; that arm keeps its base motion.
+func _apply_handling(delta: float, wl, wr, one_hand: bool = false) -> void:
 	var want_l := 0.0
 	var want_r := 0.0
 	var handling := {"pose": {}, "mask": []}
@@ -1474,6 +1552,8 @@ func _apply_handling(delta: float, wl, wr) -> void:
 		if wr != null:
 			sr = WeaponVisualFactory.get_effective_hold_stance(wr)
 		handling = MechaWeaponLayer.handling_for_stances(sl, sr)
+		if one_hand:
+			handling["mask"] = MechaWeaponLayer.one_hand_mask(handling["mask"], sl, sr)
 		var m: Array = handling["mask"]
 		if m.has("arm_left") or m.has("forearm_left"):
 			want_l = 1.0
@@ -1499,7 +1579,7 @@ func _apply_handling(delta: float, wl, wr) -> void:
 
 
 func _update_aim_arms(delta: float) -> void:
-	var wm = mecha.get_node_or_null("WeaponManager")
+	var wm = _grip_source()
 	if wm == null:
 		_aim_raise = move_toward(_aim_raise, 0.0, AIM_RAISE_SPEED * delta)
 		return
@@ -1552,7 +1632,7 @@ func _update_aim_arms(delta: float) -> void:
 
 # True when the given hand holds a RANGED weapon on an intact arm — melee
 # weapons keep their swing poses, shields keep the guard raise.
-func _hand_is_ranged_gun(wm: Node, hand: String) -> bool:
+func _hand_is_ranged_gun(wm: Object, hand: String) -> bool:
 	if wm.has_method("_hand_usable") and not wm._hand_usable(hand):
 		return false
 	var w = wm.get("left_hand" if hand == "left" else "right_hand")
@@ -1565,9 +1645,13 @@ func _hand_is_ranged_gun(wm: Node, hand: String) -> bool:
 # Vertical angle (deg, +up) from the raised shoulder toward the aim point.
 func _current_aim_pitch_deg() -> float:
 	var combat = mecha.get_node_or_null("MechaCombat")
-	if combat == null or not ("current_aim_point" in combat):
-		return 0.0
-	var aim_point: Vector3 = combat.current_aim_point
+	var aim_point := Vector3.ZERO
+	if combat != null and "current_aim_point" in combat:
+		aim_point = combat.current_aim_point
+	elif combat == null:
+		var grip = _grip_source()
+		if grip is MechHands:
+			aim_point = grip.aim_point
 	if aim_point == Vector3.ZERO:
 		return 0.0
 	var origin_ref := arm_right if arm_right != null else arm_left

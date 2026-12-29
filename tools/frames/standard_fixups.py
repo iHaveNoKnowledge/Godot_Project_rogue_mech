@@ -248,11 +248,9 @@ def apply_all(out_dir: str) -> list:
         out.append(slim_upper_arm(os.path.join(out_dir, "standard_arm_%s.glb" % side)))
         out.append(lengthen_arm(os.path.join(out_dir, "standard_arm_%s.glb" % side)))
     out.append(fit_feet(os.path.join(out_dir, "standard_legs.glb")))
-    # The owner's hand-made hand with fingers (tools/frames/standard_hand.py, from standard_hand_L.json).
-    import standard_hand
-    out += standard_hand.add_all(out_dir)
     # Steel colours and mechanical detail, last: it draws on the finished pieces.
     out += detail_all(out_dir)
+    # The hands: tools/frames/frame_hands.py (ADR 0016), a step of its own; it needs bpy and does all four frames.
     import torso
     out.append(torso.build("standard", out_dir))
     return out

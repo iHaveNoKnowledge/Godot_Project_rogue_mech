@@ -98,6 +98,9 @@ func setup_beehave_tree(trait_name: String = "Balanced") -> void:
 		beehave_tree.blackboard.set_value("tactical_role", tactical_role)
 	add_child(beehave_tree)
 
+# The mech this enemy is: its archetype's model from the enemy hangar, wearing its own loadout. Set it before
+# ready to field a specific Valkren.
+var valkren: Valkren = null
 # PartMeshManager that renders this enemy from the mech armor catalog.
 var catalog_body: Node = null
 
@@ -222,6 +225,7 @@ var _ragdoll_tween: Tween = null
 
 func _ready() -> void:
 	add_to_group("enemy")
+	_assemble_valkren()
 	floor_snap_length = 0.3
 	floor_max_angle = deg_to_rad(60)
 	health_system = get_node_or_null("HealthSystem")
@@ -253,7 +257,7 @@ func _ready() -> void:
 func _apply_catalog_health() -> void:
 	if health_system == null:
 		return
-	var loadout := _enemy_loadout()
+	var loadout := valkren.to_loadout()
 	for slot in loadout:
 		var part: Dictionary = health_system.parts.get(slot, {})
 		if part.is_empty():
@@ -276,26 +280,24 @@ func _apply_catalog_health() -> void:
 	health_system._calculate_totals()
 
 
-# Assembles the enemy from the SAME mech armor catalog the player uses
-# (GlobalData.armor_catalog / frame_catalog) so grunts look like real mechs
-# instead of placeholder capsules. Per-archetype colors keep them readable.
-func _build_catalog_body() -> void:
-	if get_node_or_null("CatalogBody") != null:
+# Takes a copy of the archetype's model from the enemy hangar and puts on this enemy's frames and armor
+# (its pilot's stored loadout, or the faction's pick).
+func _assemble_valkren() -> void:
+	if valkren != null:
 		return
-	_ensure_slot_nodes()
-	var pmm = Node3D.new()
-	pmm.name = "CatalogBody"
-	pmm.set_script(preload("res://scripts/mecha/part_mesh_manager.gd"))
-	catalog_body = pmm
-	add_child(pmm)
+	valkren = Hangars.enemy_copy(archetype)
+	if valkren == null:
+		valkren = Valkren.new()
+	valkren.wear(_enemy_loadout())
 
-	# Extra bulk for heavy grunts so the silhouette reads at a glance (true scale 4.725m base).
-	# Scale the root so collision, hitboxes, and visuals scale uniformly. Keep within realistic 4.7m - 5.2m band.
-	var body_scale := MechBlueprint.enemy_body_scale(archetype)
-	scale = Vector3(body_scale, body_scale, body_scale) # Rusher/Ranged/Shield 1.0 = 4.725m, same base as player
 
-	var loadout := _enemy_loadout()
-	pmm.refresh_from_loadout(loadout)
+# Builds the enemy through the same ValkrenSpawner as every other mech.
+func _build_catalog_body() -> void:
+	if catalog_body != null:
+		return
+	ValkrenSpawner.dress(self, valkren)
+	catalog_body = ValkrenSpawner.builder_of(self)
+	var pmm := catalog_body
 
 	# Placeholder scenes (capsule rusher) put their legacy mesh at the root, not
 	# under a slot node, so slot hiding never touches it. Hide it explicitly.
@@ -309,12 +311,6 @@ func _build_catalog_body() -> void:
 	# Frame variant geometry (pre-animation-capture: _setup_leg_animation runs
 	# later in _ready and stores whatever rest is live then).
 	FrameVariantResolver.apply_dummy_variant(self, frame_variant)
-
-
-# The PartMeshManager assembles meshes inside Head/Body/ArmLeft/... nodes.
-# Sockets mirror mecha_base.tscn upper and lower pivots at true world scale (4.725m tall).
-func _ensure_slot_nodes() -> void:
-	MechFactory.ensure_socket_nodes(self)
 
 
 # Picks a per-slot frame + armor entry from the catalogs and applies the
@@ -418,13 +414,19 @@ func switch_to_melee_fallback() -> void:
 	if is_melee_fallback_active:
 		return
 	is_melee_fallback_active = true
-	# Mount Heat Blade in right hand
-	if _weapon_hand_mount and is_instance_valid(_weapon_hand_mount):
-		_weapon_hand_mount.queue_free()
-	_weapon_hand_mount = WeaponVisualFactory.mount_hand(self, "right", preload("res://resources/mech/stock/weapon_heat_blade.tres"), "EnemyWeaponMount")
+	var blow := maxf(attack_damage * 1.35, 12.0)
+	# Heat Blade in the right hand
+	var hands := MechHands.of(self)
+	if hands != null:
+		hands.swap("right", WeaponItem.from_path("res://resources/mech/stock/weapon_heat_blade.tres"))
+		_mount_visual_loadout()
 	attack_range = 3.8
 	move_speed = maxf(move_speed * 1.25, 4.2)
-	attack_damage = maxf(attack_damage * 1.35, 12.0)
+	# The blade lands 35% harder than the gun did, whatever the blade's own damage is.
+	var blade := valkren.held("right") if valkren != null else null
+	if blade != null and blade.damage > 0.0:
+		valkren.damage_scale = blow / blade.damage
+	attack_damage = blow
 
 
 # Builds the shared WeaponCore from the archetype's attack stats. Fire rate is
@@ -449,6 +451,9 @@ func _build_fire_core() -> void:
 
 
 func _process(delta: float) -> void:
+	var hands := MechHands.of(self)
+	if hands != null:
+		hands.track(target, 0.0 if is_retreating else attack_range * 1.1)
 	if fire_core:
 		fire_core.tick(delta)
 		if not is_melee_fallback_active and is_out_of_ammo():
@@ -522,25 +527,22 @@ func report_technology_observation(action: String = "combat_action") -> void:
 
 
 
-# Mounts the visible loadout on the hands: a shield plate on one arm and the
-# archetype's weapon (blade for shield-melee, gun for shield-ranged) on the
-# other, reusing the same WeaponVisualFactory models the player's mech uses.
+# Remembers the drawn weapons of the hands (the model's: ValkrenSpawner mounted them), so a lost arm can hide
+# its own. A shield is the off-hand plate, anything else the weapon.
 func _mount_visual_loadout() -> void:
-	match archetype:
-		0:  # RUSHER: heat blade
-			_weapon_hand_mount = WeaponVisualFactory.mount_hand(self, "right", preload("res://resources/mech/stock/weapon_heat_blade.tres"), "EnemyWeaponMount")
-		1:  # RANGED: beam carbine
-			_weapon_hand_mount = WeaponVisualFactory.mount_hand(self, "right", preload("res://resources/mech/stock/weapon_beam_carbine.tres"), "EnemyWeaponMount")
-		2:  # HEAVY: assault cannon
-			_weapon_hand_mount = WeaponVisualFactory.mount_hand(self, "right", preload("res://resources/mech/stock/weapon_assault_cannon.tres"), "EnemyWeaponMount")
-		3:  # SUPPORT: beam carbine
-			_weapon_hand_mount = WeaponVisualFactory.mount_hand(self, "right", preload("res://resources/mech/stock/weapon_beam_carbine.tres"), "EnemyWeaponMount")
-		4:  # SHIELD_MELEE: shield + heat blade
-			_shield_hand_mount = WeaponVisualFactory.mount_hand(self, "left", preload("res://resources/mech/stock/weapon_shield.tres"), "EnemyShieldMount")
-			_weapon_hand_mount = WeaponVisualFactory.mount_hand(self, "right", preload("res://resources/mech/stock/weapon_heat_blade.tres"), "EnemyWeaponMount")
-		5:  # SHIELD_RANGED: shield + beam carbine
-			_shield_hand_mount = WeaponVisualFactory.mount_hand(self, "left", preload("res://resources/mech/stock/weapon_shield.tres"), "EnemyShieldMount")
-			_weapon_hand_mount = WeaponVisualFactory.mount_hand(self, "right", preload("res://resources/mech/stock/weapon_beam_carbine.tres"), "EnemyWeaponMount")
+	_shield_hand_mount = null
+	_weapon_hand_mount = null
+	var hands := MechHands.of(self)
+	if hands == null:
+		return
+	for hand in MechHands.HANDS:
+		var held := valkren.held(hand)
+		if held == null:
+			continue
+		if held.weapon_type == WeaponPart.WeaponType.SHIELD:
+			_shield_hand_mount = hands.mount_of(hand)
+		else:
+			_weapon_hand_mount = hands.mount_of(hand)
 
 
 # The arm frame holding the shield/weapon broke: the hand-mounted gear is gone

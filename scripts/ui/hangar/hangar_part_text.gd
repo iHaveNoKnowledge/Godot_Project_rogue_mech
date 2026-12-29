@@ -107,9 +107,8 @@ static func weapon_capability_text(res: Resource) -> String:
 		lines.append("SHIELD HP: %.1f" % shp)
 		lines.append("NOTE: Physical plate — no regen. Drains 40% vs its anti-type, 100% vs others.")
 
-	if "two_handed" in res and res.two_handed:
-		var power_need := float(res.power_required) if "power_required" in res and res.power_required != null else 0.0
-		lines.append("GRIP: TWO-HANDED (needs Power %.1f to one-hand)" % power_need)
+	if res is WeaponPart and (res as WeaponPart).grip_load() > 0.0:
+		lines.append(grip_text(res as WeaponPart, GlobalData.get_arm_power("left"), GlobalData.get_arm_power("right")))
 
 	var desc := ""
 	if "description" in res and res.description != null:
@@ -119,6 +118,13 @@ static func weapon_capability_text(res: Resource) -> String:
 		lines.append("DESC: %s" % desc)
 
 	return "\n".join(lines)
+
+
+## How each arm of the current mech holds the weapon: its grip load against that arm's power.
+static func grip_text(weapon: WeaponPart, left_power: float, right_power: float) -> String:
+	var hold := func(power: float) -> String:
+		return "%s (arm %.1f)" % ["TWO-HANDED" if weapon.requires_two_hand(power) else "ONE-HANDED", power]
+	return "GRIP: needs arm power %.1f to one-hand | L %s | R %s" % [weapon.grip_load(), hold.call(left_power), hold.call(right_power)]
 
 
 # Builds a defensive stat block for an owned armor instance (type, armor class,

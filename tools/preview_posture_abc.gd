@@ -7,7 +7,7 @@ extends Node3D
 ## HangarGaragePanel.apply_tactical_idle_pose) on an isolated,
 ## driver-frozen instance. FootIK / MechaAnimation / AnimationPlayer clips /
 ## combat / locomotion NEVER run (whole subtree PROCESS_MODE_DISABLED, same
-## precedent as tools/preview_tankmech.gd).
+## precedent as the other preview tools).
 ##
 ## OUTPUT ISOLATION: PNGs are written ONLY to user://posture_abc/ (Godot
 ## user-data dir, outside the repository). There is deliberately NO fallback

@@ -1,11 +1,11 @@
-"""Builds the WA-45 Bulwark, WA-38 Drover and WA-52 Sentry armour GLBs.
+"""Builds the WA-45 Bulwark, WA-38 Drover, WA-52 Sentry and TM-71 Anvil (tankmech) armour GLBs.
 
     pip install bpy==5.3.1
-    python tools/armor/build_armor.py [bulwark|drover|sentry] [body|head|arm_left|arm_right|leg_left] [--nobake] [--out DIR]
+    python tools/armor/build_armor.py [bulwark|drover|sentry|tankmech] [body|head|arm_left|arm_right|leg_left] [--nobake] [--out DIR]
 
-Geometry comes from recipes.py. Colour, wear, occlusion and edge normals are baked to one
-atlas per GLB. Output replaces the model files behind wanzer_*_001 (Bulwark), wanzer_* (Drover) and wanzer_*_002 (Sentry,
-tools/armor/sentry.py).
+Geometry: one file per set (bulwark.py, drover.py, sentry.py, tankmech.py); what their limbs share, the size rule included, is
+in limbs.py. Colour, wear, occlusion and edge normals are baked to one atlas per GLB. Output replaces the model files behind
+wanzer_*_001 (Bulwark), wanzer_* (Drover), wanzer_*_002 (Sentry) and tankmech_*.
 """
 import os
 import sys
@@ -15,21 +15,27 @@ import bpy
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.append(os.path.join(HERE, "..", "frames"))  # after this folder: both hold a "recipes"
+import bulwark  # noqa: E402
+import drover  # noqa: E402
 import proportions  # noqa: E402
-import recipes  # noqa: E402
 import sentry  # noqa: E402
+import tankmech  # noqa: E402
 from armor_kit import MATS  # noqa: E402
 
 PARTS_DIR = os.path.join(HERE, "..", "..", "scenes", "mecha", "parts")
-# recipes.py draws the limbs at 0.8 of their size; files are written in true metres (ADR 0008).
+# limbs.as_drawn() hands the limbs over at 0.8 of their size; files are written in true metres (ADR 0008).
 LIMB_DRAWN_AT = 0.8
-SUFFIX = {"bulwark": "_001", "drover": "", "sentry": "_002"}
-VARIANTS = tuple(SUFFIX)
+FILE = {"bulwark": "wanzer_%s_001", "drover": "wanzer_%s", "sentry": "wanzer_%s_002", "tankmech": "tankmech_%s"}
+VARIANTS = tuple(FILE)
 ## Grey-only sets: no camo, no tinted dirt or glass. The dye system gives the colour.
 GREY = {"sentry"}
+## Camo in square blocks lined up with the plates (the others' cells are turned). Grey tones, so the dye system can tint them.
+SQUARE_CAMO = {"tankmech"}
 PALETTE = {  # linear-ish sRGB triples: main camo x3, secondary paint, ochre
     "bulwark": [(0.235, 0.265, 0.165), (0.40, 0.425, 0.345), (0.62, 0.60, 0.50), (0.17, 0.19, 0.135), (0.50, 0.35, 0.13)],
     "drover": [(0.43, 0.385, 0.285), (0.60, 0.555, 0.44), (0.29, 0.285, 0.235), (0.235, 0.24, 0.225), (0.44, 0.31, 0.13)],
+    # three greys, paint2 (pale panels), ochre (rust panels)
+    "tankmech": [(0.375, 0.39, 0.405), (0.475, 0.49, 0.50), (0.29, 0.305, 0.325), (0.505, 0.495, 0.46), (0.36, 0.20, 0.13)],
     # paint, -, -, paint2 (mid grey), ochre (used as the white accent)
     "sentry": [(0.62, 0.62, 0.62), (0.62, 0.62, 0.62), (0.62, 0.62, 0.62), (0.34, 0.34, 0.34), (0.80, 0.80, 0.80)],
 }
@@ -60,12 +66,12 @@ def make_mats(v):
         paint = name in ("paint", "paint2", "ochre")
 
         # --- colour ---
-        if name == "paint" and not grey:  # hard-edged blocky camo: Chebychev cells, three tones
+        if name == "paint" and not grey:  # hard-edged camo cells, three tones
             mp = new("ShaderNodeMapping")
-            mp.inputs["Rotation"].default_value = (0.5, 0.35, 0.6)
+            mp.inputs["Rotation"].default_value = (0.0, 0.0, 0.0) if v in SQUARE_CAMO else (0.5, 0.35, 0.6)
             L.new(geo.outputs["Position"], mp.inputs["Vector"])
             vo = new("ShaderNodeTexVoronoi", distance="CHEBYCHEV")
-            vo.inputs["Scale"].default_value = 2.3
+            vo.inputs["Scale"].default_value = 1.9 if v in SQUARE_CAMO else 2.3
             L.new(mp.outputs[0], vo.inputs["Vector"])
             sep = new("ShaderNodeSeparateColor")
             L.new(vo.outputs["Color"], sep.inputs[0])
@@ -235,12 +241,9 @@ def final_mat(stem, img):
 
 
 def build(v, do_bake, out_dir):
-    if v == "sentry":
-        jobs = [("body", sentry.body, 2048), ("head", sentry.head, 1024), ("arm_left", lambda: sentry.arm(-1), 1024),
-                ("arm_right", lambda: sentry.arm(1), 1024), ("leg_left", sentry.leg, 2048)]
-    else:
-        jobs = [("body", lambda: recipes.body(v), 2048), ("head", lambda: recipes.head(v), 1024), ("arm_left", lambda: recipes.arm(v, -1), 1024),
-                ("arm_right", lambda: recipes.arm(v, 1), 1024), ("leg_left", lambda: recipes.leg(v), 2048)]
+    own = {"bulwark": bulwark, "drover": drover, "sentry": sentry, "tankmech": tankmech}[v]
+    jobs = [("body", own.body, 2048), ("head", own.head, 1024), ("arm_left", lambda: own.arm(-1), 1024), ("arm_right", lambda: own.arm(1), 1024),
+            ("leg_left", own.leg, 2048)]
     only = {j[0] for j in jobs} & set(sys.argv)
     for slot, make, size in jobs:
         if only and slot not in only:
@@ -249,12 +252,12 @@ def build(v, do_bake, out_dir):
         bpy.context.scene.world = bpy.data.worlds.new("w")
         mats = make_mats(v)
         parts = make()
-        cavities = [(p.name, p.fit_cavity) for p in parts if p.fit_cavity]
+        rooms = [(p.name, p.fit_room) for p in parts if p.fit_room]
         objs = [p.finish(mats) for p in parts]
         for o in objs:  # the plates were drawn round the first torso and limbs
-            proportions.refit(o, slot, v, LIMB_DRAWN_AT)
-        stem = f"wanzer_{slot}{SUFFIX[v]}"
-        tris = sum(len(o.data.polygons) for o in objs)
+            proportions.refit(o, slot, LIMB_DRAWN_AT)
+        stem = FILE[v] % slot
+        tris = sum(len(p.vertices) - 2 for o in objs for p in o.data.polygons)
         if do_bake:
             m = final_mat(stem, bake(objs, mats, size, stem))
         for o in objs:
@@ -278,19 +281,18 @@ def build(v, do_bake, out_dir):
                     continue  # drawn at full size
                 for vert in o.data.vertices:
                     vert.co /= LIMB_DRAWN_AT
-        for name, ((cx, cy, cz), half) in cavities:  # true metres: after the LIMB_DRAWN_AT step
-            hx, hz = proportions.cavity(name, half)
-            e = bpy.data.objects.new("FitCavity_" + name, None)
+        for name, (at, half) in rooms:
+            e = bpy.data.objects.new("FitRoom_" + name, None)
             e.empty_display_type = "CUBE"
-            e.location = (cx, -cz, cy)
-            e.scale = (hx, hz, 1e-5)  # Blender z is Godot y: flat, see Part.fit_cavity
+            e.location = (at[0], -at[2], at[1])
+            e.scale = (half[0], half[2], half[1])
             bpy.context.collection.objects.link(e)
             e.parent = bpy.data.objects[name]
         slots = [slot] if slot != "leg_left" else ["leg_left", "leg_right"]
         for s in slots:
             d = os.path.join(out_dir, s)
             os.makedirs(d, exist_ok=True)
-            path = os.path.join(d, f"wanzer_{s}{SUFFIX[v]}.glb")
+            path = os.path.join(d, FILE[v] % s + ".glb")
             bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_yup=True, export_apply=True,
                                       export_image_format="JPEG" if do_bake else "AUTO", export_jpeg_quality=90,
                                       export_tangents=False, export_animations=False)

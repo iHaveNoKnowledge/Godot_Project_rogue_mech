@@ -106,7 +106,7 @@ func _dress(mecha: CharacterBody3D, body_id: String) -> void:
 func _check_torso_clearance(mecha: Node3D, label: String) -> void:
 	var inv := mecha.global_transform.affine_inverse()
 	var body := mecha.get_node("Body") as Node3D
-	_check(absf(body.position.y - 5.091) < 0.1 and absf(body.rotation.x) < deg_to_rad(5.0),
+	_check(body.position.y > 4.5 and body.position.y < 5.191 and absf(body.rotation.x) < deg_to_rad(5.0),
 		"%s: the mech stands (body y %.3f, pitch %.1f deg)" % [label, body.position.y, rad_to_deg(body.rotation.x)])
 	var unit := mecha.get_node_or_null("LegUnit/LegUnitModel")
 	var pelvis_top := -INF

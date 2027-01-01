@@ -215,7 +215,7 @@ _Avoid_: Cache, bubble (in documents)
 ## Combat Arenas
 
 **City Segment**:
-A 40 m square piece of downtown, saved as its own scene, that joins others along matching roads to form a city battlefield.
+A 40 m square piece of city, saved as its own scene, that joins others along matching roads to form a city battlefield.
 _Avoid_: Tile, chunk, block
 
 **Through Expressway**:

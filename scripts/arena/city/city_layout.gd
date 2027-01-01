@@ -6,6 +6,8 @@ extends RefCounted
 ## always gets the same city and the rules can be tested over many seeds.
 
 enum Express { NONE, THROUGH, RAMPED }
+## Parts of the city. Each has its own segments; the order matches CitySegment.zones.
+enum Zone { DOWNTOWN, INDUSTRIAL, PARK, VILLAGE, MEADOW }
 enum Mood { EVACUATED, RUINED, NIGHT }
 
 const CELL := 40.0
@@ -37,6 +39,8 @@ var expressway: Dictionary = {"type": Express.NONE}
 ## Solid blocks that close the holes in the footprint: {pos, size, seed}
 var filler: Array[Dictionary] = []
 
+var zone: Zone = Zone.DOWNTOWN
+
 ## Areas kept free of anything solid, for battles that bring their own structures.
 var keep_clear: Array[Rect2] = []
 
@@ -44,11 +48,12 @@ var _roads: Dictionary = {}
 var _rng := RandomNumberGenerator.new()
 
 
-static func create(fp: ArenaFootprint, seed: int, forced_mood := -1, clear: Array[Rect2] = []) -> CityLayout:
+static func create(fp: ArenaFootprint, seed: int, forced_mood := -1, clear: Array[Rect2] = [], in_zone := Zone.DOWNTOWN) -> CityLayout:
 	var l := CityLayout.new()
 	l.footprint = fp
 	l.seed_value = seed
 	l.keep_clear = clear
+	l.zone = in_zone
 	l._rng.seed = hash([seed, "city"])
 	l._choose_mood(forced_mood)
 	l._choose_expressway()
@@ -84,7 +89,19 @@ func express_point(along: float, across: float, y := 0.0) -> Vector3:
 func street_points() -> PackedVector3Array:
 	var out := _street_points([7.0, 15.0], 3.0)
 	# A small, crowded street net: accept tighter places rather than having too few.
-	return out if out.size() >= 12 else _street_points([5.0, 8.0, 11.0, 14.0, 17.0], 1.8)
+	if out.size() < 12:
+		out = _street_points([5.0, 8.0, 11.0, 14.0, 17.0], 1.8)
+	# Hardly any road at all: use open ground between the blocks too.
+	if out.size() < 12:
+		for pl in placements:
+			if is_under_deck(pl["cell"]) or CitySegmentLibrary.all()[pl["id"]]["is_height"]:
+				continue
+			for x in [-17.0, 0.0, 17.0]:
+				for z in [-17.0, 0.0, 17.0]:
+					var p := cell_center(pl["cell"]) + Vector3(x, 0, z)
+					if not out.has(p) and is_clear(p, 1.8):
+						out.append(p)
+	return out
 
 
 func _street_points(distances: Array, margin: float) -> PackedVector3Array:
@@ -129,7 +146,7 @@ func _choose_mood(forced: int) -> void:
 
 func _choose_expressway() -> void:
 	var roll := _rng.randf()
-	if roll > 0.85 or not keep_clear.is_empty():
+	if roll > 0.85 or not keep_clear.is_empty() or zone >= Zone.VILLAGE:
 		return
 	var n := footprint.n
 	var runs: Array = []
@@ -152,7 +169,8 @@ func _choose_expressway() -> void:
 				fullest = []
 			if count == best:
 				fullest.append([axis, line])
-	if roll < 0.42 and not runs.is_empty():
+	# Nobody builds a slip road into a park.
+	if roll < 0.42 and not runs.is_empty() and zone != Zone.PARK:
 		_lay_ramped(runs[_rng.randi() % runs.size()])
 	else:
 		_lay_through(fullest[_rng.randi() % fullest.size()])
@@ -341,7 +359,7 @@ func _choose_segments() -> void:
 		var mask := mask_at(c)
 		# In a corner of the field, one row of buildings next door could wall raised ground off.
 		var sides := DIRS.filter(func(d): return footprint.cells.has(c + d)).size()
-		var options := CitySegmentLibrary.matches(mask, height_left > 0 and not is_under_deck(c) and sides >= 3)
+		var options := CitySegmentLibrary.matches(mask, height_left > 0 and not is_under_deck(c) and sides >= 3, zone)
 		var near := [chosen.get(c + DIRS[0], &""), chosen.get(c + DIRS[3], &"")]
 		var fresh := options.filter(func(o): return not near.has(o[0]))
 		if not fresh.is_empty():
@@ -371,7 +389,7 @@ func _resolve_parts() -> void:
 				# Whole floors, so window rows end cleanly at the roof.
 				size.y = snappedf(rng.randf_range(size.y, p["height_max"]), 4.0)
 			var part := {"kind": p["kind"], "xform": base * (p["xform"] as Transform3D), "size": size,
-				"seed": part_seed, "cell": pl["cell"]}
+				"seed": part_seed, "cell": pl["cell"], "style": p["style"]}
 			if roll <= p["chance"] and not _blocked_by_expressway(part) and not _in_clear_area(part):
 				parts.append(part)
 
@@ -441,6 +459,10 @@ func _fill_holes() -> void:
 				continue
 			for half in [-1.0, 1.0]:
 				var h := snappedf(_rng.randf_range(16.0, 44.0), 4.0)
+				if zone == Zone.INDUSTRIAL:
+					h = clampf(h * 0.4, 8.0, 16.0)
+				elif zone >= Zone.VILLAGE:
+					h = 8.0
 				if is_under_deck(c):
 					h = 4.0
 				var block := Rect2(cell_center(c).x + half * 9.6 - 9.4, cell_center(c).z - 19.0, 18.8, 38.0)

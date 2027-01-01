@@ -12,6 +12,8 @@ const PREVIEW_COLORS := [Color(0.6, 0.55, 0.5), Color(0.5, 0.5, 0.55), Color(0.4
 	Color(0.8, 0.7, 0.3), Color(0.7, 0.3, 0.3), Color(0.3, 0.45, 0.7), Color(0.75, 0.75, 0.7),
 	Color(0.9, 0.85, 0.4), Color(0.3, 0.8, 0.4), Color(0.25, 0.5, 0.2), Color(0.8, 0.4, 0.7)]
 
+enum Style { CITY, WAREHOUSE, SILO, HOUSE }
+
 @export var kind: Kind = Kind.BUILDING:
 	set(v):
 		kind = v
@@ -23,6 +25,8 @@ const PREVIEW_COLORS := [Color(0.6, 0.55, 0.5), Color(0.5, 0.5, 0.55), Color(0.4
 		_refresh_preview()
 ## Buildings only: each battle picks a height between size.y and this. 0 keeps size.y.
 @export var height_max := 0.0
+## Buildings only: what it is. A house's front, with its porch, faces its own -Z.
+@export var style: Style = Style.CITY
 ## How often the part appears, from 0 to 1.
 @export_range(0.0, 1.0) var chance := 1.0
 

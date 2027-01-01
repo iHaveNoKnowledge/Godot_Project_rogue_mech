@@ -1,10 +1,11 @@
 extends Node
 ## CITY LAYOUT VERIFY: segments join, streets connect, nothing stands on a road, over many seeds.
-## Pass "-- <first_seed>" to check another 200 cities, every one for sealed-off ground.
+## Pass "-- <first_seed>" to check another 300 cities, every one for sealed-off ground.
 
 const K := CityPart.Kind
 const SIZES := [240.0, 300.0, 320.0, 400.0]
-const SEEDS := 200
+const SEGMENTS := 43
+const SEEDS := 300
 
 var _fails := 0
 
@@ -18,11 +19,12 @@ func _check(cond: bool, name: String) -> void:
 
 
 func _ready() -> void:
-	_check(CitySegmentLibrary.all().size() == 18, "18 segment scenes load")
+	_check(CitySegmentLibrary.all().size() == SEGMENTS, "%d segment scenes load" % SEGMENTS)
 	_check(CitySegmentLibrary.rotate_mask(1, 1) == 2 and CitySegmentLibrary.rotate_mask(8, 1) == 1, "masks turn clockwise")
 	for mask in 16:
 		var deg := CityLayout._degree(mask)
-		_check(not CitySegmentLibrary.matches(mask, false).is_empty(), "a segment exists for mask %d (%d roads)" % [mask, deg])
+		for zone in 5:
+			_check(not CitySegmentLibrary.matches(mask, false, zone).is_empty(), "zone %d has a segment for mask %d (%d roads)" % [zone, mask, deg])
 
 	var bad := {}
 	var types := {}
@@ -34,7 +36,7 @@ func _ready() -> void:
 	for i in range(first, first + SEEDS):
 		var size: float = SIZES[i % 4]
 		var fp := ArenaFootprint.create(hash(i), size)
-		var l := CityLayout.create(fp, i)
+		var l := CityLayout.create(fp, i, -1, [] as Array[Rect2], i / 4 % 5)
 		types[l.expressway["type"]] = true
 		moods[l.mood] = true
 		prints[hash([l.placements, l.expressway])] = true
@@ -42,12 +44,12 @@ func _ready() -> void:
 			bad[e] = bad.get(e, 0) + 1
 		for p in l.placements:
 			used[p["id"]] = true
-	for e in ["edge", "leaves", "network", "road", "overlap", "corridor", "height", "sealed", "spawn", "missing"]:
+	for e in ["edge", "leaves", "network", "road", "overlap", "corridor", "height", "sealed", "spawn", "missing", "exit"]:
 		_check(not bad.has(e), "rule '%s' holds over %d cities (broken in %d)" % [e, SEEDS, bad.get(e, 0)])
 	_check(types.size() == 3, "no, through and ramped expressways all occur")
 	_check(moods.size() == 3, "all three moods occur")
 	_check(prints.size() >= SEEDS - 2, "different seeds give different cities (%d)" % prints.size())
-	_check(used.size() == 18, "every segment gets used (%d)" % used.size())
+	_check(used.size() == SEGMENTS, "every segment gets used (%d)" % used.size())
 	var fp := ArenaFootprint.create(5, 240.0)
 	var a := CityLayout.create(fp, 9)
 	var b := CityLayout.create(fp, 9)
@@ -94,6 +96,13 @@ func _errors(l: CityLayout, flood: bool) -> Dictionary:
 					e["road"] = true
 			if l.is_under_deck(part["cell"]) and r.intersects(l._express_rect(-INF, INF, CityLayout.COLUMN_OFFSET + CityLayout.COLUMN_RADIUS)):
 				e["corridor"] = true
+	# Every retreat zone stands on an outer run. No block may cover the ground behind it.
+	for s in fp.outer_segments:
+		var behind: Vector2 = ((s["a"] as Vector2) + (s["b"] as Vector2)) * 0.5 + (s["normal"] as Vector2) * 3.0
+		for f in l.filler:
+			var at: Vector3 = f["pos"]
+			if absf(behind.x - at.x) < f["size"].x * 0.5 + 1.0 and absf(behind.y - at.z) < f["size"].z * 0.5 + 1.0:
+				e["exit"] = true
 	var pts := l.street_points()
 	if pts.size() < 6:
 		e["spawn"] = true
@@ -170,6 +179,6 @@ func _all_reachable(l: CityLayout) -> bool:
 				for p in l.placements:
 					if p["cell"] == Vector2i(c % fp.n, c / fp.n) + d:
 						near += " %s:%s/%d" % [d, p["id"], p["quarter"]]
-			printerr("  sealed (seed %d, size %d)," % [l.seed_value, int(fp.size) if "size" in fp else w], " %d of %d:%s" % [seen[c], total[c], near])
+			printerr("  sealed (zone %d, seed %d, size %d)," % [l.zone, l.seed_value, int(fp.size) if "size" in fp else w], " %d of %d:%s" % [seen[c], total[c], near])
 			return false
 	return true

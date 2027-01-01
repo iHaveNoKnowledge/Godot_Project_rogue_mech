@@ -40,35 +40,9 @@ func get_obstacle_positions(theme: int = 0, arena_size: float = 240.0) -> Array:
 					"rot": rng.randf_range(0, TAU)
 				})
 
-		1: # CITY_HIGHRISE (เมืองตึกเยอะ)
-			# Downtown segments place their own cover along the streets.
-			if CityBuilder.is_downtown():
-				return positions
-			# Street alley barricades & container stacks — dense cover for CQB.
-			for i in range(rng.randi_range(62, 85)):
-				var x = rng.randf_range(-half, half)
-				var z = rng.randf_range(-half, half)
-				if absf(x) < 15.0 and absf(z) < 15.0: continue
-				positions.append({
-					"pos": Vector3(x, 0, z),
-					"type": rng.randi_range(0, 5),
-					"rot": rng.randf_range(0, TAU)
-				})
-
-		2: # CROSSROADS (สี่แยก)
-			# Intersection barricades, bus shelters & traffic posts
-			for side in [-20.0, 20.0]:
-				for i in range(5):
-					var pos_val = (i - 2) * 12.0
-					positions.append({"pos": Vector3(side, 0, pos_val), "type": 0, "rot": deg_to_rad(90)})
-					positions.append({"pos": Vector3(pos_val, 0, side), "type": 0, "rot": 0.0})
-			# Corner cover — doubled for dense crossfire lanes.
-			for i in range(rng.randi_range(40, 55)):
-				positions.append({
-					"pos": Vector3(rng.randf_range(-half, half), 0, rng.randf_range(-half, half)),
-					"type": rng.randi_range(1, 5),
-					"rot": rng.randf_range(0, TAU)
-				})
+		1, 2: # CITY_HIGHRISE, CROSSROADS
+			# City segments place their own cover along the streets.
+			pass
 
 		3: # RIVER_BRIDGE (สะพานแม่น้ำ)
 			# Bridge entrance/exit barricades & riverbank rocks

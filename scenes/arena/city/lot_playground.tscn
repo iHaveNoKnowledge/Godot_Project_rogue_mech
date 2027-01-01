@@ -1,0 +1,64 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/arena/city/city_segment.gd" id="1_iwcxr"]
+[ext_resource type="Script" path="res://scripts/arena/city/city_part.gd" id="2_r1oap"]
+
+[node name="LotPlayground" type="Node3D" unique_id=591249129]
+script = ExtResource("1_iwcxr")
+segment_id = &"lot_playground"
+zones = 8
+surface = 2
+
+[node name="Canopy0" type="Node3D" parent="." unique_id=1847788807]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0, 5)
+script = ExtResource("2_r1oap")
+kind = 3
+size = Vector3(12, 8, 10)
+
+[node name="Building1" type="Node3D" parent="." unique_id=1987802804]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -10, 0, -11)
+script = ExtResource("2_r1oap")
+size = Vector3(8.6, 3.4, 7.4)
+style = 3
+
+[node name="Tree2" type="Node3D" parent="." unique_id=698491535]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14, 0, -13)
+script = ExtResource("2_r1oap")
+kind = 9
+size = Vector3(3.5, 6.5, 3.5)
+chance = 0.85
+
+[node name="Tree3" type="Node3D" parent="." unique_id=1870912957]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 0, -14)
+script = ExtResource("2_r1oap")
+kind = 9
+size = Vector3(3.5, 6.5, 3.5)
+chance = 0.85
+
+[node name="Tree4" type="Node3D" parent="." unique_id=770091415]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14, 0, 13)
+script = ExtResource("2_r1oap")
+kind = 9
+size = Vector3(3.5, 6.5, 3.5)
+chance = 0.85
+
+[node name="Tree5" type="Node3D" parent="." unique_id=241629779]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15, 0, 3)
+script = ExtResource("2_r1oap")
+kind = 9
+size = Vector3(3.5, 6.5, 3.5)
+chance = 0.85
+
+[node name="Barrier6" type="Node3D" parent="." unique_id=1124929472]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -4, 0, 3)
+script = ExtResource("2_r1oap")
+kind = 6
+size = Vector3(6, 2.2, 1.2)
+chance = 0.7
+
+[node name="Barrier7" type="Node3D" parent="." unique_id=1675117630]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0, -6)
+script = ExtResource("2_r1oap")
+kind = 6
+size = Vector3(6, 2.2, 1.2)
+chance = 0.7

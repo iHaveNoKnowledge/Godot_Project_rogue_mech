@@ -41,7 +41,8 @@ func _ready() -> void:
 	_check(arena_boss.arena_size == 400.0, "boss fight -> large 400m arena")
 
 	# --- 2. Seamless floor: no per-tile MeshInstance boxes ---
-	var tiles := arena.get_node_or_null("GroundTiles")
+	# A city lays one floor for the whole field. Other arenas put theirs under GroundTiles.
+	var tiles: Node = arena.city if arena.city != null else arena.get_node_or_null("GroundTiles")
 	var box_count := 0
 	var plane_count := 0
 	if tiles:
@@ -49,13 +50,16 @@ func _ready() -> void:
 			var m = child as MeshInstance3D
 			if m == null or m.mesh == null:
 				continue
-			if m.mesh is BoxMesh or m.mesh is ArrayMesh:
+			if m.mesh is BoxMesh or m.mesh is ArrayMesh or m.name == "CityFloor":
 				box_count += 1
 			if m.mesh is PlaneMesh:
 				plane_count += 1
 	# Our floor uses one continuous BoxMesh plane per ground region.
 	_check(box_count <= 2 and box_count >= 1, "ground is continuous planes, not 24x24 tiles (boxes=%d)" % box_count)
-	_check(tiles.get_child_count() < 10, "few ground meshes (no tile grid) (got %d)" % tiles.get_child_count())
+	_check(box_count + plane_count < 10, "few ground meshes (no tile grid) (got %d)" % (box_count + plane_count))
+	arena.free()
+	arena_small.free()
+	arena_boss.free()
 
 	# --- 3. Concealment groups: buildings + trees + tree-trunk covers tag ---
 	var conceal_nodes := get_tree().get_nodes_in_group("concealment")

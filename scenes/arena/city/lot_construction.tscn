@@ -6,6 +6,7 @@
 [node name="LotConstruction" type="Node3D" unique_id=1774906136]
 script = ExtResource("1_basia")
 segment_id = &"lot_construction"
+zones = 3
 surface = 3
 
 [node name="Canopy0" type="Node3D" parent="." unique_id=2025549571]

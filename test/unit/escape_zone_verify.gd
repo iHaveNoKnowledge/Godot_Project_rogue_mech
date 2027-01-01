@@ -158,10 +158,11 @@ func _ready() -> void:
 
 	# Walk across a boundary run (prefer a north-facing segment so the probe
 	# heads in +z, matching the classic walk-through direction).
-	var seg: Dictionary = fp.segments[0]
+	var seg: Dictionary = fp.outer_segments[0]
 	var seg_mid: Vector2 = (seg["a"] as Vector2 + seg["b"] as Vector2) * 0.5
 	var seg_normal: Vector2 = seg["normal"]
-	for s in fp.segments:
+	# Only outer runs have a retreat zone. Notches inside the outline may be built over.
+	for s in fp.outer_segments:
 		if (s["normal"] as Vector2).y > 0.9:
 			seg = s
 			seg_mid = (s["a"] as Vector2 + s["b"] as Vector2) * 0.5
@@ -170,6 +171,9 @@ func _ready() -> void:
 	var start := Vector3(seg_mid.x - seg_normal.x * 25.0, 5.0, seg_mid.y - seg_normal.y * 25.0)
 	var target := Vector3(seg_mid.x + seg_normal.x * 4.0, 0.0, seg_mid.y + seg_normal.y * 4.0)
 	probe.position = start
+	# The probe walks blindly in a straight line, so take houses and cover out of its way.
+	for n in get_tree().get_nodes_in_group("cover") + get_tree().get_nodes_in_group("destructible_building"):
+		n.free()
 	var reached_behind := false
 	var fell_into_void := false
 	for i in range(400):

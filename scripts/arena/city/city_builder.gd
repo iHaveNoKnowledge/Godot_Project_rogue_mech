@@ -13,6 +13,9 @@ const BATCHED := [K.LAMP, K.SIGNAL, K.TREE, K.SIGN]
 const MAX_LIGHTS := 8
 const SCARS := {CityLayout.Mood.EVACUATED: 0.12, CityLayout.Mood.RUINED: 0.75, CityLayout.Mood.NIGHT: 0.18}
 const RUIN_CHANCE := 0.16
+# Share of the usual skyline height for each ring, near to far.
+const NEAR_HEIGHT := {CityLayout.Zone.INDUSTRIAL: [0.4, 0.4, 0.6], CityLayout.Zone.PARK: [0.7, 1.0, 1.0],
+	CityLayout.Zone.VILLAGE: [0.2, 0.3, 0.55], CityLayout.Zone.MEADOW: [0.2, 0.25, 0.5]}
 const TOPPLE_TIME := 0.5
 ## How long a place stays taken after safe_spot() gives it out, in milliseconds.
 const GIVEN_TIME := 1500
@@ -33,9 +36,21 @@ var _solids: Array[Dictionary] = []
 var _given: Array[Dictionary] = []
 
 
-## True when the current battle is fought downtown, rather than in the industrial zone or the park.
-static func is_downtown() -> bool:
-	return not GlobalData.board.combat_tile_sub_zone in ["urban_industrial", "urban_park"]
+## The CityLayout.Zone this battle is fought in, or -1 when the arena is not built from segments.
+## Takes an ArenaGenerator.BiomeTheme: 1 is the city and 2 the suburbs.
+static func zone_for(theme: int) -> int:
+	var sub_zone: String = GlobalData.board.combat_tile_sub_zone
+	match theme:
+		1:
+			match sub_zone:
+				"urban_industrial":
+					return CityLayout.Zone.INDUSTRIAL
+				"urban_park":
+					return CityLayout.Zone.PARK
+			return CityLayout.Zone.DOWNTOWN
+		2:
+			return CityLayout.Zone.MEADOW if sub_zone == "suburb_meadow" else CityLayout.Zone.VILLAGE
+	return -1
 
 
 static func build(parent: Node3D, from: CityLayout) -> CityBuilder:
@@ -128,7 +143,7 @@ func _build_part(part: Dictionary) -> void:
 	match part["kind"]:
 		K.BUILDING:
 			var b := CityBuilding.new()
-			b.setup_city(size, part["seed"], SCARS[layout.mood] * (part["seed"] % 100) / 60.0)
+			b.setup_city(size, part["seed"], SCARS[layout.mood] * (part["seed"] % 100) / 60.0, part["style"])
 			b.add_to_group("no_ground_settle")
 			b.collapsed.connect(_on_building_collapsed)
 			if layout.mood == CityLayout.Mood.RUINED and (part["seed"] / 7 % 1000) / 1000.0 < RUIN_CHANCE:
@@ -203,19 +218,19 @@ func _build_filler() -> void:
 	var body := _ground_body("CityBlocks")
 	body.add_to_group("crest_ignored")
 	for f in layout.filler:
-		body.add_child(_plain_building(f["pos"], f["size"], f["seed"], 0.0))
+		body.add_child(_plain_building(f["pos"], f["size"], f["seed"], 2.0 if layout.zone == CityLayout.Zone.INDUSTRIAL else 0.0))
 		CityExpressway._shape(body, f["size"], f["pos"] + Vector3(0, f["size"].y * 0.5, 0))
 	add_child(body)
 
 
-func _plain_building(pos: Vector3, size: Vector3, part_seed: int, far: float) -> MeshInstance3D:
+func _plain_building(pos: Vector3, size: Vector3, part_seed: int, look: float) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
 	m.mesh = CityMeshes.box()
 	m.material_override = CityMeshes.material("city_building")
 	m.scale = size
 	m.position = pos + Vector3(0, size.y * 0.5, 0)
 	m.set_instance_shader_parameter("b_size", Vector4(size.x, size.y, size.z, float(part_seed % 10007) / 10007.0))
-	m.set_instance_shader_parameter("b_look", Vector4(SCARS[layout.mood] * 0.6, 0, 0, far))
+	m.set_instance_shader_parameter("b_look", Vector4(SCARS[layout.mood] * 0.6, 0, 0, look))
 	return m
 
 
@@ -250,18 +265,37 @@ func _build_skyline() -> void:
 		var w: float = [22.0, 36.0, 52.0][ring]
 		var size := Vector3(snappedf(rng.randf_range(w * 0.75, w), 1.0),
 			snappedf(rng.randf_range([14.0, 30.0, 55.0][ring], [36.0, 76.0, 125.0][ring]), 4.0), snappedf(rng.randf_range(w * 0.75, w), 1.0))
+		# Away from downtown the nearest blocks are low, and the towers stand in the distance.
+		if layout.zone != CityLayout.Zone.DOWNTOWN:
+			size.y = maxf(4.0, size.y * NEAR_HEIGHT[layout.zone][ring])
 		if through:
 			var across: float = absf((p.y if layout.expressway["axis"] == 0 else p.x) - layout.expressway["center"])
 			if across < w * 0.5 + 12.0:
 				continue
-		var m := _plain_building(Vector3(p.x, -0.1, p.y), size, rng.randi(), 1.0 if ring > 0 else 0.0)
+		var m := _plain_building(Vector3(p.x, -0.1, p.y), size, rng.randi(), _skyline_look(ring))
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(m)
+		if ring == 0 and layout.zone >= CityLayout.Zone.VILLAGE:
+			var roof := _plain_building(Vector3(p.x, size.y - 0.1, p.y), Vector3(size.x + 1.0, 3.0, size.z + 1.0), rng.randi(), 5.0)
+			roof.mesh = CityMeshes.gable()
+			roof.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			root.add_child(roof)
 	if through:
 		for s in [layout.expressway["scenery"][0][0], layout.expressway["scenery"][-1][1]]:
 			var end := _plain_building(layout.express_point(s, 0.0), Vector3(46, 84, 46), rng.randi(), 1.0)
 			end.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			root.add_child(end)
+
+
+func _skyline_look(ring: int) -> float:
+	if ring > 0:
+		return 1.0
+	match layout.zone:
+		CityLayout.Zone.INDUSTRIAL:
+			return 2.0
+		CityLayout.Zone.VILLAGE, CityLayout.Zone.MEADOW:
+			return 3.0
+	return 0.0
 
 
 # --- Street objects -----------------------------------------------------------------------------
@@ -382,8 +416,20 @@ func edge_points() -> PackedVector3Array:
 	return PackedVector3Array(ranked.slice(0, maxi(12, ranked.size() / 2)))
 
 
+## Where the player may start: arrival points with at least 12 m of open view one way.
+func player_points() -> PackedVector3Array:
+	var all := edge_points()
+	var open := PackedVector3Array(Array(all).filter(func(p): return _best_view(p).y >= 12.0))
+	return all if open.is_empty() else open
+
+
 ## The heading, in radians, with the longest open view from a place on the street. 0 faces -Z.
 func street_yaw(from: Vector3) -> float:
+	return _best_view(from).x
+
+
+# x is the heading, y how many metres are open that way.
+func _best_view(from: Vector3) -> Vector2:
 	var best := 0.0
 	var longest := -1.0
 	for i in 4:
@@ -398,7 +444,7 @@ func street_yaw(from: Vector3) -> float:
 		if run > longest:
 			longest = run
 			best = yaw
-	return best
+	return Vector2(best, longest)
 
 
 ## The place itself if a mech fits there, or the nearest open street point nobody was just sent to.

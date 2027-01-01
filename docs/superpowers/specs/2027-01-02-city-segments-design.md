@@ -140,6 +140,21 @@ The battle's seed picks one. The same segments are used for all three.
 | Ruined | Some buildings already collapsed, broken spans, rubble, smoke |
 | Night | Moonlight fill, lit windows, signs and street lamps. At most 8 real lights, none casting shadows |
 
+## 8a. Other parts of the city
+
+Added 2027-01-02 after the design owner saw the remaining grey arenas. This replaces the earlier
+limit to downtown. Each zone has its own segments, chosen by `CitySegment.zones`:
+
+| Zone | Board sub-zone | Look | Expressway |
+|---|---|---|---|
+| Downtown | `urban_downtown` | shops, offices, towers | ramped or through |
+| Industrial | `urban_industrial` | sheet-metal warehouses, silos, containers | ramped or through |
+| Park | `urban_park` | lawns, trees, fountain, pavilion | through only |
+| Village | `suburb_village` | rows of people-sized houses with porches facing the road | none |
+| Meadow | `suburb_meadow` | open grass, farms, few houses | none |
+
+`suburb_water` keeps the river arena.
+
 ## 9. Performance
 
 - Repeated small props (lamps, signals, cones, rails) become one `MultiMeshInstance3D` per kind.

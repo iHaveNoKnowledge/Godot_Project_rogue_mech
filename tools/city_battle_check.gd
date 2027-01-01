@@ -1,6 +1,6 @@
 extends Node
 ## Runs the real battle scene downtown for a while and takes pictures, to catch what bare-arena suites cannot.
-##   godot --path . res://tools/city_battle_check.tscn -- <out_dir> <tile_x> <mood> <label> [node_type]
+##   godot --path . res://tools/city_battle_check.tscn -- <out_dir> <tile_x> <mood> <label> [node_type or -] [sub_zone]
 
 func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
@@ -13,7 +13,10 @@ func _ready() -> void:
 	GlobalData.board.current_tile = Vector2i(int(a[1]), 4)
 	GlobalData.board.time_hour = 12.0
 	load("res://scripts/arena/arena_generator.gd").forced_city_mood = int(a[2])
-	GameManager.combat_node_type = a[4] if a.size() > 4 else ""
+	GameManager.combat_node_type = a[4] if a.size() > 4 and a[4] != "-" else ""
+	if a.size() > 5:
+		GlobalData.board.combat_tile_sub_zone = a[5]
+		GlobalData.board.board_theme_id = "suburb" if a[5].begins_with("suburb") else "urban"
 	var world: Node = load("res://scenes/game_world.tscn").instantiate()
 	add_child(world)
 	await get_tree().create_timer(0.9).timeout

@@ -57,7 +57,8 @@ func _test_arena_ground_generation() -> void:
 	await get_tree().process_frame
 
 	var ground_tiles = arena.get_node_or_null("GroundTiles")
-	_check(ground_tiles != null and ground_tiles.get_child_count() > 0, "ArenaGenerator generated ground tiles with materials")
+	var city_floor: Node = arena.city.get_node_or_null("CityFloor") if arena.city != null else null
+	_check(city_floor != null or (ground_tiles != null and ground_tiles.get_child_count() > 0), "ArenaGenerator generated ground tiles with materials")
 	if ground_tiles and ground_tiles.get_child_count() > 0:
 		var first_child = ground_tiles.get_child(0)
 		if first_child is MeshInstance3D:

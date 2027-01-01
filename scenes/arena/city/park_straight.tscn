@@ -1,0 +1,107 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/arena/city/city_segment.gd" id="1_0ordl"]
+[ext_resource type="Script" path="res://scripts/arena/city/city_part.gd" id="2_5lmrn"]
+
+[node name="ParkStraight" type="Node3D" unique_id=1722663083]
+script = ExtResource("1_0ordl")
+segment_id = &"park_straight"
+zones = 20
+edges = 5
+surface = 2
+
+[node name="Tree0" type="Node3D" parent="." unique_id=354627950]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13, 0, -15)
+script = ExtResource("2_5lmrn")
+kind = 9
+size = Vector3(3.5, 6.5, 3.5)
+chance = 0.85
+
+[node name="Tree1" type="Node3D" parent="." unique_id=1572898086]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13, 0, -13.5)
+script = ExtResource("2_5lmrn")
+kind = 9
+size = Vector3(3.5, 6.5, 3.5)
+chance = 0.85
+
+[node name="Tree2" type="Node3D" parent="." unique_id=525957902]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13, 0, -5)
+script = ExtResource("2_5lmrn")
+kind = 9
+size = Vector3(3.5, 6.5, 3.5)
+chance = 0.85
+
+[node name="Tree3" type="Node3D" parent="." unique_id=798879870]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13, 0, -3.5)
+script = ExtResource("2_5lmrn")
+kind = 9
+size = Vector3(3.5, 6.5, 3.5)
+chance = 0.85
+
+[node name="Tree4" type="Node3D" parent="." unique_id=95187387]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13, 0, 5)
+script = ExtResource("2_5lmrn")
+kind = 9
+size = Vector3(3.5, 6.5, 3.5)
+chance = 0.85
+
+[node name="Tree5" type="Node3D" parent="." unique_id=1512160856]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13, 0, 6.5)
+script = ExtResource("2_5lmrn")
+kind = 9
+size = Vector3(3.5, 6.5, 3.5)
+chance = 0.85
+
+[node name="Tree6" type="Node3D" parent="." unique_id=271075354]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13, 0, 15)
+script = ExtResource("2_5lmrn")
+kind = 9
+size = Vector3(3.5, 6.5, 3.5)
+chance = 0.85
+
+[node name="Tree7" type="Node3D" parent="." unique_id=6820740]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13, 0, 16.5)
+script = ExtResource("2_5lmrn")
+kind = 9
+size = Vector3(3.5, 6.5, 3.5)
+chance = 0.85
+
+[node name="Lamp8" type="Node3D" parent="." unique_id=724022348]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -9, 0, -10)
+script = ExtResource("2_5lmrn")
+kind = 7
+size = Vector3(0.4, 7.5, 0.4)
+
+[node name="Lamp9" type="Node3D" parent="." unique_id=410145581]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 9, 0, 10)
+script = ExtResource("2_5lmrn")
+kind = 7
+size = Vector3(0.4, 7.5, 0.4)
+
+[node name="Barrier10" type="Node3D" parent="." unique_id=402307526]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -16.5, 0, 0)
+script = ExtResource("2_5lmrn")
+kind = 6
+size = Vector3(6, 2.2, 1.2)
+chance = 0.8
+
+[node name="Barrier11" type="Node3D" parent="." unique_id=366631190]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 16.5, 0, -9)
+script = ExtResource("2_5lmrn")
+kind = 6
+size = Vector3(6, 2.2, 1.2)
+chance = 0.8
+
+[node name="Car12" type="Node3D" parent="." unique_id=982133868]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.3, 0, 4)
+script = ExtResource("2_5lmrn")
+kind = 4
+size = Vector3(2.2, 1.7, 4.8)
+chance = 0.5
+
+[node name="Barrier13" type="Node3D" parent="." unique_id=598042561]
+transform = Transform3D(0.9396926, 0, 0.34202012, 0, 1, 0, -0.34202012, 0, 0.9396926, -3, 0, 10)
+script = ExtResource("2_5lmrn")
+kind = 6
+size = Vector3(6, 2.2, 1.2)
+chance = 0.5

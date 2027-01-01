@@ -6,6 +6,7 @@
 [node name="LotFuel" type="Node3D" unique_id=1937557118]
 script = ExtResource("1_hb2j0")
 segment_id = &"lot_fuel"
+zones = 3
 
 [node name="Canopy0" type="Node3D" parent="." unique_id=982833653]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, 0, 0)

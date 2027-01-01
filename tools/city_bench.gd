@@ -27,7 +27,10 @@ func _ready() -> void:
 	GlobalData.reset_run_data()
 	GlobalData.board.board_theme_id = "urban"
 	GlobalData.board.combat_tile_terrain = "plain"
-	GlobalData.board.combat_tile_sub_zone = "urban_downtown"
+	# A sixth argument picks another sub-zone, such as urban_park or suburb_village.
+	GlobalData.board.combat_tile_sub_zone = args[5] if args.size() > 5 else "urban_downtown"
+	if args.size() > 5 and args[5].begins_with("suburb"):
+		GlobalData.board.board_theme_id = "suburb"
 	GlobalData.board.board_seed = 777
 	GlobalData.board.current_sector = 3
 	GlobalData.board.current_tile = Vector2i(tile_x, 4)

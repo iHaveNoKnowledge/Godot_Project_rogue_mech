@@ -59,7 +59,8 @@ static func _create_outer_ground_skirt(parent: Node3D, arena_gen: Node3D, theme:
 			mat.albedo_color = Color(0.24, 0.36, 0.20)
 
 	if arena_gen.get("city") != null:
-		mat.albedo_color = Color(0.30, 0.30, 0.31)  # same asphalt as the city floor
+		# Asphalt like the city floor, or grass around the green zones.
+		mat.albedo_color = Color(0.33, 0.36, 0.22) if arena_gen.city.layout.zone >= CityLayout.Zone.PARK else Color(0.30, 0.30, 0.31)
 	mi.material_override = mat
 	parent.add_child(mi)
 

@@ -46,6 +46,41 @@ static func wedge() -> Mesh:
 	return _meshes["wedge"]
 
 
+## Unit gable roof, standing on y = -0.5 with its ridge along X.
+static func gable() -> Mesh:
+	if not _meshes.has("gable"):
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var a := Vector3(-0.5, -0.5, 0.5)
+		var b := Vector3(0.5, -0.5, 0.5)
+		var c := Vector3(0.5, -0.5, -0.5)
+		var d := Vector3(-0.5, -0.5, -0.5)
+		var e := Vector3(-0.5, 0.5, 0)
+		var f := Vector3(0.5, 0.5, 0)
+		_face(st, [a, e, f, b], Vector3(0, 0.8, 0.6))
+		_face(st, [d, c, f, e], Vector3(0, 0.8, -0.6))
+		_face(st, [a, d, e], Vector3.LEFT)
+		_face(st, [b, f, c], Vector3.RIGHT)
+		_meshes["gable"] = st.commit()
+	return _meshes["gable"]
+
+
+## Unit drum with a flat-shaded side and a low cone on top, for silos.
+static func drum() -> Mesh:
+	if not _meshes.has("drum"):
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for i in 12:
+			var p := Vector3(0.5, 0, 0).rotated(Vector3.UP, i * TAU / 12.0)
+			var q := Vector3(0.5, 0, 0).rotated(Vector3.UP, (i + 1) * TAU / 12.0)
+			var low := Vector3(0, -0.5, 0)
+			var top := Vector3(0, 0.38, 0)
+			_face(st, [p + low, q + low, q + top, p + top], (p + q).normalized())
+			_face(st, [p + top, q + top, Vector3(0, 0.5, 0)], Vector3(p.x + q.x, 1.6, p.z + q.z).normalized())
+		_meshes["drum"] = st.commit()
+	return _meshes["drum"]
+
+
 static func wedge_points(size: Vector3) -> PackedVector3Array:
 	var h := size * 0.5
 	return PackedVector3Array([Vector3(-h.x, 0, h.z), Vector3(h.x, 0, h.z), Vector3(-h.x, 0, -h.z),

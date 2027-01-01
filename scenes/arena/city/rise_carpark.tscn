@@ -6,6 +6,7 @@
 [node name="RiseCarpark" type="Node3D" unique_id=618856851]
 script = ExtResource("1_oh0wq")
 segment_id = &"rise_carpark"
+zones = 3
 surface = 1
 is_height = true
 

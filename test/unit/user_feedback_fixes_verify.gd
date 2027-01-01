@@ -125,28 +125,20 @@ func _ready() -> void:
 	arena_gen.arena_size = 240.0
 	arena_gen.current_theme = arena_gen_script.BiomeTheme.CROSSROADS
 	GlobalData.board.combat_tile_sub_zone = "suburb_village"
-	arena_gen._create_containers()
-	arena_gen._build_suburb_village_structures()
 	add_child(arena_gen)
 
-	var village = arena_gen.structures_container.get_node_or_null("SuburbVillage")
+	var village: CityBuilder = arena_gen.city
 	var houses = []
 	var lamps = []
-	if village:
-		for child in village.get_children():
-			if child.is_in_group("solid_obstacle"):
-				houses.append(child)
-			elif child.is_in_group("street_lamp") or str(child.name).contains("StreetLamp"):
-				lamps.append(child)
-
 	var house_scale_ok := true
+	if village:
+		lamps = village.street_props.filter(func(p): return p["kind"] == CityPart.Kind.LAMP)
+		houses = village.get_children().filter(func(c): return c is CityBuilding)
 	for h in houses:
-		var col: CollisionShape3D = h.get_node_or_null("CollisionShape3D")
-		if col and col.shape is BoxShape3D:
-			var sz: Vector3 = (col.shape as BoxShape3D).size
-			# House height must be realistic human scale (between 3.5m and 5.5m), width between 7.5m and 9.5m
-			if sz.y < 3.0 or sz.y > 6.0 or sz.x < 7.0 or sz.x > 10.0:
-				house_scale_ok = false
+		# Walls plus a 1.7 m roof must stay between 3.5 m and 6 m, and the width between 7 m and 10 m.
+		var sz: Vector3 = h.building_size
+		if sz.y + 1.7 < 3.5 or sz.y + 1.7 > 6.0 or sz.x < 7.0 or sz.x > 10.0:
+			house_scale_ok = false
 
 	if village != null and houses.size() >= 8 and lamps.size() >= 4 and house_scale_ok:
 		print("[PASS] Test 5: Suburban Village generates orderly street-facing houses with realistic 3.6m-5.2m scale, front porches, and street lamps (houses: %d, lamps: %d)." % [houses.size(), lamps.size()])

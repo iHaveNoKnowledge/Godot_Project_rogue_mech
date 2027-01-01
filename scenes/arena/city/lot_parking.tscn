@@ -6,6 +6,7 @@
 [node name="LotParking" type="Node3D" unique_id=1368978429]
 script = ExtResource("1_1nh7e")
 segment_id = &"lot_parking"
+zones = 11
 surface = 1
 
 [node name="Car0" type="Node3D" parent="." unique_id=351950582]

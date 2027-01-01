@@ -7,6 +7,8 @@ extends Node3D
 enum Surface { PAVING, PARKING, GRASS, DIRT }
 
 @export var segment_id: StringName
+## Which parts of the city use this segment.
+@export_flags("Downtown:1", "Industrial:2", "Park:4", "Village:8", "Meadow:16") var zones := 1
 ## Which edges carry a road before rotation.
 @export_flags("North (-Z):1", "East (+X):2", "South (+Z):4", "West (-X):8") var edges := 0
 @export var surface: Surface = Surface.PAVING

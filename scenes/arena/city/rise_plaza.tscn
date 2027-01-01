@@ -6,6 +6,7 @@
 [node name="RisePlaza" type="Node3D" unique_id=1034528383]
 script = ExtResource("1_1ugsu")
 segment_id = &"rise_plaza"
+zones = 5
 is_height = true
 
 [node name="Platform0" type="Node3D" parent="." unique_id=1481894498]

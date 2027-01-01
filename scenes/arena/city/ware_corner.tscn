@@ -1,0 +1,64 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/arena/city/city_segment.gd" id="1_ooxku"]
+[ext_resource type="Script" path="res://scripts/arena/city/city_part.gd" id="2_1h3b6"]
+
+[node name="WareCorner" type="Node3D" unique_id=1980981685]
+script = ExtResource("1_ooxku")
+segment_id = &"ware_corner"
+zones = 2
+edges = 3
+surface = 3
+
+[node name="Building0" type="Node3D" parent="." unique_id=1563109792]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15.6, 0, -11.7)
+script = ExtResource("2_1h3b6")
+size = Vector3(8.4, 8, 16)
+height_max = 12.0
+style = 1
+
+[node name="Building1" type="Node3D" parent="." unique_id=1583848085]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14, 0, 14)
+script = ExtResource("2_1h3b6")
+height_max = 16.0
+style = 2
+
+[node name="Building2" type="Node3D" parent="." unique_id=866288687]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.7, 0, 15.6)
+script = ExtResource("2_1h3b6")
+size = Vector3(16, 8, 8.4)
+height_max = 12.0
+style = 1
+
+[node name="Container3" type="Node3D" parent="." unique_id=788564218]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14.5, 0, -14.5)
+script = ExtResource("2_1h3b6")
+kind = 5
+size = Vector3(3.4, 3.4, 8)
+chance = 0.7
+
+[node name="Lamp4" type="Node3D" parent="." unique_id=1524053561]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -9, 0, -10)
+script = ExtResource("2_1h3b6")
+kind = 7
+size = Vector3(0.4, 7.5, 0.4)
+
+[node name="Lamp5" type="Node3D" parent="." unique_id=1930798673]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 0, 9)
+script = ExtResource("2_1h3b6")
+kind = 7
+size = Vector3(0.4, 7.5, 0.4)
+
+[node name="Barrier6" type="Node3D" parent="." unique_id=1087848223]
+transform = Transform3D(0.70710677, 0, 0.70710677, 0, 1, 0, -0.70710677, 0, 0.70710677, -2, 0, 4)
+script = ExtResource("2_1h3b6")
+kind = 6
+size = Vector3(6, 2.2, 1.2)
+chance = 0.7
+
+[node name="Car7" type="Node3D" parent="." unique_id=1714823910]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 13, 0, 4)
+script = ExtResource("2_1h3b6")
+kind = 4
+size = Vector3(2.2, 1.7, 4.8)
+chance = 0.6

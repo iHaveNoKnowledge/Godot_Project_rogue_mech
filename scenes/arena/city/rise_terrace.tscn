@@ -6,6 +6,7 @@
 [node name="RiseTerrace" type="Node3D" unique_id=1149152137]
 script = ExtResource("1_yslhi")
 segment_id = &"rise_terrace"
+zones = 21
 surface = 2
 is_height = true
 

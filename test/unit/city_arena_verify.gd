@@ -17,7 +17,7 @@ func _ready() -> void:
 			_check_city(arena, city)
 		await physics(2)
 		var space := world.get_world_3d().direct_space_state
-		for p in city.edge_points():
+		for p in city.player_points():
 			var ahead := p + Vector3.FORWARD.rotated(Vector3.UP, city.street_yaw(p)) * 12.0
 			if not city.layout.is_clear(ahead, 0.5):
 				views_ok = false
@@ -46,10 +46,12 @@ func _ready() -> void:
 	check(spread, "a squad sent to one place is spread out, not stacked")
 	check(CityBuilder.active == null, "no city stays active after its battle")
 
-	for zone in ["urban_industrial", "urban_park"]:
-		set_battle(Vector2i(2, 4), zone)
+	for z in [["urban", "urban_industrial", 1], ["urban", "urban_park", 2], ["suburb", "suburb_village", 3], ["suburb", "suburb_meadow", 4]]:
+		set_battle(Vector2i(2, 4), z[1])
+		GlobalData.board.board_theme_id = z[0]
 		var world := make_arena()
-		check(world.get_node("ArenaGenerator").city == null, zone + " keeps its own arena")
+		var c: CityBuilder = world.get_node("ArenaGenerator").city
+		check(c != null and c.layout.zone == z[2] and not c.edge_points().is_empty(), z[1] + " is built from its own segments")
 		world.free()
 
 	var b := CityBuilding.new()

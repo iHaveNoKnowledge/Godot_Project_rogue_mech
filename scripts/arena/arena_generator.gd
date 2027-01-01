@@ -117,11 +117,11 @@ func _uses_footprint() -> bool:
 		or current_theme == BiomeTheme.CROSSROADS
 
 
-func _is_downtown() -> bool:
-	return current_theme == BiomeTheme.CITY_HIGHRISE and CityBuilder.is_downtown()
+func _is_segment_city() -> bool:
+	return CityBuilder.zone_for(current_theme) >= 0
 
 
-func _build_downtown() -> void:
+func _build_city() -> void:
 	var mood := forced_city_mood
 	var hour := float(GlobalData.board.time_hour)
 	if mood < 0 and (hour >= 19.5 or hour < 5.0):
@@ -133,7 +133,8 @@ func _build_downtown() -> void:
 		keep_clear = [Rect2(-26, 10, 42, 38), Rect2(-7, -39, 14, 14)]
 	elif GameManager.combat_node_type == "recovery":
 		keep_clear = [Rect2(-26, -26, 52, 52)]
-	city = CityBuilder.build(structures_container, CityLayout.create(footprint, _footprint_seed(), mood, keep_clear))
+	city = CityBuilder.build(structures_container, CityLayout.create(footprint, _footprint_seed(), mood, keep_clear,
+		CityBuilder.zone_for(current_theme)))
 
 
 func _footprint_seed() -> int:
@@ -164,7 +165,7 @@ func _place_player_at_arena_edge() -> void:
 		cover_positions = seed_sys.get_obstacle_positions(current_theme, arena_size)
 	var attempts := 0
 	if city != null:
-		var points := city.edge_points()
+		var points := city.player_points()
 		if not points.is_empty():
 			var at := points[randi() % points.size()]
 			_set_player_spawn_position(mecha, at)
@@ -440,7 +441,7 @@ func _create_containers() -> void:
 # patchwork). A 1024px image is generated per theme and stretched across the
 # whole field, so roads/lanes/trails blend naturally with no tile lines.
 func _add_ground_tiles() -> void:
-	if _is_downtown():
+	if _is_segment_city():
 		return  # CityBuilder lays its own floor.
 	var texture := _build_ground_texture()
 
@@ -701,7 +702,7 @@ func _has_hd_terrain() -> bool:
 
 
 func _get_terrain_height(wx: float, wz: float) -> float:
-	if _is_downtown():
+	if _is_segment_city():
 		return 0.0
 	var nx := absf(wx)
 	var nz := absf(wz)
@@ -1307,7 +1308,7 @@ func _get_theme_ground_color(pos_x: float, pos_z: float) -> Color:
 # collision surface: a flat plane for most themes, and raised riverbanks for
 # RIVER_BRIDGE so the water trench reads as a real sunken channel.
 func _add_ground_collision() -> void:
-	if _is_downtown():
+	if _is_segment_city():
 		return
 	if current_theme == BiomeTheme.RIVER_BRIDGE:
 		_add_riverbank_collision()
@@ -1818,7 +1819,7 @@ func _add_boundary_escape_apron() -> void:
 # Height of the walkable apron beyond the arena edge, matched to each theme's
 # ground surface so stepping out of the field is flush (no invisible step).
 func _apron_top_y() -> float:
-	if _is_downtown():
+	if _is_segment_city():
 		return 0.0
 	match current_theme:
 		BiomeTheme.RIVER_BRIDGE:
@@ -1849,20 +1850,8 @@ func _create_theme_structures() -> void:
 				_build_desert_oasis_structures()
 			else:
 				_generate_randomized_desert_dunes()
-		BiomeTheme.CITY_HIGHRISE:
-			if sub_zone == "urban_industrial":
-				_build_urban_industrial_structures()
-			elif sub_zone == "urban_park":
-				_build_urban_park_structures()
-			else:
-				_build_downtown()
-		BiomeTheme.CROSSROADS:
-			if sub_zone == "suburb_village":
-				_build_suburb_village_structures()
-			elif sub_zone == "suburb_meadow":
-				_build_suburb_meadow_structures()
-			else:
-				_build_crossroads_structures()
+		BiomeTheme.CITY_HIGHRISE, BiomeTheme.CROSSROADS:
+			_build_city()
 		BiomeTheme.RIVER_BRIDGE:
 			_build_river_bridge_structures()
 		BiomeTheme.FOREST, BiomeTheme.FOREST_ROAD:
@@ -2042,635 +2031,6 @@ func _rect_inside_footprint(center: Vector2, half_ext: Vector2) -> bool:
 			if not footprint.is_inside(center + Vector2(dx * half_ext.x, dz * half_ext.y)):
 				return false
 	return true
-
-
-func _build_crossroads_structures() -> void:
-	# 4-way urban intersection with corner building blocks — but never the same
-	# crossroads twice. A random pick decides whether the intersection is framed
-	# by 2, 3, or all 4 corner blocks, and each block varies in size/position.
-	var corners = [
-		Vector3(-55, 0, -55), Vector3(55, 0, -55),
-		Vector3(-55, 0, 55), Vector3(55, 0, 55)
-	]
-	corners.shuffle()
-	var block_count := randi_range(2, 4)
-	for i in range(corners.size()):
-		if block_count <= 0:
-			break
-		var pos = corners[i]
-		var b_height = randf_range(28.0, 52.0)
-		var block_size = randf_range(38.0, 54.0)
-		# On an irregular footprint a corner block only frames the intersection
-		# when its full extent lands on solid ground (never dangling over void).
-		if footprint != null:
-			var half_ext: float = block_size * 0.5 + 8.0
-			if not _rect_inside_footprint(Vector2(pos.x, pos.z), Vector2(half_ext, half_ext)):
-				continue
-		block_count -= 1
-		var block = StaticBody3D.new()
-		block.collision_layer = 2
-		block.collision_mask = 1
-
-		var collision = CollisionShape3D.new()
-		var shape = BoxShape3D.new()
-		shape.size = Vector3(block_size, b_height, block_size)
-		collision.shape = shape
-		collision.position.y = b_height / 2.0
-		block.add_child(collision)
-
-		var mesh = MeshInstance3D.new()
-		var box = BoxMesh.new()
-		box.size = Vector3(block_size, b_height, block_size)
-		mesh.mesh = box
-		var mat = StandardMaterial3D.new()
-		mat.albedo_color = Color(randf_range(0.10, 0.15), randf_range(0.12, 0.17), randf_range(0.18, 0.24))
-		mat.metallic = 0.4
-		mat.roughness = 0.4
-		mesh.material_override = mat
-		block.add_child(mesh)
-
-		block.position = pos + Vector3(randf_range(-8, 8), 0, randf_range(-8, 8))
-		block.position.y = _prop_base_y(block.position.x, block.position.z)
-		block.add_to_group("concealment")
-		block.add_to_group("solid_obstacle")
-		structures_container.add_child(block)
-
-
-## Suburb Village: High-density, high-performance residential street grid.
-## Optimized with shared cached materials, combined component meshes, and compound physics collision.
-func _build_suburb_village_structures() -> void:
-	var village_root := Node3D.new()
-	village_root.name = "SuburbVillage"
-	structures_container.add_child(village_root)
-
-	# Shared material cache to eliminate hundreds of material allocations and minimize GPU state changes
-	var mat_cache := _get_suburban_material_cache()
-
-	# 1. Paved Road, Curb & Sidewalk Grid Overlay
-	_build_suburb_streets_optimized(village_root, mat_cache)
-
-	# 2. Dense, Orderly Planned House Lots Along Street Grid
-	_spawn_orderly_suburban_housing_blocks_optimized(village_root, mat_cache)
-
-
-func _get_suburban_material_cache() -> Dictionary:
-	var cache := {}
-	# Road & Concrete
-	var asphalt := StandardMaterial3D.new()
-	asphalt.albedo_color = Color(0.18, 0.19, 0.21)
-	asphalt.metallic = 0.05
-	asphalt.roughness = 0.85
-	cache["asphalt"] = asphalt
-
-	var concrete := StandardMaterial3D.new()
-	concrete.albedo_color = Color(0.60, 0.59, 0.56)
-	concrete.roughness = 0.75
-	cache["concrete"] = concrete
-
-	var trim := StandardMaterial3D.new()
-	trim.albedo_color = Color(0.92, 0.92, 0.90)
-	trim.roughness = 0.5
-	cache["trim"] = trim
-
-	var door := StandardMaterial3D.new()
-	door.albedo_color = Color(0.35, 0.22, 0.14)
-	door.roughness = 0.6
-	cache["door"] = door
-
-	var glass := StandardMaterial3D.new()
-	glass.albedo_color = Color(0.18, 0.24, 0.30)
-	glass.metallic = 0.9
-	glass.roughness = 0.1
-	cache["glass"] = glass
-
-	var fence := StandardMaterial3D.new()
-	fence.albedo_color = Color(0.85, 0.82, 0.75)
-	fence.roughness = 0.85
-	cache["fence"] = fence
-
-	var metal := StandardMaterial3D.new()
-	metal.albedo_color = Color(0.20, 0.22, 0.24)
-	metal.metallic = 0.8
-	metal.roughness = 0.35
-	cache["metal"] = metal
-
-	var lamp_glow := StandardMaterial3D.new()
-	lamp_glow.albedo_color = Color(1.0, 0.95, 0.8)
-	lamp_glow.emission_enabled = true
-	lamp_glow.emission = Color(1.0, 0.92, 0.7)
-	lamp_glow.emission_energy_multiplier = 4.0
-	cache["lamp_glow"] = lamp_glow
-
-	# Siding palettes
-	var wall_colors := [
-		Color(0.78, 0.74, 0.68), # Warm Cream Siding
-		Color(0.68, 0.70, 0.72), # Modern Slate Grey
-		Color(0.82, 0.80, 0.76), # Classic White Plaster
-		Color(0.65, 0.38, 0.30), # Brick Red
-		Color(0.62, 0.66, 0.58)  # Sage Green Siding
-	]
-	var walls: Array[StandardMaterial3D] = []
-	for c in wall_colors:
-		var m := StandardMaterial3D.new()
-		m.albedo_color = c
-		m.roughness = 0.75
-		walls.append(m)
-	cache["walls"] = walls
-
-	# Roof palettes
-	var roof_colors := [
-		Color(0.22, 0.23, 0.26), # Charcoal Shingle
-		Color(0.48, 0.22, 0.18), # Terracotta Shingle
-		Color(0.25, 0.30, 0.38)  # Navy Shingle
-	]
-	var roofs: Array[StandardMaterial3D] = []
-	for c in roof_colors:
-		var m := StandardMaterial3D.new()
-		m.albedo_color = c
-		m.roughness = 0.7
-		roofs.append(m)
-	cache["roofs"] = roofs
-
-	return cache
-
-
-func _build_suburb_streets_optimized(parent: Node3D, mat_cache: Dictionary) -> void:
-	var half := arena_size * 0.46
-	var street_w := 14.0
-	var sidewalk_w := 2.5
-	var curb_h := 0.22
-
-	# Main North-South Avenue
-	var ns_road := MeshInstance3D.new()
-	var ns_box := BoxMesh.new()
-	ns_box.size = Vector3(street_w, 0.1, arena_size)
-	ns_road.mesh = ns_box
-	ns_road.material_override = mat_cache["asphalt"]
-	ns_road.position = Vector3(0, 0.05, 0)
-	parent.add_child(ns_road)
-
-	# Main East-West Cross Street
-	var ew_road := MeshInstance3D.new()
-	var ew_box := BoxMesh.new()
-	ew_box.size = Vector3(arena_size, 0.1, street_w)
-	ew_road.mesh = ew_box
-	ew_road.material_override = mat_cache["asphalt"]
-	ew_road.position = Vector3(0, 0.05, 0)
-	parent.add_child(ew_road)
-
-	# Combined Sidewalk StaticBody with compound collision (reduces physics bodies from 8 -> 1)
-	var sw_body := StaticBody3D.new()
-	sw_body.name = "SuburbanSidewalks"
-	sw_body.collision_layer = 2
-	sw_body.collision_mask = 1
-	parent.add_child(sw_body)
-
-	for sx in [-street_w * 0.5 - sidewalk_w * 0.5, street_w * 0.5 + sidewalk_w * 0.5]:
-		for sz_sign in [-1.0, 1.0]:
-			var z_start: float = (street_w * 0.5 + sidewalk_w) * sz_sign
-			var z_len: float = half - absf(z_start)
-			if z_len > 10.0:
-				var z_center: float = z_start + (z_len * 0.5 * sz_sign)
-				var c_shape := BoxShape3D.new()
-				c_shape.size = Vector3(sidewalk_w, curb_h, z_len)
-				var col := CollisionShape3D.new()
-				col.shape = c_shape
-				col.position = Vector3(sx, curb_h * 0.5, z_center)
-				sw_body.add_child(col)
-
-				var sw_mi := MeshInstance3D.new()
-				var c_mesh := BoxMesh.new()
-				c_mesh.size = c_shape.size
-				sw_mi.mesh = c_mesh
-				sw_mi.material_override = mat_cache["concrete"]
-				sw_mi.position = col.position
-				sw_body.add_child(sw_mi)
-
-	for sz in [-street_w * 0.5 - sidewalk_w * 0.5, street_w * 0.5 + sidewalk_w * 0.5]:
-		for sx_sign in [-1.0, 1.0]:
-			var x_start: float = (street_w * 0.5 + sidewalk_w) * sx_sign
-			var x_len: float = half - absf(x_start)
-			if x_len > 10.0:
-				var x_center: float = x_start + (x_len * 0.5 * sx_sign)
-				var c_shape := BoxShape3D.new()
-				c_shape.size = Vector3(x_len, curb_h, sidewalk_w)
-				var col := CollisionShape3D.new()
-				col.shape = c_shape
-				col.position = Vector3(x_center, curb_h * 0.5, sz)
-				sw_body.add_child(col)
-
-				var sw_mi := MeshInstance3D.new()
-				var c_mesh := BoxMesh.new()
-				c_mesh.size = c_shape.size
-				sw_mi.mesh = c_mesh
-				sw_mi.material_override = mat_cache["concrete"]
-				sw_mi.position = col.position
-				sw_body.add_child(sw_mi)
-
-
-func _spawn_orderly_suburban_housing_blocks_optimized(parent: Node3D, mat_cache: Dictionary) -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = _footprint_seed() + 777
-
-	# Street layout parameters:
-	var setback_front := 20.5
-	var lot_step := 15.0 # High density neighborhood spacing
-	var half := arena_size * 0.44
-
-	# 1. North-South street lots (Facing East or West towards the Avenue)
-	for sign_x_f in [-1.0, 1.0]:
-		var sign_x: float = sign_x_f
-		var house_x: float = sign_x * setback_front
-		var rot_deg: float = 90.0 if sign_x < 0.0 else -90.0
-		var z_pos: float = 22.0
-		while z_pos < half:
-			for sign_z_f in [-1.0, 1.0]:
-				var sign_z: float = sign_z_f
-				var pos := Vector3(house_x, 0, sign_z * z_pos)
-				if footprint != null and not _rect_inside_footprint(Vector2(pos.x, pos.z), Vector2(8.0, 8.0)):
-					continue
-				var h_type := rng.randi_range(0, 2)
-				_spawn_suburban_house_optimized(parent, pos, rot_deg, h_type, rng, mat_cache)
-				if int(z_pos) % 30 == 22:
-					var lamp_pos := Vector3(sign_x * 8.5, 0, sign_z * z_pos)
-					_spawn_suburban_street_lamp_optimized(parent, lamp_pos, Vector3(sign_x, 0, 0), mat_cache)
-			z_pos += lot_step
-
-	# 2. East-West street lots (Facing North or South towards the Cross Street)
-	for sign_z_f in [-1.0, 1.0]:
-		var sign_z: float = sign_z_f
-		var house_z: float = sign_z * setback_front
-		var rot_deg: float = 0.0 if sign_z < 0.0 else 180.0
-		var x_pos: float = 36.0
-		while x_pos < half:
-			for sign_x_f in [-1.0, 1.0]:
-				var sign_x: float = sign_x_f
-				var pos := Vector3(sign_x * x_pos, 0, house_z)
-				if footprint != null and not _rect_inside_footprint(Vector2(pos.x, pos.z), Vector2(8.0, 8.0)):
-					continue
-				var h_type := rng.randi_range(0, 2)
-				_spawn_suburban_house_optimized(parent, pos, rot_deg, h_type, rng, mat_cache)
-				if int(x_pos) % 30 == 36:
-					var lamp_pos := Vector3(sign_x * x_pos, 0, sign_z * 8.5)
-					_spawn_suburban_street_lamp_optimized(parent, lamp_pos, Vector3(0, 0, sign_z), mat_cache)
-			x_pos += lot_step
-
-	# 3. Secondary Rear Lots (Deep residential blocks for rich suburban feel)
-	var setback_back: float = 38.5
-	for sign_x_f in [-1.0, 1.0]:
-		var sign_x: float = sign_x_f
-		for sign_z_f in [-1.0, 1.0]:
-			var sign_z: float = sign_z_f
-			for z_off in [24.0, 40.0, 56.0, 72.0]:
-				if z_off > half:
-					break
-				var pos := Vector3(sign_x * setback_back, 0, sign_z * z_off)
-				if footprint != null and not _rect_inside_footprint(Vector2(pos.x, pos.z), Vector2(8.0, 8.0)):
-					continue
-				var h_type := rng.randi_range(0, 2)
-				_spawn_suburban_house_optimized(parent, pos, 90.0 if sign_x < 0.0 else -90.0, h_type, rng, mat_cache)
-
-
-## Optimized Suburban House: Single StaticBody3D with compound collision and batched materials
-func _spawn_suburban_house_optimized(parent: Node3D, pos: Vector3, rot_deg_y: float, house_type: int, rng: RandomNumberGenerator, mat_cache: Dictionary) -> void:
-	var house := StaticBody3D.new()
-	house.name = "SuburbanHouse"
-	house.collision_layer = 2
-	house.collision_mask = 1
-
-	var wall_mats: Array = mat_cache["walls"]
-	var roof_mats: Array = mat_cache["roofs"]
-	var wall_mat: StandardMaterial3D = wall_mats[rng.randi() % wall_mats.size()]
-	var roof_mat: StandardMaterial3D = roof_mats[rng.randi() % roof_mats.size()]
-
-	var is_two_story := (house_type == 1)
-	var hw: float = 8.5 if is_two_story else 8.0
-	var hd: float = 9.5 if is_two_story else 9.0
-	var hh: float = 5.2 if is_two_story else 3.6
-
-	# 1. House Body Collision & Mesh
-	var col := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(hw, hh, hd)
-	col.shape = box
-	col.position.y = hh * 0.5
-	house.add_child(col)
-
-	var body_mesh := MeshInstance3D.new()
-	var b_box := BoxMesh.new()
-	b_box.size = Vector3(hw, hh, hd)
-	body_mesh.mesh = b_box
-	body_mesh.material_override = wall_mat
-	body_mesh.position.y = hh * 0.5
-	house.add_child(body_mesh)
-
-	# 2. Pitched Roof
-	var roof := MeshInstance3D.new()
-	var r_box := BoxMesh.new()
-	var roof_h := 2.0 if is_two_story else 1.6
-	r_box.size = Vector3(hw + 1.2, roof_h, hd + 1.2)
-	roof.mesh = r_box
-	roof.material_override = roof_mat
-	roof.position.y = hh + roof_h * 0.5
-	house.add_child(roof)
-
-	# 3. Walk-In Front Porch (Solid Tactical Cover)
-	var porch_w := 3.8
-	var porch_d := 2.2
-	var porch_deck_h := 0.30
-
-	# Porch Deck Collision & Mesh
-	var pd_col := CollisionShape3D.new()
-	var pd_shape := BoxShape3D.new()
-	pd_shape.size = Vector3(porch_w, porch_deck_h, porch_d)
-	pd_col.shape = pd_shape
-	pd_col.position = Vector3(0, porch_deck_h * 0.5, hd * 0.5 + porch_d * 0.5)
-	house.add_child(pd_col)
-
-	var porch_deck := MeshInstance3D.new()
-	var pd_box := BoxMesh.new()
-	pd_box.size = Vector3(porch_w, porch_deck_h, porch_d)
-	porch_deck.mesh = pd_box
-	porch_deck.material_override = mat_cache["trim"]
-	porch_deck.position = pd_col.position
-	house.add_child(porch_deck)
-
-	# Porch Canopy
-	var porch_canopy := MeshInstance3D.new()
-	var pc_box := BoxMesh.new()
-	pc_box.size = Vector3(porch_w + 0.4, 0.25, porch_d + 0.3)
-	porch_canopy.mesh = pc_box
-	porch_canopy.material_override = roof_mat
-	porch_canopy.position = Vector3(0, 2.65, hd * 0.5 + porch_d * 0.5)
-	house.add_child(porch_canopy)
-
-	# Front Door (Visual)
-	var front_door := MeshInstance3D.new()
-	var fd_box := BoxMesh.new()
-	fd_box.size = Vector3(1.1, 2.2, 0.1)
-	front_door.mesh = fd_box
-	front_door.material_override = mat_cache["door"]
-	front_door.position = Vector3(0, 1.25, hd * 0.5 + 0.05)
-	house.add_child(front_door)
-
-	# Front Windows
-	var win := MeshInstance3D.new()
-	var w_box := BoxMesh.new()
-	w_box.size = Vector3(1.2, 1.3, 0.1)
-	win.mesh = w_box
-	win.material_override = mat_cache["glass"]
-	win.position = Vector3(2.4, 1.8, hd * 0.5 + 0.05)
-	house.add_child(win)
-
-	var win2 := MeshInstance3D.new()
-	win2.mesh = w_box
-	win2.material_override = mat_cache["glass"]
-	win2.position = Vector3(-2.4, 1.8, hd * 0.5 + 0.05)
-	house.add_child(win2)
-
-	# Concrete Driveway
-	var driveway := MeshInstance3D.new()
-	var dw_box := BoxMesh.new()
-	dw_box.size = Vector3(3.2, 0.08, 6.5)
-	driveway.mesh = dw_box
-	driveway.material_override = mat_cache["concrete"]
-	driveway.position = Vector3(2.8, 0.04, hd * 0.5 + 3.25)
-	house.add_child(driveway)
-
-	# Backyard Fence (Combined into house StaticBody)
-	var f_col := CollisionShape3D.new()
-	var fc_shape := BoxShape3D.new()
-	fc_shape.size = Vector3(hw + 4.0, 1.1, 0.2)
-	f_col.shape = fc_shape
-	f_col.position = Vector3(0, 0.55, -hd * 0.5 - 3.5)
-	house.add_child(f_col)
-
-	var f_mi := MeshInstance3D.new()
-	var fm_box := BoxMesh.new()
-	fm_box.size = fc_shape.size
-	f_mi.mesh = fm_box
-	f_mi.material_override = mat_cache["fence"]
-	f_mi.position = f_col.position
-	house.add_child(f_mi)
-
-	house.position = pos
-	house.rotation_degrees.y = rot_deg_y
-	house.add_to_group("concealment")
-	house.add_to_group("solid_obstacle")
-	parent.add_child(house)
-
-
-func _spawn_suburban_street_lamp_optimized(parent: Node3D, pos: Vector3, facing_dir: Vector3, mat_cache: Dictionary) -> void:
-	var lamp := Node3D.new()
-	lamp.name = "StreetLamp"
-
-	# Pole
-	var pole := MeshInstance3D.new()
-	var p_cyl := CylinderMesh.new()
-	p_cyl.top_radius = 0.08
-	p_cyl.bottom_radius = 0.14
-	p_cyl.height = 6.2
-	pole.mesh = p_cyl
-	pole.material_override = mat_cache["metal"]
-	pole.position.y = 3.1
-	lamp.add_child(pole)
-
-	# Overhang Arm
-	var arm := MeshInstance3D.new()
-	var a_box := BoxMesh.new()
-	a_box.size = Vector3(0.08, 0.08, 1.4)
-	arm.mesh = a_box
-	arm.material_override = mat_cache["metal"]
-	arm.position = Vector3(0, 6.1, 0.6)
-	lamp.add_child(arm)
-
-	# Light fixture bulb
-	var bulb := MeshInstance3D.new()
-	var b_mesh := SphereMesh.new()
-	b_mesh.radius = 0.22
-	b_mesh.height = 0.3
-	bulb.mesh = b_mesh
-	bulb.material_override = mat_cache["lamp_glow"]
-	bulb.position = Vector3(0, 5.95, 1.2)
-	lamp.add_child(bulb)
-
-	lamp.position = pos
-	lamp.rotation.y = atan2(facing_dir.x, facing_dir.z)
-	lamp.add_to_group("street_lamp")
-	parent.add_child(lamp)
-
-
-## Suburb Meadow: Expansive open grass field, minimal structures, wide line of sight for ranged duels.
-func _build_suburb_meadow_structures() -> void:
-	var half := arena_size * 0.44
-	var rock_count := randi_range(4, 7)
-	var rock_mat := StandardMaterial3D.new()
-	rock_mat.albedo_color = Color(0.42, 0.45, 0.38)
-	rock_mat.roughness = 0.95
-
-	for i in range(rock_count):
-		var angle := randf_range(0, TAU)
-		var dist := randf_range(40.0, half)
-		var pos_x := cos(angle) * dist
-		var pos_z := sin(angle) * dist
-
-		var r_size := Vector3(randf_range(6.0, 12.0), randf_range(3.0, 6.0), randf_range(6.0, 12.0))
-		if footprint != null and not _rect_inside_footprint(Vector2(pos_x, pos_z), Vector2(r_size.x * 0.5, r_size.z * 0.5)):
-			continue
-
-		var rock := StaticBody3D.new()
-		rock.collision_layer = 2
-		rock.collision_mask = 1
-
-		var col := CollisionShape3D.new()
-		var shape := BoxShape3D.new()
-		shape.size = r_size
-		col.shape = shape
-		col.position.y = r_size.y * 0.5
-		rock.add_child(col)
-
-		var mesh := MeshInstance3D.new()
-		var bmesh := BoxMesh.new()
-		bmesh.size = r_size
-		mesh.mesh = bmesh
-		mesh.material_override = rock_mat
-		mesh.position.y = r_size.y * 0.5
-		rock.add_child(mesh)
-
-		rock.position = Vector3(pos_x, 0, pos_z)
-		rock.rotation.y = randf_range(0, TAU)
-		rock.add_to_group("solid_obstacle")
-		structures_container.add_child(rock)
-
-
-## Urban Industrial: Storage silos, fuel tanks, shipping containers, and heavy warehouses.
-func _build_urban_industrial_structures() -> void:
-	var half := arena_size * 0.40
-	var container_mat := StandardMaterial3D.new()
-	container_mat.albedo_color = Color(0.20, 0.40, 0.65)
-	container_mat.metallic = 0.7
-	container_mat.roughness = 0.4
-
-	var silo_mat := StandardMaterial3D.new()
-	silo_mat.albedo_color = Color(0.60, 0.62, 0.65)
-	silo_mat.metallic = 0.6
-	silo_mat.roughness = 0.3
-
-	# Spawn 6-10 container stack clusters and silos
-	for i in range(randi_range(6, 10)):
-		var angle := (float(i) / 8.0) * TAU + randf_range(-0.2, 0.2)
-		var dist := randf_range(30.0, half)
-		var px := cos(angle) * dist
-		var pz := sin(angle) * dist
-
-		if footprint != null and not _rect_inside_footprint(Vector2(px, pz), Vector2(12.0, 12.0)):
-			continue
-
-		var is_silo := (i % 2 == 0)
-		var body := StaticBody3D.new()
-		body.collision_layer = 2
-		body.collision_mask = 1
-
-		if is_silo:
-			var s_rad := randf_range(5.0, 8.0)
-			var s_h := randf_range(16.0, 26.0)
-			var col := CollisionShape3D.new()
-			var c_shape := CylinderShape3D.new()
-			c_shape.radius = s_rad
-			c_shape.height = s_h
-			col.shape = c_shape
-			col.position.y = s_h * 0.5
-			body.add_child(col)
-
-			var mi := MeshInstance3D.new()
-			var c_mesh := CylinderMesh.new()
-			c_mesh.top_radius = s_rad
-			c_mesh.bottom_radius = s_rad
-			c_mesh.height = s_h
-			mi.mesh = c_mesh
-			mi.material_override = silo_mat
-			mi.position.y = s_h * 0.5
-			body.add_child(mi)
-		else:
-			var c_size := Vector3(randf_range(12.0, 18.0), randf_range(8.0, 14.0), randf_range(6.0, 10.0))
-			var col := CollisionShape3D.new()
-			var b_shape := BoxShape3D.new()
-			b_shape.size = c_size
-			col.shape = b_shape
-			col.position.y = c_size.y * 0.5
-			body.add_child(col)
-
-			var mi := MeshInstance3D.new()
-			var b_mesh := BoxMesh.new()
-			b_mesh.size = c_size
-			mi.mesh = b_mesh
-			mi.material_override = container_mat
-			mi.position.y = c_size.y * 0.5
-			body.add_child(mi)
-
-		body.position = Vector3(px, 0, pz)
-		body.rotation.y = randf_range(0, TAU)
-		body.add_to_group("concealment")
-		body.add_to_group("solid_obstacle")
-		structures_container.add_child(body)
-
-
-## Urban Park: Open central memorial plaza with decorative perimeter walls and monuments.
-func _build_urban_park_structures() -> void:
-	# Central monument base
-	var monument := StaticBody3D.new()
-	monument.collision_layer = 2
-	monument.collision_mask = 1
-	var m_col := CollisionShape3D.new()
-	var m_shape := CylinderShape3D.new()
-	m_shape.radius = 8.0
-	m_shape.height = 4.0
-	m_col.shape = m_shape
-	m_col.position.y = 2.0
-	monument.add_child(m_col)
-
-	var m_mi := MeshInstance3D.new()
-	var m_mesh := CylinderMesh.new()
-	m_mesh.top_radius = 6.5
-	m_mesh.bottom_radius = 8.0
-	m_mesh.height = 4.0
-	m_mi.mesh = m_mesh
-	var m_mat := StandardMaterial3D.new()
-	m_mat.albedo_color = Color(0.48, 0.50, 0.54)
-	m_mat.roughness = 0.6
-	m_mi.material_override = m_mat
-	m_mi.position.y = 2.0
-	monument.add_child(m_mi)
-	monument.position = Vector3.ZERO
-	monument.add_to_group("solid_obstacle")
-	structures_container.add_child(monument)
-
-	# Outer perimeter pavilions
-	var corners = [Vector3(-60, 0, -60), Vector3(60, 0, -60), Vector3(-60, 0, 60), Vector3(60, 0, 60)]
-	for p in corners:
-		if footprint != null and not _rect_inside_footprint(Vector2(p.x, p.z), Vector2(10.0, 10.0)):
-			continue
-		var pav := StaticBody3D.new()
-		pav.collision_layer = 2
-		pav.collision_mask = 1
-		var p_col := CollisionShape3D.new()
-		var p_box := BoxShape3D.new()
-		p_box.size = Vector3(14.0, 12.0, 14.0)
-		p_col.shape = p_box
-		p_col.position.y = 6.0
-		pav.add_child(p_col)
-
-		var p_mi := MeshInstance3D.new()
-		var p_bmesh := BoxMesh.new()
-		p_bmesh.size = p_box.size
-		p_mi.mesh = p_bmesh
-		p_mi.material_override = m_mat
-		p_mi.position.y = 6.0
-		pav.add_child(p_mi)
-		pav.position = p
-		pav.add_to_group("solid_obstacle")
-		pav.add_to_group("concealment")
-		structures_container.add_child(pav)
 
 
 ## Desert Canyon: Steep sandstone spires and towering rock ridges.

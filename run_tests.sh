@@ -181,3 +181,4 @@ fi
 "$GODOT_EXE" --headless "res://test/unit/mono_tactical_theme_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/mono_frost_verify.tscn"
 "$GODOT_EXE" --headless "res://test/unit/hangar_header_reflow_verify.tscn"
+"$GODOT_EXE" --headless "res://test/unit/city_layout_verify.tscn"

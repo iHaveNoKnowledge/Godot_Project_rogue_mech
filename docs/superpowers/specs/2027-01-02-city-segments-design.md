@@ -57,7 +57,7 @@ Each segment declares which of its four edges carry a road. Neighbours must agre
 Segments rotate in 90 degree steps. Cross-section of a road cell: road 16 m, sidewalk 3 m each side,
 building lot 9 m each side. Lots of neighbouring cells sit back to back and read as 18 m blocks.
 
-### 6.2 First set: 18 ground segments and 3 expressway pieces
+### 6.2 First set: 18 ground segments and 4 expressway pieces
 
 | Kind | Count | Content |
 |---|---|---|
@@ -68,7 +68,7 @@ building lot 9 m each side. Lots of neighbouring cells sit back to back and read
 | Dead end | 1 | turning area with a barricade, for cells with one road edge |
 | No road | 5 | large tower, car park, pocket park, fuel station, construction site |
 | Height | 3 | raised plaza, stepped terrace, multi-storey car park with a drive-up ramp |
-| Expressway piece | 3 | on-ramp, span, broken span |
+| Expressway piece | 4 | on-ramp, span, broken span, roadblocked edge |
 
 Expressway pieces are an upper layer laid over road segments. They are not cells of their own.
 
@@ -78,7 +78,7 @@ Expressway pieces are an upper layer laid over road segments. They are not cells
 no nodes, so it can be tested over many seeds.
 
 1. Build a road network that connects every road cell, with no road leaving the footprint.
-2. Lay the expressway (6.4), if the footprint allows one.
+2. Choose the expressway type and lay it (6.4).
 3. Choose a segment for each cell from those whose edges match. Identical segments may not touch
    while an alternative exists. Cap height segments at one cell in six.
 4. Choose details per segment: building heights, colours, shop fronts, parked cars, cover.
@@ -86,9 +86,20 @@ no nodes, so it can be tested over many seeds.
 
 ### 6.4 Height
 
-- **Expressway:** runs along one straight row of at least 4 footprint cells: ramp, spans, ramp. The
-  road top is 10 m up and the slab is 1 m thick, leaving 9 m of clearance. The player mech is 6.31 m
-  tall. If no row is long enough, that battle has no expressway.
+- **Expressway:** the road top is 10 m up and the slab is 1 m thick, leaving 9 m of clearance. The
+  player mech is 6.31 m tall. The seed picks one of two types, or none:
+  - **Through expressway (no ramps):** comes in from the distant skyline, crosses the battlefield in a
+    straight line and leaves the other side. It is mainly scenery, overhead cover and something to
+    bring down. It needs no minimum row length, so it fits any footprint.
+  - **Expressway with ramps:** runs along one straight row of at least 4 footprint cells: ramp,
+    spans, ramp. If no row is long enough, the through type is used instead.
+- **Edges of a through expressway:** the deck continues past the battlefield as scenery until fog and
+  the skyline hide its end. The void barrier is only 6 m high, so a wrecked-vehicle roadblock and an
+  invisible wall close the deck at the battlefield edge. Only spans inside the field can break.
+- **Reaching a through deck:** no road leads up, and enemies never choose to go there. A mech with
+  strong legs may still jump up, and a fallen span makes a slope up. Both are allowed. Ranged
+  enemies shoot at a player up there, and melee enemies wait below in cover instead of running on
+  the spot.
 - **Ramps:** 10 m of rise over 40 m, about 14 degrees. Mechs climb up to 60 degrees and the pilot 48.
   A ramp is 14 m wide, leaving 13 m of street on each side.
 - **Raised plaza and terrace:** up to 4 m, with ramps of at most 15 degrees on two sides. All their
@@ -105,8 +116,8 @@ no nodes, so it can be tested over many seeds.
 | Lamp, signal, sign | Falls over. No effect on movement |
 
 A dropped span leaves a 14 degree slope, so the break opens a new way up to the deck while cutting
-the expressway. Falling spans damage every mech and pilot beneath them, on either side. Ramps do not
-break, so a player can always get up or down.
+the expressway. On a through expressway this is the only way up on foot. Falling spans damage every mech and pilot beneath them, on either side. Ramps do not
+break. Anyone on a deck can always drop off the side.
 
 ## 7. Look
 
@@ -167,6 +178,8 @@ Enemies already path in 3D and aim up and down when they fire, so neither needs 
   on a road, same seed gives the same city, different seeds differ.
 - **Every segment scene loads** and its declared edges match its geometry.
 - **Height:** ramp angles and clearance are within 6.4. A mech drives up a ramp and under a span.
+- **Through expressway:** its deck reaches past the field on both sides, nobody can walk or jump
+  out along it, and melee enemies do not get stuck beneath a player on it.
 - **Breaking:** a span cracks, falls, damages what is beneath and triggers a nav rebake.
 - **Paths:** an enemy reaches a player on the street, on the deck, and on the deck after a span falls.
 - **Spawns:** nothing spawns on a roof, on a deck or inside a structure.

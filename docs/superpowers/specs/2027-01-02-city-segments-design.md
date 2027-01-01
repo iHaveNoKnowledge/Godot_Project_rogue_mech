@@ -150,6 +150,19 @@ The battle's seed picks one. The same segments are used for all three.
   median and 95th percentile frame time, draw calls and load time.
 - **Pass:** neither frame-time figure is worse than today's. If one is, reduce detail until it passes.
 
+Measured with `tools/city_bench.tscn` on an RTX 4070 Ti, 2027-01-02:
+
+| Arena | Version | Median ms | 95% ms | Draw calls | Triangles |
+|---|---|---|---|---|---|
+| 240 m | old city | 5.07 | 7.85 | 255 | 109,700 |
+| 240 m | segments, day | 3.00 | 3.56 | 106 | 39,134 |
+| 400 m | old city | 6.68 | 9.12 | 224 | 160,332 |
+| 400 m | segments, day | 2.98 | 3.54 | 133 | 58,138 |
+
+Nearly all of the time saved comes from turning SDFGI and SSIL off downtown. With them on, the
+new city had a slower median than the old one at 240 m (5.67 ms). Do not turn them back on here
+without measuring.
+
 ## 10. Existing code that height affects
 
 | Code | Problem | Change |

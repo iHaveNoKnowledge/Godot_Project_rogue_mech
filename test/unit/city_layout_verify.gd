@@ -1,5 +1,6 @@
 extends Node
 ## CITY LAYOUT VERIFY: segments join, streets connect, nothing stands on a road, over many seeds.
+## Pass "-- <first_seed>" to check another 200 cities, every one for sealed-off ground.
 
 const K := CityPart.Kind
 const SIZES := [240.0, 300.0, 320.0, 400.0]
@@ -28,14 +29,16 @@ func _ready() -> void:
 	var moods := {}
 	var prints := {}
 	var used := {}
-	for i in SEEDS:
+	var args := OS.get_cmdline_user_args()
+	var first := int(args[0]) if not args.is_empty() else 0
+	for i in range(first, first + SEEDS):
 		var size: float = SIZES[i % 4]
 		var fp := ArenaFootprint.create(hash(i), size)
 		var l := CityLayout.create(fp, i)
 		types[l.expressway["type"]] = true
 		moods[l.mood] = true
 		prints[hash([l.placements, l.expressway])] = true
-		for e in _errors(l, i % 4 == 0):
+		for e in _errors(l, i % 4 == 0 or not args.is_empty()):
 			bad[e] = bad.get(e, 0) + 1
 		for p in l.placements:
 			used[p["id"]] = true
@@ -167,6 +170,6 @@ func _all_reachable(l: CityLayout) -> bool:
 				for p in l.placements:
 					if p["cell"] == Vector2i(c % fp.n, c / fp.n) + d:
 						near += " %s:%s/%d" % [d, p["id"], p["quarter"]]
-			printerr("  sealed, %d of %d:%s" % [seen[c], total[c], near])
+			printerr("  sealed (seed %d, size %d)," % [l.seed_value, int(fp.size) if "size" in fp else w], " %d of %d:%s" % [seen[c], total[c], near])
 			return false
 	return true

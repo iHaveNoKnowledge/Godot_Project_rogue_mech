@@ -33,7 +33,7 @@ func _ready() -> void:
 	GlobalData.board.current_tile = Vector2i(tile_x, 4)
 	GlobalData.board.time_hour = 12.0
 	if mood >= 0:
-		GlobalData.set_meta("city_mood_override", mood)
+		load("res://scripts/arena/arena_generator.gd").forced_city_mood = mood
 	GameManager.combat_node_type = "boss" if _size >= 400.0 else ""
 
 	var t0 := Time.get_ticks_usec()
@@ -56,6 +56,10 @@ func _ready() -> void:
 		await get_tree().process_frame
 
 	var times := PackedFloat32Array()
+	var gpu := PackedFloat32Array()
+	var cpu := PackedFloat32Array()
+	var vp := get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(vp, true)
 	var draws := 0
 	var prims := 0
 	var last := Time.get_ticks_usec()
@@ -65,11 +69,15 @@ func _ready() -> void:
 		var now := Time.get_ticks_usec()
 		times.append((now - last) / 1000.0)
 		last = now
+		gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(vp))
+		cpu.append(RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu())
 		draws = maxi(draws, int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)))
 		prims = maxi(prims, int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)))
 	times.sort()
-	print("BENCH label=%s size=%d load_ms=%.0f median_ms=%.2f p95_ms=%.2f draws=%d prims=%d" % [
-		label, int(_size), load_ms, times[FRAMES / 2], times[int(FRAMES * 0.95)], draws, prims])
+	gpu.sort()
+	cpu.sort()
+	print("BENCH label=%s size=%d load_ms=%.0f median_ms=%.2f p95_ms=%.2f gpu_ms=%.2f cpu_ms=%.2f draws=%d prims=%d" % [
+		label, int(_size), load_ms, times[FRAMES / 2], times[int(FRAMES * 0.95)], gpu[FRAMES / 2], cpu[FRAMES / 2], draws, prims])
 
 	var shots := [["street", 0.02], ["turn", 0.4]]
 	for s in shots:

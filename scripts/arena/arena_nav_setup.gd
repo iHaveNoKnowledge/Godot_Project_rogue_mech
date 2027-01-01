@@ -31,6 +31,10 @@ func _ready() -> void:
 
 
 func _setup_navigation() -> void:
+	var gen := get_parent().get_node_or_null("ArenaGenerator")
+	if gen != null and gen.get("city") != null:
+		_setup_city(gen.city)
+		return
 	nav_region = NavigationRegion3D.new()
 	nav_region.name = "NavigationRegion"
 	get_parent().add_child(nav_region)
@@ -97,6 +101,73 @@ func _setup_navigation() -> void:
 	# generate_arena(), so 0.6s guarantees everything with collision_layer 2
 	# is in the tree for the baker to see.
 	_bake_after_obstacles()
+
+
+# --- Downtown ---------------------------------------------------------------------------------
+# The city describes its own walkable surfaces, decks and ramps included, so nothing is parsed from
+# the scene. It bakes again on a worker thread whenever something big comes down.
+
+## Shortest wait between a collapse and the new bake, so falls close together share one.
+const REBAKE_DELAY := 0.8
+## Tall enough for a mech: paths must not lead under low slabs.
+const CITY_AGENT_HEIGHT := 6.5
+
+signal city_baked
+
+var _city: CityBuilder
+var _bake_due := false
+var _baking := false
+var city_bake_count := 0
+
+
+func _setup_city(city: CityBuilder) -> void:
+	_city = city
+	nav_region = NavigationRegion3D.new()
+	nav_region.name = "NavigationRegion"
+	get_parent().add_child(nav_region)
+	_city.structure_fell.connect(_request_city_bake)
+	_bake_city()
+
+
+func _request_city_bake() -> void:
+	if _bake_due or not is_inside_tree():
+		return
+	_bake_due = true
+	# This tween dies with the node, so leaving the battle drops the pending bake.
+	var wait := create_tween()
+	wait.tween_interval(REBAKE_DELAY)
+	wait.tween_callback(_bake_city)
+
+
+func _bake_city() -> void:
+	if _baking:
+		return  # _on_city_baked starts the next one
+	_bake_due = false
+	if not is_instance_valid(_city):
+		return
+	_baking = true
+	var mesh := NavigationMesh.new()
+	mesh.cell_size = 0.4
+	mesh.cell_height = 0.25
+	mesh.agent_radius = 1.6
+	mesh.agent_height = CITY_AGENT_HEIGHT
+	mesh.agent_max_climb = 0.5
+	mesh.agent_max_slope = 35.0
+	mesh.region_min_size = 4.0
+	NavigationServer3D.map_set_cell_size(get_viewport().world_3d.navigation_map, 0.4)
+	NavigationServer3D.bake_from_source_geometry_data_async(mesh, _city.nav_source(), _on_city_baked.bind(mesh))
+
+
+func _on_city_baked(mesh: NavigationMesh) -> void:
+	_baking = false
+	if not is_instance_valid(nav_region):
+		return
+	_nav_mesh = mesh
+	nav_region.navigation_mesh = mesh
+	city_bake_count += 1
+	city_baked.emit()
+	if _bake_due:
+		_bake_city()
 
 
 func _bake_after_obstacles() -> void:

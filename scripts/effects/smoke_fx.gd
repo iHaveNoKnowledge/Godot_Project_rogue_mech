@@ -117,6 +117,21 @@ static func spawn_plume(container: Node, pos: Vector3, count: int, min_radius: f
 	return _emit_once(container, pos, node)
 
 
+## A fire's smoke column that keeps rising until its container is freed.
+static func spawn_column(container: Node, pos: Vector3, count: int, min_radius: float,
+		max_radius: float, lifetime: float, color: Color) -> GPUParticles3D:
+	var p := _make_process(min_radius, max_radius, 3.0, 5.0, lifetime, color)
+	p.spread = 9.0
+	p.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = min_radius
+	var node := _make_particles(count, lifetime, p)
+	node.visibility_aabb = AABB(Vector3(-15, -4, -15), Vector3(30, 60, 30))
+	node.preprocess = lifetime
+	container.add_child(node)
+	node.global_position = pos
+	return node
+
+
 ## Smoke or dust shot out along `direction`: bullet-impact ejecta, muzzle blast.
 ## It leaves fast in a narrow cone, then drag stops it and it hangs and drifts up.
 ## Returns null when too many jets are already alive.

@@ -41,6 +41,9 @@ func get_obstacle_positions(theme: int = 0, arena_size: float = 240.0) -> Array:
 				})
 
 		1: # CITY_HIGHRISE (เมืองตึกเยอะ)
+			# Downtown segments place their own cover along the streets.
+			if CityBuilder.is_downtown():
+				return positions
 			# Street alley barricades & container stacks — dense cover for CQB.
 			for i in range(rng.randi_range(62, 85)):
 				var x = rng.randf_range(-half, half)

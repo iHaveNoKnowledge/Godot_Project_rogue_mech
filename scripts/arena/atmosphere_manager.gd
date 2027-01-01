@@ -83,6 +83,10 @@ func _setup_atmosphere() -> void:
 	if "board" in GlobalData and "time_hour" in GlobalData.board:
 		hour = float(GlobalData.board.time_hour)
 
+	var city: CityBuilder = arena_gen.get("city") if arena_gen else null
+	if city != null and city.layout.mood == CityLayout.Mood.NIGHT:
+		hour = 22.0
+
 	# --- TIME-OF-DAY ATMOSPHERE LIGHTING ---
 	# Phase breakdown:
 	#   05:00 - 07:30 : DAWN (Morning glow, low peach sun, soft horizon mist)
@@ -196,6 +200,9 @@ func _setup_atmosphere() -> void:
 			sun.light_color = Color(0.50, 0.70, 0.98, 1) # Moonlight
 			sun.light_energy = 0.45
 
+	if city != null:
+		_tune_for_city(city, env, sun)
+
 	# Field-grade the whole palette before it reaches the sky, fog and lights.
 	_grade_palette(sky_mat, env, sun)
 
@@ -279,10 +286,37 @@ func _setup_atmosphere() -> void:
 		sun.light_volumetric_fog_energy = 1.0
 
 	env.ambient_light_sky_contribution = 0.80
+	if city != null:
+		# Bounced light is costly and leaves narrow streets black. A flat fill suits the PS2 look
+		# and reaches every wall.
+		env.sdfgi_enabled = false
+		env.ssil_enabled = false
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		var probe := get_node_or_null("../ReflectionProbe") as ReflectionProbe
+		if probe:
+			probe.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
 
-	_add_theme_ambient_lights(theme)
+	if city == null:
+		_add_theme_ambient_lights(theme)
 	_add_dust_particles(theme)
 	_spawn_arena_fog_volumes(theme)
+
+
+## Downtown moods. At night the fill light stays high enough to see enemies between the street lamps.
+func _tune_for_city(city: CityBuilder, env: Environment, sun: DirectionalLight3D) -> void:
+	env.ambient_light_color = Color(0.62, 0.66, 0.72, 1)
+	env.ambient_light_energy = 1.1
+	match city.layout.mood:
+		CityLayout.Mood.NIGHT:
+			env.ambient_light_color = Color(0.34, 0.42, 0.60, 1)
+			env.ambient_light_energy = 1.6
+			if sun:
+				sun.light_energy = 1.1
+		CityLayout.Mood.RUINED:
+			env.volumetric_fog_density = 0.016
+			env.volumetric_fog_albedo = Color(0.62, 0.50, 0.38, 1)
+			if sun:
+				sun.light_color = Color(1.0, 0.84, 0.66, 1)
 
 
 func _add_theme_ambient_lights(theme: int) -> void:

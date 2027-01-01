@@ -34,6 +34,11 @@ const VOID_GROUND_COLOR := Color(0.025, 0.025, 0.045)
 # shape while different battles get different silhouettes.
 var footprint: ArenaFootprint = null
 
+# The downtown battlefield, built from city segments. Null on every other arena.
+var city: CityBuilder = null
+# Tools and tests can force a CityLayout.Mood. -1 leaves the choice to the battle's seed.
+static var forced_city_mood := -1
+
 var current_theme: BiomeTheme = BiomeTheme.DESERT
 var desert_variant: String = "dunes"
 var forest_variant: String = "river"
@@ -112,6 +117,25 @@ func _uses_footprint() -> bool:
 		or current_theme == BiomeTheme.CROSSROADS
 
 
+func _is_downtown() -> bool:
+	return current_theme == BiomeTheme.CITY_HIGHRISE and CityBuilder.is_downtown()
+
+
+func _build_downtown() -> void:
+	var mood := forced_city_mood
+	var hour := float(GlobalData.board.time_hour)
+	if mood < 0 and (hour >= 19.5 or hour < 5.0):
+		# Night on the campaign clock is night in the city too.
+		mood = CityLayout.Mood.NIGHT
+	var keep_clear: Array[Rect2] = []
+	if GameManager.combat_node_type in ["enemy_base", "camp", "forward_base"]:
+		# Room for the forward base and for the player's start facing it (SpawnManager).
+		keep_clear = [Rect2(-26, 10, 42, 38), Rect2(-7, -39, 14, 14)]
+	elif GameManager.combat_node_type == "recovery":
+		keep_clear = [Rect2(-26, -26, 52, 52)]
+	city = CityBuilder.build(structures_container, CityLayout.create(footprint, _footprint_seed(), mood, keep_clear))
+
+
 func _footprint_seed() -> int:
 	var tile := GlobalData.board.current_tile
 	var base := GlobalData.board.current_sector * 1000 + tile.x * 100 + tile.y
@@ -139,6 +163,16 @@ func _place_player_at_arena_edge() -> void:
 		seed_sys.set_seed(GlobalData.board.current_sector, GlobalData.board.current_tile)
 		cover_positions = seed_sys.get_obstacle_positions(current_theme, arena_size)
 	var attempts := 0
+	if city != null:
+		var points := city.edge_points()
+		if not points.is_empty():
+			var at := points[randi() % points.size()]
+			_set_player_spawn_position(mecha, at)
+			# Look down the street rather than at a wall. The mech turns to match the camera.
+			var camera := host.get_node_or_null("MechaCamera")
+			if camera != null and camera.get("yaw") != null:
+				camera.yaw = city.street_yaw(at)
+			return
 	# On an irregular footprint the battlefield edge follows the outline, so
 	# spawn near the real boundary instead of a circular ring. Candidates are
 	# pushed far enough inward that they never land inside a retreat trigger
@@ -355,7 +389,7 @@ func generate_arena() -> void:
 	_add_escape_apron()
 	_create_void_barrier()
 	_create_theme_structures()
-	ArenaBackdropSpawner.build_perimeters(self, current_theme, arena_size)
+	ArenaBackdropSpawner.build_perimeters(self, current_theme, arena_size, city != null)
 	_sink_outer_skirt()
 	EventBus.arena_generated.emit({
 		"size": arena_size,
@@ -406,6 +440,8 @@ func _create_containers() -> void:
 # patchwork). A 1024px image is generated per theme and stretched across the
 # whole field, so roads/lanes/trails blend naturally with no tile lines.
 func _add_ground_tiles() -> void:
+	if _is_downtown():
+		return  # CityBuilder lays its own floor.
 	var texture := _build_ground_texture()
 
 	match current_theme:
@@ -665,6 +701,8 @@ func _has_hd_terrain() -> bool:
 
 
 func _get_terrain_height(wx: float, wz: float) -> float:
+	if _is_downtown():
+		return 0.0
 	var nx := absf(wx)
 	var nz := absf(wz)
 	var half := arena_size / 2.0
@@ -1269,6 +1307,8 @@ func _get_theme_ground_color(pos_x: float, pos_z: float) -> Color:
 # collision surface: a flat plane for most themes, and raised riverbanks for
 # RIVER_BRIDGE so the water trench reads as a real sunken channel.
 func _add_ground_collision() -> void:
+	if _is_downtown():
+		return
 	if current_theme == BiomeTheme.RIVER_BRIDGE:
 		_add_riverbank_collision()
 		return
@@ -1778,6 +1818,8 @@ func _add_boundary_escape_apron() -> void:
 # Height of the walkable apron beyond the arena edge, matched to each theme's
 # ground surface so stepping out of the field is flush (no invisible step).
 func _apron_top_y() -> float:
+	if _is_downtown():
+		return 0.0
 	match current_theme:
 		BiomeTheme.RIVER_BRIDGE:
 			return 0.35
@@ -1813,7 +1855,7 @@ func _create_theme_structures() -> void:
 			elif sub_zone == "urban_park":
 				_build_urban_park_structures()
 			else:
-				_build_city_highrise_structures()
+				_build_downtown()
 		BiomeTheme.CROSSROADS:
 			if sub_zone == "suburb_village":
 				_build_suburb_village_structures()
@@ -2000,57 +2042,6 @@ func _rect_inside_footprint(center: Vector2, half_ext: Vector2) -> bool:
 			if not footprint.is_inside(center + Vector2(dx * half_ext.x, dz * half_ext.y)):
 				return false
 	return true
-
-
-func _build_city_highrise_structures() -> void:
-	var city_root := Node3D.new()
-	city_root.name = "SkyscraperCity"
-	structures_container.add_child(city_root)
-
-	# Shared cached PBR materials for high rendering efficiency (Zero lag)
-	var glass_mat := StandardMaterial3D.new()
-	glass_mat.albedo_color = Color(0.15, 0.22, 0.30)
-	glass_mat.metallic = 0.85
-	glass_mat.roughness = 0.15
-
-	var steel_mat := StandardMaterial3D.new()
-	steel_mat.albedo_color = Color(0.24, 0.26, 0.28)
-	steel_mat.metallic = 0.65
-	steel_mat.roughness = 0.45
-
-	var concrete_mat := StandardMaterial3D.new()
-	concrete_mat.albedo_color = Color(0.40, 0.42, 0.44)
-	concrete_mat.metallic = 0.05
-	concrete_mat.roughness = 0.80
-
-	var tower_materials := [glass_mat, steel_mat, concrete_mat]
-
-	# Dense grid of skyscraper coordinates (tight city canyon layout)
-	var b_coords = [-85.0, -58.0, -32.0, 32.0, 58.0, 85.0]
-	for bx in b_coords:
-		for bz in b_coords:
-			# Keep center intersection open for combat arena maneuverability
-			if absf(bx) < 24.0 and absf(bz) < 24.0:
-				continue
-			if footprint != null and not _rect_inside_footprint(Vector2(bx, bz), Vector2(12.0, 12.0)):
-				continue
-			# Dense 85% fill for tight skyscraper canyon feel
-			if randf() < 0.15:
-				continue
-
-			var b_height := randf_range(30.0, 60.0)
-			var b_size_x := randf_range(16.0, 24.0)
-			var b_size_z := randf_range(16.0, 24.0)
-			var tower_mat = tower_materials[randi() % tower_materials.size()]
-
-			var DestructibleBuildingScript = preload("res://scripts/arena/destructible_building.gd")
-			var building = DestructibleBuildingScript.new()
-			building.setup_building(Vector3(b_size_x, b_height, b_size_z), tower_mat, randf_range(160.0, 280.0))
-			var bpx: float = float(bx) + randf_range(-2.5, 2.5)
-			var bpz: float = float(bz) + randf_range(-2.5, 2.5)
-			building.position = Vector3(bpx, _prop_base_y(bpx, bpz), bpz)
-			city_root.add_child(building)
-
 
 
 func _build_crossroads_structures() -> void:

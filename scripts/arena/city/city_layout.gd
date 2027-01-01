@@ -37,14 +37,18 @@ var expressway: Dictionary = {"type": Express.NONE}
 ## Solid blocks that close the holes in the footprint: {pos, size, seed}
 var filler: Array[Dictionary] = []
 
+## Areas kept free of anything solid, for battles that bring their own structures.
+var keep_clear: Array[Rect2] = []
+
 var _roads: Dictionary = {}
 var _rng := RandomNumberGenerator.new()
 
 
-static func create(fp: ArenaFootprint, seed: int, forced_mood := -1) -> CityLayout:
+static func create(fp: ArenaFootprint, seed: int, forced_mood := -1, clear: Array[Rect2] = []) -> CityLayout:
 	var l := CityLayout.new()
 	l.footprint = fp
 	l.seed_value = seed
+	l.keep_clear = clear
 	l._rng.seed = hash([seed, "city"])
 	l._choose_mood(forced_mood)
 	l._choose_expressway()
@@ -78,6 +82,12 @@ func express_point(along: float, across: float, y := 0.0) -> Vector3:
 
 ## Open places on the street where a mech can stand, never under a deck.
 func street_points() -> PackedVector3Array:
+	var out := _street_points([7.0, 15.0], 3.0)
+	# A small, crowded street net: accept tighter places rather than having too few.
+	return out if out.size() >= 12 else _street_points([5.0, 8.0, 11.0, 14.0, 17.0], 1.8)
+
+
+func _street_points(distances: Array, margin: float) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	for pl in placements:
 		var c: Vector2i = pl["cell"]
@@ -88,9 +98,9 @@ func street_points() -> PackedVector3Array:
 				continue
 			var d := Vector3(DIRS[i].x, 0, DIRS[i].y)
 			var side := Vector3(-d.z, 0, d.x) * 4.0
-			for far in [7.0, 15.0]:
+			for far in distances:
 				for p in [cell_center(c) + d * far + side, cell_center(c) + d * far - side]:
-					if is_clear(p, 3.0):
+					if is_clear(p, margin):
 						out.append(p)
 	return out
 
@@ -119,7 +129,7 @@ func _choose_mood(forced: int) -> void:
 
 func _choose_expressway() -> void:
 	var roll := _rng.randf()
-	if roll > 0.85:
+	if roll > 0.85 or not keep_clear.is_empty():
 		return
 	var n := footprint.n
 	var runs: Array = []
@@ -329,7 +339,9 @@ func _choose_segments() -> void:
 	var chosen := {}
 	for c in cells:
 		var mask := mask_at(c)
-		var options := CitySegmentLibrary.matches(mask, height_left > 0 and not is_under_deck(c))
+		# In a corner of the field, one row of buildings next door could wall raised ground off.
+		var sides := DIRS.filter(func(d): return footprint.cells.has(c + d)).size()
+		var options := CitySegmentLibrary.matches(mask, height_left > 0 and not is_under_deck(c) and sides >= 3)
 		var near := [chosen.get(c + DIRS[0], &""), chosen.get(c + DIRS[3], &"")]
 		var fresh := options.filter(func(o): return not near.has(o[0]))
 		if not fresh.is_empty():
@@ -360,8 +372,12 @@ func _resolve_parts() -> void:
 				size.y = snappedf(rng.randf_range(size.y, p["height_max"]), 4.0)
 			var part := {"kind": p["kind"], "xform": base * (p["xform"] as Transform3D), "size": size,
 				"seed": part_seed, "cell": pl["cell"]}
-			if roll <= p["chance"] and not _blocked_by_expressway(part):
+			if roll <= p["chance"] and not _blocked_by_expressway(part) and not _in_clear_area(part):
 				parts.append(part)
+
+
+func _in_clear_area(part: Dictionary) -> bool:
+	return keep_clear.any(func(r: Rect2): return r.intersects(_flat_rect(part)))
 
 
 func _blocked_by_expressway(part: Dictionary) -> bool:
@@ -427,5 +443,8 @@ func _fill_holes() -> void:
 				var h := snappedf(_rng.randf_range(16.0, 44.0), 4.0)
 				if is_under_deck(c):
 					h = 4.0
+				var block := Rect2(cell_center(c).x + half * 9.6 - 9.4, cell_center(c).z - 19.0, 18.8, 38.0)
+				if keep_clear.any(func(r: Rect2): return r.intersects(block)):
+					continue
 				filler.append({"pos": cell_center(c) + Vector3(half * 9.6, 0, 0),
 					"size": Vector3(18.8, h, 38.0), "seed": _rng.randi()})

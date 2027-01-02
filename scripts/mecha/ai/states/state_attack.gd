@@ -1,4 +1,5 @@
 extends EnemyState
+const _ChaseState = preload("res://scripts/mecha/ai/states/state_chase.gd")
 const _NavAvoidance = preload("res://scripts/arena/nav_avoidance.gd")
 const GroundTelegraphScript = preload("res://scripts/effects/ground_telegraph_indicator.gd")
 
@@ -109,6 +110,9 @@ func physics_process(delta: float) -> void:
 	if not enemy.target or not is_instance_valid(enemy.target):
 		enemy.target = null
 		state_machine.transition_to("StateIdle")
+		return
+	if _ChaseState.is_out_of_strike_reach(enemy):
+		state_machine.transition_to("StateChase")
 		return
 
 	if enemy.target.has_meta("is_parked"):

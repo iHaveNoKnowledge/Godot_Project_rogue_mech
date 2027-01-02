@@ -45,7 +45,8 @@ func _ready() -> void:
 			var h: float = generator._get_terrain_height(float(x), float(z))
 			cross_min = minf(cross_min, h)
 			cross_max = maxf(cross_max, h)
-	_check((cross_max - cross_min) >= 1.0, "Crossroads terrain generates elevated plazas & ramps (delta: %.2fm)" % (cross_max - cross_min))
+	# Streets are level. Raised ground comes from segments, which city_height_verify drives over.
+	_check(cross_max - cross_min == 0.0, "city streets are level (delta: %.2fm)" % (cross_max - cross_min))
 
 	# 3. Test Full Arena Generation with Hologram Fence Visuals
 	generator.generate_arena()
@@ -65,7 +66,7 @@ func _ready() -> void:
 	_check(found_tag, "Directional 3D tag labels exist indicating retreat / breakthrough / blocked status")
 
 	# Check terrain collision body
-	var col_body = generator.get_node_or_null("ThemeStructures/GroundCollision")
+	var col_body = generator.get_node_or_null("ThemeStructures/SkyscraperCity/GroundCollision")
 	_check(col_body != null and col_body.collision_layer == 2, "3D Terrain Collision body is configured on Environment layer 2")
 
 	print("--- Terrain & Border Verification Finished: %d passed, %d failed ---" % [_checks - _fails, _fails])

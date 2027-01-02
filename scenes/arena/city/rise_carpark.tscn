@@ -1,0 +1,71 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/arena/city/city_segment.gd" id="1_oh0wq"]
+[ext_resource type="Script" path="res://scripts/arena/city/city_part.gd" id="2_i5a7j"]
+
+[node name="RiseCarpark" type="Node3D" unique_id=618856851]
+script = ExtResource("1_oh0wq")
+segment_id = &"rise_carpark"
+zones = 3
+surface = 1
+is_height = true
+
+[node name="Platform0" type="Node3D" parent="." unique_id=162945407]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -9)
+script = ExtResource("2_i5a7j")
+kind = 1
+size = Vector3(26, 4, 14)
+
+[node name="Ramp1" type="Node3D" parent="." unique_id=834491660]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 6)
+script = ExtResource("2_i5a7j")
+kind = 2
+size = Vector3(12, 4, 16)
+
+[node name="Car2" type="Node3D" parent="." unique_id=634024578]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10, 4, -5.5)
+script = ExtResource("2_i5a7j")
+kind = 4
+size = Vector3(2.2, 1.7, 4.8)
+chance = 0.8
+
+[node name="Car3" type="Node3D" parent="." unique_id=457367613]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -10, 4, -12)
+script = ExtResource("2_i5a7j")
+kind = 4
+size = Vector3(2.2, 1.7, 4.8)
+chance = 0.8
+
+[node name="Car4" type="Node3D" parent="." unique_id=412718803]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 4, -5.5)
+script = ExtResource("2_i5a7j")
+kind = 4
+size = Vector3(2.2, 1.7, 4.8)
+chance = 0.8
+
+[node name="Car5" type="Node3D" parent="." unique_id=234951113]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 10, 4, -12)
+script = ExtResource("2_i5a7j")
+kind = 4
+size = Vector3(2.2, 1.7, 4.8)
+chance = 0.8
+
+[node name="Barrier6" type="Node3D" parent="." unique_id=1487791873]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4, -14)
+script = ExtResource("2_i5a7j")
+kind = 6
+size = Vector3(6, 2.2, 1.2)
+
+[node name="Car7" type="Node3D" parent="." unique_id=1300380846]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11, 0, 8)
+script = ExtResource("2_i5a7j")
+kind = 4
+size = Vector3(2.2, 1.7, 4.8)
+chance = 0.6
+
+[node name="Car8" type="Node3D" parent="." unique_id=395404729]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 11, 0, 9)
+script = ExtResource("2_i5a7j")
+kind = 4
+size = Vector3(2.2, 1.7, 4.8)
+chance = 0.6

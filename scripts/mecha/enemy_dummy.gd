@@ -692,7 +692,15 @@ func _tilt_over() -> void:
 		_ragdoll_tween.kill()
 	_ragdoll_tween = create_tween().set_parallel(true)
 	_ragdoll_tween.tween_property(self, "rotation:x", deg_to_rad(-82.0), 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	_ragdoll_tween.tween_property(self, "position:y", 0.55, 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_ragdoll_tween.tween_property(self, "position:y", _floor_y() + 0.55, 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+
+
+# Height of the floor below the wreck. It may be an expressway deck, a ramp or a roof. 0 if none.
+func _floor_y() -> float:
+	var query := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 1.0, 0), global_position + Vector3(0, -30.0, 0), 2)
+	query.exclude = [get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	return 0.0 if hit.is_empty() else (hit["position"] as Vector3).y
 
 
 ## Decoupled Drive Command interface (compatible with MechaAIController and MechaBase standard)

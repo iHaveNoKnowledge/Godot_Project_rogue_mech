@@ -1,0 +1,53 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/arena/city/city_segment.gd" id="1_hb2j0"]
+[ext_resource type="Script" path="res://scripts/arena/city/city_part.gd" id="2_e7vwd"]
+
+[node name="LotFuel" type="Node3D" unique_id=1937557118]
+script = ExtResource("1_hb2j0")
+segment_id = &"lot_fuel"
+zones = 3
+
+[node name="Canopy0" type="Node3D" parent="." unique_id=982833653]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, 0, 0)
+script = ExtResource("2_e7vwd")
+kind = 3
+size = Vector3(16, 9, 14)
+
+[node name="Barrier1" type="Node3D" parent="." unique_id=1576818979]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 0, 0)
+script = ExtResource("2_e7vwd")
+kind = 6
+size = Vector3(1.2, 2, 5)
+
+[node name="Barrier2" type="Node3D" parent="." unique_id=676849497]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 0, 0)
+script = ExtResource("2_e7vwd")
+kind = 6
+size = Vector3(1.2, 2, 5)
+
+[node name="Building3" type="Node3D" parent="." unique_id=251964872]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11, 0, 0)
+script = ExtResource("2_e7vwd")
+size = Vector3(7, 4, 14)
+height_max = 8.0
+
+[node name="Sign4" type="Node3D" parent="." unique_id=727440939]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15, 0, 14)
+script = ExtResource("2_e7vwd")
+kind = 10
+size = Vector3(2.4, 5, 0.3)
+
+[node name="Car5" type="Node3D" parent="." unique_id=1818760190]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11, 0, 5)
+script = ExtResource("2_e7vwd")
+kind = 4
+size = Vector3(2.2, 1.7, 4.8)
+chance = 0.6
+
+[node name="Container6" type="Node3D" parent="." unique_id=332182264]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -5, 0, 12)
+script = ExtResource("2_e7vwd")
+kind = 5
+size = Vector3(3.4, 3.4, 8)
+chance = 0.7

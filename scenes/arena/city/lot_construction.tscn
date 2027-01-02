@@ -1,0 +1,57 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/arena/city/city_segment.gd" id="1_basia"]
+[ext_resource type="Script" path="res://scripts/arena/city/city_part.gd" id="2_b4pgc"]
+
+[node name="LotConstruction" type="Node3D" unique_id=1774906136]
+script = ExtResource("1_basia")
+segment_id = &"lot_construction"
+zones = 3
+surface = 3
+
+[node name="Canopy0" type="Node3D" parent="." unique_id=2025549571]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 0, -4)
+script = ExtResource("2_b4pgc")
+kind = 3
+size = Vector3(18, 9, 18)
+
+[node name="Canopy1" type="Node3D" parent="." unique_id=1939342915]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 9, -4)
+script = ExtResource("2_b4pgc")
+kind = 3
+size = Vector3(18, 9, 18)
+
+[node name="Container2" type="Node3D" parent="." unique_id=274208395]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13, 0, 8)
+script = ExtResource("2_b4pgc")
+kind = 5
+size = Vector3(3.4, 3.4, 8)
+chance = 0.7
+
+[node name="Container3" type="Node3D" parent="." unique_id=1173764857]
+transform = Transform3D(0.9848077, 0, 0.17364818, 0, 1, 0, -0.17364818, 0, 0.9848077, 13, 0, -6)
+script = ExtResource("2_b4pgc")
+kind = 5
+size = Vector3(3.4, 3.4, 8)
+chance = 0.8
+
+[node name="Barrier4" type="Node3D" parent="." unique_id=1354175192]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 14)
+script = ExtResource("2_b4pgc")
+kind = 6
+size = Vector3(6, 2.2, 1.2)
+chance = 0.7
+
+[node name="Barrier5" type="Node3D" parent="." unique_id=2053967469]
+transform = Transform3D(0.99026805, 0, 0.1391731, 0, 1, 0, -0.1391731, 0, 0.99026805, -9, 0, 14)
+script = ExtResource("2_b4pgc")
+kind = 6
+size = Vector3(6, 2.2, 1.2)
+chance = 0.7
+
+[node name="Container6" type="Node3D" parent="." unique_id=1005435672]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0, 14.5)
+script = ExtResource("2_b4pgc")
+kind = 5
+size = Vector3(3, 2.2, 3)
+chance = 0.8

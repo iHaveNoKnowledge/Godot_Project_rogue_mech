@@ -109,7 +109,8 @@ func _camera_position() -> Vector3:
 # those keep their footprint-based concealment rules.
 func _cover_rids() -> Array[RID]:
 	var rids: Array[RID] = []
-	for group in ["cover", "concealment"]:
+	# Decks, ramps and city blocks hide things by themselves. They are not terrain crests.
+	for group in ["cover", "concealment", "crest_ignored"]:
 		for body in get_tree().get_nodes_in_group(group):
 			if is_instance_valid(body) and body is CollisionObject3D:
 				rids.append((body as CollisionObject3D).get_rid())

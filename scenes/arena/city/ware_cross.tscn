@@ -1,0 +1,70 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/arena/city/city_segment.gd" id="1_baq75"]
+[ext_resource type="Script" path="res://scripts/arena/city/city_part.gd" id="2_y880q"]
+
+[node name="WareCross" type="Node3D" unique_id=367545105]
+script = ExtResource("1_baq75")
+segment_id = &"ware_cross"
+zones = 2
+edges = 15
+
+[node name="Building0" type="Node3D" parent="." unique_id=1251744414]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15.6, 0, -15.6)
+script = ExtResource("2_y880q")
+size = Vector3(8.4, 8, 8.4)
+height_max = 12.0
+style = 1
+
+[node name="Building1" type="Node3D" parent="." unique_id=873415564]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15.6, 0, 15.6)
+script = ExtResource("2_y880q")
+size = Vector3(8.4, 8, 8.4)
+height_max = 12.0
+style = 1
+
+[node name="Building2" type="Node3D" parent="." unique_id=2108048001]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15.6, 0, -15.6)
+script = ExtResource("2_y880q")
+height_max = 16.0
+style = 2
+
+[node name="Container3" type="Node3D" parent="." unique_id=879588596]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -14.5, 0, 14)
+script = ExtResource("2_y880q")
+kind = 5
+size = Vector3(3.4, 3.4, 8)
+chance = 0.7
+
+[node name="Container4" type="Node3D" parent="." unique_id=2082929051]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -15, 0, 17.9)
+script = ExtResource("2_y880q")
+kind = 5
+size = Vector3(3.4, 3.4, 8)
+chance = 0.6
+
+[node name="Signal5" type="Node3D" parent="." unique_id=335927300]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -9.3, 0, -9.3)
+script = ExtResource("2_y880q")
+kind = 8
+size = Vector3(0.4, 7, 0.4)
+
+[node name="Signal6" type="Node3D" parent="." unique_id=206724476]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 9.3, 0, 9.3)
+script = ExtResource("2_y880q")
+kind = 8
+size = Vector3(0.4, 7, 0.4)
+
+[node name="Barrier7" type="Node3D" parent="." unique_id=1313120527]
+transform = Transform3D(0.17364822, 0, 0.9848077, 0, 1, 0, -0.9848077, 0, 0.17364822, -13, 0, -3)
+script = ExtResource("2_y880q")
+kind = 6
+size = Vector3(6, 2.2, 1.2)
+chance = 0.6
+
+[node name="Container8" type="Node3D" parent="." unique_id=798610096]
+transform = Transform3D(0.9781476, 0, 0.2079117, 0, 1, 0, -0.2079117, 0, 0.9781476, 3.5, 0, -14)
+script = ExtResource("2_y880q")
+kind = 5
+size = Vector3(3.4, 3.4, 8)
+chance = 0.5

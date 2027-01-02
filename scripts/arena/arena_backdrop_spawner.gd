@@ -5,7 +5,7 @@ extends Node
 
 const OUTER_SKIRT_SIZE := 1200.0
 
-static func build_perimeters(arena_gen: Node3D, theme: int, arena_size: float) -> void:
+static func build_perimeters(arena_gen: Node3D, theme: int, arena_size: float, has_skyline := false) -> void:
 	if arena_gen == null:
 		return
 
@@ -21,7 +21,8 @@ static func build_perimeters(arena_gen: Node3D, theme: int, arena_size: float) -
 		0: # DESERT
 			_create_desert_backdrops(backdrop_root, arena_size)
 		1, 2: # CITY_HIGHRISE, CROSSROADS
-			_create_city_backdrops(backdrop_root, arena_size)
+			if not has_skyline:
+				_create_city_backdrops(backdrop_root, arena_size)
 		3: # RIVER_BRIDGE
 			_create_river_canyon_backdrops(backdrop_root, arena_size)
 		4, 5: # FOREST, FOREST_ROAD
@@ -57,6 +58,9 @@ static func _create_outer_ground_skirt(parent: Node3D, arena_gen: Node3D, theme:
 		4, 5: # FOREST
 			mat.albedo_color = Color(0.24, 0.36, 0.20)
 
+	if arena_gen.get("city") != null:
+		# Asphalt like the city floor, or grass around the green zones.
+		mat.albedo_color = Color(0.33, 0.36, 0.22) if arena_gen.city.layout.zone >= CityLayout.Zone.PARK else Color(0.30, 0.30, 0.31)
 	mi.material_override = mat
 	parent.add_child(mi)
 

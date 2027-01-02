@@ -13,7 +13,30 @@ var _stuck_time: float = 0.0
 var _last_pos: Vector3 = Vector3.ZERO
 
 
+# Downtown, the target may be on an expressway deck that close-range fighters cannot strike or climb.
+const STRIKE_HEIGHT := 4.5
+const WAIT_SPOT_INTERVAL := 3.0
+var _waiting_below := false
+var _wait_spot := Vector3.INF
+var _wait_spot_timer := 0.0
+
+
+## True when a close-range enemy is too far above or below its target to hit it. Downtown only:
+## elsewhere the navigation floor ignores hills, so height says nothing about reach.
+static func is_out_of_strike_reach(who: Node) -> bool:
+	if not is_instance_valid(CityBuilder.active) or not is_instance_valid(who.target):
+		return false
+	var close_range: bool = int(who.archetype) in [0, 2, 4] or who.is_melee_fallback_active
+	var gap: Vector3 = who.target.global_position - who.global_position
+	# Standing on the target's head is not a deck: keep fighting, which also moves it off.
+	if gap.y < 0.0 and Vector2(gap.x, gap.z).length() < 3.0:
+		return false
+	return close_range and absf(gap.y) > STRIKE_HEIGHT
+
+
 func enter() -> void:
+	_waiting_below = false
+	_wait_spot = Vector3.INF
 	path = []
 	path_index = 0
 	path_update_timer = 0.0
@@ -42,7 +65,8 @@ func physics_process(delta: float) -> void:
 	# Transition to attack if in range (but not while reloading). Heavies fight
 	# with their charge instead of the generic attack (whose heavy branch is a
 	# no-op), so route them to StateCharge.
-	if distance <= enemy.attack_range:
+	var too_high := is_out_of_strike_reach(enemy)
+	if distance <= enemy.attack_range and not too_high:
 		if not enemy.is_reloading:
 			if enemy.archetype == 2:
 				state_machine.transition_to("StateCharge")
@@ -64,7 +88,7 @@ func physics_process(delta: float) -> void:
 
 	# Rushers long-distance dash: only to close large cross-arena distances (> 18.0m).
 	# Never dash within 18m so the enemy decelerates cleanly into the 6-9m pacing standoff zone.
-	if enemy.archetype == 0 and distance > 18.0 and distance < 38.0:
+	if not too_high and enemy.archetype == 0 and distance > 18.0 and distance < 38.0:
 		var dir: Vector3 = enemy.target.global_position - enemy.global_position
 		dir.y = 0.0
 		if enemy.start_dash(dir):
@@ -75,6 +99,10 @@ func physics_process(delta: float) -> void:
 	if path_update_timer <= 0.0 or path.is_empty():
 		path_update_timer = PATH_UPDATE_INTERVAL
 		_update_path()
+
+	if _waiting_below:
+		_wait_below(delta)
+		return
 
 	# Follow path
 	_follow_path(delta)
@@ -105,6 +133,32 @@ func _update_path() -> void:
 
 	path = NavigationServer3D.map_get_path(maps[0], start_pos, target_pos, true)
 	path_index = 0
+
+	_waiting_below = is_out_of_strike_reach(enemy) and not path.is_empty() \
+		and absf(path[path.size() - 1].y - enemy.target.global_position.y) > STRIKE_HEIGHT
+	if _waiting_below:
+		_wait_spot_timer -= PATH_UPDATE_INTERVAL
+		if _wait_spot == Vector3.INF or _wait_spot_timer <= 0.0:
+			_wait_spot_timer = WAIT_SPOT_INTERVAL
+			_wait_spot = CityBuilder.active.sheltered_spot(start_pos, enemy.target.global_position)
+		path = NavigationServer3D.map_get_path(maps[0], start_pos, _wait_spot, true)
+
+
+# No way up: stand behind something near by, facing the target, until it comes down.
+func _wait_below(delta: float) -> void:
+	var gap: Vector3 = _wait_spot - enemy.global_position
+	gap.y = 0.0
+	if gap.length() > 2.5:
+		_follow_path(delta)
+		return
+	enemy.velocity.x = 0.0
+	enemy.velocity.z = 0.0
+	enemy.velocity.y = -1.0 if enemy.is_on_floor() else enemy.velocity.y - 19.6 * delta
+	enemy.move_and_slide()
+	var to_target: Vector3 = enemy.target.global_position - enemy.global_position
+	to_target.y = 0.0
+	if to_target.length() > 0.5:
+		MechFacing.turn_toward(enemy, MechFacing.yaw_toward(to_target), 8.0 * delta)
 
 
 func _follow_path(delta: float) -> void:

@@ -1,0 +1,53 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/arena/city/city_segment.gd" id="1_1ugsu"]
+[ext_resource type="Script" path="res://scripts/arena/city/city_part.gd" id="2_u82y0"]
+
+[node name="RisePlaza" type="Node3D" unique_id=1034528383]
+script = ExtResource("1_1ugsu")
+segment_id = &"rise_plaza"
+zones = 5
+is_height = true
+
+[node name="Platform0" type="Node3D" parent="." unique_id=1481894498]
+script = ExtResource("2_u82y0")
+kind = 1
+size = Vector3(26, 2.5, 11)
+
+[node name="Ramp1" type="Node3D" parent="." unique_id=638205191]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 10.5)
+script = ExtResource("2_u82y0")
+kind = 2
+size = Vector3(26, 2.5, 10)
+
+[node name="Ramp2" type="Node3D" parent="." unique_id=1042502434]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 0, -10.5)
+script = ExtResource("2_u82y0")
+kind = 2
+size = Vector3(26, 2.5, 10)
+
+[node name="Tree3" type="Node3D" parent="." unique_id=224730173]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9, 2.5, 0)
+script = ExtResource("2_u82y0")
+kind = 9
+size = Vector3(3.5, 6.5, 3.5)
+chance = 0.85
+
+[node name="Tree4" type="Node3D" parent="." unique_id=790042715]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 2.5, 0)
+script = ExtResource("2_u82y0")
+kind = 9
+size = Vector3(3.5, 6.5, 3.5)
+chance = 0.85
+
+[node name="Barrier5" type="Node3D" parent="." unique_id=915497025]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 3)
+script = ExtResource("2_u82y0")
+kind = 6
+size = Vector3(6, 2.2, 1.2)
+
+[node name="Barrier6" type="Node3D" parent="." unique_id=1849365897]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, -3)
+script = ExtResource("2_u82y0")
+kind = 6
+size = Vector3(6, 2.2, 1.2)

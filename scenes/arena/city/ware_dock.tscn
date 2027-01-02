@@ -1,0 +1,58 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/arena/city/city_segment.gd" id="1_j5cy5"]
+[ext_resource type="Script" path="res://scripts/arena/city/city_part.gd" id="2_0xwbm"]
+
+[node name="WareDock" type="Node3D" unique_id=1584238465]
+script = ExtResource("1_j5cy5")
+segment_id = &"ware_dock"
+zones = 2
+edges = 1
+surface = 1
+
+[node name="Building0" type="Node3D" parent="." unique_id=760018660]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15.6, 0, -9.7)
+script = ExtResource("2_0xwbm")
+size = Vector3(8.4, 8, 20)
+height_max = 14.0
+style = 1
+
+[node name="Building1" type="Node3D" parent="." unique_id=835264750]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15.6, 0, -9.7)
+script = ExtResource("2_0xwbm")
+size = Vector3(8.4, 8, 20)
+height_max = 14.0
+style = 1
+
+[node name="Building2" type="Node3D" parent="." unique_id=1406032764]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 15.6)
+script = ExtResource("2_0xwbm")
+size = Vector3(24, 8, 8.4)
+height_max = 12.0
+style = 1
+
+[node name="Container3" type="Node3D" parent="." unique_id=669312117]
+transform = Transform3D(0.9961947, 0, 0.08715574, 0, 1, 0, -0.08715574, 0, 0.9961947, -5, 0, -10)
+script = ExtResource("2_0xwbm")
+kind = 5
+size = Vector3(3.4, 3.4, 8)
+chance = 0.7
+
+[node name="Container4" type="Node3D" parent="." unique_id=661736120]
+transform = Transform3D(0.99026805, 0, -0.1391731, 0, 1, 0, 0.1391731, 0, 0.99026805, 5, 0, 1)
+script = ExtResource("2_0xwbm")
+kind = 5
+size = Vector3(3.4, 3.4, 8)
+chance = 0.6
+
+[node name="Barrier5" type="Node3D" parent="." unique_id=1419314049]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 7)
+script = ExtResource("2_0xwbm")
+kind = 6
+size = Vector3(6, 2.2, 1.2)
+
+[node name="Lamp6" type="Node3D" parent="." unique_id=350207920]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -9, 0, -5)
+script = ExtResource("2_0xwbm")
+kind = 7
+size = Vector3(0.4, 7.5, 0.4)

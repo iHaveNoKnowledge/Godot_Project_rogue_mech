@@ -211,3 +211,13 @@ _Avoid_: Core, research point
 **Data Core Point**:
 A marker on a block that says a data core can be taken there. Entering may be random, and it may be guarded.
 _Avoid_: Cache, bubble (in documents)
+
+## Combat Arenas
+
+**City Segment**:
+A 40 m square piece of city, saved as its own scene, that joins others along matching roads to form a city battlefield.
+_Avoid_: Tile, chunk, block
+
+**Through Expressway**:
+A raised road that crosses a city battlefield from outside it, with no ramp. It can be reached on foot only after a span falls.
+_Avoid_: Bridge

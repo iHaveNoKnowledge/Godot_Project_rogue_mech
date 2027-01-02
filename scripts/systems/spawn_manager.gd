@@ -391,6 +391,11 @@ func _generate_spawn_points() -> void:
 # the centroid so pincer ambushes still come from two opposing sides.
 func _add_footprint_spawn_points(fp: ArenaFootprint, is_pincer: bool) -> void:
 	var ring := fp.ring_points(24, 10.0)
+	var gen := get_node_or_null("../ArenaGenerator")
+	if gen != null and gen.get("city") != null:
+		ring = []
+		for p in gen.city.edge_points():
+			ring.append(p + Vector3(0, 1, 0))
 	var by_angle: Array = []
 	for p in ring:
 		var ang := atan2(p.z - fp.centroid.y, p.x - fp.centroid.x)
@@ -403,7 +408,7 @@ func _add_footprint_spawn_points(fp: ArenaFootprint, is_pincer: bool) -> void:
 		chosen.append_array(_nearest_arc_points(by_angle, PI, 6))
 	else:
 		for i in range(12):
-			chosen.append(by_angle[(i * 2) % by_angle.size()]["point"])
+			chosen.append(by_angle[(i * by_angle.size() / 12) % by_angle.size()]["point"])
 
 	for i in range(chosen.size()):
 		var marker = Marker3D.new()
@@ -969,6 +974,9 @@ func _paint_for_enemy(org: Dictionary, role: String) -> Dictionary:
 # (and flat themes sit at -0.4, river banks at +0.5), so a fixed y leaves some
 # spawns embedded in the ground.
 static func snap_to_ground(pos: Vector3, space_state: PhysicsDirectSpaceState3D) -> Vector3:
+	# Downtown, a ray from above would land on a roof or a deck, so move to open street first.
+	if is_instance_valid(CityBuilder.active) and CityBuilder.active.is_inside_tree():
+		pos = CityBuilder.active.safe_spot(pos)
 	var query := PhysicsRayQueryParameters3D.create(
 		pos + Vector3(0, 60.0, 0),
 		pos + Vector3(0, -60.0, 0),

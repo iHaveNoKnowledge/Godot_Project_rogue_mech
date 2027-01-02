@@ -1,0 +1,60 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/arena/city/city_segment.gd" id="1_yslhi"]
+[ext_resource type="Script" path="res://scripts/arena/city/city_part.gd" id="2_3s5lf"]
+
+[node name="RiseTerrace" type="Node3D" unique_id=1149152137]
+script = ExtResource("1_yslhi")
+segment_id = &"rise_terrace"
+zones = 21
+surface = 2
+is_height = true
+
+[node name="Ramp0" type="Node3D" parent="." unique_id=2029038676]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 12.5)
+script = ExtResource("2_3s5lf")
+kind = 2
+size = Vector3(26, 1.6, 6.5)
+
+[node name="Platform1" type="Node3D" parent="." unique_id=286846337]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 4.375)
+script = ExtResource("2_3s5lf")
+kind = 1
+size = Vector3(26, 1.6, 9.75)
+
+[node name="Ramp2" type="Node3D" parent="." unique_id=753554514]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 2.75)
+script = ExtResource("2_3s5lf")
+kind = 2
+size = Vector3(26, 1.6, 6.5)
+
+[node name="Platform3" type="Node3D" parent="." unique_id=1360503819]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2)
+script = ExtResource("2_3s5lf")
+kind = 1
+size = Vector3(26, 3.2, 3)
+
+[node name="Ramp4" type="Node3D" parent="." unique_id=1976744571]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 0, -10)
+script = ExtResource("2_3s5lf")
+kind = 2
+size = Vector3(26, 3.2, 13)
+
+[node name="Barrier5" type="Node3D" parent="." unique_id=245919119]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7, 3.2, -2)
+script = ExtResource("2_3s5lf")
+kind = 6
+size = Vector3(6, 2.2, 1.2)
+
+[node name="Barrier6" type="Node3D" parent="." unique_id=911906590]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 3.2, -2)
+script = ExtResource("2_3s5lf")
+kind = 6
+size = Vector3(6, 2.2, 1.2)
+
+[node name="Tree7" type="Node3D" parent="." unique_id=1063884895]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10, 1.6, 7.6)
+script = ExtResource("2_3s5lf")
+kind = 9
+size = Vector3(3.5, 6.5, 3.5)
+chance = 0.85

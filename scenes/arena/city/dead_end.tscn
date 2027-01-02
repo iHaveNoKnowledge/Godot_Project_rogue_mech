@@ -1,0 +1,65 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/arena/city/city_segment.gd" id="1_rfhhl"]
+[ext_resource type="Script" path="res://scripts/arena/city/city_part.gd" id="2_5hg4l"]
+
+[node name="DeadEnd" type="Node3D" unique_id=912393364]
+script = ExtResource("1_rfhhl")
+segment_id = &"dead_end"
+edges = 1
+
+[node name="Building0" type="Node3D" parent="." unique_id=565390631]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15.6, 0, -9.7)
+script = ExtResource("2_5hg4l")
+size = Vector3(8.4, 12, 20)
+height_max = 28.0
+
+[node name="Building1" type="Node3D" parent="." unique_id=546181958]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15.6, 0, -9.7)
+script = ExtResource("2_5hg4l")
+size = Vector3(8.4, 12, 20)
+height_max = 28.0
+
+[node name="Building2" type="Node3D" parent="." unique_id=1113403465]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11.7, 0, 15.6)
+script = ExtResource("2_5hg4l")
+size = Vector3(16, 12, 8.4)
+height_max = 24.0
+
+[node name="Building3" type="Node3D" parent="." unique_id=2060234740]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.7, 0, 15.6)
+script = ExtResource("2_5hg4l")
+size = Vector3(16, 16, 8.4)
+height_max = 32.0
+
+[node name="Barrier4" type="Node3D" parent="." unique_id=1208892560]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.6, 0, 9.5)
+script = ExtResource("2_5hg4l")
+kind = 6
+size = Vector3(6, 2.2, 1.2)
+
+[node name="Barrier5" type="Node3D" parent="." unique_id=127771941]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.6, 0, 9.5)
+script = ExtResource("2_5hg4l")
+kind = 6
+size = Vector3(6, 2.2, 1.2)
+
+[node name="Lamp6" type="Node3D" parent="." unique_id=681395581]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -9, 0, -5)
+script = ExtResource("2_5hg4l")
+kind = 7
+size = Vector3(0.4, 7.5, 0.4)
+
+[node name="Car7" type="Node3D" parent="." unique_id=527520389]
+transform = Transform3D(0.9848077, 0, 0.17364818, 0, 1, 0, -0.17364818, 0, 0.9848077, 5, 0, -6)
+script = ExtResource("2_5hg4l")
+kind = 4
+size = Vector3(2.2, 1.7, 4.8)
+chance = 0.6
+
+[node name="Container8" type="Node3D" parent="." unique_id=817730174]
+transform = Transform3D(0.9945219, 0, 0.104528464, 0, 1, 0, -0.104528464, 0, 0.9945219, -5, 0, -12)
+script = ExtResource("2_5hg4l")
+kind = 5
+size = Vector3(3.4, 3.4, 8)
+chance = 0.6
